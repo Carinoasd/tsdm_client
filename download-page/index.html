@@ -2725,6 +2725,11 @@ var qrcode = function() {
       var links = '<a class="main" href="' + dlHref(it.key) + '" data-dl="' + it.key + '">直接下载</a>' +
         '<a href="' + GH + f + '" rel="noopener">GitHub</a>' +
         '<a href="' + MIRROR + '/s/' + it.share + '" rel="noopener">网盘</a>';
+      if (it.key === 'ios') {
+        var altUrl = here.replace(/[^/]*$/, '') + 'altstore.json';
+        links += '<a href="altstore://source?url=' + encodeURIComponent(altUrl) + '">AltStore</a>' +
+          '<a href="sidestore://source?url=' + encodeURIComponent(altUrl) + '">SideStore</a>';
+      }
       return '<div class="item' + (cur ? ' is-cur' : '') + '">' +
         '<div class="row"><span class="ico">' + ICONS[it.icon] + '</span>' +
         '<span class="meta"><div class="t">' + it.t + (cur ? ' <span class="cur">当前系统</span>' : '') + '</div><div class="d">' + it.d + '</div></span>' +

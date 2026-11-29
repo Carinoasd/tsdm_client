@@ -109,7 +109,7 @@ def build_source(repo: str, releases: list[dict[str, Any]]) -> dict[str, Any]:
     ]
 
     return {
-        "name": "tsdm_client",
+        "name": "天使动漫",
         "identifier": f"{BUNDLE_IDENTIFIER}.source",
         "sourceURL": source_url,
         "subtitle": "天使动漫论坛官方客户端",
