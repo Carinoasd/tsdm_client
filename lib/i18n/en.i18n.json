@@ -1002,7 +1002,7 @@
       },
       "tierEvery100": {
         "amount": "Every further ¥100",
-        "reward": "an anniversary medal or an app sponsor medal, your choice (five app sponsor medals, given in order)"
+        "reward": "an anniversary medal or an app sponsor medal, your choice; say which one in your message, otherwise you get the anniversary medal (five app sponsor medals, given in order)"
       },
       "tierAllMedals": {
         "amount": "All five app sponsor medals",
