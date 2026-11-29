@@ -230,7 +230,7 @@ footer a { color: var(--muted); text-decoration: underline; }
   </details>
   <details>
     <summary>iOS 怎么安装？</summary>
-    <p>需要 iOS 13 以上，iPhone / iPad 皆可。安装包（.ipa）未签名，不上 App Store，需要用 AltStore、SideStore、Sideloadly 等工具自签安装。</p>
+    <p>需要 iOS 13 以上，iPhone / iPad 皆可。安装包（.ipa）未签名，不上 App Store，需要用 AltStore、SideStore、Sideloadly 等工具自签安装。AltStore / SideStore 用户可直接添加软件源以接收后续更新：<a href="altstore://source?url=https://carinoasd.github.io/tsdm_client/altstore.json">添加到 AltStore</a> · <a href="sidestore://source?url=https://carinoasd.github.io/tsdm_client/altstore.json">添加到 SideStore</a>（源地址：<code>https://carinoasd.github.io/tsdm_client/altstore.json</code>）。</p>
   </details>
   <details>
     <summary>鸿蒙手机能用吗？</summary>
@@ -2725,6 +2725,11 @@ var qrcode = function() {
       var links = '<a class="main" href="' + dlHref(it.key) + '" data-dl="' + it.key + '">直接下载</a>' +
         '<a href="' + GH + f + '" rel="noopener">GitHub</a>' +
         '<a href="' + MIRROR + '/s/' + it.share + '" rel="noopener">网盘</a>';
+      if (it.key === 'ios') {
+        var altUrl = 'https://carinoasd.github.io/tsdm_client/altstore.json';
+        links += '<a href="altstore://source?url=' + encodeURIComponent(altUrl) + '">AltStore</a>' +
+          '<a href="sidestore://source?url=' + encodeURIComponent(altUrl) + '">SideStore</a>';
+      }
       return '<div class="item' + (cur ? ' is-cur' : '') + '">' +
         '<div class="row"><span class="ico">' + ICONS[it.icon] + '</span>' +
         '<span class="meta"><div class="t">' + it.t + (cur ? ' <span class="cur">当前系统</span>' : '') + '</div><div class="d">' + it.d + '</div></span>' +

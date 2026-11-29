@@ -46,7 +46,7 @@
 
 Linux 版需要系统已安装 `libayatana-appindicator3-1`（Debian／Ubuntu 的软件包名，其他发行版为对应的 ayatana-appindicator 软件包）。这是系统托盘组件的运行时依赖，没有安装时程序无法启动。
 
-不上架任何商店。Android 直接安装 APK；App 内「检测最新版本」读取本仓库的 `version.json`，「更新日志」与 Releases 同步。
+不上架任何商店。Android 直接安装 APK；App 内「检测最新版本」读取本仓库的 `version.json`，「更新日志」与 Releases 同步。iOS 可下载 `tsdm_client.ipa` 自行侧载，也可在 AltStore / SideStore 中添加软件源 `https://carinoasd.github.io/tsdm_client/altstore.json`。
 
 包名为 `com.tsdm.tsdm_client`，使用论坛官方的签名密钥，可与原作者发布的旧版（`kzs.th000.tsdm_client`）并存。从旧版迁移过来：旧版「设置 → 导出数据」勾选账号数据并设置密码 → 安装本版 → 「导入数据」输入同一密码 → 卸载旧版。
 
