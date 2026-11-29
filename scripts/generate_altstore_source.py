@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--repo",
-        default=os.environ.get("GITHUB_REPOSITORY", DEFAULT_REPO),
+        default=DEFAULT_REPO,
         help="GitHub repository in owner/name format (default: %(default)s)",
     )
     parser.add_argument(
