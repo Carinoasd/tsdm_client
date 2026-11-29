@@ -16,13 +16,12 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## 最新更新：1.64.0（2026-11-28）
+## 最新更新：1.64.1（2026-11-29）
 
-- 更新頁新增「偵測通道」：自動、愛麗絲盤、GitHub 三選一，連不上其中一邊時可以只用另一邊。
-- 更新頁新增「從愛麗絲盤下載」，直接打開對應機型的網盤頁面。
-- Android 建置編號為 183，可直接覆蓋之前的正式版與測試版。
+- 調整了部分說明文字。
+- Android 建置編號為 184，可直接覆蓋之前的正式版與測試版。
 
-[下載 1.64.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.64.0) · [完整更新日誌](./CHANGELOG.md)
+[下載 1.64.1](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.64.1) · [完整更新日誌](./CHANGELOG.md)
 
 ## 這是什麼
 

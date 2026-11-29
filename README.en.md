@@ -16,13 +16,12 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## Latest update: 1.64.0 (2026-11-28)
+## Latest update: 1.64.1 (2026-11-29)
 
-- The update page has an update channel: auto, Alice Drive or GitHub, so a check still works when one of them cannot be reached.
-- The update page opens the Alice Drive page of the package built for the device.
-- Android build number 183 installs over earlier releases and test builds.
+- Reworded some descriptions.
+- Android build number 184 installs over earlier releases and test builds.
 
-[Download 1.64.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.64.0) · [Full changelog](./CHANGELOG.md)
+[Download 1.64.1](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.64.1) · [Full changelog](./CHANGELOG.md)
 
 ## What it is
 
