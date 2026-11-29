@@ -1,11 +1,14 @@
 name: Download page
 
-# Publishes download-page/ to GitHub Pages. The page reads the latest release from the Cloudreve mirror (GitHub as
-# fallback) when opened, so it only needs publishing again when the page itself changes.
+# Publishes download-page/ (and the generated AltStore source altstore.json) to GitHub Pages.
+# Runs when the page or generator changes, or after a release build finishes.
 on:
   push:
     branches: [master]
-    paths: ["download-page/**"]
+    paths: ["download-page/**", "scripts/generate_altstore_source.py"]
+  workflow_run:
+    workflows: ["Release build"]
+    types: [completed]
   workflow_dispatch:
 
 concurrency:
@@ -26,6 +29,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Generate AltStore source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/generate_altstore_source.py --output download-page/altstore.json
       - name: Upload
         uses: actions/upload-pages-artifact@v3
         with:

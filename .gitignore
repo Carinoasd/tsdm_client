@@ -76,3 +76,6 @@ app.*.map.json
 /tools/render_regression/node_modules/
 /tools/render_regression/package.json
 /tools/render_regression/package-lock.json
+
+# Generated at deploy time by download_page.yml
+/download-page/altstore.json

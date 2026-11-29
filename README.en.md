@@ -47,7 +47,7 @@ The three Android packages upgrade over each other: the universal APK carries a 
 
 The Linux build needs `libayatana-appindicator3-1` installed (Debian/Ubuntu package name; the matching ayatana-appindicator package elsewhere). It is a runtime dependency of the tray component, and the app does not start without it.
 
-The app is not on any store. Install the APK directly on Android; "Check for updates" inside the app reads `version.json` from this repository and the in-app changelog follows the Releases page.
+The app is not on any store. Install the APK directly on Android; "Check for updates" inside the app reads `version.json` from this repository and the in-app changelog follows the Releases page. On iOS, download `tsdm_client.ipa` to sideload, or add the AltStore / SideStore source `https://carinoasd.github.io/tsdm_client/altstore.json` ([Add to AltStore](altstore://source?url=https://carinoasd.github.io/tsdm_client/altstore.json) · [Add to SideStore](sidestore://source?url=https://carinoasd.github.io/tsdm_client/altstore.json)).
 
 The package name is `com.tsdm.tsdm_client`, signed with the forum's official key, so it installs next to the original author's builds (`kzs.th000.tsdm_client`). To move over: in the old app, Settings → Export data, tick the account data and set a password → install this app → Import data with the same password → remove the old app.
 
