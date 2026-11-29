@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import plistlib
 import subprocess
 import sys
 import urllib.error
@@ -18,6 +19,28 @@ IPA_ASSET_NAME = "tsdm_client.ipa"
 BUNDLE_IDENTIFIER = "com.tsdm.tsdmClient"
 MIN_OS_VERSION = "13.0"
 TINT_COLOR = "#19A6E6"
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+INFO_PLIST = REPO_ROOT / "ios" / "Runner" / "Info.plist"
+ENTITLEMENTS = REPO_ROOT / "ios" / "Runner" / "Runner.entitlements"
+
+
+def read_app_permissions() -> dict[str, Any]:
+    """Read what the app declares, so the source never lists less than the IPA has.
+
+    AltStore compares the source with the installed app and refuses an app that has a privacy permission or an
+    entitlement the source does not list.
+    """
+    with INFO_PLIST.open("rb") as f:
+        info = plistlib.load(f)
+    privacy = {
+        key: value
+        for key, value in sorted(info.items())
+        if key.startswith("NS") and key.endswith("UsageDescription") and isinstance(value, str)
+    }
+    with ENTITLEMENTS.open("rb") as f:
+        entitlements = sorted(plistlib.load(f).keys())
+    return {"entitlements": entitlements, "privacy": privacy}
 
 
 def fetch_releases(repo: str, token: str | None, limit: int = 30) -> list[dict[str, Any]]:
@@ -132,11 +155,7 @@ def build_source(repo: str, releases: list[dict[str, Any]]) -> dict[str, Any]:
                 "iconURL": icon_url,
                 "tintColor": TINT_COLOR,
                 "category": "social",
-                "appPermissions": {
-                    "privacy": {
-                        "NSCameraUsageDescription": "Take a photo to attach to a post.",
-                    },
-                },
+                "appPermissions": read_app_permissions(),
                 "versions": versions,
             },
         ],

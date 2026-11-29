@@ -46,7 +46,7 @@
 
 Linux 版需要系統已安裝 `libayatana-appindicator3-1`（Debian／Ubuntu 的套件名，其他發行版為對應的 ayatana-appindicator 套件）。這是系統匣元件的執行期依賴，沒有安裝時程式無法啟動。
 
-不上架任何商店。Android 直接安裝 APK；App 內「偵測最新版本」讀取本倉庫的 `version.json`，「更新日誌」與 Releases 同步。iOS 可下載 `tsdm_client.ipa` 自行側載，也可在 AltStore / SideStore 中加入軟體源 `https://carinoasd.github.io/tsdm_client/altstore.json`（[加入到 AltStore](altstore://source?url=https://carinoasd.github.io/tsdm_client/altstore.json) · [加入到 SideStore](sidestore://source?url=https://carinoasd.github.io/tsdm_client/altstore.json)）。
+不上架任何商店。Android 直接安裝 APK；App 內「偵測最新版本」讀取本倉庫的 `version.json`，「更新日誌」與 Releases 同步。iOS 可下載 `tsdm_client.ipa` 自行側載，也可在 AltStore / SideStore 中加入軟體源 `https://carinoasd.github.io/tsdm_client/altstore.json`。
 
 套件名為 `com.tsdm.tsdm_client`，使用論壇官方的簽章金鑰，可與原作者發布的舊版（`kzs.th000.tsdm_client`）並存。從舊版搬過來：舊版「設定 → 匯出資料」勾選帳號資料並設定密碼 → 安裝本版 → 「匯入資料」輸入同一密碼 → 移除舊版。
 
