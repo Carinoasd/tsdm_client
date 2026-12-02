@@ -63,6 +63,7 @@ a:hover { text-decoration: underline; }
 .hero h1 { margin: 0; font-size: 26px; line-height: 1.25; letter-spacing: .5px; }
 .hero p { margin: 4px 0 0; color: var(--muted); }
 .pill { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 2px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: 13px; font-weight: 600; }
+.lang { margin-left: auto; align-self: flex-start; font-size: 14px; }
 .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
 
 /* 主区 */
@@ -165,6 +166,7 @@ footer a { color: var(--muted); text-decoration: underline; }
       <p>天使动漫论坛官方跨平台客户端 · Discuz! X5 版</p>
       <span class="pill" id="ver"><span class="dot"></span><span id="ver-text">最新版</span></span>
     </div>
+    <a class="lang" href="https://carinoasd.github.io/tsdm_client/en/" hreflang="en">English</a>
   </header>
 
   <section class="main">
@@ -2584,6 +2586,8 @@ var qrcode = function() {
   var HOME = 'https://app.tsdm39.com/';
   // ==========================================
 
+  // 英文页（lang="en"）给国外用：直接从 GitHub 下载，网盘只留链接
+  var EN = document.documentElement.lang === 'en';
   var GH = 'https://github.com/' + REPO + '/releases/latest/download/';
   var PRIMARY = 'tsdm_client-arm64_v8a.apk';
 
@@ -2680,7 +2684,7 @@ var qrcode = function() {
   function download(key) {
     var it = BY_KEY[key];
     if (!it || busy) return;
-    if (!window.fetch || !mirrorOk) { location.href = GH + it.file; return; }
+    if (EN || !window.fetch || !mirrorOk) { location.href = GH + it.file; return; }
     busy = true;
     toast('正在获取下载地址…');
     mirrorUrl(tag + '/' + it.file).then(function (u) {
@@ -2711,6 +2715,7 @@ var qrcode = function() {
     $('btn-main-meta').textContent = [main.meta, mb(sizes[it.file])].filter(Boolean).join(' · ');
     $('btn-gh').href = GH + it.file;
     $('alt').style.gridTemplateColumns = '1fr';
+    if (EN) $('alt').style.display = 'none';
     if (!/\.apk$/.test(it.file)) {
       $('tips').innerHTML = (isIOS
         ? ['需要 iOS 13 以上；安装包未签名，需用 AltStore、SideStore、Sideloadly 等工具自签安装。', 'Android 手机请直接在手机浏览器打开本页。']
@@ -2723,7 +2728,7 @@ var qrcode = function() {
     $('grid').innerHTML = ITEMS.map(function (it, i) {
       var cur = i === 0 && it.os === curOs, f = it.file;
       var links = '<a class="main" href="' + dlHref(it.key) + '" data-dl="' + it.key + '">直接下载</a>' +
-        '<a href="' + GH + f + '" rel="noopener">GitHub</a>' +
+        (EN ? '' : '<a href="' + GH + f + '" rel="noopener">GitHub</a>') +
         '<a href="' + MIRROR + '/s/' + it.share + '" rel="noopener">网盘</a>';
       if (it.key === 'ios') {
         var altUrl = 'https://carinoasd.github.io/tsdm_client/altstore.json';
@@ -2774,6 +2779,7 @@ var qrcode = function() {
       b.setAttribute('aria-selected', b.getAttribute('data-qr') === key ? 'true' : 'false');
     });
   }
+  if (EN) document.querySelector('.tabs button[data-qr="github"]').remove();
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
     b.addEventListener('click', function () { showQr(b.getAttribute('data-qr')); });
   });

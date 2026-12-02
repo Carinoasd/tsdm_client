@@ -79,3 +79,4 @@ app.*.map.json
 
 # Generated at deploy time by download_page.yml
 /download-page/altstore.json
+/download-page/en/
