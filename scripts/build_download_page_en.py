@@ -174,8 +174,78 @@ TEXT: list[tuple[str, str]] = [
     ("btn.textContent = '复制链接';", "btn.textContent = 'Copy link';"),
 ]
 
-# Chinese allowed in the English page: the link back to the Chinese page.
-ALLOWED = {"中文"}
+FORUM = "https://www.tsdm39.com/"
+MEDALS = "https://img.tsdm39.com/img01/medal/10%E6%9C%88/"
+MAINTAINER_UID = "2042122"  # Same account as maintainerUid in support_development_dialog.dart.
+
+# Support section, English page only. Rewards follow aboutPage.forumReward in lib/i18n/en.i18n.json.
+SPONSOR_CSS = """
+.sponsor .sp-top { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 14px; }
+.sponsor .sp-qr { flex: none; width: 168px; max-width: 100%; height: auto; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.sponsor .sp-top div { flex: 1 1 260px; min-width: 0; }
+.sponsor p { margin: 0 0 10px; font-size: 14px; }
+.sponsor .m { color: var(--muted); }
+.sponsor dl { margin: 6px 0 14px; }
+.sponsor .tier { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.sponsor .tier:last-child { border-bottom: 0; }
+.sponsor dt { flex: 0 0 150px; font-weight: 600; }
+.sponsor dd { flex: 1 1 260px; min-width: 0; margin: 0; }
+.sponsor dd img { vertical-align: middle; margin: 6px 6px 0 0; }
+"""
+
+
+def tier(amount: str, reward: str) -> str:
+    return f'      <div class="tier"><dt>{amount}</dt><dd>{reward}</dd></div>\n'
+
+
+SPONSOR = (
+    '  <h3 class="sec">Support development</h3>\n'
+    '  <div class="card sponsor">\n'
+    '    <div class="sp-top">\n'
+    '      <img class="sp-qr" src="https://tu.ts-dm.net/imgs/2026/11/06e70a988ef7f8dd.jpg" alt="Alipay QR code"'
+    ' referrerpolicy="no-referrer" loading="lazy">\n'
+    "      <div>\n"
+    "        <p>The client is free and open source. Donations support its development and maintenance; every feature"
+    " stays available without one.</p>\n"
+    '        <p class="m">Scan with Alipay, or save the image and pick it from the album in the Alipay scanner.</p>\n'
+    "      </div>\n"
+    "    </div>\n"
+    "    <p>A donation also earns the rewards of the forum announcement"
+    f' <a href="{FORUM}forum.php?mod=viewthread&amp;tid=1266879" target="_blank" rel="noopener">“支援天使”'
+    " (Support Angel)</a>, on the same terms for the first ¥200:</p>\n"
+    "    <dl>\n"
+    + tier(
+        "From ¥50",
+        "the commemorative rank “梦幻天使”, plus 300 prestige (威望), 1500 angel coins (天使币) and 50 publicity"
+        " points (宣传点); other amounts count in multiples of this",
+    )
+    + tier("From ¥100", "the permanent commemorative medal “瓶中MIKU”")
+    + tier("From ¥200", "the rank “梦幻天使2” (check-in credits doubled), plus the medal “瞌睡天使”")
+    + tier(
+        "Every further ¥100",
+        "an anniversary medal or an app sponsor medal, your choice; say which one in your message, otherwise you get"
+        " the anniversary medal. The five app sponsor medals are given in order:<br>"
+        + "".join(
+            f'<img src="{MEDALS}{n}%E7%AB%A0.gif" alt="{a}" referrerpolicy="no-referrer" loading="lazy">'
+            for n, a in [("mistral", "Mistral"), ("gpt", "GPT"), ("gemini", "Gemini"), ("grok", "Grok"), ("claude", "Claude")]
+        ),
+    )
+    + tier(
+        "All five app sponsor medals",
+        "can be exchanged for the app's own title badge:<br>"
+        '<img src="https://img.tsdm39.com/img01/title/claude.gif" alt="App title badge" referrerpolicy="no-referrer"'
+        ' loading="lazy">',
+    )
+    + "    </dl>\n"
+    "    <p><b>How to claim:</b> when paying, write your forum username (or UID) in the Alipay note, then"
+    f' <a href="{FORUM}home.php?mod=space&amp;do=pm&amp;subop=view&amp;touid={MAINTAINER_UID}" target="_blank"'
+    ' rel="noopener">send me a private message</a> with the amount and your forum account; once confirmed, the'
+    " rewards go to that account.</p>\n"
+    "  </div>\n"
+)
+
+# Chinese allowed in the English page: the link back to the Chinese page and the forum's own names for the rewards.
+ALLOWED = ["中文", "支援天使", "梦幻天使", "瓶中MIKU", "瞌睡天使", "威望", "天使币", "宣传点"]
 
 
 def build(source: str) -> str:
@@ -191,10 +261,20 @@ def build(source: str) -> str:
             raise SystemExit(f"FAQ entry not in download-page/index.html (update the table): {summary}")
         out = block.sub("" if en is None else "\n  <details>\n    " + en + "\n  </details>", out, count=1)
 
+    anchor = '  <h3 class="sec">FAQ</h3>'
+    if out.count(anchor) != 1 or out.count("</style>") != 1:
+        raise SystemExit("FAQ heading or </style> not found once (update the support section)")
+    out = out.replace(anchor, SPONSOR + "\n" + anchor).replace("</style>", SPONSOR_CSS.lstrip("\n") + "</style>")
+
     # Comments that only explain the code to Chinese readers.
     out = re.sub(r"^[ \t]*(?://|/\*).*[㐀-鿿].*\n", "", out, flags=re.M)
 
-    left = [line.strip() for line in out.splitlines() if CJK.search(line) and not any(a in line for a in ALLOWED)]
+    def stripped(line: str) -> str:
+        for name in ALLOWED:
+            line = line.replace(name, "")
+        return line
+
+    left = [line.strip() for line in out.splitlines() if CJK.search(stripped(line))]
     if left:
         raise SystemExit("Chinese left in the English page (update the table):\n" + "\n".join(left[:20]))
     return out
