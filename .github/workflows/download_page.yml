@@ -1,11 +1,11 @@
 name: Download page
 
-# Publishes download-page/ (and the generated AltStore source altstore.json) to GitHub Pages.
+# Publishes download-page/ to GitHub Pages, with the generated AltStore source (altstore.json) and English page (en/).
 # Runs when the page or generator changes, or after a release build finishes.
 on:
   push:
     branches: [master]
-    paths: ["download-page/**", "scripts/generate_altstore_source.py"]
+    paths: ["download-page/**", "scripts/generate_altstore_source.py", "scripts/build_download_page_en.py"]
   workflow_run:
     workflows: ["Release build"]
     types: [completed]
@@ -35,6 +35,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/generate_altstore_source.py --output download-page/altstore.json
+      - name: Build English page
+        run: python3 scripts/build_download_page_en.py
       - name: Upload
         uses: actions/upload-pages-artifact@v3
         with:
