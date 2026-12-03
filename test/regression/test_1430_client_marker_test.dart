@@ -1,7 +1,8 @@
 /// The app's requests to the forum are marked for the site in front of it (Cloudflare), which can then leave them out
 /// of its browser check:
 ///
-/// 1. every client the app builds sends `X-Tsdmapp-Client` to the forum (both host names), never to another host,
+/// 1. every client the app builds sends `X-Tsdmapp-Client` to the forum and its own hosts (`*.tsdm39.com`), never to
+///    another host,
 ///    and keeps one a request set itself;
 /// 2. a page that failed behind the site's browser check, or on too many requests, says so in its error card instead
 ///    of the raw message of the request;
@@ -76,21 +77,27 @@ void main() {
   });
 
   group('the marker header', () {
-    test('a client the app builds sends it to the forum, under both names, and to no other host', () async {
+    test('a client the app builds sends it to the forum and its own hosts, and to no other host', () async {
       final recorder = _Recorder();
       // Not the Kotlin client: the adapter is replaced by the recorder either way.
       final dio = settings.buildDefaultDio(nativeHttp: false)..httpClientAdapter = recorder;
 
       await dio.get<dynamic>('$baseUrl/forum.php?mod=viewthread&tid=1');
       await dio.get<dynamic>('https://$baseHostAlt/forum.php?mod=attachment&aid=1');
+      await dio.get<dynamic>('https://img.$baseHostAlt/img01/title/a.gif');
       await dio.get<dynamic>('https://img.example.com/a.png');
+      await dio.get<dynamic>('https://not$baseHostAlt/a.png');
 
       final thread = recorder.sent[Uri.parse('$baseUrl/forum.php?mod=viewthread&tid=1')];
       final attachment = recorder.sent[Uri.parse('https://$baseHostAlt/forum.php?mod=attachment&aid=1')];
+      final image = recorder.sent[Uri.parse('https://img.$baseHostAlt/img01/title/a.gif')];
       final other = recorder.sent[Uri.parse('https://img.example.com/a.png')];
+      final lookalike = recorder.sent[Uri.parse('https://not$baseHostAlt/a.png')];
       expect(_headerOf(thread)!.values.single, tsdmAppClientValue);
       expect(_headerOf(attachment)!.values.single, tsdmAppClientValue);
+      expect(_headerOf(image)!.values.single, tsdmAppClientValue);
       expect(_headerOf(other), isEmpty);
+      expect(_headerOf(lookalike), isEmpty);
       expect(tsdmAppClientValue, matches(RegExp(r'^tsdm_client/\S+ \((android|ios|windows|macos|linux|other)\)$')));
     });
 

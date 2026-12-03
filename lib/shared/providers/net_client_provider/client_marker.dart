@@ -31,7 +31,8 @@ String get _platform => isAndroid
     ? 'linux'
     : 'other';
 
-/// Adds [tsdmAppClientHeader] to every request to the forum, and to no other host.
+/// Adds [tsdmAppClientHeader] to every request to the forum and its own hosts (`*.tsdm39.com`: the image host of
+/// medals and titles is behind the same site), and to no other host.
 ///
 /// Added to every client the app builds (`SettingsRepository.buildDefaultDio`), so the pages, the images and
 /// attachments of the forum and the background message service all carry it.
@@ -46,10 +47,10 @@ final class ClientMarkerInterceptor extends Interceptor {
   }
 }
 
-/// Add [tsdmAppClientHeader] to [options] when it goes to the forum and does not have it yet.
+/// Add [tsdmAppClientHeader] to [options] when it goes to the forum or one of its hosts and does not have it yet.
 void addTsdmAppClientHeader(RequestOptions options) {
-  final host = options.uri.host;
-  if (host != baseHost && host != baseHostAlt) {
+  final host = options.uri.host.toLowerCase();
+  if (host != baseHostAlt && !host.endsWith('.$baseHostAlt')) {
     return;
   }
   if (options.headers.keys.any((k) => k.toLowerCase() == tsdmAppClientHeader.toLowerCase())) {
