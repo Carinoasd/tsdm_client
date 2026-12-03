@@ -186,9 +186,15 @@ final class LoadFailure {
   String toString() => 'LoadFailure($kind, status: $statusCode, message: $message, details: $details)';
 
   static String _detailsOf(AppException e) {
+    // The `cf-ray` of an answer of the site in front of the forum (Cloudflare): the id its admins look a blocked
+    // request up with.
+    final ray = switch (e) {
+      HttpHandshakeFailedException(:final headers?) => headers.value('cf-ray'),
+      _ => null,
+    };
     final status = switch (e) {
       HttpHandshakeFailedException(:final statusCode?) ||
-      HttpRequestFailedException(:final statusCode?) => ' (HTTP $statusCode)',
+      HttpRequestFailedException(:final statusCode?) => ' (HTTP $statusCode${ray == null ? '' : ', cf-ray $ray'})',
       _ => '',
     };
     final message = e.message;

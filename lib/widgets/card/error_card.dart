@@ -6,7 +6,9 @@ import 'package:tsdm_client/extensions/list.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver.dart';
+import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
+import 'package:tsdm_client/widgets/failure_view.dart';
 
 /// Show error and retry.
 class ErrorCard extends StatelessWidget {
@@ -18,6 +20,20 @@ class ErrorCard extends StatelessWidget {
 
   /// Child widget to interact.
   final Widget child;
+
+  /// Without a [message]: a browser check of the site in front of the forum or too many requests, told as such, since
+  /// the raw message of the failed request (an HTTP 403 or 429) does not say what to do.
+  String? _lastFailureText(BuildContext context) {
+    if (!getIt.isRegistered<NetErrorSaver>()) {
+      return null;
+    }
+    final failure = LoadFailure.lastRequest();
+    if (failure.kind != LoadFailureKind.challenge && failure.kind != LoadFailureKind.rateLimited) {
+      return null;
+    }
+    final (:title, :hint) = failureTexts(context, failure);
+    return hint == null ? title : '$title\n$hint';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +63,10 @@ class ErrorCard extends StatelessWidget {
                 ),
               ),
               Text(
-                message ?? getIt.get<NetErrorSaver>().error() ?? context.t.general.failedToLoad,
+                message ??
+                    _lastFailureText(context) ??
+                    getIt.get<NetErrorSaver>().error() ??
+                    context.t.general.failedToLoad,
                 textAlign: TextAlign.center,
                 style: Theme.of(
                   context,
