@@ -24,6 +24,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart' as wv;
 import 'package:flutter_test/flutter_test.dart';
@@ -196,6 +197,17 @@ final class _WebViews extends wv.InAppWebViewPlatform {
   @override
   wv.PlatformCookieManager createPlatformCookieManager(wv.PlatformCookieManagerCreationParams params) =>
       _CookieStore(params);
+
+  @override
+  wv.PlatformWebViewEnvironment createPlatformWebViewEnvironmentStatic() => _NoRuntime();
+}
+
+/// What Windows tells of its WebView2 runtime on a machine without one: no version.
+final class _NoRuntime extends wv.PlatformWebViewEnvironment {
+  _NoRuntime() : super.implementation(const wv.PlatformWebViewEnvironmentCreationParams());
+
+  @override
+  Future<String?> getAvailableVersion({String? browserExecutableFolder}) async => null;
 }
 
 /// Made anew at every build of the page, as the platforms' own; the view it builds is created once ([_PlatformViewState]).
@@ -826,6 +838,27 @@ void main() {
       expect(find.byKey(failureSiteCheckKey), findsNothing);
       expect(find.text(t.loadState.failure.challenge.hint), findsOneWidget);
       expect(find.byKey(failureRetryKey), findsOneWidget);
+    });
+
+    test('a machine whose web view cannot be created: the check is offered no more', () async {
+      // Windows has a web view; without the WebView2 runtime this machine has none.
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      wv.InAppWebViewPlatform.instance = _WebViews();
+      final kept = AppDatabase(NativeDatabase.memory());
+      addTearDown(kept.close);
+      final coordinator = SiteCheckCoordinator(StorageProvider(kept, {}, {}));
+      await coordinator.start();
+      addTearDown(coordinator.dispose);
+      expect(SiteCheck.canPass, isTrue, reason: 'not known before a check is asked for');
+
+      site.takes = _passed;
+      final refused = await client.get('$baseUrl/forum.php?tid=1').run();
+
+      expect(failureOf(refused.getLeft().toNullable()).kind, LoadFailureKind.challenge);
+      expect(site.seen, hasLength(1));
+      // What the failure view asks before it offers the check: the retry alone from here on.
+      expect(SiteCheck.canPass, isFalse);
     });
 
     testWidgets('another failure offers no check', (tester) async {

@@ -72,6 +72,11 @@ final class SiteCheckCoordinator with LoggerMixin {
       return const SiteCheckOutcome.notShown();
     }
     if (!await inAppBrowserAvailable()) {
+      // No web view can be created on this machine (Windows without the WebView2 runtime), for this run of the app:
+      // the check is offered no more, as where the app has no web view at all, instead of a button that does nothing.
+      if (SiteCheck.solver == _solve) {
+        SiteCheck.solver = null;
+      }
       return const SiteCheckOutcome.notShown();
     }
     final context = router.routerDelegate.navigatorKey.currentState?.overlay?.context;
