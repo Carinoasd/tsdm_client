@@ -903,8 +903,26 @@ class _ErrorHandler extends Interceptor with LoggerMixin {
       handler.reject(revoked);
       return;
     }
-    getIt.get<NetErrorSaver>().clear();
+    if (_tellsPages(response.requestOptions)) {
+      getIt.get<NetErrorSaver>().clear();
+    }
     handler.next(response);
+  }
+
+  /// Whether the outcome of the request is what a page that kept no failure of its own tells (`NetErrorSaver`,
+  /// `LoadFailure.lastRequest`): a page or an API request to the forum.
+  ///
+  /// Not an image or another host's: a picture of a post that an image host refused (429, 403) is no failure of the
+  /// page it is on, and would be told as the forum holding off; nor does a picture that loaded mean the page did.
+  ///
+  /// A picture is asked for with an `Accept` that starts with an image type (`NetClientProvider.getImage`). The
+  /// `Accept` of the pages names image types too, after `text/html` (the default of the settings, as a browser's).
+  static bool _tellsPages(RequestOptions options) {
+    if (!options.uri.isForumHost) {
+      return false;
+    }
+    final accept = options.headers[HttpHeaders.acceptHeader]?.toString() ?? '';
+    return !accept.trimLeft().toLowerCase().startsWith('image/');
   }
 
   /// Whether a 404 is an answer the app asked for rather than a page it lost.
@@ -929,7 +947,9 @@ class _ErrorHandler extends Interceptor with LoggerMixin {
     }
     error('${err.requestOptions.uri} ${err.type}: error: ${err.error}, status code: $status');
     // The failure as the caller gets it, so a page that did not keep its own can still tell what went wrong.
-    getIt.get<NetErrorSaver>().save(err.message, failure: mapException(err, err.stackTrace));
+    if (_tellsPages(err.requestOptions)) {
+      getIt.get<NetErrorSaver>().save(err.message, failure: mapException(err, err.stackTrace));
+    }
 
     if (err.type == DioExceptionType.badResponse) {
       // Till now we can do nothing if encounter a bad response.

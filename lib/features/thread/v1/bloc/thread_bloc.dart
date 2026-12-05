@@ -15,6 +15,7 @@ import 'package:tsdm_client/features/thread/v1/utils/thread_page_api.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
+import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/widgets/card/post_card/post_medal_menu_info.dart';
 import 'package:universal_html/html.dart' as uh;
@@ -81,15 +82,21 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
   static int? _requestAccountUid() =>
       getIt.isRegistered<CookieProvider>() ? getIt.get<CookieProvider>().userLoginInfo.uid : null;
 
-  /// The state of the load begun for account [uid] that failed with the floors [previousPosts] on screen before it
-  /// ([changes] applied on top).
+  /// The state of the load begun for account [uid] that failed with [e], with the floors [previousPosts] on screen
+  /// before it ([changes] applied on top). The failure is kept for the page to tell ([ThreadState.failure]).
   ///
   /// The floors come back, with their offline mark, only when they were loaded for the same account. Floors of another
   /// account are dropped with everything else their page told (title, forum, reply form): a reload for the account in
   /// use after a switch or a removal must never leave the previous account's floors on screen, read back offline or
   /// not, when it fails (no network).
-  ThreadState _failedState(int? uid, {List<Post>? previousPosts, ThreadState Function(ThreadState)? changes}) {
+  ThreadState _failedState(
+    int? uid,
+    AppException e, {
+    List<Post>? previousPosts,
+    ThreadState Function(ThreadState)? changes,
+  }) {
     final apply = changes ?? (ThreadState s) => s;
+    final failure = LoadFailure.of(e);
     if (state.floorsUid == uid) {
       return apply(
         state.copyWith(
@@ -97,6 +104,7 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
           postList: previousPosts ?? state.postList,
           nextStatus: ThreadEdgeStatus.idle,
           previousStatus: ThreadEdgeStatus.idle,
+          failure: failure,
         ),
       );
     }
@@ -111,6 +119,7 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
         status: ThreadStatus.failure,
         floorsUid: uid,
         generation: state.generation + 1,
+        failure: failure,
       ),
     );
   }
@@ -232,7 +241,7 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
                 emit(state.copyWith(nextStatus: ThreadEdgeStatus.failed));
                 return;
               }
-              emit(_failedState(uid));
+              emit(_failedState(uid, e));
             },
             (v) {
               if (_isCurrent(load)) {
@@ -269,7 +278,7 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
                 emit(state.copyWith(previousStatus: ThreadEdgeStatus.failed));
                 return;
               }
-              emit(_failedState(uid));
+              emit(_failedState(uid, e));
             },
             (v) {
               if (!_isCurrent(load)) {
@@ -322,7 +331,7 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
               emit(state.copyWith(nextStatus: ThreadEdgeStatus.failed));
               return;
             }
-            emit(_failedState(uid));
+            emit(_failedState(uid, e));
             return;
           case Right(value: final info):
             final merged = _merged(info, uid: uid, merge: _Merge.append);
@@ -365,7 +374,7 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
               return;
             }
             handle(e);
-            emit(_failedState(uid, previousPosts: previousPosts));
+            emit(_failedState(uid, e, previousPosts: previousPosts));
           },
           (v) {
             if (_isCurrent(load)) {
@@ -390,7 +399,7 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
               return;
             }
             handle(e);
-            emit(_failedState(uid, previousPosts: previousPosts));
+            emit(_failedState(uid, e, previousPosts: previousPosts));
           },
           (v) {
             if (_isCurrent(load)) {
@@ -535,7 +544,7 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
             return;
           }
           handle(e);
-          emit(_failedState(uid, previousPosts: previousPosts));
+          emit(_failedState(uid, e, previousPosts: previousPosts));
           return;
         case Right(:final value):
           info = value;
@@ -609,7 +618,7 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
               'failed to load thread page: '
               'fid=${state.tid}, pageNumber=1 : $e',
             );
-            emit(_failedState(uid, changes: (s) => s.copyWith(onlyVisibleUid: event.uid)));
+            emit(_failedState(uid, e, changes: (s) => s.copyWith(onlyVisibleUid: event.uid)));
           },
           (v) {
             if (_isCurrent(load)) {
@@ -646,7 +655,7 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
               'failed to load thread page:'
               ' fid=${state.tid}, pageNumber=1 : $e',
             );
-            emit(_failedState(uid));
+            emit(_failedState(uid, e));
           },
           (v) {
             if (_isCurrent(load)) {
@@ -697,7 +706,7 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
               'fid=${state.tid}, pageNumber=1 : $e',
             );
             final reverseOrder = state.reverseOrder;
-            emit(_failedState(uid, changes: (s) => s.copyWith(reverseOrder: reverseOrder)));
+            emit(_failedState(uid, e, changes: (s) => s.copyWith(reverseOrder: reverseOrder)));
           },
           (v) {
             if (_isCurrent(load)) {

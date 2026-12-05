@@ -3,18 +3,19 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/extensions/list.dart';
-import 'package:tsdm_client/i18n/strings.g.dart';
-import 'package:tsdm_client/instance.dart';
-import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 
-/// Show error and retry.
+/// What a page says about its failure, in a card with a [child] to act on it (the retry button).
+///
+/// The [message] is the page's own: the forum's words, or a sentence of the page. A failed request is told by
+/// `FailureView`, which knows what went wrong; this card never guesses it from the last request of the app, which may
+/// be another page's.
 class ErrorCard extends StatelessWidget {
   /// Constructor.
-  const ErrorCard({required this.child, this.message, super.key});
+  const ErrorCard({required this.message, required this.child, super.key});
 
-  /// Extra optional error message.
-  final String? message;
+  /// What failed, as the page tells it.
+  final String message;
 
   /// Child widget to interact.
   final Widget child;
@@ -47,7 +48,7 @@ class ErrorCard extends StatelessWidget {
                 ),
               ),
               Text(
-                message ?? getIt.get<NetErrorSaver>().error() ?? context.t.general.failedToLoad,
+                message,
                 textAlign: TextAlign.center,
                 style: Theme.of(
                   context,
