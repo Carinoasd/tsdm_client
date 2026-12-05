@@ -78,6 +78,7 @@ class ThreadState with ThreadStateMappable {
     this.newRepliesCount = 0,
     this.newestFirst = false,
     this.perms,
+    this.failure,
   });
 
   /// Status.
@@ -262,4 +263,9 @@ class ThreadState with ThreadStateMappable {
   /// forum's app API of plugin 3.7.0); null when that page does not tell (a web page, an older plugin, an offline
   /// copy's is kept: nothing is offered offline anyway).
   final ThreadPerms? perms;
+
+  /// Why the load that left the page without floors failed ([ThreadStatus.failure]): the page tells its own failure,
+  /// not the last failed request of the app, which may be another page's. Not cleared by a later load: only read while
+  /// the status says it failed.
+  final LoadFailure? failure;
 }

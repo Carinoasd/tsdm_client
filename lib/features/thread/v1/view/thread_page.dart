@@ -79,6 +79,7 @@ import 'package:tsdm_client/features/thread/v1/view/thread_search_bar.dart';
 import 'package:tsdm_client/features/thread/v1/widgets/collapsing_app_bar.dart';
 import 'package:tsdm_client/features/thread/v1/widgets/post_list.dart';
 import 'package:tsdm_client/features/thread/v1/widgets/reading_gestures.dart';
+import 'package:tsdm_client/features/thread/v1/widgets/thread_notice_view.dart';
 import 'package:tsdm_client/features/thread/v1/widgets/thread_share_sheet.dart';
 import 'package:tsdm_client/features/thread_follow/cubit/followed_threads_cubit.dart';
 import 'package:tsdm_client/features/thread_visit_history/bloc/thread_visit_history_bloc.dart';
@@ -90,16 +91,14 @@ import 'package:tsdm_client/shared/models/thread_open_position.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/themes/app_surfaces.dart';
 import 'package:tsdm_client/utils/clipboard.dart';
-import 'package:tsdm_client/utils/html/html_muncher.dart';
 import 'package:tsdm_client/utils/html/post_typography.dart';
 import 'package:tsdm_client/utils/html/search_highlight.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/platform.dart';
-import 'package:tsdm_client/utils/retry_button.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
-import 'package:tsdm_client/widgets/card/error_card.dart';
 import 'package:tsdm_client/widgets/card/post_card/post_card.dart';
+import 'package:tsdm_client/widgets/failure_view.dart';
 import 'package:tsdm_client/widgets/indicator.dart';
 import 'package:tsdm_client/widgets/list_app_bar/list_app_bar.dart';
 import 'package:tsdm_client/widgets/munched_html.dart';
@@ -2344,8 +2343,8 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
         ),
       );
     } else if (!state.havePermission) {
-      if (state.permissionDeniedMessage != null) {
-        return safe(ErrorCard(child: munchElement(context, state.permissionDeniedMessage!)));
+      if (state.permissionDeniedMessage case final message?) {
+        return safe(ThreadNoticeView(message));
       } else {
         return safe(AppStateView(icon: Icons.lock_outline, message: context.t.general.noPermission));
       }
@@ -2355,10 +2354,9 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
       ThreadStatus.initial || ThreadStatus.loading => const CenteredCircularIndicator(),
       // A failed reload keeps the previous posts (see ThreadBloc); only an empty page gets the retry button.
       ThreadStatus.failure when state.postList.isNotEmpty => _buildContent(context, state, hits),
+      // The failure of the load of this page ([ThreadState.failure]), not the last failed request of the app.
       ThreadStatus.failure => safe(
-        buildRetryButton(context, () {
-          context.read<ThreadBloc>().add(_retryLoad(state));
-        }),
+        FailureView(failure: state.failure, onRetry: () => context.read<ThreadBloc>().add(_retryLoad(state))),
       ),
       ThreadStatus.success => _buildContent(context, state, hits),
     };
