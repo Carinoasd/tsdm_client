@@ -23,6 +23,7 @@ import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/antitheft_interceptor.dart';
+import 'package:tsdm_client/shared/providers/net_client_provider/client_marker.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider_android.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/response_size_limit.dart';
@@ -682,7 +683,9 @@ final class _IdentityGuard extends Interceptor with LoggerMixin {
 ///   was read for it.
 /// * To any other host it goes without `Cookie` and without the app's `X-Tsdmapp-*` headers.
 /// * A redirect dart:io would follow is followed here one hop at a time ([_fetchFollowing]): a hop to another host,
-///   or from https to http, goes without the session headers ([keepsSession]), as on Android.
+///   or from https to http, goes without the session headers ([keepsSession]), as on Android. The marker of the app's
+///   requests (`X-Tsdmapp-Client`) is set for each hop by where it goes ([markTsdmAppClientHop]): it stays between
+///   the forum's own hosts, where the session does not.
 ///
 /// The entries that fetch with the session (attachments, images, audio) already ask for the canonical https url; this
 /// catches whatever still names `http`. The answer is held to the size the request takes, when it says one ([responseMaxBytesKey]). An adapter, not one more interceptor: each interceptor is one more turn of the
@@ -711,7 +714,8 @@ final class PlainTransportGuard implements HttpClientAdapter {
   void close({bool force = false}) => _inner.close(force: force);
 
   /// The headers that carry the account or the app's credentials: the cookie, an `Authorization`, the app's
-  /// `X-Tsdmapp-*` (the device id, the admin token).
+  /// `X-Tsdmapp-*` (the device id, the admin token). The marker of the app's requests is one of these by its name,
+  /// so a request to the forum is followed hop by hop here even without a session, and the marker set for each hop.
   static bool _isSessionHeader(String key) {
     final k = key.toLowerCase();
     return k == 'cookie' || k == 'authorization' || k.startsWith('x-tsdmapp-');
@@ -800,6 +804,9 @@ final class PlainTransportGuard implements HttpClientAdapter {
       if (!keeps) {
         hop.headers.removeWhere((key, _) => _isSessionHeader(key));
       }
+      // The marker of the app's requests is no part of the session: it goes with every hop to the forum's hosts
+      // (`www.` to `img.`, or back from another host), which the site would take for a browser's otherwise.
+      markTsdmAppClientHop(hop);
       redirects.add(RedirectRecord(status, nextMethod, hop.uri));
     }
   }
