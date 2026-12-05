@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' if (dart.library.js) 'package:web/web.dart';
 
@@ -103,6 +104,60 @@ abstract final class TsdmAppApi {
     '$baseUrl/plugin.php',
   ).replace(queryParameters: {'id': 'tsdmapp:api', 'action': action, ...query}).toString();
 
+  /// Url of an action through the plugin's quiet entry (plugin 4.2.0, `poll.php`): the plugin's own script, which
+  /// starts the forum without its session. The answer is the same as [url]'s, but the forum keeps no trace of the
+  /// visit: no session (the member is not listed online), no "last visit" time, no online time.
+  ///
+  /// Only for [quietActions], and only for what the app asks by itself on a timer ([quietly]): what the member opens
+  /// leaves the traces a visit of the web page leaves.
+  static String quietUrl(String action, [Map<String, String> query = const {}]) => Uri.parse(
+    '$baseUrl/source/plugin/tsdmapp/poll.php',
+  ).replace(queryParameters: {'action': action, ...query}).toString();
+
+  /// The actions the quiet entry answers ([quietUrl]): what the notification poll asks.
+  static const quietActions = {'status', 'notify', 'pmlist', 'seen'};
+
+  static final Object _quietZoneKey = Object();
+
+  /// Run [body] with the [quietActions] it asks or posts sent through the quiet entry ([quietUrl]).
+  ///
+  /// For the polls of the app (the notification fetch of a timer, the background message service): the member looks
+  /// no more active for them. A forum whose plugin has no quiet entry yet (before 4.2.0) answers it as a missing
+  /// script: that is remembered for [unavailableFor] ([knownQuietMissing]) and the same request is sent the usual way
+  /// at once; it never counts as a forum without the plugin.
+  static Future<T> quietly<T>(Future<T> Function() body) => runZoned(body, zoneValues: {_quietZoneKey: true});
+
+  static DateTime? _quietMissingUntil;
+
+  /// Whether [quietly] sends through the quiet entry at all: the tests of the usual way switch it off.
+  @visibleForTesting
+  static bool quietEntry = true;
+
+  /// Whether the quiet entry was found missing lately ([quietly]): the actions are asked the usual way meanwhile.
+  static bool get knownQuietMissing => _quietMissingUntil != null && DateTime.now().isBefore(_quietMissingUntil!);
+
+  /// Whether [action] is sent through the quiet entry here: inside [quietly], one of [quietActions], the entry not
+  /// known to be missing.
+  static bool _quietFor(String action) =>
+      quietEntry && Zone.current[_quietZoneKey] == true && quietActions.contains(action) && !knownQuietMissing;
+
+  static void _noteQuietMissing(String action, Object why) {
+    talker.info(
+      'tsdmapp quiet entry not answered for $action ($why), asking the usual way for ${unavailableFor.inMinutes} min',
+    );
+    _quietMissingUntil = DateTime.now().add(unavailableFor);
+  }
+
+  /// Whether a failed request [error] to the quiet entry tells the entry is not there: an error status of the forum's
+  /// server (no such script, refused before the plugin: the plugin switched off, a banned address), not a refusal of
+  /// the site in front of it (`cf-mitigated`, answered by the usual way the same) nor a network failure.
+  static bool _quietEntryMissing(AppException error) => switch (error) {
+    HttpHandshakeFailedException(:final statusCode?, :final headers) =>
+      statusCode != 429 && !(headers?['cf-mitigated']?.any((v) => v.toLowerCase() == 'challenge') ?? false),
+    HttpRequestFailedException(:final statusCode?) => statusCode != 429,
+    _ => false,
+  };
+
   /// How long a missing plugin is remembered.
   static const unavailableFor = Duration(hours: 1);
 
@@ -120,6 +175,7 @@ abstract final class TsdmAppApi {
   /// Forget a missing plugin, and what the plugin told about itself (for tests, or after the user asks to check again).
   static void reset() {
     _unavailableUntil = null;
+    _quietMissingUntil = null;
     _tooOld = false;
     pluginInfo.value = null;
     _postFormSeen = false;
@@ -189,6 +245,7 @@ abstract final class TsdmAppApi {
       admin: known.admin,
       sitePluginsOff: known.sitePluginsOff,
       backgroundShop: known.backgroundShop,
+      online: known.online,
     );
   }
 
@@ -270,6 +327,10 @@ abstract final class TsdmAppApi {
   /// no `status` told it yet.
   static TsdmAppBackgroundShop? get backgroundShop => pluginInfo.value?.backgroundShop;
 
+  /// Whether the last `status` said the plugin answers the online lists (`online: 1`, plugin 4.2.0). False until a
+  /// `status` told it ([ensureStatus]).
+  static bool get knowsOnline => pluginInfo.value?.online ?? false;
+
   /// Keep what an answer [json] of an action tells about the plugin ([pluginInfo]): an answer without a `version`
   /// (an older action's, or a message such as `login`) tells nothing and changes nothing. Only `status` names
   /// `nodoc` and `preview`, and not every answer names `api`: what is known of the version holds through the answers
@@ -292,6 +353,7 @@ abstract final class TsdmAppApi {
         v4: info.v4 ?? known.v4,
         sitePluginsOff: info.sitePluginsOff ?? known.sitePluginsOff,
         backgroundShop: info.backgroundShop ?? known.backgroundShop,
+        online: info.online ?? known.online,
       );
     }
     if (info != known) {
@@ -385,14 +447,30 @@ abstract final class TsdmAppApi {
     bool keepBusy = false,
     bool waited = false,
     Map<String, String> headers = const {},
+    bool allowQuiet = true,
   }) async {
     if (knownUnavailable || (_tooOld && action != 'status' && action != 'notify')) {
       return null;
     }
+    final quiet = allowQuiet && _quietFor(action);
+    // The same request the usual way: the quiet entry is not there, or does not answer this action.
+    Future<Map<String, dynamic>?> usual() => _ask(
+      client,
+      action,
+      query,
+      waitBusy: waitBusy,
+      tries: tries,
+      maxWait: maxWait,
+      keepActionError: keepActionError,
+      keepBusy: keepBusy,
+      waited: waited,
+      headers: headers,
+      allowQuiet: false,
+    );
     final takeBusy = waitBusy || keepBusy;
     final result = await client
         .get(
-          url(action, query),
+          quiet ? quietUrl(action, query) : url(action, query),
           options: takeBusy || headers.isNotEmpty
               ? Options(
                   validateStatus: takeBusy ? (code) => code != null && (code < 300 || code == 429) : null,
@@ -401,6 +479,26 @@ abstract final class TsdmAppApi {
               : null,
         )
         .run();
+    if (quiet) {
+      switch (result) {
+        case Left(:final value) when _quietEntryMissing(value):
+          _noteQuietMissing(action, value);
+          return usual();
+        case Right(:final value):
+          final json = _jsonObjectOf(value.data);
+          if (json == null || json['ok'] is! int) {
+            // Not the plugin's answer (a page of the server for a script it does not have).
+            _noteQuietMissing(action, 'HTTP ${value.statusCode}, no JSON');
+            return usual();
+          }
+          if (json['error'] == 'action') {
+            // The entry is there and leaves this action to the usual way.
+            return usual();
+          }
+        case Left():
+          break;
+      }
+    }
     if (keepBusy && !waitBusy) {
       if (result case Right(value: final Response<dynamic> resp) when resp.statusCode == 429) {
         talker.debug('tsdmapp api $action busy again, giving up');
@@ -439,6 +537,7 @@ abstract final class TsdmAppApi {
           keepBusy: keepBusy,
           waited: true,
           headers: headers,
+          allowQuiet: allowQuiet,
         );
       }
     }
@@ -504,14 +603,18 @@ abstract final class TsdmAppApi {
     Map<String, String> form, {
     Set<int> acceptStatus = const {},
     Map<String, String> headers = const {},
+    bool allowQuiet = true,
   }) async {
     if (knownUnavailable || _tooOld) {
       return null;
     }
+    final quiet = allowQuiet && _quietFor(action);
+    Future<Map<String, dynamic>?> usual() =>
+        post(client, action, form, acceptStatus: acceptStatus, headers: headers, allowQuiet: false);
     // The plugin's own API answers JSON as it is: never asked for a write result.
     switch (await client
         .postForm(
-          url(action),
+          quiet ? quietUrl(action) : url(action),
           data: form,
           singleAttempt: true,
           tsdmAppJson: false,
@@ -519,11 +622,22 @@ abstract final class TsdmAppApi {
           headers: headers,
         )
         .run()) {
+      case Left(:final value) when quiet && _quietEntryMissing(value):
+        // Refused before any script of the plugin ran: nothing was written, the usual way may send it.
+        _noteQuietMissing(action, value);
+        return usual();
       case Left(:final value):
         talker.debug('tsdmapp api $action (post) failed: $value');
         return null;
       case Right(:final value):
         final decoded = _jsonObjectOf(value.data);
+        if (quiet && (decoded == null || decoded['ok'] is! int)) {
+          _noteQuietMissing(action, 'HTTP ${value.statusCode}, no JSON');
+          return usual();
+        }
+        if (quiet && decoded?['error'] == 'action') {
+          return usual();
+        }
         if (decoded == null || decoded['ok'] is! int) {
           talker.warning('tsdmapp api $action (post) answered no JSON (HTTP ${value.statusCode})');
           return null;
@@ -558,7 +672,7 @@ abstract final class TsdmAppApi {
 /// the lean answers it asks for (`nodoc=1`), are what that plugin gives. An older plugin answers less; the app then
 /// parses those pages from the web page (or the blocks of the answer) as before. Shown on the settings page beside
 /// the version the forum's plugin last named ([TsdmAppApi.pluginInfo]).
-const expectedTsdmAppVersion = '4.1.0';
+const expectedTsdmAppVersion = '4.2.0';
 
 /// The oldest version of the forum's plugin whose actions the app uses ([TsdmAppApi.knownTooOld]): the forum ran it for
 /// a long time. It answers the post forms (2.9.0, [TsdmAppApi.knowsPostForm]) and the previews of the list rows
@@ -589,6 +703,7 @@ final class TsdmAppPluginInfo {
     this.v4,
     this.sitePluginsOff,
     this.backgroundShop,
+    this.online,
   });
 
   /// The info of an action answer [json], null when it names no `version` (or `plugin_version`, which comes first).
@@ -642,6 +757,8 @@ final class TsdmAppPluginInfo {
           : json.containsKey('bgshop') || json.containsKey('bggrant')
           ? TsdmAppBackgroundShop.none
           : null,
+      // `status` of 4.2.0 names the online lists (`online: 1`); a `status` without it is a plugin that has none.
+      online: json['actions'] is! List ? null : json['online'] == 1,
     );
   }
 
@@ -681,6 +798,10 @@ final class TsdmAppPluginInfo {
   /// answer is not a `status`.
   final TsdmAppBackgroundShop? backgroundShop;
 
+  /// Whether the plugin answers the online lists (`action=online`, plugin 4.2.0): true for `online: 1` in `status`,
+  /// false for a `status` without it, null when the answer is not a `status`.
+  final bool? online;
+
   /// Whether [version] is older than [expectedTsdmAppVersion]: some pages are then parsed from the web page.
   bool get olderThanExpected => compareTsdmAppVersions(version, expectedTsdmAppVersion) < 0;
 
@@ -699,7 +820,8 @@ final class TsdmAppPluginInfo {
       other.admin == admin &&
       other.v4 == v4 &&
       setEquals(other.sitePluginsOff, sitePluginsOff) &&
-      other.backgroundShop == backgroundShop;
+      other.backgroundShop == backgroundShop &&
+      other.online == online;
 
   @override
   int get hashCode => Object.hash(
@@ -712,12 +834,13 @@ final class TsdmAppPluginInfo {
     v4,
     sitePluginsOff == null ? null : Object.hashAllUnordered(sitePluginsOff!),
     backgroundShop,
+    online,
   );
 
   @override
   String toString() =>
       'TsdmAppPluginInfo(version: $version, api: $api, nodoc: $nodoc, preview: $preview, device: $device, '
-      'admin: $admin, v4: $v4, sitePluginsOff: $sitePluginsOff, backgroundShop: $backgroundShop)';
+      'admin: $admin, v4: $v4, sitePluginsOff: $sitePluginsOff, backgroundShop: $backgroundShop, online: $online)';
 }
 
 /// How the forum's background shop (the background plugin, `plugin.php?id=background:memcp`) is offered to a member,

@@ -1608,7 +1608,11 @@
     "online": {
       "title": "Online members",
       "empty": "No members online",
-      "subtitle": "${count: int} members"
+      "subtitle": "${count: int} members",
+      "invisible": "Invisible",
+      "tabAll": "All",
+      "tabFriends": "Friends",
+      "emptyFriends": "No friends online"
     }
   },
   "redPacket": {

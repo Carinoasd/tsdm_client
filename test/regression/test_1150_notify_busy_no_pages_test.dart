@@ -69,7 +69,11 @@ Matcher get _tooManyRequests =>
     isA<HttpRequestFailedException>().having((e) => e.statusCode, 'statusCode', HttpStatus.tooManyRequests);
 
 void main() {
-  setUpAll(registerV4TestServices);
+  setUpAll(() {
+    registerV4TestServices();
+    // The usual way: the quiet entry of the poll has its own tests (test_1433).
+    TsdmAppApi.quietEntry = false;
+  });
   tearDownAll(resetV4TestServices);
   setUp(TsdmAppApi.reset);
 

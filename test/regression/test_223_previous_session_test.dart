@@ -313,6 +313,9 @@ void main() {
   late _HoldCookieRead interceptor;
 
   setUpAll(() async {
+    // The usual way: the quiet entry of the poll has its own tests (test_1433).
+
+    TsdmAppApi.quietEntry = false;
     talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false));
     await LocaleSettings.setLocale(AppLocale.en);
   });

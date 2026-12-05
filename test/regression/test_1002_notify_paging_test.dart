@@ -155,7 +155,11 @@ Future<FetchedNotification> _fetch(V4Forum forum, {int? timestamp}) async {
 }
 
 void main() {
-  setUpAll(registerV4TestServices);
+  setUpAll(() {
+    registerV4TestServices();
+    // The usual way: the quiet entry of the poll has its own tests (test_1433).
+    TsdmAppApi.quietEntry = false;
+  });
   tearDownAll(resetV4TestServices);
   setUp(TsdmAppApi.reset);
 

@@ -15,8 +15,10 @@ const tsdmAppClientHeader = 'X-Tsdmapp-Client';
 
 /// The value of [tsdmAppClientHeader]: the app, its version and the platform, e.g. `tsdm_client/1.64.1+184 (android)`.
 ///
-/// Kept out of the User-Agent: Discuz derives its auth key (the session cookie, the formhash) from the User-Agent, so a
-/// change of it may log every account out.
+/// Kept out of the User-Agent: that one is the user's setting, or the web view's once it passed the site's check
+/// (`SiteCheck`), and the forum reads it for its own checks (robots); a header of its own is what a rule of the site
+/// matches whatever the User-Agent is. (The forum's auth key, which the login cookie and the formhash depend on, is
+/// made of its configured key and the `saltkey` cookie, not of the User-Agent.)
 final String tsdmAppClientValue = 'tsdm_client/$appVersion ($_platform)';
 
 String get _platform => isAndroid

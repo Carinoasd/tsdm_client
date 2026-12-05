@@ -1608,7 +1608,11 @@
     "online": {
       "title": "在线会员",
       "empty": "没有在线会员",
-      "subtitle": "${count: int} 位会员"
+      "subtitle": "${count: int} 位会员",
+      "invisible": "隐身",
+      "tabAll": "全部",
+      "tabFriends": "好友",
+      "emptyFriends": "没有在线的好友"
     }
   },
   "redPacket": {
