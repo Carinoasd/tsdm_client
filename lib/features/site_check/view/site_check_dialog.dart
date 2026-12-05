@@ -112,7 +112,7 @@ class _SiteCheckDialogState extends State<SiteCheckDialog> {
           _close(SiteClearance(cookie: cookie!, userAgent: probe!.userAgent));
         case SiteCheckPageState.notAsked || SiteCheckPageState.cookieMissing:
           if (++_nothingSeen >= 2) {
-            // Not told with any value of the page: what the web view shows is the forum's.
+            // The state alone goes to the log, nothing of the page.
             talker.warning('site check: nothing to take from the web view (${state.name})');
             _timer?.cancel();
             setState(() => _nothing = state);
