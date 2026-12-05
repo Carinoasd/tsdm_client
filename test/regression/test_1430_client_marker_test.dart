@@ -268,5 +268,31 @@ void main() {
       final plain = LoadFailure.of(mapException(rejected(500, {}), StackTrace.current));
       expect(plain.details, contains('(HTTP 500)'));
     });
+
+    test('an answer that names a header twice is still told, by the first value', () {
+      // `Headers.value` throws for these: the page would get an exception in place of its failure.
+      final checked = LoadFailure.of(
+        mapException(
+          rejected(403, {
+            'cf-mitigated': ['challenge', 'challenge'],
+            'cf-ray': ['8f0a1b2c3d4e5f60-HKG', '8f0a1b2c3d4e5f61-HKG'],
+          }),
+          StackTrace.current,
+        ),
+      );
+      expect(checked.kind, LoadFailureKind.challenge);
+      expect(checked.details, contains('HTTP 403, cf-ray 8f0a1b2c3d4e5f60-HKG'));
+
+      final heldOff = LoadFailure.of(
+        mapException(
+          rejected(429, {
+            'retry-after': ['30', '60'],
+          }),
+          StackTrace.current,
+        ),
+      );
+      expect(heldOff.kind, LoadFailureKind.rateLimited);
+      expect(heldOff.retryAfterSeconds, 30);
+    });
   });
 }

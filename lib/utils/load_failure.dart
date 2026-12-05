@@ -84,11 +84,13 @@ final class LoadFailure {
             details: details,
           );
         }
-        final challenged = headers?.value('cf-mitigated')?.toLowerCase() == 'challenge';
+        // The headers are read as lists: `Headers.value` throws for a header the answer names twice, and what tells
+        // a failure must not fail itself (the thread page stayed loading, the failure view was not built).
+        final challenged = headers?['cf-mitigated']?.any((v) => v.toLowerCase() == 'challenge') ?? false;
         return LoadFailure._ofStatus(
           statusCode,
           details: details,
-          retryAfter: headers?.value('retry-after'),
+          retryAfter: headers?['retry-after']?.firstOrNull,
           challenge: challenged,
         );
       case HttpRequestFailedException(:final statusCode):
@@ -189,7 +191,7 @@ final class LoadFailure {
     // The `cf-ray` of an answer of the site in front of the forum (Cloudflare): the id its admins look a blocked
     // request up with.
     final ray = switch (e) {
-      HttpHandshakeFailedException(:final headers?) => headers.value('cf-ray'),
+      HttpHandshakeFailedException(:final headers?) => headers['cf-ray']?.firstOrNull,
       _ => null,
     };
     final status = switch (e) {
