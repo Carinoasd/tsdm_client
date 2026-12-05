@@ -64,6 +64,9 @@ final class _Site implements HttpClientAdapter {
   SiteClearance? takes;
   final seen = <_Seen>[];
 
+  /// The `cf-mitigated` header of its check, as the answer names it.
+  List<String> mitigated = ['challenge'];
+
   bool _lets(RequestOptions options) {
     final takes = this.takes;
     if (takes == null) {
@@ -80,7 +83,7 @@ final class _Site implements HttpClientAdapter {
         '<html><title>Just a moment...</title></html>',
         403,
         headers: {
-          'cf-mitigated': ['challenge'],
+          'cf-mitigated': mitigated,
           Headers.contentTypeHeader: ['text/html'],
         },
       );
@@ -361,6 +364,16 @@ void main() {
       expect(site.seen, hasLength(3));
       // A page that loaded leaves nothing to tell.
       expect(getIt.get<NetErrorSaver>().failure(), isNull);
+    });
+
+    test('a refusal that names its header twice is the check all the same', () async {
+      site.mitigated = ['challenge', 'challenge'];
+
+      final resp = await client.get('$baseUrl/forum.php?mod=viewthread&tid=1').run();
+
+      expect(resp.getOrElse((e) => throw e).data, 'page');
+      expect(webView.shown, 1);
+      expect(site.seen, hasLength(2));
     });
 
     test('a form is sent again as it was, once: the refused one never reached the forum', () async {
