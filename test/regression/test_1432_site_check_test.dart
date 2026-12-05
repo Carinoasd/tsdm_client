@@ -178,8 +178,12 @@ final class _WebViews extends wv.InAppWebViewPlatform {
   /// The web view on screen.
   static _PlatformViewState? shown;
 
-  static String page(String href, {bool ready = true, bool challenge = false}) =>
-      jsonEncode({'href': href, 'ready': ready, 'challenge': challenge, 'userAgent': _passed.userAgent});
+  static String page(String href, {bool ready = true, bool challenge = false, String? userAgent}) => jsonEncode({
+    'href': href,
+    'ready': ready,
+    'challenge': challenge,
+    'userAgent': userAgent ?? _passed.userAgent,
+  });
 
   @override
   wv.PlatformInAppWebViewWidget createPlatformInAppWebViewWidget(
@@ -719,10 +723,27 @@ void main() {
         '{"cookie": 1, "userAgent": "Web/1"}',
         '{"cookie": "a; b=c", "userAgent": "Web/1"}',
         r'{"cookie": "abc", "userAgent": "Web/1\r\nX-Injected: 1"}',
+        // A line break at the end of the value is sent with it: not a value to hold either.
+        r'{"cookie": "abc", "userAgent": "Web/1\n"}',
         '{"cookie": "abc"}',
       ]) {
         expect(SiteClearance.tryParse(stored), isNull, reason: '$stored');
       }
+    });
+
+    test('a User-Agent the client cannot send is not held: checked as it is sent, not trimmed first', () async {
+      // The line break is sent with the value, and the client refuses the header of every request that carries it.
+      const unsendable = SiteClearance(cookie: 'CfClear.7x-Q_9a1c', userAgent: 'Web/1\n');
+      expect(unsendable.isValid, isFalse);
+
+      site.takes = _passed;
+      webView.outcome = const SiteCheckOutcome.passed(unsendable);
+      final refused = await client.get('$baseUrl/forum.php?tid=1').run();
+
+      expect(failureOf(refused.getLeft().toNullable()).kind, LoadFailureKind.challenge);
+      expect(SiteCheck.clearance, isNull);
+      expect(stored, isEmpty);
+      expect(site.seen, hasLength(1), reason: 'not sent again with it');
     });
 
     test('never in an export of the database', () {
@@ -919,6 +940,19 @@ void main() {
       expect(got?.isValid, isTrue);
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(SiteCheckDialog), findsNothing);
+    });
+
+    testWidgets('takes the User-Agent of the web view without the white space around it', (tester) async {
+      SiteClearance? got;
+      _WebViews.cookies.add(wv.Cookie(name: SiteCheck.cookieName, value: _passed.cookie));
+      _WebViews.told = _WebViews.page('$baseUrl/forum.php', userAgent: ' ${_passed.userAgent}\n');
+      await open(tester, (clearance) => got = clearance);
+      await looks(tester);
+
+      // As it is sent from now on: what is held is what is checked.
+      expect(got?.userAgent, _passed.userAgent);
+      expect(got?.isValid, isTrue);
+      await tester.pump(const Duration(milliseconds: 500));
     });
 
     testWidgets('a page loaded tells at once, without waiting for the next look', (tester) async {

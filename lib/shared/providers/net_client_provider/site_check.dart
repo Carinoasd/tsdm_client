@@ -29,7 +29,10 @@ final class SiteClearance {
   static final _headerValue = RegExp(r'^[\x20-\x7E]{1,1024}$');
 
   /// Whether both values can be sent as they are: a cookie value and a header value, nothing a header line ends with.
-  bool get isValid => _cookieValue.hasMatch(cookie) && _headerValue.hasMatch(userAgent.trim());
+  ///
+  /// Checked as they are sent ([SiteCheck.apply]), not trimmed first: a line break at the end of the User-Agent is one
+  /// the client refuses to send, for every request to the forum and for as long as the value is held.
+  bool get isValid => _cookieValue.hasMatch(cookie) && _headerValue.hasMatch(userAgent);
 
   /// As stored on this device ([SiteCheck.storageKey]).
   String encode() => jsonEncode({'cookie': cookie, 'userAgent': userAgent});

@@ -109,7 +109,8 @@ class _SiteCheckDialogState extends State<SiteCheckDialog> {
         case SiteCheckPageState.loading || SiteCheckPageState.challenge:
           _nothingSeen = 0;
         case SiteCheckPageState.passed:
-          _close(SiteClearance(cookie: cookie!, userAgent: probe!.userAgent));
+          // Trimmed here, where the value is taken: it is checked and sent exactly as held ([SiteClearance.isValid]).
+          _close(SiteClearance(cookie: cookie!, userAgent: probe!.userAgent.trim()));
         case SiteCheckPageState.notAsked || SiteCheckPageState.cookieMissing:
           if (++_nothingSeen >= 2) {
             // The state alone goes to the log, nothing of the page.
