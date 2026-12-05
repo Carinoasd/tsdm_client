@@ -74,7 +74,7 @@ final class OnlineMember {
   int get hashCode => Object.hash(uid, username, groupTitle, lastActivity, invisible);
 }
 
-/// An answer of the online lists of the app API (`type: online`, `schema` 78).
+/// An answer of the online lists of the app API (`type: online`, `schema` 79).
 @immutable
 final class OnlineAnswer {
   /// Constructor.

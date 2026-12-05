@@ -9,7 +9,7 @@
 ///    and the site's browser check is no sign of a missing entry.
 /// 3. `seen` is posted to the entry too; refused before any script of the plugin ran, it is posted the usual way once.
 /// 4. `status` of 4.2.0 names the online lists (`online: 1`); an older `status` says no, another action tells nothing.
-/// 5. The online lists (`action=online`, `schema` 78): the members page by page and the friends online; invisible
+/// 5. The online lists (`action=online`, `schema` 79): the members page by page and the friends online; invisible
 ///    members only as the plugin lists them (to administrators and super moderators), marked as such; the members
 ///    online page falls back to the forum's own page without the lists; the own friends list marks those online.
 ///
@@ -201,7 +201,7 @@ Map<String, Object?> _online({
   'time': _now,
   'uid': uid,
   'type': 'online',
-  'schema': 78,
+  'schema': 79,
   'scope': scope,
   'onlinehold': 900,
   'see_invisible': seeInvisible,
