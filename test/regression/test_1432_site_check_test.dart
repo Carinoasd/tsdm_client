@@ -14,7 +14,8 @@
 /// 7. the failure of a refused request offers the check where the app has a web view;
 /// 8. the web view is looked at for what it shows: the check, the forum's page with the cookie, or no check at all;
 /// 9. the dialog of the check closes by itself with what the web view got once the check gave way to the forum's
-///    page, says so when the site asked the web view for no check, and shows nothing but the forum's site.
+///    page, says so when the site asked the web view for no check, and shows nothing but the forum's site. On
+///    Windows it asks its own web view for the site's cookie, partitioned for the forum's site.
 library;
 
 import 'dart:async';
@@ -179,6 +180,12 @@ final class _WebViews extends wv.InAppWebViewPlatform {
   static String? told;
   static final cookies = <wv.Cookie>[];
 
+  /// What the DevTools protocol of the web view answers (Windows), by method: a method without an answer fails.
+  static final devTools = <String, Object?>{};
+
+  /// The methods of the DevTools protocol asked, in order, with their parameters.
+  static final devToolsAsked = <(String, Map<String, dynamic>?)>[];
+
   /// The web view on screen.
   static _PlatformViewState? shown;
 
@@ -266,6 +273,15 @@ final class _WebViewController extends wv.PlatformInAppWebViewController {
 
   @override
   Future<void> reload() async => reloads++;
+
+  @override
+  Future<dynamic> callDevToolsProtocolMethod({required String methodName, Map<String, dynamic>? parameters}) async {
+    _WebViews.devToolsAsked.add((methodName, parameters));
+    if (!_WebViews.devTools.containsKey(methodName)) {
+      throw StateError('no answer to $methodName');
+    }
+    return _WebViews.devTools[methodName];
+  }
 
   @override
   void dispose({bool isKeepAlive = false}) {}
@@ -911,6 +927,80 @@ void main() {
         expect(SiteCheckProbe.tryParse(raw), isNull, reason: '$raw');
       }
     });
+
+    test("the cookie of the site in what the web view's DevTools protocol tells of its cookies", () {
+      Map<String, dynamic> cookie(String value, {String domain = '.$baseHostAlt', num expires = 2e9, Object? key}) => {
+        'name': SiteCheck.cookieName,
+        'value': value,
+        'domain': domain,
+        'path': '/',
+        'expires': expires,
+        'httpOnly': true,
+        'secure': true,
+        'session': expires <= 0,
+        'sameSite': 'None',
+        'partitionKey': ?key,
+      };
+      Map<String, dynamic> answer(List<Object?> cookies) => {'cookies': cookies};
+      // As Cloudflare gives it: partitioned, kept for the forum's site on top.
+      const partition = {'topLevelSite': 'https://$baseHostAlt', 'hasCrossSiteAncestor': false};
+
+      expect(
+        siteCheckCookieOf(
+          answer([
+            {'name': 's_sid', 'value': 'x', 'domain': baseHost, 'expires': -1},
+            cookie(_passed.cookie, key: partition),
+          ]),
+        ),
+        _passed.cookie,
+      );
+      // Whatever the protocol of the runtime tells of the partition, or nothing.
+      expect(siteCheckCookieOf(answer([cookie('a', key: 'https://$baseHostAlt')])), 'a');
+      expect(siteCheckCookieOf(answer([cookie('a')])), 'a');
+      // The hosts of the forum's site, with or without the dot of a domain cookie.
+      for (final domain in [baseHostAlt, '.$baseHostAlt', baseHost, 'img.$baseHostAlt']) {
+        expect(siteCheckCookieOf(answer([cookie('a', domain: domain)])), 'a', reason: domain);
+      }
+      // Of another site (every cookie of the web view): not the forum's.
+      for (final domain in ['example.com', '.example.com', 'x$baseHostAlt', '$baseHostAlt.example.com', '', '.']) {
+        expect(siteCheckCookieOf(answer([cookie('a', domain: domain)])), isNull, reason: domain);
+      }
+      // The one that expires last, whatever the order; one without an end (-1) only when no other.
+      expect(siteCheckCookieOf(answer([cookie('old', expires: 1.8e9), cookie('new', expires: 1.9e9)])), 'new');
+      expect(siteCheckCookieOf(answer([cookie('new', expires: 1.9e9), cookie('old', expires: 1.8e9)])), 'new');
+      expect(siteCheckCookieOf(answer([cookie('run', expires: -1), cookie('new', expires: 1.9e9)])), 'new');
+      expect(siteCheckCookieOf(answer([cookie('run', expires: -1)])), 'run');
+      // An empty one is none; so is anything that is not a cookie.
+      expect(siteCheckCookieOf(answer([cookie('')])), isNull);
+      expect(siteCheckCookieOf(answer([null, 1, 'cf_clearance=a', <String, dynamic>{}, cookie('a')])), 'a');
+      expect(
+        siteCheckCookieOf(
+          answer([
+            {...cookie('a'), 'value': 1},
+          ]),
+        ),
+        isNull,
+      );
+      expect(
+        siteCheckCookieOf(
+          answer([
+            {...cookie('a'), 'name': 'cf_clearance2'},
+          ]),
+        ),
+        isNull,
+      );
+      for (final raw in <Object?>[
+        null,
+        'x',
+        42,
+        <Object?>[],
+        <String, dynamic>{},
+        {'cookies': 'x'},
+        answer([]),
+      ]) {
+        expect(siteCheckCookieOf(raw), isNull, reason: '$raw');
+      }
+    });
   });
 
   group('9. the dialog of the check', () {
@@ -922,6 +1012,8 @@ void main() {
       _WebViews.told = null;
       _WebViews.cookies.clear();
       _WebViews.shown = null;
+      _WebViews.devTools.clear();
+      _WebViews.devToolsAsked.clear();
     });
 
     /// Opens the dialog over a page; [ended] is told how it ended.
@@ -984,9 +1076,107 @@ void main() {
       expect(got?.cookie, _passed.cookie);
       expect(got?.userAgent, _passed.userAgent);
       expect(got?.isValid, isTrue);
+      // Off Windows, the cookie store of the plugin tells it.
+      expect(_WebViews.devToolsAsked, isEmpty);
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(SiteCheckDialog), findsNothing);
     });
+
+    testWidgets(
+      "Windows: the site's partitioned cookie is asked of the web view of the dialog, the forum's page on top",
+      (tester) async {
+        SiteClearance? got;
+        _WebViews.told = _WebViews.page('$baseUrl/forum.php', challenge: true);
+        await open(tester, (clearance) => got = clearance);
+        await looks(tester);
+        expect(_WebViews.devToolsAsked, isEmpty, reason: 'nothing to take while the page is the check');
+
+        // The cookie store of the plugin asks from a web view of its own with no page on top: not told of the cookie
+        // kept for the forum's site. The page of the dialog is.
+        _WebViews.cookies.add(wv.Cookie(name: 's_sid', value: 'x'));
+        _WebViews.devTools['Network.getCookies'] = {
+          'cookies': [
+            {'name': 's_sid', 'value': 'x', 'domain': baseHost, 'expires': -1},
+            {
+              'name': SiteCheck.cookieName,
+              'value': _passed.cookie,
+              'domain': '.$baseHostAlt',
+              'expires': 1.9e9,
+              'partitionKey': {'topLevelSite': 'https://$baseHostAlt', 'hasCrossSiteAncestor': false},
+            },
+          ],
+        };
+        _WebViews.told = _WebViews.page('$baseUrl/forum.php?mobile=no');
+        await looks(tester);
+
+        expect(got?.cookie, _passed.cookie);
+        expect(got?.userAgent, _passed.userAgent);
+        // The cookies the page sends to where it is.
+        expect(_WebViews.devToolsAsked.first.$1, 'Network.getCookies');
+        expect(_WebViews.devToolsAsked.first.$2, {
+          'urls': ['$baseUrl/forum.php?mobile=no'],
+        });
+        await tester.pump(const Duration(milliseconds: 500));
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets(
+      'Windows: the cookies of the page failing, every cookie of the web view; that failing too, the cookie store',
+      (tester) async {
+        SiteClearance? got;
+        _WebViews.told = _WebViews.page('$baseUrl/forum.php', challenge: true);
+        await open(tester, (clearance) => got = clearance);
+        await looks(tester);
+
+        // The protocol of this runtime has no Network.getCookies: every cookie of the web view, the forum's taken.
+        _WebViews.devTools['Network.getAllCookies'] = {
+          'cookies': [
+            {'name': SiteCheck.cookieName, 'value': 'other-site', 'domain': '.example.com', 'expires': 2e9},
+            {'name': SiteCheck.cookieName, 'value': _passed.cookie, 'domain': '.$baseHostAlt', 'expires': 1.9e9},
+          ],
+        };
+        _WebViews.told = _WebViews.page('$baseUrl/forum.php');
+        await looks(tester);
+        expect(got?.cookie, _passed.cookie);
+        expect(_WebViews.devToolsAsked.map((e) => e.$1), ['Network.getCookies', 'Network.getAllCookies']);
+        await tester.pump(const Duration(milliseconds: 500));
+
+        // No DevTools protocol at all: the cookie store, as before.
+        got = null;
+        _WebViews.devTools.clear();
+        _WebViews.devToolsAsked.clear();
+        _WebViews.told = _WebViews.page('$baseUrl/forum.php', challenge: true);
+        await open(tester, (clearance) => got = clearance);
+        await looks(tester);
+        _WebViews.cookies.add(wv.Cookie(name: SiteCheck.cookieName, value: _passed.cookie));
+        _WebViews.told = _WebViews.page('$baseUrl/forum.php');
+        await looks(tester);
+        expect(got?.cookie, _passed.cookie);
+        expect(_WebViews.devToolsAsked.map((e) => e.$1), ['Network.getCookies', 'Network.getAllCookies']);
+        await tester.pump(const Duration(milliseconds: 500));
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets(
+      'Windows: the check passed and nothing anywhere holds the cookie: said as such',
+      (tester) async {
+        _WebViews.told = _WebViews.page('$baseUrl/forum.php', challenge: true);
+        await open(tester, (_) {});
+        await looks(tester);
+
+        _WebViews.devTools['Network.getCookies'] = {'cookies': <Object?>[]};
+        _WebViews.devTools['Network.getAllCookies'] = {'cookies': <Object?>[]};
+        _WebViews.told = _WebViews.page('$baseUrl/forum.php');
+        await looks(tester, 2);
+        expect(find.text(t.siteCheck.noCookie), findsOneWidget);
+
+        await tester.tap(find.byKey(siteCheckCloseKey));
+        await tester.pump();
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
 
     testWidgets('takes the User-Agent of the web view without the white space around it', (tester) async {
       SiteClearance? got;
