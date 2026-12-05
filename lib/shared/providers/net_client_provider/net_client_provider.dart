@@ -907,15 +907,14 @@ class _ErrorHandler extends Interceptor with LoggerMixin {
   ///
   /// Not an image or another host's: a picture of a post that an image host refused (429, 403) is no failure of the
   /// page it is on, and would be told as the forum holding off; nor does a picture that loaded mean the page did.
-  ///
-  /// A picture is asked for with an `Accept` that starts with an image type (`NetClientProvider.getImage`). The
-  /// `Accept` of the pages names image types too, after `text/html` (the default of the settings, as a browser's).
-  static bool _tellsPages(RequestOptions options) {
-    if (!options.uri.isForumHost) {
-      return false;
-    }
+  static bool _tellsPages(RequestOptions options) => options.uri.isForumHost && !_asksPicture(options);
+
+  /// Whether the request asks for a picture: with an `Accept` that starts with an image type
+  /// (`NetClientProvider.getImage`). The `Accept` of the pages names image types too, after `text/html` (the default of
+  /// the settings, as a browser's): naming one does not make a request a picture's.
+  static bool _asksPicture(RequestOptions options) {
     final accept = options.headers[HttpHeaders.acceptHeader]?.toString() ?? '';
-    return !accept.trimLeft().toLowerCase().startsWith('image/');
+    return accept.trimLeft().toLowerCase().startsWith('image/');
   }
 
   /// Whether a 404 is an answer the app asked for rather than a page it lost.
@@ -924,8 +923,8 @@ class _ErrorHandler extends Interceptor with LoggerMixin {
   /// are normal answers, kept out of the error log and the network error banner. A plugin that is disabled or renamed
   /// answers 404 as well, and that is not an answer anybody asked for: it keeps reporting.
   bool _isExpectedMissing(RequestOptions options) {
-    final accept = options.headers[HttpHeaders.acceptHeader]?.toString() ?? '';
-    if (accept.contains('image/')) return true;
+    // A page names image types in its `Accept` as well: only a picture's 404 is one nobody needs to hear about.
+    if (_asksPicture(options)) return true;
     final query = options.uri.queryParameters;
     return query['id'] == 'pokemon:pokemon' && query['endpoint'] == 'battle' && query['action'] == 'recover';
   }

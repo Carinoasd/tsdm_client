@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver.dart';
@@ -26,7 +28,10 @@ void main() {
   setUpAll(() => talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false)));
 
   setUp(() {
-    final dio = Dio()..httpClientAdapter = _MissingAdapter();
+    // Asked as the app asks its pages: with the `Accept` of the settings, which names image types after `text/html`.
+    // Naming one does not make a page a picture that may be missing.
+    final dio = Dio(BaseOptions(headers: {HttpHeaders.acceptHeader: SettingsKeys.netClientAccept.defaultValue}))
+      ..httpClientAdapter = _MissingAdapter();
     getIt
       ..registerSingleton<NetErrorSaver>(NetErrorSaver())
       ..registerSingleton<NetClientProvider>(
