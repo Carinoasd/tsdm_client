@@ -308,6 +308,21 @@ void main() {
       expect((await client.get('$baseUrl/home.php').run()).isRight(), isTrue);
       expect(saver().failure(), isNull);
     });
+
+    test('a page of the forum that is gone is told, not the failure of the page before it', () async {
+      net.statusOf['$baseUrl/forum.php'] = 429;
+      expect((await client.get('$baseUrl/forum.php?mod=forumdisplay&fid=1').run()).isLeft(), isTrue);
+      expect(LoadFailure.lastRequest().kind, LoadFailureKind.rateLimited);
+
+      // The forum answers 404 for what is not there (a board, a member). The `Accept` of the page names image types
+      // as every page's does: it is no picture that may be missing, and its failure is the one to tell.
+      net.statusOf['$baseUrl/home.php'] = 404;
+      expect((await client.get('$baseUrl/home.php?mod=space&uid=1000').run()).isLeft(), isTrue);
+      expect(net.accepts.last, allOf(startsWith('text/html'), contains('image/')));
+      final told = LoadFailure.lastRequest();
+      expect(told.kind, LoadFailureKind.server);
+      expect(told.statusCode, 404);
+    });
   });
 
   group('3. the thread page', () {
