@@ -227,6 +227,26 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'scrolls where the room is too small, no overflow');
       expect(find.text(t.loadState.failure.challenge.title), findsOneWidget);
     });
+
+    testWidgets('fits a list that gives it all the height it takes', (tester) async {
+      var retried = 0;
+      await tester.pumpWidget(
+        app(
+          SingleChildScrollView(
+            child: Column(
+              children: [
+                const Text('above'),
+                Builder(builder: (context) => buildRetryButton(context, () => retried++)),
+                const Text('below'),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(failureRetryKey));
+      expect(retried, 1);
+    });
   });
 
   group('2. the last failed request the pages tell', () {
