@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:tsdm_client/constants/layout.dart';
@@ -74,10 +75,38 @@ class _SiteCheckDialogState extends State<SiteCheckDialog> {
     _timer ??= Timer.periodic(const Duration(seconds: 1), (_) => unawaited(_look()));
   }
 
-  /// The cookie of the site the web view holds for the forum, null when none. Read from the cookie store: the page
-  /// cannot read it (`HttpOnly`).
-  Future<String?> _cookie() async {
-    final cookies = await CookieManager.instance().getCookies(url: WebUri.uri(widget.page));
+  /// The cookie of the site the web view holds for [location], the forum's page it shows; null when none. Read from
+  /// the cookie store: the page cannot read it (`HttpOnly`).
+  ///
+  /// The site gives it as a partitioned cookie (`Partitioned`): kept for the forum's site as the site of the page on
+  /// top, and told only when asked from a page of that site. On Windows the cookie store of the plugin asks from a
+  /// hidden web view of its own that shows no page, and is told nothing of it: there the web view of the dialog,
+  /// with the forum's page on top, is asked itself through its DevTools protocol ([siteCheckCookieOf]). The cookies
+  /// of the page first, the cookies the page sends; then every cookie of the web view.
+  Future<String?> _cookie(InAppWebViewController controller, Uri location) async {
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      for (final (method, parameters) in [
+        (
+          'Network.getCookies',
+          <String, dynamic>{
+            'urls': ['$location'],
+          },
+        ),
+        ('Network.getAllCookies', null),
+      ]) {
+        try {
+          final value = siteCheckCookieOf(
+            await controller.callDevToolsProtocolMethod(methodName: method, parameters: parameters),
+          );
+          if (value != null) {
+            return value;
+          }
+        } on Object catch (e, st) {
+          talker.handle(e, st, 'site check: failed to ask the web view for its cookies ($method)');
+        }
+      }
+    }
+    final cookies = await CookieManager.instance().getCookies(url: WebUri.uri(location));
     for (final cookie in cookies) {
       final value = '${cookie.value ?? ''}';
       if (cookie.name == SiteCheck.cookieName && value.isNotEmpty) {
@@ -100,7 +129,7 @@ class _SiteCheckDialogState extends State<SiteCheckDialog> {
         _challengeSeen = true;
       }
       // The cookie only matters once the forum's page is there.
-      final cookie = (probe?.isForumPage ?? false) ? await _cookie() : null;
+      final cookie = (probe != null && probe.isForumPage) ? await _cookie(controller, probe.location) : null;
       if (!mounted || _closed) {
         return;
       }

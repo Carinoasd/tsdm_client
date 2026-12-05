@@ -123,3 +123,40 @@ SiteCheckPageState siteCheckPageStateOf(
   }
   return challengeSeen ? SiteCheckPageState.cookieMissing : SiteCheckPageState.notAsked;
 }
+
+/// The value of the cookie of the site ([SiteCheck.cookieName]) in what the DevTools protocol of the web view answered
+/// for its cookies (`Network.getCookies`, `Network.getAllCookies`: `{"cookies": [{"name", "value", "domain",
+/// "expires", ...}]}`); null when it holds none for the forum's site, or the answer is not that.
+///
+/// The one that expires last when there are several: an earlier one may be left beside it.
+String? siteCheckCookieOf(Object? answer) {
+  if (answer case {'cookies': final List<dynamic> cookies}) {
+    String? found;
+    var foundExpires = 0.0;
+    for (final cookie in cookies) {
+      if (cookie case {
+        'name': SiteCheck.cookieName,
+        'value': final String value,
+        'domain': final String domain,
+      } when value.isNotEmpty && _isForumDomain(domain)) {
+        // Seconds since the epoch; -1 for a cookie that lasts as long as the web view runs.
+        final expires = switch (cookie['expires']) {
+          final num n when n > 0 => n.toDouble(),
+          _ => 0.0,
+        };
+        if (found == null || expires > foundExpires) {
+          found = value;
+          foundExpires = expires;
+        }
+      }
+    }
+    return found;
+  }
+  return null;
+}
+
+/// Whether a cookie of [domain] (a host, or a domain with a leading dot) is one of the forum's site.
+bool _isForumDomain(String domain) {
+  final host = domain.startsWith('.') ? domain.substring(1) : domain;
+  return host.isNotEmpty && SiteCheck.appliesTo(Uri(scheme: 'https', host: host));
+}
