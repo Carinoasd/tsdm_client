@@ -100,6 +100,8 @@ NetClientProvider _client(_Forum forum) =>
 
 void main() {
   setUpAll(() {
+    // The usual way: the quiet entry of the poll has its own tests (test_1433).
+    TsdmAppApi.quietEntry = false;
     talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false));
     getIt
       ..registerSingleton<NetErrorSaver>(NetErrorSaver())
@@ -110,7 +112,7 @@ void main() {
 
   test('the minimum and the expected version', () {
     expect(tsdmAppMinimumVersion, '3.5.0');
-    expect(expectedTsdmAppVersion, '4.1.0');
+    expect(expectedTsdmAppVersion, '4.2.0');
     expect(compareTsdmAppVersions(expectedTsdmAppVersion, tsdmAppMinimumVersion), greaterThan(0));
   });
 

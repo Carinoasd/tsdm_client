@@ -336,6 +336,8 @@ const _checkinSuccess =
 
 void main() {
   setUpAll(() {
+    // The usual way: the quiet entry of the poll has its own tests (test_1433).
+    TsdmAppApi.quietEntry = false;
     talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false));
     // Each test serves its own forum to the app's default client.
     getIt.allowReassignment = true;

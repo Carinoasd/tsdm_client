@@ -374,6 +374,10 @@ final class NotificationRepository with LoggerMixin {
   /// sending a private message (GitHub #193). `notify` lists the unread received conversations only, so a
   /// conversation last sent to, or read on the web, never made a poll fetch the list and never reached it.
   ///
+  /// A polling fetch (with [timestamp], without [bypassGate]) asks the plugin's actions through its quiet entry
+  /// ([TsdmAppApi.quietly], plugin 4.2.0): the forum keeps no session, "last visit" or online time for it, so the
+  /// member does not look online for a check on a timer. A forum whose plugin has no such entry is asked the usual way.
+  ///
   /// With [retry], a polling fetch that could not reach the forum at all (no answer: name resolution, connection or
   /// timeout) is tried once more after a few seconds: the network often comes back a moment after the device wakes
   /// up (GitHub #173). An answer with an error status is not retried. The in-app auto sync does not ask for it: the
@@ -385,13 +389,22 @@ final class NotificationRepository with LoggerMixin {
     bool retry = false,
     bool bypassGate = false,
   }) => AsyncEither(() async {
-    final first = await _fetchNotificationOnce(client, timestamp: timestamp, bypassGate: bypassGate).run();
+    // A poll asks the plugin through its quiet entry ([TsdmAppApi.quietly]): checking for new messages on a timer
+    // does not make the member look online or active on the forum.
+    final polling = timestamp != null && !bypassGate;
+    Future<Either<AppException, FetchedNotification>> once() {
+      Future<Either<AppException, FetchedNotification>> fetch() =>
+          _fetchNotificationOnce(client, timestamp: timestamp, bypassGate: bypassGate).run();
+      return polling ? TsdmAppApi.quietly(fetch) : fetch();
+    }
+
+    final first = await once();
     if (first case Left(
       value: HttpHandshakeFailedException(statusCode: null) && final e,
     ) when retry && timestamp != null) {
       debug('forum not reached, trying again in ${_retryDelay.inSeconds}s: ${e.message}');
       await Future<void>.delayed(_retryDelay);
-      return _fetchNotificationOnce(client, timestamp: timestamp, bypassGate: bypassGate).run();
+      return once();
     }
     return first;
   });

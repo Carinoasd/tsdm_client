@@ -15,13 +15,20 @@ import 'package:tsdm_client/widgets/heroes.dart';
 /// Card of one friend: avatar, colored username, user group and credits, and a button to message this user.
 ///
 /// Tapping the card opens the user's profile page. With [visitor] the card is a row of the visitors list: the time of
-/// the visit under the name, no message button.
+/// the visit under the name, no message button. [online] marks the avatar of a member online now, [invisible] the
+/// name of one online invisibly (shown to the forum's administrators and super moderators only).
 class FriendCard extends StatelessWidget {
   /// Constructor.
-  const FriendCard(this.friend, {this.visitor = false, super.key});
+  const FriendCard(this.friend, {this.visitor = false, this.online = false, this.invisible = false, super.key});
 
   /// Whether the card shows a visitor.
   final bool visitor;
+
+  /// The member is online now.
+  final bool online;
+
+  /// The member is online invisibly.
+  final bool invisible;
 
   /// Friend to show.
   final Friend friend;
@@ -54,26 +61,67 @@ class FriendCard extends StatelessWidget {
       onTap: () async => context.pushNamed(ScreenPaths.profile, queryParameters: {'uid': friend.uid}),
       child: Row(
         children: [
-          HeroUserAvatar(
-            username: friend.username,
-            avatarUrl: friend.avatarUrl,
-            minRadius: _avatarRadius,
-            maxRadius: _avatarRadius,
-            disableHero: true,
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              HeroUserAvatar(
+                username: friend.username,
+                avatarUrl: friend.avatarUrl,
+                minRadius: _avatarRadius,
+                maxRadius: _avatarRadius,
+                disableHero: true,
+              ),
+              if (online)
+                Positioned(
+                  right: -1,
+                  bottom: -1,
+                  child: Tooltip(
+                    message: context.t.profilePage.online,
+                    child: Container(
+                      key: const ValueKey('friend-online-dot'),
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: theme.brightness == Brightness.dark ? Colors.green[400] : Colors.green[700],
+                        border: Border.all(color: theme.colorScheme.surface, width: 2),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           sizedBoxW12H12,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  friend.username,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: _color(context, friend.nameColor),
-                    fontWeight: FontWeight.bold,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        friend.username,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: _color(context, friend.nameColor),
+                          fontWeight: FontWeight.bold,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (invisible) ...[
+                      sizedBoxW4H4,
+                      Tooltip(
+                        message: tr.online.invisible,
+                        child: Icon(
+                          Icons.visibility_off_outlined,
+                          key: const ValueKey('friend-invisible'),
+                          size: 16,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 if (visitor) ...[
                   if (visitTime != null) ...[sizedBoxW4H4, Text(visitTime, style: secondaryStyle)],

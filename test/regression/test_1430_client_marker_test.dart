@@ -135,7 +135,7 @@ void main() {
       expect(tsdmAppClientValue, matches(RegExp(r'^tsdm_client/\S+ \((android|ios|windows|macos|linux|other)\)$')));
     });
 
-    test('the User-Agent stays as it was set: the forum derives its session key from it', () async {
+    test('the User-Agent stays as it was set: the marker is a header of its own', () async {
       final recorder = _Recorder();
       final dio = settings.buildDefaultDio(nativeHttp: false)..httpClientAdapter = recorder;
       await dio.get<dynamic>('$baseUrl/index.php');

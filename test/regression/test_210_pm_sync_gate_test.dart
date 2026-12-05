@@ -156,7 +156,11 @@ NetClientProvider _client(_Forum forum) =>
     NetClientProvider.buildNoCookie(dio: Dio(BaseOptions(baseUrl: baseUrl))..httpClientAdapter = forum);
 
 void main() {
-  setUpAll(() => talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false)));
+  setUpAll(() {
+    talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false));
+    // The usual way: the quiet entry of the poll has its own tests (test_1433).
+    TsdmAppApi.quietEntry = false;
+  });
 
   group('(a) the gate reads pm_last', () {
     final since = _now - 600;
