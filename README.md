@@ -16,12 +16,14 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## 最新更新：1.64.1（2026-11-29）
+## 最新更新：1.65.0（2026-12-05）
 
-- 调整了部分说明文字。
-- Android 构建编号为 184，可直接覆盖之前的正式版与测试版。
+- 新增「在线会员」页（全部／好友），好友列表显示在线绿点。
+- 定时检查通知不再让账号显示为在线。
+- 遇到网站要求浏览器验证时可以在 App 内通过；页面加载失败时显示各自的原因。
+- Android 构建编号为 185，可直接覆盖之前的正式版与测试版。
 
-[下载 1.64.1](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.64.1) · [完整更新日志](./CHANGELOG.md)
+[下载 1.65.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.65.0) · [完整更新日志](./CHANGELOG.md)
 
 ## 这是什么
 
