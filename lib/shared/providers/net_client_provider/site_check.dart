@@ -172,7 +172,9 @@ abstract final class SiteCheck {
     if (status != 403 && status != 503) {
       return false;
     }
-    return response?.headers.value('cf-mitigated')?.toLowerCase() == 'challenge';
+    // Read as a list: `Headers.value` throws for a header the answer names twice, and this is asked of the failure
+    // of every request.
+    return response?.headers['cf-mitigated']?.any((v) => v.toLowerCase() == 'challenge') ?? false;
   }
 
   static bool _isCookiePair(String pair) => pair.startsWith('$cookieName=');
