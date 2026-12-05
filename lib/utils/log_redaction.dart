@@ -17,8 +17,8 @@
 /// * credentials in a url (`https://user:pass@host/`), `Basic`/`Bearer` tokens anywhere, email addresses.
 ///
 /// Field names are matched conservatively: besides the known names, any name containing `pass`, `pwd`, `token`,
-/// `secret`, `auth` (not `author…`), `cookie`, `hash`, `answer`, `seccode`, `secverify`, `saltkey` or `email` is a
-/// secret ([sensitiveNamePattern]).
+/// `secret`, `auth` (not `author…`), `cookie`, `hash`, `answer`, `seccode`, `secverify`, `saltkey`, `email` or
+/// `clearance` (the cookie of the site in front of the forum, `cf_clearance`) is a secret ([sensitiveNamePattern]).
 library;
 
 /// What a redacted value is replaced with.
@@ -29,7 +29,7 @@ const redactionMask = '<redacted>';
 /// (`authorid` is in every thread url), `passed`, `answered`.
 const _secretNameParts =
     r'pass(?!ed\b|es\b|ing\b)|pwd|token|secret|auth(?!or)|cookie|hash|answer(?!ed\b|s\b)|seccode|secverify|'
-    'saltkey|email';
+    'saltkey|email|clearance';
 
 /// Whole field names that are secrets (or identify the account), alone or behind a Discuz! cookie prefix
 /// (`Ystv_2132_sid`): the session ids, the account ids, the activity stamp, the security question picked. Not the word

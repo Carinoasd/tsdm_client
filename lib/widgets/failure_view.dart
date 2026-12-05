@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/shared/providers/net_client_provider/site_check.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/utils/clipboard.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
@@ -19,6 +20,9 @@ const ValueKey<String> failureLoginKey = ValueKey('failure-login');
 
 /// Key of the button showing or hiding the details of a [FailureView].
 const ValueKey<String> failureDetailsKey = ValueKey('failure-details');
+
+/// Key of the button passing the site's browser check of a [FailureView].
+const ValueKey<String> failureSiteCheckKey = ValueKey('failure-site-check');
 
 /// The words telling [failure]: what went wrong in one sentence (the title) and what to do about it (the hint, null
 /// when the title says it all).
@@ -37,7 +41,11 @@ const ValueKey<String> failureDetailsKey = ValueKey('failure-details');
     ),
     LoadFailureKind.server when (failure.statusCode ?? 500) >= 500 => (title: tr.server.title, hint: tr.server.hint),
     LoadFailureKind.server => (title: tr.badStatus.title, hint: tr.badStatus.hint),
-    LoadFailureKind.challenge => (title: tr.challenge.title, hint: tr.challenge.hint),
+    // Where the app has a web view the check is passed in it ([SiteCheck]); elsewhere only a browser can.
+    LoadFailureKind.challenge => (
+      title: tr.challenge.title,
+      hint: SiteCheck.canPass ? tr.challenge.hintVerify : tr.challenge.hint,
+    ),
     LoadFailureKind.closed => (title: tr.closed.title, hint: tr.closed.hint),
     LoadFailureKind.needLogin => (title: tr.needLogin.title, hint: tr.needLogin.hint),
     LoadFailureKind.noPermission => (title: tr.noPermission.title, hint: tr.noPermission.hint),
@@ -111,8 +119,8 @@ void showRefreshFailedSnackBar(BuildContext context, LoadFailure? failure, {Void
     );
 }
 
-/// A page or a section that failed to load: what went wrong in one sentence, what to do (retry, log in, wait), the
-/// forum's own words when it gave any, and the technical details folded away.
+/// A page or a section that failed to load: what went wrong in one sentence, what to do (retry, log in, wait, pass
+/// the site's browser check), the forum's own words when it gave any, and the technical details folded away.
 ///
 /// The failure is [failure], or the one of the last request of the app that failed when the page did not keep its
 /// own ([LoadFailure.lastRequest]).
@@ -196,6 +204,14 @@ class _FailureViewState extends State<FailureView> {
     super.dispose();
   }
 
+  /// Show the browser check of the site in the web view; once passed, load again.
+  Future<void> _passSiteCheck() async {
+    final passed = await SiteCheck.pass(byUser: true);
+    if (passed && mounted) {
+      widget.onRetry?.call();
+    }
+  }
+
   Future<void> _login() async {
     if (widget.onLogin case final onLogin?) {
       onLogin();
@@ -237,6 +253,16 @@ class _FailureViewState extends State<FailureView> {
           icon: const Icon(Icons.login_outlined),
           label: Text(context.t.loginPage.login),
           onPressed: _login,
+        ),
+        if (widget.onRetry != null)
+          TextButton(key: failureRetryKey, onPressed: widget.onRetry, child: Text(context.t.general.retry)),
+      ] else if (failure.kind == LoadFailureKind.challenge && SiteCheck.canPass) ...[
+        // The check comes first: a retry without it is refused the same way.
+        FilledButton.icon(
+          key: failureSiteCheckKey,
+          icon: const Icon(Icons.verified_user_outlined),
+          label: Text(tr.failure.challenge.verify),
+          onPressed: _passSiteCheck,
         ),
         if (widget.onRetry != null)
           TextButton(key: failureRetryKey, onPressed: widget.onRetry, child: Text(context.t.general.retry)),
