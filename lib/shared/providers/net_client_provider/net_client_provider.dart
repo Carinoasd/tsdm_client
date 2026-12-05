@@ -907,12 +907,15 @@ class _ErrorHandler extends Interceptor with LoggerMixin {
   ///
   /// Not an image or another host's: a picture of a post that an image host refused (429, 403) is no failure of the
   /// page it is on, and would be told as the forum holding off; nor does a picture that loaded mean the page did.
+  ///
+  /// A picture is asked for with an `Accept` that starts with an image type (`NetClientProvider.getImage`). The
+  /// `Accept` of the pages names image types too, after `text/html` (the default of the settings, as a browser's).
   static bool _tellsPages(RequestOptions options) {
     if (!options.uri.isForumHost) {
       return false;
     }
     final accept = options.headers[HttpHeaders.acceptHeader]?.toString() ?? '';
-    return !accept.contains('image/');
+    return !accept.trimLeft().toLowerCase().startsWith('image/');
   }
 
   /// Whether a 404 is an answer the app asked for rather than a page it lost.

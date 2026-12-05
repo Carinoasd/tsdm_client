@@ -15,12 +15,14 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart' hide State;
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
+import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/features/thread/v1/bloc/thread_bloc.dart';
 import 'package:tsdm_client/features/thread/v1/repository/thread_repository.dart';
 import 'package:tsdm_client/features/thread/v1/utils/parse_thread_document.dart';
@@ -30,6 +32,8 @@ import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver.dart';
+import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
+import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/utils/retry_button.dart';
 import 'package:tsdm_client/widgets/card/error_card.dart';
@@ -42,6 +46,9 @@ import 'package:universal_html/parsing.dart';
 final class _Net implements HttpClientAdapter {
   final statusOf = <String, int>{};
 
+  /// The `Accept` each request was sent with.
+  final accepts = <String>[];
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -49,6 +56,7 @@ final class _Net implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     final uri = options.uri;
+    accepts.add('${options.headers['accept'] ?? ''}');
     final status = statusOf['${uri.scheme}://${uri.host}${uri.path}'] ?? 200;
     return ResponseBody.fromBytes(
       // A picture, for the requests that ask for one.
@@ -224,13 +232,25 @@ void main() {
   group('2. the last failed request the pages tell', () {
     late _Net net;
     late NetClientProvider client;
+    late AppDatabase db;
+    late SettingsRepository settings;
 
-    setUp(() {
+    setUp(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      settings = SettingsRepository(StorageProvider(db, {}, {}));
+      await settings.init();
       net = _Net();
+      // The client as the app builds it, with the `Accept` of the settings: the one of a browser, which names image
+      // types after `text/html`. A page is told apart from a picture all the same.
       client = NetClientProvider.buildNoCookie(
-        dio: Dio()..httpClientAdapter = net,
+        dio: settings.buildDefaultDio(nativeHttp: false)..httpClientAdapter = net,
         cookie: CookieProvider.buildEmpty(),
       );
+    });
+
+    tearDown(() async {
+      await settings.dispose();
+      await db.close();
     });
 
     test('a picture another host refused is not told as the forum holding off', () async {
@@ -256,6 +276,7 @@ void main() {
     test('a page of the forum that failed is told, also once a picture loaded after it', () async {
       net.statusOf['$baseUrl/forum.php'] = 429;
       expect((await client.get('$baseUrl/forum.php?mod=viewthread&tid=1').run()).isLeft(), isTrue);
+      expect(net.accepts.single, allOf(startsWith('text/html'), contains('image/')), reason: 'as the app asks a page');
       expect(LoadFailure.lastRequest().kind, LoadFailureKind.rateLimited);
 
       // The pictures of the page before, still loading: they say nothing of the page that failed.
