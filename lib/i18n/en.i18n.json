@@ -201,7 +201,9 @@
       },
       "challenge": {
         "title": "The site asked for a browser check",
-        "hint": "Try again later, or open the forum in the browser."
+        "hint": "The app cannot load this for now. Try again later, or use the forum in a browser meanwhile.",
+        "hintVerify": "Pass the check here to go on.",
+        "verify": "Pass the check"
       },
       "closed": {
         "title": "The forum is closed or under maintenance",
@@ -2751,6 +2753,13 @@
     "refresh": "Refresh",
     "openExternal": "Open in external browser",
     "copyUrl": "Copy URL"
+  },
+  "siteCheck": {
+    "title": "Site check",
+    "hint": "This closes by itself once the check is passed.",
+    "notAsked": "The site asked for no check here, yet it still refuses the app's requests. Try again later, or use the forum in a browser meanwhile.",
+    "loadFailed": "The check page failed to load.",
+    "noCookie": "The check was passed, but the app could not take over what the site gave the web view. Try again later, or use the forum in a browser meanwhile."
   },
   "shareReceive": {
     "pickForum": "Post to which forum?",
