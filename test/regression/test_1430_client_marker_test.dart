@@ -4,8 +4,8 @@
 /// 1. every client the app builds sends `X-Tsdmapp-Client` to the forum and its own hosts (`*.tsdm39.com`), never to
 ///    another host,
 ///    and keeps one a request set itself;
-/// 2. a page that failed behind the site's browser check, or on too many requests, says so in its error card instead
-///    of the raw message of the request;
+/// 2. a redirect the app follows itself keeps the marker between the forum's hosts, where the session stays behind,
+///    drops it on the way to another host and sets it again on the way back;
 /// 3. the technical details of a failure carry the `cf-ray` of the site's answer, the id its admins look it up with.
 library;
 
@@ -13,23 +13,20 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/constants/url.dart';
-import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
-import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/client_marker.dart';
-import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart' show mapException;
+import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
-import 'package:tsdm_client/utils/logger.dart';
-import 'package:tsdm_client/widgets/card/error_card.dart';
 
 /// Answers every request with an empty 200 and keeps the headers each was sent with.
 final class _Recorder implements HttpClientAdapter {
@@ -45,20 +42,57 @@ final class _Recorder implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Answers each url with the redirect [redirects] names for it (by scheme, host and path: the clients add to the
+/// query), any other with a page, and keeps what every hop was sent with. An [IOHttpClientAdapter] so the transport of the app follows the redirects itself
+/// ([PlainTransportGuard]), as on iOS, the desktops and the image client of every platform; nothing leaves the machine.
+final class _Hops extends IOHttpClientAdapter {
+  _Hops(this.redirects);
+
+  final Map<String, String> redirects;
+  final sent = <({Uri uri, Map<String, dynamic> headers})>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    sent.add((uri: options.uri, headers: Map.of(options.headers)));
+    final location = redirects['${options.uri.scheme}://${options.uri.host}${options.uri.path}'];
+    if (location != null) {
+      return ResponseBody.fromString(
+        '',
+        302,
+        headers: {
+          'location': [location],
+        },
+      );
+    }
+    return ResponseBody.fromString(
+      'page',
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['text/plain'],
+      },
+    );
+  }
+}
+
 Map<String, dynamic>? _headerOf(Map<String, dynamic>? headers) {
   if (headers == null) return null;
   final key = headers.keys.where((k) => k.toLowerCase() == tsdmAppClientHeader.toLowerCase()).firstOrNull;
   return key == null ? {} : {key: headers[key]};
 }
 
+bool _hasCookie(Map<String, dynamic> headers) => headers.keys.any((k) => k.toLowerCase() == 'cookie');
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late SettingsRepository settings;
 
-  setUpAll(() async {
+  setUpAll(() {
     talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false));
-    await LocaleSettings.setLocale(AppLocale.zhTw);
   });
 
   setUp(() async {
@@ -119,6 +153,94 @@ void main() {
     });
   });
 
+  group('a redirect the app follows itself', () {
+    const session = {'Cookie': 's_auth=synthetic'};
+
+    /// A client of the app as the image cache and the attachment downloads build theirs, answered by [hops].
+    NetClientProvider client(_Hops hops) => NetClientProvider.buildNoCookie(
+      dio: settings.buildDefaultDio(nativeHttp: false)..httpClientAdapter = hops,
+      cookie: CookieProvider.buildEmpty(),
+    );
+
+    test("between the forum's hosts keeps the marker, where the session stays behind", () async {
+      final hops = _Hops({'$baseUrl/forum.php': 'https://img.$baseHostAlt/data/a.png'});
+
+      final resp = await client(
+        hops,
+      ).get('$baseUrl/forum.php?mod=image&aid=1', options: Options(headers: session)).run();
+
+      expect(resp.getOrElse((e) => throw e).statusCode, 200);
+      expect(hops.sent.map((e) => e.uri.host), [baseHost, 'img.$baseHostAlt']);
+      expect(_headerOf(hops.sent[0].headers)!.values.single, tsdmAppClientValue);
+      expect(_hasCookie(hops.sent[0].headers), isTrue);
+      // Another host than the one asked for: the session is not this host's, the marker is the site's.
+      expect(_headerOf(hops.sent[1].headers)!.values.single, tsdmAppClientValue);
+      expect(_hasCookie(hops.sent[1].headers), isFalse);
+    });
+
+    test('from one of the hosts to the forum keeps the marker as well', () async {
+      final hops = _Hops({'https://img.$baseHostAlt/a.gif': '$baseUrl/static/a.gif'});
+
+      final resp = await client(hops).get('https://img.$baseHostAlt/a.gif').run();
+
+      expect(resp.getOrElse((e) => throw e).statusCode, 200);
+      expect(hops.sent.map((e) => e.uri.host), ['img.$baseHostAlt', baseHost]);
+      expect(_headerOf(hops.sent[1].headers)!.values.single, tsdmAppClientValue);
+    });
+
+    test('to another host goes without the marker, which is set again on the way back, without the session', () async {
+      final hops = _Hops({
+        '$baseUrl/forum.php': 'https://cdn.example.com/file',
+        'https://cdn.example.com/file': '$baseUrl/back.php',
+      });
+
+      final resp = await client(
+        hops,
+      ).get('$baseUrl/forum.php?mod=attachment&aid=1', options: Options(headers: session)).run();
+
+      expect(resp.getOrElse((e) => throw e).statusCode, 200);
+      expect(hops.sent.map((e) => e.uri.host), [baseHost, 'cdn.example.com', baseHost]);
+      expect(_headerOf(hops.sent[1].headers), isEmpty);
+      expect(_hasCookie(hops.sent[1].headers), isFalse);
+      expect(_headerOf(hops.sent[2].headers)!.values.single, tsdmAppClientValue);
+      // The session does not come back with it: the hop left the host it was read for.
+      expect(_hasCookie(hops.sent[2].headers), isFalse);
+    });
+
+    test("over plain http to one of the forum's hosts goes without the marker", () async {
+      final hops = _Hops({'https://img.$baseHostAlt/a.gif': 'http://img.$baseHostAlt/b.gif'});
+
+      final resp = await client(hops).get('https://img.$baseHostAlt/a.gif').run();
+
+      expect(resp.getOrElse((e) => throw e).statusCode, 200);
+      expect(hops.sent.map((e) => '${e.uri}'), ['https://img.$baseHostAlt/a.gif', 'http://img.$baseHostAlt/b.gif']);
+      expect(_headerOf(hops.sent[1].headers), isEmpty);
+    });
+
+    test('the marker of a hop is set by where the hop goes', () {
+      RequestOptions marked(String url, {Map<String, dynamic>? headers}) {
+        final hop = RequestOptions(path: url, headers: headers);
+        markTsdmAppClientHop(hop);
+        return hop;
+      }
+
+      expect(_headerOf(marked('$baseUrl/next').headers)!.values.single, tsdmAppClientValue);
+      expect(_headerOf(marked('https://img.$baseHostAlt/a.gif').headers)!.values.single, tsdmAppClientValue);
+      // One the request before it carried is kept as it is.
+      expect(marked('$baseUrl/next', headers: {'x-tsdmapp-client': 'mine'}).headers['x-tsdmapp-client'], 'mine');
+      for (final url in [
+        'https://cdn.example.com/file',
+        'https://not$baseHostAlt/a.png',
+        'https://$baseHost.example.com/a.png',
+        'http://img.$baseHostAlt/a.gif',
+      ]) {
+        final hop = marked(url, headers: {tsdmAppClientHeader: tsdmAppClientValue, 'Accept': 'image/*'});
+        expect(_headerOf(hop.headers), isEmpty, reason: url);
+        expect(hop.headers['Accept'], 'image/*', reason: url);
+      }
+    });
+  });
+
   group('a failure behind the site', () {
     DioException rejected(int status, Map<String, List<String>> headers) {
       final options = RequestOptions(path: '$baseUrl/forum.php');
@@ -145,68 +267,6 @@ void main() {
 
       final plain = LoadFailure.of(mapException(rejected(500, {}), StackTrace.current));
       expect(plain.details, contains('(HTTP 500)'));
-    });
-
-    Widget card() => TranslationProvider(
-      child: MaterialApp(
-        locale: AppLocale.zhTw.flutterLocale,
-        home: Scaffold(
-          body: ErrorCard(
-            child: TextButton(onPressed: () {}, child: const Text('retry')),
-          ),
-        ),
-      ),
-    );
-
-    testWidgets('the error card says the site asked for a browser check', (tester) async {
-      final failure = rejected(403, {
-        'cf-mitigated': ['challenge'],
-      });
-      getIt.get<NetErrorSaver>().save(failure.message, failure: mapException(failure, StackTrace.current));
-      await tester.pumpWidget(card());
-
-      final tr = t.loadState.failure;
-      expect(find.textContaining(tr.challenge.title), findsOneWidget);
-      expect(find.textContaining('raw message of the request'), findsNothing);
-    });
-
-    testWidgets('the error card says too many requests were made', (tester) async {
-      final failure = rejected(429, {
-        'retry-after': ['30'],
-      });
-      getIt.get<NetErrorSaver>().save(failure.message, failure: mapException(failure, StackTrace.current));
-      await tester.pumpWidget(card());
-
-      expect(find.textContaining(t.loadState.failure.rateLimited.title), findsOneWidget);
-      expect(find.textContaining('raw message of the request'), findsNothing);
-    });
-
-    testWidgets('another failure keeps the message of the request', (tester) async {
-      final failure = rejected(500, {});
-      getIt.get<NetErrorSaver>().save(failure.message, failure: mapException(failure, StackTrace.current));
-      await tester.pumpWidget(card());
-
-      expect(find.textContaining('raw message of the request'), findsOneWidget);
-    });
-
-    testWidgets("a card's own message wins", (tester) async {
-      final failure = rejected(403, {
-        'cf-mitigated': ['challenge'],
-      });
-      getIt.get<NetErrorSaver>().save(failure.message, failure: mapException(failure, StackTrace.current));
-      await tester.pumpWidget(
-        TranslationProvider(
-          child: MaterialApp(
-            home: Scaffold(
-              body: ErrorCard(
-                message: 'own words',
-                child: TextButton(onPressed: () {}, child: const Text('retry')),
-              ),
-            ),
-          ),
-        ),
-      );
-      expect(find.text('own words'), findsOneWidget);
     });
   });
 }

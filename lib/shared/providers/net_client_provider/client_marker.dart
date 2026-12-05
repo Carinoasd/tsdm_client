@@ -7,8 +7,8 @@ import 'package:tsdm_client/utils/platform.dart';
 ///
 /// The site in front of the forum (Cloudflare) cannot run its browser check in the app: a rule of the site that
 /// leaves requests with this header out of the check keeps the app working when the check is on for browsers. Named
-/// `X-Tsdmapp-*` so it never follows a redirect to another host, as the app's other headers
-/// (`NetClientProvider`'s redirect handling drops them).
+/// `X-Tsdmapp-*` so it never follows a redirect to another host, as the app's other headers (`PlainTransportGuard`
+/// and the Kotlin client of Android drop them there).
 ///
 /// Not a secret: it only tells the app's traffic apart from a browser's. The site limits how fast it may come.
 const tsdmAppClientHeader = 'X-Tsdmapp-Client';
@@ -35,7 +35,8 @@ String get _platform => isAndroid
 /// medals and titles is behind the same site), and to no other host.
 ///
 /// Added to every client the app builds (`SettingsRepository.buildDefaultDio`), so the pages, the images and
-/// attachments of the forum and the background message service all carry it.
+/// attachments of the forum and the background message service all carry it. A redirect the app follows itself is
+/// marked hop by hop ([markTsdmAppClientHop]).
 final class ClientMarkerInterceptor extends Interceptor {
   /// Constructor.
   const ClientMarkerInterceptor();
@@ -47,14 +48,39 @@ final class ClientMarkerInterceptor extends Interceptor {
   }
 }
 
+/// Whether [host] is behind the site the marker is for: the forum's host or one of its own (`*.tsdm39.com`).
+bool isTsdmAppClientHost(String host) {
+  final h = host.toLowerCase();
+  return h == baseHostAlt || h.endsWith('.$baseHostAlt');
+}
+
+bool _isMarker(String header) => header.toLowerCase() == tsdmAppClientHeader.toLowerCase();
+
 /// Add [tsdmAppClientHeader] to [options] when it goes to the forum or one of its hosts and does not have it yet.
 void addTsdmAppClientHeader(RequestOptions options) {
-  final host = options.uri.host.toLowerCase();
-  if (host != baseHostAlt && !host.endsWith('.$baseHostAlt')) {
+  if (!isTsdmAppClientHost(options.uri.host)) {
     return;
   }
-  if (options.headers.keys.any((k) => k.toLowerCase() == tsdmAppClientHeader.toLowerCase())) {
+  if (options.headers.keys.any(_isMarker)) {
     return;
   }
   options.headers[tsdmAppClientHeader] = tsdmAppClientValue;
+}
+
+/// Mark [hop], the next request of a redirect, by where it goes: with [tsdmAppClientHeader] over https to the forum
+/// or one of its hosts, without it anywhere else.
+///
+/// A hop is sent with the headers of the request before it, less the session when it leaves the host that was asked
+/// for; the marker goes with the session then, being one of the app's `X-Tsdmapp-*` headers. It is no part of the
+/// session though: a redirect between the forum's hosts (`www.` to `img.`) without it would be taken for a browser
+/// by the site, and a redirect that left the forum's hosts and came back as well. Called for every hop by the
+/// transport that follows the redirects itself (`PlainTransportGuard`); the Kotlin client of Android follows them on
+/// its own and keeps the app's headers on the host asked for only.
+void markTsdmAppClientHop(RequestOptions hop) {
+  final uri = hop.uri;
+  if (uri.scheme == 'https' && isTsdmAppClientHost(uri.host)) {
+    addTsdmAppClientHeader(hop);
+    return;
+  }
+  hop.headers.removeWhere((key, _) => _isMarker(key));
 }
