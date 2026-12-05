@@ -207,11 +207,16 @@ class AppTheme {
   static TextStyle? dropdownStyle(BuildContext context) =>
       Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w400);
 
-  /// [base] with the icon axes of the app: weight 400, and grade -25 in the dark theme (light strokes on a dark ground
-  /// look heavier; -25 is what Material Symbols advise for dark themes). Only the variable Material Symbols have these
-  /// axes; [fill] 1 draws the selected icons of the navigation filled.
+  /// Stroke weight of the variable Material Symbols. At 400 their lines were visibly thinner than the Material icons
+  /// most pages still draw, on the home page, "Me", the menu of a post and the navigation (issue 494); 600 brings the
+  /// two sets close.
+  static const double iconWeight = 600;
+
+  /// [base] with the icon axes of the app: weight [iconWeight], and grade -25 in the dark theme (light strokes on a
+  /// dark ground look heavier; -25 is what Material Symbols advise for dark themes). Only the variable Material Symbols
+  /// have these axes; [fill] 1 draws the selected icons of the navigation filled.
   static IconThemeData _buildIconTheme(IconThemeData? base, {required bool dark, double? fill}) =>
-      (base ?? const IconThemeData()).copyWith(weight: 400, grade: dark ? -25 : 0, fill: fill);
+      (base ?? const IconThemeData()).copyWith(weight: iconWeight, grade: dark ? -25 : 0, fill: fill);
 
   /// Label of a destination of the navigation bar: bold when selected, regular otherwise, in the colors and size the
   /// [base] theme gives.
@@ -261,12 +266,12 @@ class AppTheme {
         return IconThemeData(
           color: colorScheme.onPrimaryContainer,
           size: 24,
-          weight: 400,
+          weight: iconWeight,
           grade: dark ? -25 : 0,
           fill: 1,
         );
       }
-      return IconThemeData(color: colorScheme.onSurfaceVariant, size: 24, weight: 400, grade: dark ? -25 : 0);
+      return IconThemeData(color: colorScheme.onSurfaceVariant, size: 24, weight: iconWeight, grade: dark ? -25 : 0);
     }),
   );
 
