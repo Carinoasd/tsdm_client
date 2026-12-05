@@ -69,6 +69,7 @@ import 'package:tsdm_client/features/share_receive/models/shared_content.dart';
 import 'package:tsdm_client/features/share_receive/share_dispatcher.dart';
 import 'package:tsdm_client/features/share_receive/share_receiver.dart';
 import 'package:tsdm_client/features/shortcuts/widgets/app_shortcuts_watcher.dart';
+import 'package:tsdm_client/features/site_check/site_check_coordinator.dart';
 import 'package:tsdm_client/features/sync/sync_coordinator.dart';
 import 'package:tsdm_client/features/theme/cubit/theme_cubit.dart';
 import 'package:tsdm_client/features/theme/dark_schedule.dart';
@@ -382,6 +383,17 @@ class _AppState extends State<App> with WindowListener, WidgetsBindingObserver, 
             return coordinator;
           },
           dispose: (coordinator) async => coordinator.dispose(),
+          lazy: false,
+        ),
+        // The browser check of the site in front of the forum: shown in the web view when a request was refused, what
+        // the web view got kept for the next start. Not lazy: the requests of the start already send what was kept.
+        RepositoryProvider<SiteCheckCoordinator>(
+          create: (_) {
+            final coordinator = SiteCheckCoordinator(getIt());
+            unawaited(coordinator.start());
+            return coordinator;
+          },
+          dispose: (coordinator) => coordinator.dispose(),
           lazy: false,
         ),
         RepositoryProvider<CheckinRepository>(create: (_) => CheckinRepository(storageProvider: getIt())),

@@ -9,6 +9,7 @@ import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver.dart';
+import 'package:tsdm_client/shared/providers/net_client_provider/site_check.dart';
 import 'package:tsdm_client/shared/providers/providers.dart';
 import 'package:tsdm_client/shared/providers/proxy_provider/proxy_provider.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/connection/connection.dart' as conn;
@@ -78,7 +79,14 @@ final class BackgroundIsolateBase {
 
   /// Settings the client is built from, read again for this request: a snapshot from the isolate's start is stale as
   /// soon as the app changed the proxy (or was started again), and the system proxy has to be asked for here.
-  Future<void> refreshNetwork() => refreshBackgroundNetworkSettings(settings: settings, updateProxy: proxy.updateProxy);
+  ///
+  /// So is what the app's web view got by passing the browser check of the site in front of the forum
+  /// ([SiteCheck]): this isolate has no web view to pass a check with, its requests go with what the app stored, and
+  /// without it once the app dropped it.
+  Future<void> refreshNetwork() async {
+    await refreshBackgroundNetworkSettings(settings: settings, updateProxy: proxy.updateProxy);
+    SiteCheck.restore(await storage.getString(SiteCheck.storageKey));
+  }
 
   /// Load the app's language so the notification texts match the app: the stored tag means here what it means to the
   /// app ([appLocaleOfSetting]), an unknown one follows the device in both.

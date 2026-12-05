@@ -43,6 +43,7 @@ const _authCookie = 'a7Fk2%09QxAuthCookieZ';
 const _saltCookie = 'Sa1tKeyCk8';
 const _sidCookie = 'S1dCookieQ4';
 const _stCookie = 'StSign9a7c';
+const _siteClearance = 'CfClear.7x-Q_9a1c';
 const _formHash = 'f0e1d2c3';
 const _webdavUser = 'davuser.secret';
 const _webdavPassword = 'DavPass-31x!';
@@ -72,6 +73,7 @@ const _secrets = <String, String>{
   'forum cookie saltkey': _saltCookie,
   'forum cookie sid': _sidCookie,
   'forum cookie other': _stCookie,
+  'site clearance': _siteClearance,
   'formhash': _formHash,
   'webdav user': _webdavUser,
   'webdav password': _webdavPassword,
@@ -556,6 +558,14 @@ void main() {
       answer: '',
       name: 'Cookie',
     ),
+    'site clearance': (
+      request: requestWith('cf_clearance', _siteClearance)..headers['Cookie'] = 'a=1; cf_clearance=$_siteClearance',
+      headers: {
+        'set-cookie': ['cf_clearance=$_siteClearance; path=/; HttpOnly'],
+      },
+      answer: null,
+      name: 'cf_clearance',
+    ),
     'formhash': (
       request: requestWith('formhash', _formHash),
       headers: const {},
@@ -758,6 +768,7 @@ void main() {
       'forum cookie saltkey': old('debug', 'set-cookie: [Ystv_2132_saltkey=$_saltCookie; path=/, a=1]'),
       'forum cookie sid': old('debug', 'Cookie: Ystv_2132_sid=$_sidCookie; Ystv_2132_lastvisit=1'),
       'forum cookie other': old('debug', 'headers: {cookie: [Ystv_2132_st_t=31|1700000000|$_stCookie], accept: */*}'),
+      'site clearance': old('debug', 'kept: {cf_clearance: $_siteClearance, userAgent: Mozilla/5.0}'),
       'formhash': old('error', '<input type="hidden" name="formhash" value="$_formHash" />'),
       'webdav user': old('info', 'webdav: https://$_webdavUser:x@dav.example.com/dav/'),
       'webdav password': old('debug', 'Authorization: Basic $_webdavBasic'),

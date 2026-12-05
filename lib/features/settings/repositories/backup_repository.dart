@@ -9,6 +9,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:tsdm_client/features/login_device/login_device_identity.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
+import 'package:tsdm_client/shared/providers/net_client_provider/site_check.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// Why a backup file can not be imported.
@@ -276,8 +277,10 @@ final class BackupRepository with LoggerMixin {
   ];
 
   /// Settings of this installation alone, never in an export (with or without the credentials): the id the forum
-  /// knows this device by ([LoginDeviceIdentity]). Another device restoring it would be logged out with this one.
-  static final List<String> deviceSettings = [LoginDeviceIdentity.storageKey];
+  /// knows this device by ([LoginDeviceIdentity]), which another device restoring it would be logged out with, and
+  /// what the web view of this device got by passing the browser check of the site in front of the forum
+  /// ([SiteCheck]), a credential of this device and its address.
+  static final List<String> deviceSettings = [LoginDeviceIdentity.storageKey, SiteCheck.storageKey];
 
   /// Make a copy of [databaseFile] for export, without credentials.
   ///

@@ -26,6 +26,7 @@ import 'package:tsdm_client/shared/providers/net_client_provider/antitheft_inter
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider_android.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/response_size_limit.dart';
+import 'package:tsdm_client/shared/providers/net_client_provider/site_check.dart';
 import 'package:tsdm_client/shared/providers/providers.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/platform.dart';
@@ -154,7 +155,7 @@ final class NetClientProvider with LoggerMixin {
         d.interceptors.add(_ForceDesktopLayoutInterceptor());
       }
 
-      d.interceptors.add(_ErrorHandler());
+      d.interceptors.add(_ErrorHandler(d));
       d.interceptors.add(_PointsChangesChecker());
       d.interceptors.add(_GzipEncodingChecker());
       d.interceptors.add(AntitheftInterceptor(d));
@@ -178,7 +179,7 @@ final class NetClientProvider with LoggerMixin {
   factory NetClientProvider.buildNoCookie({Dio? dio, bool forceDesktop = true, CookieProvider? cookie}) {
     talker.debug('build client without stored cookie');
     final d = dio ?? getIt.get<SettingsRepository>().buildDefaultDio();
-    d.interceptors.add(_ErrorHandler());
+    d.interceptors.add(_ErrorHandler(d));
     final cookieJar = PersistCookieJar(
       ignoreExpires: true,
       storage: cookie ?? getIt.get<CookieProvider>(instanceName: ServiceKeys.empty),
@@ -680,6 +681,8 @@ final class _IdentityGuard extends Interceptor with LoggerMixin {
 /// * To the forum's host ([baseHost], [baseHostAlt]) it goes over https instead, on the same host, when the forum is
 ///   served over https ([baseUrl]; a build pointed at a test forum over http keeps http). The host is kept: the cookie
 ///   was read for it.
+/// * To the forum's hosts it goes with what the web view got by passing the browser check of the site in front of the
+///   forum, when it passed one ([SiteCheck.apply]): the cookie of the site and the User-Agent it was given to.
 /// * To any other host it goes without `Cookie` and without the app's `X-Tsdmapp-*` headers.
 /// * A redirect dart:io would follow is followed here one hop at a time ([_fetchFollowing]): a hop to another host,
 ///   or from https to http, goes without the session headers ([keepsSession]), as on Android.
@@ -700,6 +703,8 @@ final class PlainTransportGuard implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     guard(options);
+    // Before the redirects are looked at: with the cookie of the site the request is followed hop by hop.
+    SiteCheck.apply(options);
     final body = options.followRedirects && _inner is IOHttpClientAdapter && options.headers.keys.any(_isSessionHeader)
         ? await _fetchFollowing(options, requestStream, cancelFuture)
         : await _inner.fetch(options, requestStream, cancelFuture);
@@ -749,6 +754,9 @@ final class PlainTransportGuard implements HttpClientAdapter {
     var stream = requestStream;
     var keeps = true;
     while (true) {
+      // What the web view got by passing the site's browser check goes with every hop to the forum's hosts: the
+      // cookie was dropped with the session on a hop to another of them, and is never left on a hop elsewhere.
+      SiteCheck.apply(hop);
       final body = await _inner.fetch(hop, stream, cancelFuture);
       final status = body.statusCode;
       final method = hop.method.toUpperCase();
@@ -884,6 +892,11 @@ final class _Redirect implements RedirectInfo {
 /// interceptor (the login, the switch's check and the polls of every account too), after `_IdentityGuard`, and one
 /// more interceptor would be one more hop on the event loop for every request.
 class _ErrorHandler extends Interceptor with LoggerMixin {
+  _ErrorHandler(this._dio);
+
+  /// The client, to send a request again once the browser check its answer asked for is passed ([SiteCheck]).
+  final Dio _dio;
+
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     LoginDeviceHeader.addTo(options);
@@ -912,8 +925,50 @@ class _ErrorHandler extends Interceptor with LoggerMixin {
     return query['id'] == 'pokemon:pokemon' && query['endpoint'] == 'battle' && query['action'] == 'recover';
   }
 
+  /// The request of [err], whose answer was the site in front of the forum asking for a browser check, once the check
+  /// was passed in the web view ([SiteCheck.retryOf]): sent again, its answer ends the request. When it is not sent
+  /// again (the check not passed, a second refusal), [err] is its failure, told as any other ([_tell]).
+  ///
+  /// Ends the request in every case: nothing thrown here may leave it waiting.
+  Future<void> _afterSiteCheck(DioException err, ErrorInterceptorHandler handler) async {
+    Response<dynamic>? answer;
+    try {
+      final again = await SiteCheck.retryOf(err);
+      if (again != null) {
+        info('site check passed, sending again: ${again.method} ${again.uri.path}');
+        answer = await _dio.fetch<dynamic>(again);
+      }
+    } on DioException catch (e) {
+      // The failure of the second send, told by the interceptors of that send already.
+      handler.reject(e);
+      return;
+    } on Object catch (e, st) {
+      // Whatever went wrong with the check, the request ends with the failure it had.
+      talker.handle(e, st, 'failed to pass the site check');
+    }
+    if (answer != null) {
+      handler.resolve(answer);
+      return;
+    }
+    try {
+      _tell(err, handler);
+    } on Object catch (e, st) {
+      talker.handle(e, st, 'failed to tell the failure of a request');
+      handler.next(err);
+    }
+  }
+
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
+    if (SiteCheck.isChallenge(err.response)) {
+      unawaited(_afterSiteCheck(err, handler));
+      return;
+    }
+    _tell(err, handler);
+  }
+
+  /// Log the failure [err] of a request, keep it for the pages to tell, and hand it on.
+  void _tell(DioException err, ErrorInterceptorHandler handler) {
     final status = err.response?.statusCode;
     if (err.type == DioExceptionType.badResponse && status == 404 && _isExpectedMissing(err.requestOptions)) {
       debug('${err.requestOptions.uri} ${err.type}: status code: $status');

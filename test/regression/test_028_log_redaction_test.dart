@@ -44,6 +44,10 @@ void main() {
         redactSensitive('formhash=abcd1234&password=p%40ss&username=Alice&loginsubmit=true'),
         'formhash=<redacted>&password=<redacted>&username=Alice&loginsubmit=true',
       );
+      // The cookie of the site in front of the forum, kept by the app outside of the forum's cookies.
+      expect(redactSensitive('cf_clearance=aBc.1-2_3; path=/'), 'cf_clearance=<redacted>; path=/');
+      expect(redactSensitive('{cf_clearance: aBc.1-2_3, tid: 1}'), '{cf_clearance: <redacted>, tid: 1}');
+      expect(redactSensitive('"cf_clearance":"aBc.1-2_3"'), '"cf_clearance":<redacted>');
       expect(redactSensitive("'formhash': 'abcd1234'"), "'formhash': <redacted>");
       expect(redactSensitive('formHash: abcd1234, tid: 1'), 'formHash: <redacted>, tid: 1');
       expect(
