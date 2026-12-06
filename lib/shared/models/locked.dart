@@ -101,6 +101,24 @@ final class _LockedExchanged extends _LockedInfo {
   List<Object?> get props => [price, creditTitle, messageId, tid];
 }
 
+/// The tools of an exchanged thread for its author and the moderators (plugin 4.5.0): the thread's mirrors and the
+/// history of its exchanged content. Not a lock: a card of the first floor beside the exchange's.
+final class _LockedExchangeTools extends _LockedInfo {
+  const _LockedExchangeTools({required this.mirrors, required this.history, required this.tid}) : super._();
+
+  /// The thread's mirrors, null when the account may see none.
+  final ThreadExchangeMirrors? mirrors;
+
+  /// The account may read the history of the exchanged content.
+  final bool history;
+
+  /// Thread id.
+  final String tid;
+
+  @override
+  List<Object?> get props => [mirrors, history, tid];
+}
+
 /// This section is locked with purchase but the current user is the provider of thread so content are different.
 ///
 /// Contains sale status:
@@ -216,6 +234,12 @@ class Locked extends Equatable {
          needsReply: needsReply,
        );
 
+  /// The tools of an exchanged thread for its author and the moderators (`exchange.mirrors`, `exchange.history` of the
+  /// thread page, plugin 4.5.0): the thread's [mirrors] (null when the account may see none) and whether the account
+  /// may read the [history] of the exchanged content.
+  Locked.exchangeTools({required ThreadExchangeMirrors? mirrors, required bool history, required String tid})
+    : _info = _LockedExchangeTools(mirrors: mirrors, history: history, tid: tid);
+
   /// The first floor of a thread the account exchanged with the forum's exchange plugin (`exchange.exchanged` of the
   /// thread page, plugin 4.3.0): the paid content is the exchange message [messageId] (0 when there is none to open).
   Locked.exchanged({required int price, required String creditTitle, required int messageId, required String tid})
@@ -263,6 +287,21 @@ class Locked extends Equatable {
   /// The account exchanged the thread, its content is an exchange message ([exchangeMessageId]).
   bool get lockedWithExchanged => _info != null && _info is _LockedExchanged;
 
+  /// The tools of an exchanged thread ([Locked.exchangeTools]): its mirrors, the history of its content.
+  bool get lockedWithExchangeTools => _info != null && _info is _LockedExchangeTools;
+
+  /// The mirrors of the tools of an exchanged thread ([lockedWithExchangeTools]), null when there are none to show.
+  ThreadExchangeMirrors? get exchangeMirrors => switch (_info) {
+    _LockedExchangeTools(:final mirrors) => mirrors,
+    _ => null,
+  };
+
+  /// The history of the tools of an exchanged thread ([lockedWithExchangeTools]) may be read.
+  bool get exchangeHistory => switch (_info) {
+    _LockedExchangeTools(:final history) => history,
+    _ => false,
+  };
+
   /// The exchange message of an exchanged thread ([lockedWithExchanged]), 0 when there is none to open.
   int get exchangeMessageId => switch (_info) {
     _LockedExchanged(:final messageId) => messageId,
@@ -287,6 +326,9 @@ class Locked extends Equatable {
       return _info.tid;
     }
     if (_info is _LockedExchanged) {
+      return _info.tid;
+    }
+    if (_info is _LockedExchangeTools) {
       return _info.tid;
     }
     return null;
@@ -530,6 +572,9 @@ class Locked extends Equatable {
     }
     if (_info is _LockedExchanged) {
       return _info.price > 0;
+    }
+    if (_info is _LockedExchangeTools) {
+      return _info.mirrors != null || _info.history;
     }
     if (_info is _LockedWithPoints ||
         _info is _LockedWithAuthor ||

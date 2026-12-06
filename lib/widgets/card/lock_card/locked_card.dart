@@ -6,6 +6,7 @@ import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/extensions/date_time.dart';
 import 'package:tsdm_client/extensions/list.dart';
+import 'package:tsdm_client/features/exchange_message/widgets/thread_exchange_tools_card.dart';
 import 'package:tsdm_client/features/purchase/bloc/purchase_bloc.dart';
 import 'package:tsdm_client/features/purchase/repository/purchase_repository.dart';
 import 'package:tsdm_client/features/purchase/utils/sales_history.dart';
@@ -163,6 +164,15 @@ class _LockedCardState extends State<LockedCard> with LoggerMixin {
 
   @override
   Widget build(BuildContext context) {
+    // The tools of an exchanged thread (plugin 4.5.0): not a lock, a card of their own.
+    if (widget.locked.lockedWithExchangeTools) {
+      return ThreadExchangeToolsCard(
+        tid: int.tryParse(widget.locked.tid ?? '') ?? 0,
+        mirrors: widget.locked.exchangeMirrors,
+        history: widget.locked.exchangeHistory,
+        elevation: widget.elevation,
+      );
+    }
     final tr = context.t.lockedCard;
     final widgets = <Widget>[];
 

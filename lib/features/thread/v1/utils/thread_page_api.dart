@@ -152,8 +152,9 @@ ThreadPageInfo threadPageFromApi(Map<String, dynamic> json, int pageNumber) {
     formHash: _text(json['formhash']),
   );
   // The exchange of a thread of the forum's exchange plugin (plugin 4.3.0, asked with `tsdmv=4`): the first floor's
-  // purchase lock, or the card of the exchange message of an account that exchanged it.
-  final exchange = ThreadExchange.fromApi(json['exchange']);
+  // purchase lock, or the card of the exchange message of an account that exchanged it; with plugin 4.5.0 the card
+  // of the author's and the moderators' tools.
+  final exchange = ThreadExchange.fromApi(json['exchange'], tools: TsdmAppApi.knowsExchangeTools);
   final floors = _list(json['posts']).where((p) => _int(p['deleted']) != 1).toList();
   // Plugin 3.8.0 tells the stuck replies with each floor (`stick`); an older answer does not.
   final tellsStuck = floors.any((p) => p['stick'] is num);

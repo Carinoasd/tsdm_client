@@ -30,8 +30,10 @@ import 'package:tsdm_client/features/diagnostics/view/feedback_page.dart';
 import 'package:tsdm_client/features/doing/view/doing_page.dart';
 import 'package:tsdm_client/features/editor/utils/mention_suggestions.dart';
 import 'package:tsdm_client/features/editor/view/quick_phrases_page.dart';
+import 'package:tsdm_client/features/exchange_message/models/exchange_message.dart';
 import 'package:tsdm_client/features/exchange_message/view/exchange_message_pages.dart';
 import 'package:tsdm_client/features/exchange_message/view/exchange_mirror_pages.dart';
+import 'package:tsdm_client/features/exchange_message/view/exchange_tools_pages.dart';
 import 'package:tsdm_client/features/favorite/models/models.dart';
 import 'package:tsdm_client/features/favorite/view/favorite_page.dart';
 import 'package:tsdm_client/features/floor_bookmark/view/floor_bookmark_page.dart';
@@ -604,6 +606,28 @@ final List<RouteBase> _appRoutes = [
   AppRoute(
     path: ScreenPaths.exchangeMirrorReview,
     builder: (state) => ExchangeMirrorsGate(id: int.tryParse(state.pathParameters['hhsubmission'] ?? '') ?? 0),
+  ),
+  AppRoute(path: ScreenPaths.exchangeMyMirrors, builder: (_) => const ExchangeToolsGate(ExchangeTool.myMirrors)),
+  AppRoute(path: ScreenPaths.exchangeRanking, builder: (_) => const ExchangeToolsGate(ExchangeTool.ranking)),
+  AppRoute(path: ScreenPaths.exchangeAlerts, builder: (_) => const ExchangeToolsGate(ExchangeTool.alerts)),
+  AppRoute(
+    path: ScreenPaths.exchangeAlertDetail,
+    builder: (state) =>
+        ExchangeToolsGate(ExchangeTool.alert, id: int.tryParse(state.pathParameters['hhalert'] ?? '') ?? 0),
+  ),
+  AppRoute(
+    path: ScreenPaths.exchangeStaff,
+    builder: (state) => ExchangeToolsGate(
+      ExchangeTool.staff,
+      mode: state.uri.queryParameters['mode'] == ExchangeStaffMode.invalid.name
+          ? ExchangeStaffMode.invalid
+          : ExchangeStaffMode.pending,
+    ),
+  ),
+  AppRoute(
+    path: ScreenPaths.exchangeHistory,
+    builder: (state) =>
+        ExchangeToolsGate(ExchangeTool.history, id: int.tryParse(state.pathParameters['tid'] ?? '') ?? 0),
   ),
   AppRoute(
     path: ScreenPaths.chat,

@@ -4935,7 +4935,75 @@
       "processed": "Your mirror was handled already",
       "alreadyConfirmed": "This mirror was confirmed already",
       "alreadyCancelled": "This mirror was cancelled already",
-      "reasonRequired": "Choose a reason"
+      "reasonRequired": "Choose a reason",
+      "repaired": "Saved, the reports are marked handled",
+      "revoked": "Mirror cancelled, its reward taken back",
+      "alertNotFound": "This report is not yours or no longer exists",
+      "alertMirrorGone": "Only your own confirmed mirror can be corrected",
+      "noPermission": "You may not do this",
+      "staffDenied": "You may not manage mirrors",
+      "unavailable": "The exchange plugin is not set up for this yet",
+      "invalidOperation": "Not a valid action",
+      "revokeNotConfirmed": "Only a confirmed mirror reported dead can be cancelled",
+      "revokeTooEarly": "Only a mirror reported dead for more than 7 days and not corrected can be cancelled",
+      "revokeLogMismatch": "The record of the reward does not match, it cannot be taken back automatically",
+      "historyDenied": "Only moderators who may edit this forum can see the history",
+      "historyVersionNotFound": "This version is not one of this thread"
+    },
+    "threadFallback": "Thread #$tid",
+    "myMirrors": {
+      "title": "My mirrors",
+      "empty": "No mirrors submitted"
+    },
+    "alerts": {
+      "title": "Dead-link reports",
+      "empty": "No dead-link reports",
+      "pending": "Pending",
+      "resolved": "Handled",
+      "kindMirror": "Your mirror",
+      "kindOriginal": "Content",
+      "repairMirror": "Correct the link",
+      "markRepaired": "Repaired, mark as handled"
+    },
+    "ranking": {
+      "title": "Rankings",
+      "providers": "Providers",
+      "authors": "Authors",
+      "invalid": "Dead links",
+      "empty": "No one yet"
+    },
+    "staff": {
+      "title": "Manage mirrors",
+      "pending": "Pending",
+      "invalid": "Dead",
+      "empty": "Nothing to handle",
+      "oldest": "Oldest first",
+      "newest": "Newest first",
+      "days": "$days d",
+      "reports": "$count reports",
+      "originalReward": "Reward given: $reward",
+      "confirm": "Approve",
+      "confirmTitle": "Approve this mirror?",
+      "cancelNotice": "$name is told the reason. No reward is given.",
+      "revoke": "Cancel and take back",
+      "revokeTitle": "Cancel this mirror and take its reward back?",
+      "revokeNotice": "The whole reward of $name is taken back: $reward. The balance may go below zero.",
+      "revokeNoticeAll": "The whole original reward of $name is taken back. The balance may go below zero."
+    },
+    "threadMirrors": {
+      "more": "More"
+    },
+    "history": {
+      "title": "History",
+      "empty": "No versions",
+      "current": "Current",
+      "unknownEditor": "Unknown / collected by the system",
+      "kind": {
+        "legacy": "Older message copy (edit time unknown)",
+        "observed": "Content captured",
+        "beforeEdit": "Before an edit",
+        "edit": "Edit saved"
+      }
     }
   }
 }

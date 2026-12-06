@@ -545,7 +545,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
               title: _searching ? _buildSearchField(context) : Text(tr.title),
               actions: [
                 // The exchange messages of the forum's exchange plugin (plugin 4.3.0): their own pages, with the
-                // unread ones `notify` told.
+                // number `notify` told.
                 if (state.status == NotificationStatus.success && !foreign && !_searching)
                   ValueListenableBuilder(
                     valueListenable: TsdmAppApi.pluginInfo,
@@ -554,7 +554,8 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
                         : ValueListenableBuilder(
                             valueListenable: ExchangeCountsStore.latest,
                             builder: (context, _, _) {
-                              final unread = ExchangeCountsStore.unreadOf(inUse);
+                              // The number of the forum's navigation bar: the four counts added up.
+                              final unread = ExchangeCountsStore.totalOf(inUse);
                               return IconButton(
                                 key: const ValueKey('notice-exchange-messages'),
                                 icon: Badge(

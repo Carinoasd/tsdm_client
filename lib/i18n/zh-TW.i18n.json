@@ -4935,7 +4935,75 @@
       "processed": "你的分流已處理",
       "alreadyConfirmed": "這個分流已經確認過了",
       "alreadyCancelled": "這個分流已經取消了",
-      "reasonRequired": "請選擇原因"
+      "reasonRequired": "請選擇原因",
+      "repaired": "已保存，相關失效提醒已標記為處理完成",
+      "revoked": "已取消分流並扣回獎勵",
+      "alertNotFound": "無權處理或提醒不存在",
+      "alertMirrorGone": "只能修正自己已確認的分流",
+      "noPermission": "沒有權限",
+      "staffDenied": "無權進入分流管理",
+      "unavailable": "互換消息尚未完成安裝",
+      "invalidOperation": "操作無效",
+      "revokeNotConfirmed": "只能取消已確認的失效分流",
+      "revokeTooEarly": "僅失效提醒超過 7 天且尚未修正的分流可以取消扣獎",
+      "revokeLogMismatch": "原獎勵紀錄不符，不能自動扣回",
+      "historyDenied": "僅本版塊有編輯權限的管理人員可以查看歷史版本",
+      "historyVersionNotFound": "版本不存在或不屬於本主題"
+    },
+    "threadFallback": "主題 #$tid",
+    "myMirrors": {
+      "title": "我的分流",
+      "empty": "暫未提交分流"
+    },
+    "alerts": {
+      "title": "失效提醒",
+      "empty": "暫無失效提醒",
+      "pending": "待處理",
+      "resolved": "已處理",
+      "kindMirror": "你的分流",
+      "kindOriginal": "原內容",
+      "repairMirror": "修正分流地址",
+      "markRepaired": "已修復，標記處理完成"
+    },
+    "ranking": {
+      "title": "排行榜",
+      "providers": "分流者",
+      "authors": "作者確認",
+      "invalid": "失效",
+      "empty": "暫無資料"
+    },
+    "staff": {
+      "title": "分流管理",
+      "pending": "待處理",
+      "invalid": "失效",
+      "empty": "暫無待處理",
+      "oldest": "最早在前",
+      "newest": "最新在前",
+      "days": "$days 天",
+      "reports": "$count 則提醒",
+      "originalReward": "原獎勵：$reward",
+      "confirm": "通過",
+      "confirmTitle": "通過這個分流？",
+      "cancelNotice": "所選原因將通知 $name，不發放獎勵。",
+      "revoke": "取消並扣回",
+      "revokeTitle": "取消分流並扣回獎勵？",
+      "revokeNotice": "將全額扣回 $name 的原獎勵：$reward，餘額可能變成負數。",
+      "revokeNoticeAll": "將全額扣回 $name 的原獎勵，餘額可能變成負數。"
+    },
+    "threadMirrors": {
+      "more": "更多"
+    },
+    "history": {
+      "title": "歷史版本",
+      "empty": "暫無版本",
+      "current": "目前",
+      "unknownEditor": "未知／系統採集",
+      "kind": {
+        "legacy": "舊消息快照（編輯時間未知）",
+        "observed": "目前內容採集",
+        "beforeEdit": "編輯前基線",
+        "edit": "編輯存檔"
+      }
     }
   }
 }

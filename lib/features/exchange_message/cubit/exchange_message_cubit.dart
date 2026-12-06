@@ -32,9 +32,15 @@ enum ExchangeLoadStatus {
 LoadFailure _failureOf(Object e) => switch (e) {
   IdentityChangedException() => LoadFailure(LoadFailureKind.accountChanged),
   ExchangeLoginRequired() => LoadFailure(LoadFailureKind.needLogin),
+  // The forum answered, telling it failed on its side: no request failure to tell.
+  ExchangePageFailed() => LoadFailure(LoadFailureKind.unknown),
   // What the request ran into, as the app's last failed request tells it (no network, a timeout, the site's check).
   _ => LoadFailure.lastRequest(),
 };
+
+/// What a failed load of the exchange pages tells the member: the account changed, the login, or what the request ran
+/// into.
+LoadFailure exchangeLoadFailureOf(Object e) => _failureOf(e);
 
 /// State of the exchange message list ([ExchangeMessageListCubit]).
 @immutable
@@ -50,10 +56,15 @@ final class ExchangeMessageListState {
     this.loadingMore = false,
     this.loadMoreFailed = false,
     this.failure,
+    this.staff,
   });
 
   /// Status.
   final ExchangeLoadStatus status;
+
+  /// What waits in the moderators' management of the mirrors (of the first page's answer, plugin 4.5.0); null when
+  /// the account manages no forum's mirrors or the plugin does not tell.
+  final ExchangeStaffTabs? staff;
 
   /// The rows loaded so far, the latest first.
   final List<ExchangeMessageSummary> messages;
@@ -92,6 +103,7 @@ final class ExchangeMessageListState {
     bool? loadMoreFailed,
   }) => ExchangeMessageListState(
     status: status ?? this.status,
+    staff: staff,
     messages: messages ?? this.messages,
     cancelNotices: cancelNotices ?? this.cancelNotices,
     page: page ?? this.page,
@@ -128,6 +140,7 @@ final class ExchangeMessageListCubit extends Cubit<ExchangeMessageListState> {
           cancelNotices: answer.cancelNotices,
           page: answer.page,
           hasMore: answer.hasMore,
+          staff: answer.staff,
         ),
       );
     } on Object catch (e) {
