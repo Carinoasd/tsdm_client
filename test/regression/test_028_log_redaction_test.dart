@@ -79,6 +79,19 @@ void main() {
         redactSensitive('{mirror_url: https://example.com/s/ab, mirror_note: code 1234, tid: 5}'),
         '{mirror_url: <redacted>, mirror_note: <redacted>, tid: 5}',
       );
+      // The repair of a dead-link report (plugin 4.5.0) sends the corrected mirror as `url` and `note`: redacted on
+      // a line of that form only, `url` elsewhere is a link the log keeps.
+      expect(
+        redactSensitive(
+          'formhash=abcd1234&alertid=3&hhalert_repair=1&url=https%3A%2F%2Fexample.com%2Fs%2Fab&note=code+1234',
+        ),
+        'formhash=<redacted>&alertid=3&hhalert_repair=1&url=<redacted>&note=<redacted>',
+      );
+      expect(
+        redactSensitive('{formhash: abcd, alertid: 3, hhalert_repair: 1, url: https://example.com/s/ab, note: code}'),
+        '{formhash: <redacted>, alertid: 3, hhalert_repair: 1, url: <redacted>, note: <redacted>}',
+      );
+      expect(redactSensitive('GET /x?url=https%3A%2F%2Fexample.com'), 'GET /x?url=https%3A%2F%2Fexample.com');
     });
 
     test('prose and harmless values are left alone', () {

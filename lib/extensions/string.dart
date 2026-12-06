@@ -45,6 +45,25 @@ extension ParseUrl on String {
   /// plugin 4.4.0).
   static const _exchangeMirrorKeys = {'mod', 'do', 'filter', 'hhreviews', 'hhsubmission', 'page'};
 
+  /// The query of the tools of the exchange messages (plugin 4.5.0): the account's mirrors (`hhmine`), the rankings
+  /// (`hhrank`), the dead-link reports it received (`hhalerts`, `hhalert`), the moderators' management (`hhmanage`,
+  /// `hhsort`).
+  static const _exchangeToolKeys = {
+    'mod',
+    'do',
+    'filter',
+    'hhmine',
+    'hhrank',
+    'hhalerts',
+    'hhalert',
+    'hhmanage',
+    'hhsort',
+    'page',
+  };
+
+  /// The query of the history of an exchanged content (`hhhistory`, plugin 4.5.0) of a thread page.
+  static const _exchangeHistoryKeys = {'mod', 'tid', 'hhhistory', 'hhversion', 'page'};
+
   /// Try parse string to [RecognizedRoute] with arguments.
   /// Return null if string is unsupported route.
   ///
@@ -94,6 +113,15 @@ extension ParseUrl on String {
           if (threadTypeID != null) 'threadTypeName': '-',
         },
       );
+    }
+
+    // The history of the exchanged content of a thread: the app's page where the plugin has it (the gate opens the web
+    // page otherwise). A thread page with anything else is the thread.
+    if (mod == 'viewthread' &&
+        queryParameters['hhhistory'] == '1' &&
+        queryParameters.containsKey('tid') &&
+        queryParameters.keys.every(_exchangeHistoryKeys.contains)) {
+      return RecognizedRoute(ScreenPaths.exchangeHistory, pathParameters: {'tid': queryParameters['tid']!});
     }
 
     if (mod == 'viewthread' && queryParameters.containsKey('tid')) {
@@ -326,6 +354,30 @@ extension ParseUrl on String {
         return id == null
             ? const RecognizedRoute(ScreenPaths.exchangeMirrors)
             : RecognizedRoute(ScreenPaths.exchangeMirrorReview, pathParameters: {'hhsubmission': id});
+      }
+      // The tools (plugin 4.5.0): the app's pages where the plugin has them (the gate opens the web page otherwise).
+      final tool = queryParameters['hhmine'] == '1'
+          ? ScreenPaths.exchangeMyMirrors
+          : queryParameters['hhrank'] == '1'
+          ? ScreenPaths.exchangeRanking
+          : queryParameters['hhalerts'] == '1'
+          ? ScreenPaths.exchangeAlerts
+          : const {'pending', 'invalid'}.contains(queryParameters['hhmanage'])
+          ? ScreenPaths.exchangeStaff
+          : null;
+      if (tool != null) {
+        if (queryParameters.keys.any((k) => !_exchangeToolKeys.contains(k))) {
+          return null;
+        }
+        final alert = queryParameters['hhalert'];
+        return switch (tool) {
+          ScreenPaths.exchangeAlerts when alert != null => RecognizedRoute(
+            ScreenPaths.exchangeAlertDetail,
+            pathParameters: {'hhalert': alert},
+          ),
+          ScreenPaths.exchangeStaff => RecognizedRoute(tool, queryParameters: {'mode': queryParameters['hhmanage']!}),
+          _ => RecognizedRoute(tool),
+        };
       }
       if (queryParameters.keys.any((k) => !_exchangeMessageKeys.contains(k))) {
         return null;

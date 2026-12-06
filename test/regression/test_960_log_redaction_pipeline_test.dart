@@ -826,6 +826,17 @@ void main() {
   });
 
   group('review follow-ups', () {
+    test('the repair form of a dead-link report: its url redacted on its line only, idempotent', () {
+      const text =
+          'GET /in?url=https://example.com/page\nhhalert_repair=1&alertid=3&url=https://example.com/s/Fix-9&note=N';
+      final once = redactSensitive(text);
+      expect(
+        once,
+        'GET /in?url=https://example.com/page\nhhalert_repair=1&alertid=3&url=$redactionMask&note=$redactionMask',
+      );
+      expect(redactSensitive(once), once);
+    });
+
     test('the mirror form of the exchange plugin: link and code redacted, the rest kept', () {
       expect(
         redactSensitive('mirror_url=https://example.com/s/Mirror-3b7a&mirror_note=Code-7c1e&hhmirror_submit=1&tid=5'),

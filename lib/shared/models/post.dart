@@ -159,6 +159,8 @@ class Post with PostMappable {
   /// Plugin 4.3.0 (`schema: 82`, asked with `tsdmv=4`) gives a thread whose purchase is an exchange of the forum's
   /// exchange plugin its [exchange] block: on the first floor the purchase lock is the exchange (its buyers, whether a
   /// reply is needed first), and a thread the account exchanged gets the card opening its exchange message instead.
+  /// With plugin 4.5.0 the thread's author and its moderators get the card of their tools besides (the thread's
+  /// mirrors, the history of the content).
   /// The first floor's content of such a buyer is the forum's free part and link (`message_reason` `exchange`), drawn
   /// from its html as any floor whose bbcode the answer withholds.
   factory Post.fromApi(
@@ -248,6 +250,11 @@ class Post with PostMappable {
           tid: tid,
         ),
       );
+    }
+    // The author's and the moderators' tools of the exchange (plugin 4.5.0): a card of its own, whatever the account
+    // bought.
+    if (first && exchange != null && (exchange.mirrors != null || exchange.history)) {
+      locked.add(Locked.exchangeTools(mirrors: exchange.mirrors, history: exchange.history, tid: tid));
     }
 
     final pollHtml = _apiText(p['poll_html']);

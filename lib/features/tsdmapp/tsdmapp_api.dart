@@ -248,6 +248,7 @@ abstract final class TsdmAppApi {
       online: known.online,
       exchangeMessages: known.exchangeMessages,
       exchangeMirrors: known.exchangeMirrors,
+      exchangeTools: known.exchangeTools,
     );
   }
 
@@ -344,6 +345,12 @@ abstract final class TsdmAppApi {
   /// [knowsExchangeMessages]. False until a `status` told it ([ensureStatus]).
   static bool get knowsExchangeMirrors => knowsExchangeMessages && (pluginInfo.value?.exchangeMirrors ?? false);
 
+  /// Whether the last `status` said the plugin also answers the tools of the exchange messages (`hhmsg_tools: 1`,
+  /// plugin 4.5.0): the account's own mirrors, the rankings, the dead-link reports it received and their repair, the
+  /// moderators' management of the mirrors, the history of an exchanged content, and the mirrors of a thread on its
+  /// page. Only with [knowsExchangeMirrors]. False until a `status` told it ([ensureStatus]).
+  static bool get knowsExchangeTools => knowsExchangeMirrors && (pluginInfo.value?.exchangeTools ?? false);
+
   /// Keep what an answer [json] of an action tells about the plugin ([pluginInfo]): an answer without a `version`
   /// (an older action's, or a message such as `login`) tells nothing and changes nothing. Only `status` names
   /// `nodoc` and `preview`, and not every answer names `api`: what is known of the version holds through the answers
@@ -369,6 +376,7 @@ abstract final class TsdmAppApi {
         online: info.online ?? known.online,
         exchangeMessages: info.exchangeMessages ?? known.exchangeMessages,
         exchangeMirrors: info.exchangeMirrors ?? known.exchangeMirrors,
+        exchangeTools: info.exchangeTools ?? known.exchangeTools,
       );
     }
     if (info != known) {
@@ -687,7 +695,7 @@ abstract final class TsdmAppApi {
 /// the lean answers it asks for (`nodoc=1`), are what that plugin gives. An older plugin answers less; the app then
 /// parses those pages from the web page (or the blocks of the answer) as before. Shown on the settings page beside
 /// the version the forum's plugin last named ([TsdmAppApi.pluginInfo]).
-const expectedTsdmAppVersion = '4.4.0';
+const expectedTsdmAppVersion = '4.5.0';
 
 /// The oldest version of the forum's plugin whose actions the app uses ([TsdmAppApi.knownTooOld]): the forum ran it for
 /// a long time. It answers the post forms (2.9.0, [TsdmAppApi.knowsPostForm]) and the previews of the list rows
@@ -721,6 +729,7 @@ final class TsdmAppPluginInfo {
     this.online,
     this.exchangeMessages,
     this.exchangeMirrors,
+    this.exchangeTools,
   });
 
   /// The info of an action answer [json], null when it names no `version` (or `plugin_version`, which comes first).
@@ -782,6 +791,9 @@ final class TsdmAppPluginInfo {
       // `status` of 4.4.0 names the mirrors either way (`hhmsg_mirrors: 0` when the exchange plugin's pages or functions
       // for them are missing); a `status` without it is a plugin that has none.
       exchangeMirrors: json['actions'] is! List ? null : json['hhmsg_mirrors'] == 1,
+      // `status` of 4.5.0 names the tools either way (`hhmsg_tools: 0` when the exchange plugin's pages or functions
+      // for them are missing); a `status` without it is a plugin that has none.
+      exchangeTools: json['actions'] is! List ? null : json['hhmsg_tools'] == 1,
     );
   }
 
@@ -835,6 +847,11 @@ final class TsdmAppPluginInfo {
   /// is not a `status`.
   final bool? exchangeMirrors;
 
+  /// Whether the plugin answers the tools of the exchange messages (`hhmsg_tools`, plugin 4.5.0): true for
+  /// `hhmsg_tools: 1` in `status`, false for a `status` without it or with `hhmsg_tools: 0`, null when the answer is
+  /// not a `status`.
+  final bool? exchangeTools;
+
   /// Whether [version] is older than [expectedTsdmAppVersion]: some pages are then parsed from the web page.
   bool get olderThanExpected => compareTsdmAppVersions(version, expectedTsdmAppVersion) < 0;
 
@@ -856,7 +873,8 @@ final class TsdmAppPluginInfo {
       other.backgroundShop == backgroundShop &&
       other.online == online &&
       other.exchangeMessages == exchangeMessages &&
-      other.exchangeMirrors == exchangeMirrors;
+      other.exchangeMirrors == exchangeMirrors &&
+      other.exchangeTools == exchangeTools;
 
   @override
   int get hashCode => Object.hash(
@@ -872,13 +890,14 @@ final class TsdmAppPluginInfo {
     online,
     exchangeMessages,
     exchangeMirrors,
+    exchangeTools,
   );
 
   @override
   String toString() =>
       'TsdmAppPluginInfo(version: $version, api: $api, nodoc: $nodoc, preview: $preview, device: $device, '
       'admin: $admin, v4: $v4, sitePluginsOff: $sitePluginsOff, backgroundShop: $backgroundShop, online: $online, '
-      'exchangeMessages: $exchangeMessages, exchangeMirrors: $exchangeMirrors)';
+      'exchangeMessages: $exchangeMessages, exchangeMirrors: $exchangeMirrors, exchangeTools: $exchangeTools)';
 }
 
 /// How the forum's background shop (the background plugin, `plugin.php?id=background:memcp`) is offered to a member,

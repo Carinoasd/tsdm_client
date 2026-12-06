@@ -460,8 +460,9 @@ void main() {
   });
 
   group('links', () {
-    test("the list and one message open the app's pages; the tools stay web pages", () {
-      // The received mirrors and their review (`hhreviews`) are the app's pages of plugin 4.4.0: test_1435.
+    test("the list and one message open the app's pages", () {
+      // The received mirrors and their review (`hhreviews`) are the app's pages of plugin 4.4.0: test_1435; the tools
+      // (`hhalerts`, `hhmine`, `hhrank`, `hhmanage`) of plugin 4.5.0: test_1436.
       expect(
         '$baseUrl/home.php?mod=space&do=pm&filter=hhmsg'.parseUrlToRoute()?.screenPath,
         ScreenPaths.exchangeMessages,
@@ -474,14 +475,8 @@ void main() {
       expect(one?.screenPath, ScreenPaths.exchangeMessageDetail);
       expect(one?.pathParameters, {'hhid': '21'});
       expect('home.php?mod=space&do=pm&filter=hhmsg&hhid=abc'.parseUrlToRoute(), isNull, reason: 'not a number');
-      for (final tool in [
-        'hhalerts=1',
-        'hhmine=1',
-        'hhrank=1',
-        'hhmanage=1',
-      ]) {
-        expect('home.php?mod=space&do=pm&filter=hhmsg&$tool'.parseUrlToRoute(), isNull, reason: tool);
-      }
+      // A tool of the web page the app has no page for stays a web page.
+      expect('home.php?mod=space&do=pm&filter=hhmsg&hhmanage=1'.parseUrlToRoute(), isNull);
       expect(exchangeMessageWebUrl(21), '$baseUrl/home.php?mod=space&do=pm&filter=hhmsg&hhid=21');
       // The other message pages route as before.
       expect(

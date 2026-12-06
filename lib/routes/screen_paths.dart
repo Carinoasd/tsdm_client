@@ -276,6 +276,26 @@ class ScreenPaths {
   /// The review of one of them (`…&hhreviews=1&hhsubmission=N`).
   static const String exchangeMirrorReview = '/exchangeMirrors/:hhsubmission';
 
+  /// The mirrors the account submitted (`…&filter=hhmsg&hhmine=1`), from the app API where the plugin has them
+  /// (4.5.0), the forum's web page otherwise.
+  static const String exchangeMyMirrors = '/exchangeMyMirrors';
+
+  /// The rankings of the mirrors (`…&filter=hhmsg&hhrank=1`, plugin 4.5.0).
+  static const String exchangeRanking = '/exchangeRanking';
+
+  /// The dead-link reports the account received (`…&filter=hhmsg&hhalerts=1`, plugin 4.5.0).
+  static const String exchangeAlerts = '/exchangeAlerts';
+
+  /// One of them (`…&hhalerts=1&hhalert=N`).
+  static const String exchangeAlertDetail = '/exchangeAlerts/:hhalert';
+
+  /// The moderators' management of the mirrors (`…&filter=hhmsg&hhmanage=pending|invalid`, plugin 4.5.0); the tab in
+  /// the query parameter `mode`.
+  static const String exchangeStaff = '/exchangeStaff';
+
+  /// The history of the exchanged content of a thread (`forum.php?mod=viewthread&tid=N&hhhistory=1`, plugin 4.5.0).
+  static const String exchangeHistory = '/exchangeHistory/:tid';
+
   /// Chat page describes the chat dialog on server side.
   ///
   /// Inside node `<div class="pm">`.

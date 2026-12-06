@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 
+part 'exchange_tools.dart';
+
 /// The web page of the exchange messages (the forum's exchange plugin), [hhid] the one message, the list without.
 ///
 /// The fallback of every page here: a plugin without the exchange messages ([TsdmAppApi.knowsExchangeMessages]),
@@ -26,6 +28,8 @@ final class ThreadExchange {
     required this.exchanged,
     required this.messageId,
     required this.needsReply,
+    this.mirrors,
+    this.history = false,
   });
 
   /// The price of the exchange.
@@ -47,9 +51,21 @@ final class ThreadExchange {
   /// not replied yet. The forum takes no credits then; the member replies first.
   final bool needsReply;
 
+  /// The mirrors of the thread (`mirrors`, the web page's panel under the first floor), given to its author and to the
+  /// moderators who may manage them; null for anybody else, and unless the tools are used ([fromApi]).
+  final ThreadExchangeMirrors? mirrors;
+
+  /// The account may read the history of the exchanged content (`history`, a moderator who may edit the thread's
+  /// posts); false unless the tools are used ([fromApi]).
+  final bool history;
+
   /// The block of a thread page answer's `exchange` [json]; null when the answer has none (the thread is no exchange,
   /// the plugin is older, or the page was asked without `tsdmv=4`) or it names no price.
-  static ThreadExchange? fromApi(Object? json) {
+  ///
+  /// [mirrors] and [history] are read only with [tools] (the plugin answers the tools, `hhmsg_tools: 1`): the answers
+  /// of plugin 4.3.0 and 4.4.0 carry the summary of the mirrors and `history` too, which the app leaves to the web page
+  /// there, as before.
+  static ThreadExchange? fromApi(Object? json, {bool tools = false}) {
     if (json is! Map<String, dynamic>) {
       return null;
     }
@@ -65,6 +81,8 @@ final class ThreadExchange {
       exchanged: tsdmAppInt(json['exchanged']) == 1,
       messageId: messageId > 0 ? messageId : 0,
       needsReply: tsdmAppInt(json['needs_reply']) == 1,
+      mirrors: tools ? ThreadExchangeMirrors.fromApi(json['mirrors']) : null,
+      history: tools && tsdmAppInt(json['history']) == 1,
     );
   }
 
@@ -76,10 +94,12 @@ final class ThreadExchange {
       other.buyers == buyers &&
       other.exchanged == exchanged &&
       other.messageId == messageId &&
-      other.needsReply == needsReply;
+      other.needsReply == needsReply &&
+      other.mirrors == mirrors &&
+      other.history == history;
 
   @override
-  int get hashCode => Object.hash(price, creditTitle, buyers, exchanged, messageId, needsReply);
+  int get hashCode => Object.hash(price, creditTitle, buyers, exchanged, messageId, needsReply, mirrors, history);
 }
 
 /// The unread counts of the exchange messages, as the forum's navigation bar adds them up ("互换消息 (N)"): plugin
@@ -105,6 +125,9 @@ final class ExchangeCounts {
 
   /// Notices of the account's mirrors cancelled, not read yet.
   final int cancelUnread;
+
+  /// The number the forum's navigation bar shows ("互换消息 (N)"): the four added up.
+  int get total => unread + mirrorPending + alertPending + cancelUnread;
 
   /// The counts of [json] (`hhmsg` of `notify`, `counts` of the list and the detail); null when it names none.
   static ExchangeCounts? fromApi(Object? json) {
@@ -279,6 +302,7 @@ final class ExchangeMessageList {
     required this.cancelNotices,
     required this.counts,
     required this.viewerUid,
+    this.staff,
   });
 
   /// The page answered.
@@ -298,6 +322,10 @@ final class ExchangeMessageList {
 
   /// The account the answer was served to.
   final int viewerUid;
+
+  /// What waits in the moderators' management of the mirrors (`staff`, plugin 4.5.0); null when the account manages
+  /// no forum's, or the plugin does not tell.
+  final ExchangeStaffTabs? staff;
 
   /// There is a page after this one.
   bool get hasMore => page < pages;
@@ -322,6 +350,7 @@ final class ExchangeMessageList {
       cancelNotices: [for (final row in tsdmAppList(json['cancel_notices'])) ?ExchangeCancelNotice.fromApi(row)],
       counts: ExchangeCounts.fromApi(json['counts']),
       viewerUid: tsdmAppInt(json['uid']),
+      staff: ExchangeStaffTabs.fromApi(json['staff']),
     );
   }
 }
@@ -623,8 +652,11 @@ final _formFieldValue = RegExp(r'^[A-Za-z0-9_:.\-]{0,64}$');
 final _formNumber = RegExp(r'^[0-9]{1,10}$');
 
 /// The url of a form [raw] of an answer resolved on the forum, null unless it is the exchange plugin's page of this
-/// forum (`home.php?mod=space&do=pm&filter=hhmsg`) with no other parameter than a message (`hhid`) or the review of a
-/// mirror (`hhreviews`, `hhsubmission`), each a number: a tampered answer can never send a write anywhere else.
+/// forum (`home.php?mod=space&do=pm&filter=hhmsg`) with no other parameter than a message (`hhid`), the review of a
+/// mirror (`hhreviews`, `hhsubmission`), a dead-link report received (`hhalerts`, `hhalert`), each a number, or the
+/// moderators' management (`hhmanage` pending or invalid, `hhsort` oldest or newest): a tampered answer can never send
+/// a write anywhere else. Each form checks the parameters of its own page besides ([ExchangeAlertRepairForm],
+/// [ExchangeStaffRowForm]).
 Uri? exchangeFormUri(String raw) {
   if (raw.isEmpty) {
     return null;
@@ -639,7 +671,8 @@ Uri? exchangeFormUri(String raw) {
     return null;
   }
   final query = uri.queryParametersAll;
-  const allowed = {'mod', 'do', 'filter', 'hhid', 'hhreviews', 'hhsubmission'};
+  const numbers = ['hhid', 'hhreviews', 'hhsubmission', 'hhalerts', 'hhalert'];
+  const allowed = {'mod', 'do', 'filter', ...numbers, 'hhmanage', 'hhsort'};
   if (uri.origin != Uri.parse(baseUrl).origin ||
       uri.path != '/home.php' ||
       uri.fragment.isNotEmpty ||
@@ -648,7 +681,9 @@ Uri? exchangeFormUri(String raw) {
       query['mod']?.single != 'space' ||
       query['do']?.single != 'pm' ||
       query['filter']?.single != 'hhmsg' ||
-      ['hhid', 'hhreviews', 'hhsubmission'].any((k) => query[k] != null && !_formNumber.hasMatch(query[k]!.single))) {
+      numbers.any((k) => query[k] != null && !_formNumber.hasMatch(query[k]!.single)) ||
+      !const {null, 'pending', 'invalid'}.contains(query['hhmanage']?.single) ||
+      !const {null, 'oldest', 'newest'}.contains(query['hhsort']?.single)) {
     return null;
   }
   return uri;
@@ -661,14 +696,18 @@ final class ExchangeForm {
   const ExchangeForm._(this.uri, this.fields);
 
   /// The form of [json]; null unless it posts to the exchange plugin's page of this forum ([exchangeFormUri]) with
-  /// plain fields, the form hash among them.
-  static ExchangeForm? fromApi(Object? json) {
+  /// plain fields, the form hash among them. Only a form of the tools ([tools], plugin 4.5.0) posts to the pages of
+  /// the dead-link reports received or of the moderators' management: a form of a message or a review never does.
+  static ExchangeForm? fromApi(Object? json, {bool tools = false}) {
     if (json is! Map<String, dynamic> || tsdmAppText(json['method']).toUpperCase() != 'POST') {
       return null;
     }
     final uri = exchangeFormUri(tsdmAppText(json['url']).trim());
     final raw = json['fields'];
     if (uri == null || raw is! Map) {
+      return null;
+    }
+    if (!tools && const ['hhalerts', 'hhalert', 'hhmanage', 'hhsort'].any(uri.queryParameters.containsKey)) {
       return null;
     }
     final fields = <String, String>{};
@@ -867,9 +906,9 @@ final class ExchangeCancelReason {
 final class ExchangeCancelForm {
   const ExchangeCancelForm._({required this.form, required this.reasonField, required this.reasons});
 
-  /// The form of [json], null when there is none or it offers no reason.
-  static ExchangeCancelForm? fromApi(Object? json) {
-    final form = ExchangeForm.fromApi(json);
+  /// The form of [json], null when there is none or it offers no reason; [tools] as [ExchangeForm.fromApi] takes it.
+  static ExchangeCancelForm? fromApi(Object? json, {bool tools = false}) {
+    final form = ExchangeForm.fromApi(json, tools: tools);
     if (form == null) {
       return null;
     }
@@ -1167,7 +1206,7 @@ final class ExchangeMirrorReview {
   final int viewerUid;
 }
 
-/// One of the exchange plugin's forms sent with `tsdmapp=json&tsdmv=4` (plugin 4.4.0).
+/// One of the exchange plugin's forms sent with `tsdmapp=json&tsdmv=4` (plugin 4.4.0, 4.5.0).
 enum ExchangeMirrorWrite {
   /// A mirror submitted or updated (`hhmsg_mirror_submitted`).
   submit('hhmsg_mirror_submitted'),
@@ -1179,7 +1218,21 @@ enum ExchangeMirrorWrite {
   confirm('hhmsg_mirror_confirmed'),
 
   /// A mirror cancelled by the author (`hhmsg_mirror_cancelled`).
-  cancel('hhmsg_mirror_cancelled')
+  cancel('hhmsg_mirror_cancelled'),
+
+  /// A dead-link report received handled: the mirror's address corrected, or the content marked repaired
+  /// (`hhmsg_alert_repaired`, plugin 4.5.0).
+  repair('hhmsg_alert_repaired'),
+
+  /// A mirror confirmed by a moderator (`hhmsg_mirror_confirmed`, plugin 4.5.0).
+  staffConfirm('hhmsg_mirror_confirmed'),
+
+  /// A mirror cancelled by a moderator (`hhmsg_mirror_cancelled`, plugin 4.5.0).
+  staffCancel('hhmsg_mirror_cancelled'),
+
+  /// A confirmed mirror reported dead for more than 7 days cancelled by a moderator, its reward taken back
+  /// (`hhmsg_mirror_revoked`, plugin 4.5.0).
+  revoke('hhmsg_mirror_revoked')
   ;
 
   const ExchangeMirrorWrite(this.successKey);

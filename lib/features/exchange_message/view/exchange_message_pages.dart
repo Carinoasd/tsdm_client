@@ -302,11 +302,75 @@ class _ExchangeMessageListPageState extends State<ExchangeMessageListPage> {
                 );
               },
             ),
-          IconButton(
-            key: const ValueKey('exchange-open-web'),
-            icon: const Icon(Icons.open_in_new_outlined),
-            tooltip: context.t.general.openInBrowser,
-            onPressed: () async => openExchangeMessageWebPage(context),
+          // The tools (plugin 4.5.0) with a number stay in the bar: the dead-link reports the account received with how
+          // many wait, the moderators' management for an account that manages a forum's mirrors. The others are in the
+          // menu, so the title keeps its room on a phone.
+          if (TsdmAppApi.knowsExchangeTools) ...[
+            ValueListenableBuilder<({int uid, ExchangeCounts counts})?>(
+              valueListenable: ExchangeCountsStore.latest,
+              builder: (context, latest, _) {
+                final pending = latest != null && latest.uid == currentLoginUid() ? latest.counts.alertPending : 0;
+                return IconButton(
+                  key: const ValueKey('exchange-open-alerts'),
+                  tooltip: context.t.exchangeMessage.alerts.title,
+                  icon: Badge(
+                    isLabelVisible: pending > 0,
+                    label: Text('$pending'),
+                    child: const Icon(Icons.link_off_outlined),
+                  ),
+                  onPressed: () async => context.pushNamed(ScreenPaths.exchangeAlerts),
+                );
+              },
+            ),
+            BlocBuilder<ExchangeMessageListCubit, ExchangeMessageListState>(
+              bloc: _cubit,
+              buildWhen: (prev, curr) => prev.staff != curr.staff,
+              builder: (context, state) {
+                final staff = state.staff;
+                if (staff == null) {
+                  return const SizedBox.shrink();
+                }
+                return IconButton(
+                  key: const ValueKey('exchange-open-staff'),
+                  tooltip: context.t.exchangeMessage.staff.title,
+                  icon: Badge(
+                    isLabelVisible: staff.total > 0,
+                    label: Text('${staff.total}'),
+                    child: const Icon(Icons.admin_panel_settings_outlined),
+                  ),
+                  onPressed: () async {
+                    await context.pushNamed(ScreenPaths.exchangeStaff);
+                    // What waits there changed with what was handled.
+                    if (mounted) {
+                      await _cubit.load();
+                    }
+                  },
+                );
+              },
+            ),
+          ],
+          PopupMenuButton<VoidCallback>(
+            key: const ValueKey('exchange-open-more'),
+            onSelected: (open) => open(),
+            itemBuilder: (context) => [
+              if (TsdmAppApi.knowsExchangeTools) ...[
+                PopupMenuItem(
+                  key: const ValueKey('exchange-open-my-mirrors'),
+                  value: () => unawaited(context.pushNamed(ScreenPaths.exchangeMyMirrors)),
+                  child: Text(context.t.exchangeMessage.myMirrors.title),
+                ),
+                PopupMenuItem(
+                  key: const ValueKey('exchange-open-ranking'),
+                  value: () => unawaited(context.pushNamed(ScreenPaths.exchangeRanking)),
+                  child: Text(context.t.exchangeMessage.ranking.title),
+                ),
+              ],
+              PopupMenuItem(
+                key: const ValueKey('exchange-open-web'),
+                value: () => unawaited(openExchangeMessageWebPage(context)),
+                child: Text(context.t.general.openInBrowser),
+              ),
+            ],
           ),
         ],
       ),

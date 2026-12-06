@@ -451,6 +451,9 @@ void main() {
         '$_page&hhid=abc',
         '$_page&hhid=21&hhid=22',
         '$_page&hhid=21#x',
+        // The pages of the tools (plugin 4.5.0) take their own forms only.
+        '$_page&hhid=21&hhmanage=pending',
+        '$_page&hhalerts=1&hhalert=2',
         '',
       ]) {
         expect(ExchangeForm.fromApi(_form(bad, {'formhash': 'XXXXXXXX'})), isNull, reason: bad);
@@ -643,7 +646,7 @@ void main() {
   });
 
   group('links', () {
-    test("the received mirrors and a review open the app's pages; the other tools stay web pages", () {
+    test("the received mirrors and a review open the app's pages", () {
       expect('$baseUrl/$_page&hhreviews=1'.parseUrlToRoute()?.screenPath, ScreenPaths.exchangeMirrors);
       expect('$_page&hhreviews=1&page=2'.parseUrlToRoute()?.screenPath, ScreenPaths.exchangeMirrors);
       final one = '$_page&hhreviews=1&hhsubmission=12'.parseUrlToRoute();
@@ -651,9 +654,7 @@ void main() {
       expect(one?.pathParameters, {'hhsubmission': '12'});
       expect('$_page&hhreviews=1&hhsubmission=abc'.parseUrlToRoute(), isNull, reason: 'not a number');
       expect('$_page&hhreviews=1&hhmanage=pending'.parseUrlToRoute(), isNull);
-      for (final tool in ['hhalerts=1', 'hhmine=1', 'hhrank=1', 'hhmanage=pending']) {
-        expect('$_page&$tool'.parseUrlToRoute(), isNull, reason: tool);
-      }
+      // The other tools open the app's pages since plugin 4.5.0 (test_1436).
       expect(exchangeMirrorWebUrl(12), '$baseUrl/$_page&hhreviews=1&hhsubmission=12');
       expect(exchangeMirrorWebUrl(), '$baseUrl/$_page&hhreviews=1');
     });

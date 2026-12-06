@@ -175,6 +175,29 @@ final _formContentJsonRe = RegExp(
   caseSensitive: false,
 );
 
+/// The form handling a dead-link report of the exchange plugin (`hhalert_repair`) sends the mirror's corrected address
+/// as `url` (its code as `note`, a content name already): a name too common to redact everywhere (every request names
+/// a url), so only on a line that is that form ([_redactRepairForm]).
+const _repairFormMark = 'hhalert_repair';
+
+/// The `url` field of the repair form ([_repairFormMark]): `url=…` of a form body, `url: …` of a map / JSON entry.
+final _repairUrlRe = RegExp(
+  '(?<key>(?<![\\w-])url=)(?<value>[^&\\s]+)|(?<key2>$_keyContext["\']?url["\']?\\s*:\\s*)(?<value2>$_quoted|$_mapValue)',
+  caseSensitive: false,
+);
+
+/// [text] with the `url` of the lines carrying the repair form of a dead-link report redacted.
+String _redactRepairForm(String text) => !text.contains(_repairFormMark)
+    ? text
+    : text.splitMapJoin(
+        RegExp(r'[^\r\n]+'),
+        onMatch: (m) {
+          final line = m[0]!;
+          return line.contains(_repairFormMark) ? line.replaceAllMapped(_repairUrlRe, _keepContentForm) : line;
+        },
+        onNonMatch: (n) => n,
+      );
+
 /// Email addresses, also url-encoded (`a%40b.com`). A file name such as `avatar@2x.png` is not one.
 final _emailRe = RegExp(
   r'(?<![\w.%+-])[\w.+-]+(?:@|%40)[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?!(?:png|jpe?g|gif|webp|avif|bmp|svg|ico)\b)[a-z]{2,}\b',
@@ -244,6 +267,7 @@ String redactSensitive(String text) {
   out = out.replaceAllMapped(_contentFormRe, _keepContentForm);
   out = out.replaceAllMapped(_contentMapRe, _keepNonEmpty);
   out = out.replaceAllMapped(_formContentJsonRe, _keepNonEmpty);
+  out = _redactRepairForm(out);
   out = out.replaceAllMapped(_emailRe, (_) => redactionMask);
   return out;
 }

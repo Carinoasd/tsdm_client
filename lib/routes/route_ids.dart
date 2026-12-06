@@ -9,6 +9,7 @@ library;
 const routeIdParameters = {
   'hhid',
   'hhsubmission',
+  'hhalert',
   'tid',
   'fid',
   'gid',

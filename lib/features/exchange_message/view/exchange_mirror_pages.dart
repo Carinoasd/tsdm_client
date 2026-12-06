@@ -52,8 +52,10 @@ Future<bool?> sendExchangeWrite(
   final success = switch (write) {
     ExchangeMirrorWrite.submit => tr.outcome.submitted,
     ExchangeMirrorWrite.report => tr.outcome.reported,
-    ExchangeMirrorWrite.confirm => tr.outcome.confirmed,
-    ExchangeMirrorWrite.cancel => tr.outcome.cancelled,
+    ExchangeMirrorWrite.confirm || ExchangeMirrorWrite.staffConfirm => tr.outcome.confirmed,
+    ExchangeMirrorWrite.cancel || ExchangeMirrorWrite.staffCancel => tr.outcome.cancelled,
+    ExchangeMirrorWrite.repair => tr.outcome.repaired,
+    ExchangeMirrorWrite.revoke => tr.outcome.revoked,
   };
   String message;
   bool? done = false;
@@ -131,6 +133,16 @@ String exchangeRefusalText(TranslationsExchangeMessageEn tr, String needLogin, E
     'hhmsg_cancel_reason_required' => tr.outcome.reasonRequired,
     'hhmsg_form_expired' || 'submit_invalid' => tr.outcome.formExpired,
     'hhmsg_retry' => tr.outcome.retry,
+    // Plugin 4.5.0: the dead-link reports received, the moderators' management.
+    'hhmsg_alert_not_found' => tr.outcome.alertNotFound,
+    'hhmsg_alert_mirror_gone' => tr.outcome.alertMirrorGone,
+    'hhmsg_no_permission' => tr.outcome.noPermission,
+    'hhmsg_staff_denied' => tr.outcome.staffDenied,
+    'hhmsg_unavailable' => tr.outcome.unavailable,
+    'hhmsg_invalid_operation' => tr.outcome.invalidOperation,
+    'hhmsg_revoke_not_confirmed' => tr.outcome.revokeNotConfirmed,
+    'hhmsg_revoke_too_early' => tr.outcome.revokeTooEarly,
+    'hhmsg_revoke_log_mismatch' => tr.outcome.revokeLogMismatch,
     _ => null,
   };
   return own ?? (refused.message.isNotEmpty ? refused.message : tr.outcome.failed);
@@ -219,7 +231,8 @@ Widget _webInstead(BuildContext context, [int? id]) => AppStateView(
   ),
 );
 
-String _statusText(TranslationsExchangeMessageEn tr, ExchangeMirrorStatus status) => switch (status) {
+/// Where a mirror stands, in the app's words.
+String exchangeMirrorStatusText(TranslationsExchangeMessageEn tr, ExchangeMirrorStatus status) => switch (status) {
   ExchangeMirrorStatus.pending => tr.mirrorStatus.pending,
   ExchangeMirrorStatus.confirmed => tr.mirrorStatus.confirmed,
   ExchangeMirrorStatus.cancelled => tr.mirrorStatus.cancelled,
@@ -298,7 +311,7 @@ class _ExchangeMirrorListPageState extends State<ExchangeMirrorListPage> {
           ),
           sizedBoxW8H8,
           Text(
-            _statusText(context.t.exchangeMessage, m.status),
+            exchangeMirrorStatusText(context.t.exchangeMessage, m.status),
             key: ValueKey('exchange-mirror-status-${m.id}'),
             style: textTheme.labelMedium?.copyWith(color: pending ? colorScheme.primary : colorScheme.onSurfaceVariant),
           ),
@@ -484,7 +497,7 @@ class _ExchangeMirrorReviewPageState extends State<ExchangeMirrorReviewPage> {
     final tr = context.t.exchangeMessage;
     final reason = await showDialog<String>(
       context: context,
-      builder: (context) => _CancelReasonDialog(form: form, tr: tr),
+      builder: (context) => ExchangeCancelReasonDialog(form: form, tr: tr),
     );
     if (reason == null || !mounted) return;
     await _send(ExchangeMirrorWrite.cancel, () => _repository.cancelMirror(review.viewerUid, form, reason));
@@ -640,18 +653,26 @@ class _ExchangeMirrorReviewPageState extends State<ExchangeMirrorReviewPage> {
   }
 }
 
-/// The reason the author cancels a mirror for: one of the form's, chosen before anything is sent.
-class _CancelReasonDialog extends StatefulWidget {
-  const _CancelReasonDialog({required this.form, required this.tr});
+/// The reason a mirror is cancelled for (by its thread's author, or a moderator): one of the form's, chosen before
+/// anything is sent; [notice] above the reasons when given.
+class ExchangeCancelReasonDialog extends StatefulWidget {
+  /// Constructor.
+  const ExchangeCancelReasonDialog({required this.form, required this.tr, this.notice, super.key});
 
+  /// The form offering the reasons.
   final ExchangeCancelForm form;
+
+  /// The texts.
   final TranslationsExchangeMessageEn tr;
 
+  /// What cancelling does, shown above the reasons; nothing when null.
+  final String? notice;
+
   @override
-  State<_CancelReasonDialog> createState() => _CancelReasonDialogState();
+  State<ExchangeCancelReasonDialog> createState() => _CancelReasonDialogState();
 }
 
-class _CancelReasonDialogState extends State<_CancelReasonDialog> {
+class _CancelReasonDialogState extends State<ExchangeCancelReasonDialog> {
   String? _reason;
 
   String _label(ExchangeCancelReason r) => switch (r.value) {
@@ -669,7 +690,9 @@ class _CancelReasonDialogState extends State<_CancelReasonDialog> {
       onChanged: (v) => setState(() => _reason = v),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (widget.notice case final notice?) ...[Text(notice), sizedBoxW8H8],
           for (final r in widget.form.reasons)
             RadioListTile<String>(
               key: ValueKey('exchange-cancel-reason-${r.value}'),
