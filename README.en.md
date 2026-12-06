@@ -16,12 +16,14 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## Latest update: 1.65.1 (2026-12-06)
+## Latest update: 1.66.0 (2026-12-07)
 
-- Fixed on Windows: after passing the site's browser check inside the app, the app still could not continue.
-- Android build number 186 installs over earlier releases and test builds.
+- New "Exchange messages": read paid content, submit mirrors and handle dead-link reports inside the app.
+- New "My mirrors" and "Rankings", plus "Manage mirrors" and "History" for moderators.
+- These features turn on once the forum updates its companion plugin.
+- Android build number 187 installs over earlier releases and test builds.
 
-[Download 1.65.1](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.65.1) · [Full changelog](./CHANGELOG.md)
+[Download 1.66.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.66.0) · [Full changelog](./CHANGELOG.md)
 
 ## What it is
 

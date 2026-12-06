@@ -16,12 +16,14 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## 最新更新：1.65.1（2026-12-06）
+## 最新更新：1.66.0（2026-12-07）
 
-- 修复 Windows 在 App 内通过网站验证后仍无法继续的问题。
-- Android 构建编号为 186，可直接覆盖之前的正式版与测试版。
+- 新增「互换消息」：付费内容、分流、失效提醒都能在 App 内查看与处理。
+- 新增「我的分流」「排行榜」，以及版主的「分流管理」与「历史版本」。
+- 以上功能在论坛更新配套插件后启用。
+- Android 构建编号为 187，可直接覆盖之前的正式版与测试版。
 
-[下载 1.65.1](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.65.1) · [完整更新日志](./CHANGELOG.md)
+[下载 1.66.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.66.0) · [完整更新日志](./CHANGELOG.md)
 
 ## 这是什么
 
