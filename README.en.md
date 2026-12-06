@@ -18,9 +18,7 @@
 
 ## Latest update: 1.66.0 (2026-12-07)
 
-- New "Exchange messages": read paid content, submit mirrors and handle dead-link reports inside the app.
-- New "My mirrors" and "Rankings", plus "Manage mirrors" and "History" for moderators.
-- These features turn on once the forum updates its companion plugin.
+- Brought in line with the forum's exchange messages.
 - Android build number 187 installs over earlier releases and test builds.
 
 [Download 1.66.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.66.0) · [Full changelog](./CHANGELOG.md)
