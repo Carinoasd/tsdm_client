@@ -8,6 +8,7 @@ library;
 /// The path and query parameters of the routes that hold an id of the forum.
 const routeIdParameters = {
   'hhid',
+  'hhsubmission',
   'tid',
   'fid',
   'gid',

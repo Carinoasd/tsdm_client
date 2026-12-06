@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/layout.dart';
@@ -10,9 +11,12 @@ import 'package:tsdm_client/extensions/date_time.dart';
 import 'package:tsdm_client/features/exchange_message/cubit/exchange_message_cubit.dart';
 import 'package:tsdm_client/features/exchange_message/models/exchange_message.dart';
 import 'package:tsdm_client/features/exchange_message/repository/exchange_message_repository.dart';
+import 'package:tsdm_client/features/exchange_message/view/exchange_mirror_pages.dart';
 import 'package:tsdm_client/features/in_app_browser/utils/link_routing.dart';
 import 'package:tsdm_client/features/in_app_browser/utils/open_forum_page.dart';
+import 'package:tsdm_client/features/medal_title_tools/widgets/common.dart' show showToolsConfirm;
 import 'package:tsdm_client/features/need_login/view/need_login_page.dart';
+import 'package:tsdm_client/features/tsdmapp/small_form.dart' show currentLoginUid;
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
@@ -280,6 +284,24 @@ class _ExchangeMessageListPageState extends State<ExchangeMessageListPage> {
       appBar: AppBar(
         title: Text(context.t.exchangeMessage.title),
         actions: [
+          // The mirrors the account received as a thread author, with how many wait for it (plugin 4.4.0).
+          if (TsdmAppApi.knowsExchangeMirrors)
+            ValueListenableBuilder<({int uid, ExchangeCounts counts})?>(
+              valueListenable: ExchangeCountsStore.latest,
+              builder: (context, latest, _) {
+                final pending = latest != null && latest.uid == currentLoginUid() ? latest.counts.mirrorPending : 0;
+                return IconButton(
+                  key: const ValueKey('exchange-open-mirrors'),
+                  tooltip: context.t.exchangeMessage.received,
+                  icon: Badge(
+                    isLabelVisible: pending > 0,
+                    label: Text('$pending'),
+                    child: const Icon(Icons.move_to_inbox_outlined),
+                  ),
+                  onPressed: () async => context.pushNamed(ScreenPaths.exchangeMirrors),
+                );
+              },
+            ),
           IconButton(
             key: const ValueKey('exchange-open-web'),
             icon: const Icon(Icons.open_in_new_outlined),
@@ -335,10 +357,9 @@ class ExchangeMessageDetailPage extends StatefulWidget {
 }
 
 class _ExchangeMessageDetailPageState extends State<ExchangeMessageDetailPage> {
-  late final ExchangeMessageDetailCubit _cubit = ExchangeMessageDetailCubit(
-    widget.repository ?? ExchangeMessageRepository(),
-    widget.hhid,
-  );
+  late final ExchangeMessageRepository _repository = widget.repository ?? ExchangeMessageRepository();
+  late final ExchangeMessageDetailCubit _cubit = ExchangeMessageDetailCubit(_repository, widget.hhid);
+  final _writing = ValueNotifier<bool>(false);
 
   @override
   void initState() {
@@ -348,38 +369,144 @@ class _ExchangeMessageDetailPageState extends State<ExchangeMessageDetailPage> {
 
   @override
   void dispose() {
+    _writing.dispose();
     unawaited(_cubit.close());
     super.dispose();
   }
 
-  Widget _buildMirrors(BuildContext context, ExchangeMirrors mirrors) {
+  /// Send [write] once and read the message again (what it shows after the write); [verify] tells a write whose
+  /// answer told nothing from the message read again.
+  Future<void> _send(
+    ExchangeMirrorWrite write,
+    Future<ExchangeWriteOutcome> Function() run, {
+    bool? Function(ExchangeMessageDetail? after)? verify,
+  }) async {
+    if (_writing.value) return;
+    _writing.value = true;
+    var verified = false;
+    try {
+      await sendExchangeWrite(
+        context,
+        write: write,
+        run: run,
+        verify: verify == null
+            ? null
+            : () async {
+                verified = true;
+                return verify(await _cubit.refresh());
+              },
+        onRefresh: () => unawaited(_cubit.refresh()),
+      );
+    } finally {
+      if (mounted) _writing.value = false;
+    }
+    if (!verified && mounted) {
+      await _cubit.refresh();
+    }
+  }
+
+  Future<void> _submit(ExchangeMessageDetail detail, ExchangeMirrorSubmitForm form) async {
+    final filled = await showDialog<({String url, String note})>(
+      context: context,
+      builder: (context) => _MirrorSubmitDialog(form: form),
+    );
+    if (filled == null || !mounted) return;
+    await _send(
+      ExchangeMirrorWrite.submit,
+      () => _repository.submitMirror(detail.viewerUid, form, filled.url, filled.note),
+      verify: (after) => exchangeMirrorSubmitted(after, filled.url),
+    );
+  }
+
+  Future<void> _report(ExchangeMessageDetail detail, ExchangeAlertForm form, ExchangeMirror? mirror) async {
+    final tr = context.t.exchangeMessage;
+    final ok = await showToolsConfirm(
+      context,
+      title: tr.reportDeadLink,
+      confirm: tr.send,
+      content: [
+        Text(
+          mirror == null
+              ? tr.reportOriginalConfirm
+              : tr.reportMirrorConfirm(name: mirror.username.isEmpty ? '#${mirror.uid}' : mirror.username),
+        ),
+      ],
+    );
+    if (!ok || !mounted) return;
+    // Nothing of a report is read back: when its answer tells nothing, the member is told sending it again is safe.
+    await _send(
+      ExchangeMirrorWrite.report,
+      () => _repository.reportDeadLink(detail.viewerUid, form, mirrorId: mirror?.id),
+    );
+  }
+
+  Widget _buildMirrors(BuildContext context, ExchangeMessageDetail detail, ExchangeMirrors mirrors) {
     final tr = context.t.exchangeMessage;
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final own = switch (mirrors.ownStatus) {
       null => null,
-      ExchangeOwnMirrorStatus.pending => tr.ownMirror.pending,
-      ExchangeOwnMirrorStatus.confirmed => tr.ownMirror.confirmed,
-      ExchangeOwnMirrorStatus.cancelled => tr.ownMirror.cancelled(reason: mirrors.ownReason),
-      ExchangeOwnMirrorStatus.revoked => tr.ownMirror.revoked(reason: mirrors.ownReason),
+      ExchangeMirrorStatus.pending => tr.ownMirror.pending,
+      ExchangeMirrorStatus.confirmed => tr.ownMirror.confirmed,
+      ExchangeMirrorStatus.cancelled => tr.ownMirror.cancelled(reason: mirrors.ownReason),
+      ExchangeMirrorStatus.revoked => tr.ownMirror.revoked(reason: mirrors.ownReason),
     };
+    final alert = detail.alert;
+    final submit = mirrors.submit;
+    final own0 = mirrors.ownStatus;
+    // Why no form is offered, as the web page says it (plugin 4.4.0 only: an older one offers none anyway).
+    final closed = !mirrors.formsKnown || submit != null || (own0 != null && own0 != ExchangeMirrorStatus.pending)
+        ? null
+        : mirrors.remaining <= 0
+        ? tr.noMoreMirrors
+        : mirrors.priceBlocked
+        ? tr.mirrorPriceBlocked
+        : tr.mirrorsClosed;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (mirrors.approved.isNotEmpty) ...[
+        if (mirrors.limit > 0 || mirrors.approved.isNotEmpty) ...[
           const Divider(height: 24),
-          Text(tr.mirrors, style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(tr.mirrors, style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+              ),
+              if (mirrors.limit > 0)
+                Text(
+                  tr.mirrorQuota(accepted: mirrors.accepted, limit: mirrors.limit),
+                  key: const ValueKey('exchange-mirror-quota'),
+                  style: textTheme.labelMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+            ],
+          ),
           for (final m in mirrors.approved)
             Padding(
               padding: edgeInsetsT8,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SingleLineText(
-                    [m.username, if (m.confirmedAt != null) m.confirmedAt!.yyyyMMDDHHMM()].join(
-                      context.t.general.listSeparator,
-                    ),
-                    style: textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SingleLineText(
+                          [m.username, if (m.confirmedAt != null) m.confirmedAt!.yyyyMMDDHHMM()].join(
+                            context.t.general.listSeparator,
+                          ),
+                          style: textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+                      if (alert != null && m.alertable)
+                        ValueListenableBuilder<bool>(
+                          valueListenable: _writing,
+                          builder: (context, writing, _) => TextButton.icon(
+                            key: ValueKey('exchange-report-mirror-${m.id}'),
+                            icon: const Icon(Icons.link_off_outlined, size: 18),
+                            label: Text(tr.reportDeadLink),
+                            onPressed: writing ? null : () async => _report(detail, alert, m),
+                          ),
+                        ),
+                    ],
                   ),
                   InkWell(
                     onTap: () async => context.dispatchAsUrl(m.url, external: true),
@@ -400,6 +527,37 @@ class _ExchangeMessageDetailPageState extends State<ExchangeMessageDetailPage> {
         if (own != null) ...[
           const Divider(height: 24),
           Text(own, style: textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant)),
+        ],
+        if (mirrors.rewardError.isNotEmpty) ...[
+          sizedBoxW8H8,
+          Text(mirrors.rewardError, style: textTheme.bodyMedium?.copyWith(color: colorScheme.error)),
+        ],
+        if (submit != null) ...[
+          if (own == null) const Divider(height: 24) else sizedBoxW12H12,
+          if (mirrors.rewards.isNotEmpty) ...[
+            Text(
+              tr.mirrorReward(reward: exchangeRewardsText(mirrors.rewards)),
+              key: const ValueKey('exchange-mirror-reward'),
+              style: textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+            sizedBoxW8H8,
+          ],
+          ValueListenableBuilder<bool>(
+            valueListenable: _writing,
+            builder: (context, writing, _) => FilledButton.tonalIcon(
+              key: const ValueKey('exchange-mirror-submit'),
+              icon: Icon(submit.update ? Icons.edit_outlined : Icons.add_link_outlined),
+              label: Text(submit.update ? tr.updateMirror : tr.submitMirror),
+              onPressed: writing ? null : () async => _submit(detail, submit),
+            ),
+          ),
+        ] else if (closed != null) ...[
+          if (own == null) const Divider(height: 24) else sizedBoxW8H8,
+          Text(
+            closed,
+            key: const ValueKey('exchange-mirror-closed'),
+            style: textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+          ),
         ],
       ],
     );
@@ -439,7 +597,20 @@ class _ExchangeMessageDetailPageState extends State<ExchangeMessageDetailPage> {
                 sizedBoxW12H12,
                 Text(detail.deliveryNotice, style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant)),
               ],
-              if (detail.mirrors case final mirrors?) _buildMirrors(context, mirrors),
+              if (detail.alert case final alert?)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _writing,
+                    builder: (context, writing, _) => TextButton.icon(
+                      key: const ValueKey('exchange-report-original'),
+                      icon: const Icon(Icons.link_off_outlined, size: 18),
+                      label: Text(context.t.exchangeMessage.reportDeadLink),
+                      onPressed: writing ? null : () async => _report(detail, alert, null),
+                    ),
+                  ),
+                ),
+              if (detail.mirrors case final mirrors?) _buildMirrors(context, detail, mirrors),
             ],
           ),
         ),
@@ -491,6 +662,79 @@ class _ExchangeMessageDetailPageState extends State<ExchangeMessageDetailPage> {
           body: SafeArea(top: false, bottom: false, child: body),
         );
       },
+    );
+  }
+}
+
+/// The download address and the note of the account's mirror, filled in before anything is sent; the values of the
+/// mirror waiting when it is an update.
+class _MirrorSubmitDialog extends StatefulWidget {
+  const _MirrorSubmitDialog({required this.form});
+
+  final ExchangeMirrorSubmitForm form;
+
+  @override
+  State<_MirrorSubmitDialog> createState() => _MirrorSubmitDialogState();
+}
+
+class _MirrorSubmitDialogState extends State<_MirrorSubmitDialog> {
+  final _key = GlobalKey<FormState>();
+  late final _url = TextEditingController(text: widget.form.url);
+  late final _note = TextEditingController(text: widget.form.note);
+
+  @override
+  void dispose() {
+    _url.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    if (_key.currentState?.validate() ?? false) {
+      Navigator.of(context).pop((url: _url.text.trim(), note: _note.text.trim()));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.t.exchangeMessage;
+    final form = widget.form;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(form.update ? tr.updateMirror : tr.submitMirror),
+      content: Form(
+        key: _key,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              key: const ValueKey('exchange-mirror-url-field'),
+              controller: _url,
+              autofocus: true,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(labelText: tr.mirrorUrl, hintText: 'https://'),
+              inputFormatters: [LengthLimitingTextInputFormatter(form.urlMaxLength)],
+              validator: (v) =>
+                  exchangeMirrorUrlValid(v ?? '', maxLength: form.urlMaxLength) ? null : tr.mirrorUrlInvalid,
+            ),
+            sizedBoxW12H12,
+            TextFormField(
+              key: const ValueKey('exchange-mirror-note-field'),
+              controller: _note,
+              minLines: 2,
+              maxLines: 4,
+              decoration: InputDecoration(labelText: tr.mirrorNote),
+              inputFormatters: [LengthLimitingTextInputFormatter(form.noteMaxLength)],
+              // The exchange plugin takes up to 4000 bytes.
+              validator: (v) => (v ?? '').trim().length > form.noteMaxLength ? tr.tooLong : null,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.t.general.cancel)),
+        FilledButton(key: const ValueKey('exchange-mirror-send'), onPressed: _send, child: Text(tr.send)),
+      ],
     );
   }
 }

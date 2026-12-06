@@ -41,6 +41,10 @@ extension ParseUrl on String {
   /// [ScreenPaths.exchangeMessageDetail]); any other parameter is one of the web page's tools.
   static const _exchangeMessageKeys = {'mod', 'do', 'filter', 'hhid', 'hhunread', 'page'};
 
+  /// The query of the mirrors an author received ([ScreenPaths.exchangeMirrors], [ScreenPaths.exchangeMirrorReview],
+  /// plugin 4.4.0).
+  static const _exchangeMirrorKeys = {'mod', 'do', 'filter', 'hhreviews', 'hhsubmission', 'page'};
+
   /// Try parse string to [RecognizedRoute] with arguments.
   /// Return null if string is unsupported route.
   ///
@@ -312,6 +316,17 @@ extension ParseUrl on String {
     // the authors' and moderators' tools there (the mirrors to review, the broken-link reports, the rankings…) carry
     // other parameters and stay web pages.
     if (mod == 'space' && queryParameters['do'] == 'pm' && queryParameters['filter'] == 'hhmsg') {
+      // The mirrors an author received, or the review of one: the app's pages where the plugin has them (the gate
+      // opens the web page otherwise).
+      if (queryParameters['hhreviews'] == '1') {
+        if (queryParameters.keys.any((k) => !_exchangeMirrorKeys.contains(k))) {
+          return null;
+        }
+        final id = queryParameters['hhsubmission'];
+        return id == null
+            ? const RecognizedRoute(ScreenPaths.exchangeMirrors)
+            : RecognizedRoute(ScreenPaths.exchangeMirrorReview, pathParameters: {'hhsubmission': id});
+      }
       if (queryParameters.keys.any((k) => !_exchangeMessageKeys.contains(k))) {
         return null;
       }

@@ -44,7 +44,9 @@ const sensitiveNamePattern = '(?:[\\w-]*?(?:$_secretNameParts)[\\w-]*|(?:[\\w-]*
 /// Names of private form fields whose value is user content: replies, messages, notes, signatures.
 ///
 /// Only matched as a form field (`message=`) or a map / JSON entry, never as a word of prose ("chat message: …").
-const _contentNames = 'message|pmmessage|subject|description|comment|note|sightml|signature';
+/// `mirror_url` and `mirror_note` are the download link and the extraction code of an exchanged thread's mirror (the
+/// exchange plugin's form): they open the paid content.
+const _contentNames = 'message|pmmessage|subject|description|comment|note|sightml|signature|mirror_url|mirror_note';
 
 /// Form fields whose value is user content only when they are fields of a form (`?data=`, `&text=`, a form body at the
 /// start of a line or after a space): the document of the cross-device sync, the text of a draft. As map keys these names are too common to be told apart.

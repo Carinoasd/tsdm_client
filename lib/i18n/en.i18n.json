@@ -4878,6 +4878,64 @@
       "confirmed": "Your mirror was confirmed",
       "cancelled": "Your mirror was cancelled: $reason",
       "revoked": "Your mirror was cancelled by a moderator: $reason"
+    },
+    "mirrorQuota": "$accepted / $limit confirmed",
+    "mirrorReward": "Reward when confirmed: $reward",
+    "noMoreMirrors": "No more mirrors are taken for this thread",
+    "mirrorPriceBlocked": "The price of this thread is below the minimum for a mirror reward",
+    "mirrorsClosed": "Mirrors are not taken for this thread",
+    "submitMirror": "Submit a mirror",
+    "updateMirror": "Update my mirror",
+    "mirrorUrl": "Download link",
+    "mirrorNote": "Extraction code or note",
+    "mirrorUrlInvalid": "Enter a whole http:// or https:// link",
+    "tooLong": "Too long",
+    "send": "Send",
+    "reportDeadLink": "Report a dead link",
+    "reportOriginalConfirm": "Tell the author the download link no longer works?",
+    "reportMirrorConfirm": "Tell $name the link of this mirror no longer works?",
+    "received": "Received mirrors",
+    "receivedEmpty": "No mirrors received",
+    "mirrorStatus": {
+      "pending": "Pending",
+      "confirmed": "Confirmed",
+      "cancelled": "Cancelled",
+      "revoked": "Revoked"
+    },
+    "review": {
+      "providerReward": "Reward for $name: $reward",
+      "authorReward": "Your reward for confirming: $reward",
+      "authorRewardPaid": "Your reward was given: $reward",
+      "confirm": "Confirm",
+      "confirmTitle": "Confirm this mirror?",
+      "cancel": "Cancel mirror",
+      "cancelTitle": "Cancel this mirror?",
+      "noMoreTaken": "No more mirrors can be confirmed for this thread",
+      "priceBlocked": "The price of this thread is below the minimum for a mirror reward",
+      "confirmedByStaff": "Confirmed by a moderator",
+      "confirmed": "Confirmed",
+      "cancelled": "Cancelled: $reason"
+    },
+    "cancelReason": {
+      "earlier": "Someone submitted earlier",
+      "invalid": "The link is dead"
+    },
+    "outcome": {
+      "submitted": "Mirror sent to the author",
+      "reported": "Report sent",
+      "confirmed": "Mirror confirmed",
+      "cancelled": "Mirror cancelled",
+      "unknown": "Not known whether it went through",
+      "reportUnknown": "Not known whether it was sent; sending it again is safe",
+      "notDone": "It did not go through",
+      "failed": "Failed",
+      "refresh": "Refresh",
+      "formExpired": "The page expired, try again",
+      "retry": "The forum is busy, try again",
+      "processed": "Your mirror was handled already",
+      "alreadyConfirmed": "This mirror was confirmed already",
+      "alreadyCancelled": "This mirror was cancelled already",
+      "reasonRequired": "Choose a reason"
     }
   }
 }

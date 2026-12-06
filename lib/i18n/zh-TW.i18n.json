@@ -4878,6 +4878,64 @@
       "confirmed": "你的分流已確認",
       "cancelled": "你的分流已取消：$reason",
       "revoked": "你的分流已被管理人員取消：$reason"
+    },
+    "mirrorQuota": "已確認 $accepted / $limit",
+    "mirrorReward": "確認後可得：$reward",
+    "noMoreMirrors": "該主題分流名額已滿",
+    "mirrorPriceBlocked": "該主題售價未達到分流獎勵門檻",
+    "mirrorsClosed": "該主題目前未開放分流",
+    "submitMirror": "提交分流",
+    "updateMirror": "更新分流",
+    "mirrorUrl": "下載地址",
+    "mirrorNote": "提取碼或說明",
+    "mirrorUrlInvalid": "請輸入完整的 http:// 或 https:// 地址",
+    "tooLong": "太長了",
+    "send": "送出",
+    "reportDeadLink": "失效提醒",
+    "reportOriginalConfirm": "告訴作者下載地址已失效？",
+    "reportMirrorConfirm": "告訴 $name 這個分流已失效？",
+    "received": "收到的分流",
+    "receivedEmpty": "暫未收到分流",
+    "mirrorStatus": {
+      "pending": "待確認",
+      "confirmed": "已確認",
+      "cancelled": "已取消",
+      "revoked": "已扣回"
+    },
+    "review": {
+      "providerReward": "$name 的獎勵：$reward",
+      "authorReward": "你確認後可得：$reward",
+      "authorRewardPaid": "你的獎勵已到帳：$reward",
+      "confirm": "確認",
+      "confirmTitle": "確認這個分流？",
+      "cancel": "取消分流",
+      "cancelTitle": "取消這個分流？",
+      "noMoreTaken": "該主題分流名額已滿，不能再確認",
+      "priceBlocked": "該主題售價未達到分流獎勵門檻",
+      "confirmedByStaff": "管理人員已代確認",
+      "confirmed": "已確認",
+      "cancelled": "已取消：$reason"
+    },
+    "cancelReason": {
+      "earlier": "他人更早提交",
+      "invalid": "網盤無效"
+    },
+    "outcome": {
+      "submitted": "分流已提交給作者",
+      "reported": "已送出失效提醒",
+      "confirmed": "分流已確認",
+      "cancelled": "分流已取消",
+      "unknown": "不確定是否成功",
+      "reportUnknown": "不確定是否已送出，再送一次不會重複",
+      "notDone": "沒有成功",
+      "failed": "失敗",
+      "refresh": "重新整理",
+      "formExpired": "頁面已過期，請重試",
+      "retry": "論壇忙碌中，請重試",
+      "processed": "你的分流已處理",
+      "alreadyConfirmed": "這個分流已經確認過了",
+      "alreadyCancelled": "這個分流已經取消了",
+      "reasonRequired": "請選擇原因"
     }
   }
 }
