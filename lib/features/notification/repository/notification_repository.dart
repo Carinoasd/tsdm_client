@@ -9,6 +9,7 @@ import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/extensions/uri.dart';
 import 'package:tsdm_client/features/authentication/utils/logged_user_parser.dart';
+import 'package:tsdm_client/features/exchange_message/repository/exchange_message_repository.dart';
 import 'package:tsdm_client/features/notification/models/models.dart';
 import 'package:tsdm_client/features/notification/utils/fetch_bound.dart';
 import 'package:tsdm_client/features/notification/utils/relative_time.dart';
@@ -436,6 +437,8 @@ final class NotificationRepository with LoggerMixin {
       warning('notify still too soon after waiting up to ${notifyBusyBudget}s, giving up this fetch');
       return left(HttpRequestFailedException(HttpStatus.tooManyRequests));
     }
+    // The unread exchange messages (plugin 4.3.0) come with this first page: the badge of their entry.
+    ExchangeCountsStore.noteNotify(notify);
     switch (notifyGateOf(notify, since: since)) {
       case TsdmAppNotLoggedIn():
         // Every plugin version answers it before reading the action: the pages would be the guest page.

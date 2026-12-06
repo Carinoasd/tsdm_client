@@ -2091,6 +2091,16 @@
         "title": "Sales history",
         "price": "${price: String} angel coins"
       }
+    },
+    "exchange": {
+      "title": "Exchange this thread with its author",
+      "buyers(rich)": "$num people have exchanged it",
+      "replyFirst": "Reply first",
+      "exchanged": "Exchanged",
+      "view": "View the content",
+      "confirm": "Confirm exchange",
+      "confirmInfo": "Exchange this thread with $author for $price angel coins.\nThe author will get $authorProfit angel coins.\nYou will have $coinsLast angel coins left after the exchange.",
+      "success": "Exchanged. The content is in your exchange messages"
     }
   },
   "rateCard": {
@@ -4855,5 +4865,19 @@
     "open": "Filter this list",
     "hint": "Filter",
     "noMatch": "Nothing matches \"${query}\""
+  },
+  "exchangeMessage": {
+    "title": "Exchange messages",
+    "empty": "No exchange messages",
+    "openThread": "View the thread",
+    "browserFailed": "Could not open the browser",
+    "mirrorCancelled": "Your mirror was cancelled: $reason",
+    "mirrors": "Mirrors",
+    "ownMirror": {
+      "pending": "Your mirror is waiting for the author",
+      "confirmed": "Your mirror was confirmed",
+      "cancelled": "Your mirror was cancelled: $reason",
+      "revoked": "Your mirror was cancelled by a moderator: $reason"
+    }
   }
 }

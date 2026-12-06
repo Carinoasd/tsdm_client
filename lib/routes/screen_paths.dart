@@ -262,6 +262,13 @@ class ScreenPaths {
   /// Show full content of broadcast message in this page.
   static const String broadcastMessageDetail = '/notice/broadcast/:pmid';
 
+  /// The exchange messages of the forum's exchange plugin (`home.php?mod=space&do=pm&filter=hhmsg`), from the app API
+  /// where the plugin has them, the forum's web page otherwise.
+  static const String exchangeMessages = '/exchangeMessages';
+
+  /// One exchange message (`…&filter=hhmsg&hhid=N`).
+  static const String exchangeMessageDetail = '/exchangeMessages/:hhid';
+
   /// Chat page describes the chat dialog on server side.
   ///
   /// Inside node `<div class="pm">`.

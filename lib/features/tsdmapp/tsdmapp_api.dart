@@ -246,6 +246,7 @@ abstract final class TsdmAppApi {
       sitePluginsOff: known.sitePluginsOff,
       backgroundShop: known.backgroundShop,
       online: known.online,
+      exchangeMessages: known.exchangeMessages,
     );
   }
 
@@ -331,6 +332,11 @@ abstract final class TsdmAppApi {
   /// `status` told it ([ensureStatus]).
   static bool get knowsOnline => pluginInfo.value?.online ?? false;
 
+  /// Whether the last `status` said the plugin answers the exchange messages of the forum's exchange plugin (`hhmsg:
+  /// 1`, plugin 4.3.0): their list and detail, the exchange block of the thread page, their unread counts in
+  /// `notify`. False until a `status` told it ([ensureStatus]).
+  static bool get knowsExchangeMessages => pluginInfo.value?.exchangeMessages ?? false;
+
   /// Keep what an answer [json] of an action tells about the plugin ([pluginInfo]): an answer without a `version`
   /// (an older action's, or a message such as `login`) tells nothing and changes nothing. Only `status` names
   /// `nodoc` and `preview`, and not every answer names `api`: what is known of the version holds through the answers
@@ -354,6 +360,7 @@ abstract final class TsdmAppApi {
         sitePluginsOff: info.sitePluginsOff ?? known.sitePluginsOff,
         backgroundShop: info.backgroundShop ?? known.backgroundShop,
         online: info.online ?? known.online,
+        exchangeMessages: info.exchangeMessages ?? known.exchangeMessages,
       );
     }
     if (info != known) {
@@ -672,7 +679,7 @@ abstract final class TsdmAppApi {
 /// the lean answers it asks for (`nodoc=1`), are what that plugin gives. An older plugin answers less; the app then
 /// parses those pages from the web page (or the blocks of the answer) as before. Shown on the settings page beside
 /// the version the forum's plugin last named ([TsdmAppApi.pluginInfo]).
-const expectedTsdmAppVersion = '4.2.0';
+const expectedTsdmAppVersion = '4.3.0';
 
 /// The oldest version of the forum's plugin whose actions the app uses ([TsdmAppApi.knownTooOld]): the forum ran it for
 /// a long time. It answers the post forms (2.9.0, [TsdmAppApi.knowsPostForm]) and the previews of the list rows
@@ -704,6 +711,7 @@ final class TsdmAppPluginInfo {
     this.sitePluginsOff,
     this.backgroundShop,
     this.online,
+    this.exchangeMessages,
   });
 
   /// The info of an action answer [json], null when it names no `version` (or `plugin_version`, which comes first).
@@ -759,6 +767,9 @@ final class TsdmAppPluginInfo {
           : null,
       // `status` of 4.2.0 names the online lists (`online: 1`); a `status` without it is a plugin that has none.
       online: json['actions'] is! List ? null : json['online'] == 1,
+      // `status` of 4.3.0 names the exchange messages either way (`hhmsg: 0` while the forum's exchange plugin is off,
+      // too old or not set up); a `status` without it is a plugin that has none.
+      exchangeMessages: json['actions'] is! List ? null : json['hhmsg'] == 1,
     );
   }
 
@@ -802,6 +813,11 @@ final class TsdmAppPluginInfo {
   /// false for a `status` without it, null when the answer is not a `status`.
   final bool? online;
 
+  /// Whether the plugin answers the exchange messages of the forum's exchange plugin (`hhmsg`, plugin 4.3.0): true for
+  /// `hhmsg: 1` in `status`, false for a `status` without it or with `hhmsg: 0`, null when the answer is not a
+  /// `status`.
+  final bool? exchangeMessages;
+
   /// Whether [version] is older than [expectedTsdmAppVersion]: some pages are then parsed from the web page.
   bool get olderThanExpected => compareTsdmAppVersions(version, expectedTsdmAppVersion) < 0;
 
@@ -821,7 +837,8 @@ final class TsdmAppPluginInfo {
       other.v4 == v4 &&
       setEquals(other.sitePluginsOff, sitePluginsOff) &&
       other.backgroundShop == backgroundShop &&
-      other.online == online;
+      other.online == online &&
+      other.exchangeMessages == exchangeMessages;
 
   @override
   int get hashCode => Object.hash(
@@ -835,12 +852,14 @@ final class TsdmAppPluginInfo {
     sitePluginsOff == null ? null : Object.hashAllUnordered(sitePluginsOff!),
     backgroundShop,
     online,
+    exchangeMessages,
   );
 
   @override
   String toString() =>
       'TsdmAppPluginInfo(version: $version, api: $api, nodoc: $nodoc, preview: $preview, device: $device, '
-      'admin: $admin, v4: $v4, sitePluginsOff: $sitePluginsOff, backgroundShop: $backgroundShop, online: $online)';
+      'admin: $admin, v4: $v4, sitePluginsOff: $sitePluginsOff, backgroundShop: $backgroundShop, online: $online, '
+      'exchangeMessages: $exchangeMessages)';
 }
 
 /// How the forum's background shop (the background plugin, `plugin.php?id=background:memcp`) is offered to a member,

@@ -45,8 +45,14 @@ final class _LockedWithPoints extends _LockedInfo {
 
 /// This section needs purchase to be visible.
 final class _LockedWithPurchase extends _LockedInfo {
-  const _LockedWithPurchase({required this.price, required this.purchasedCount, required this.tid, required this.pid})
-    : super._();
+  const _LockedWithPurchase({
+    required this.price,
+    required this.purchasedCount,
+    required this.tid,
+    required this.pid,
+    this.exchangeCredit,
+    this.needsReply = false,
+  }) : super._();
 
   /// Thread id.
   final String? tid;
@@ -62,8 +68,37 @@ final class _LockedWithPurchase extends _LockedInfo {
   /// May be null.
   final int? purchasedCount;
 
+  /// The purchase is an exchange of the forum's exchange plugin (the content then arrives as an exchange message):
+  /// the name of the credit of the price, empty when not known; null for a plain purchase.
+  final String? exchangeCredit;
+
+  /// The exchange would be refused until the account replies to the thread.
+  final bool needsReply;
+
   @override
-  List<Object?> get props => [tid, pid, price, purchasedCount];
+  List<Object?> get props => [tid, pid, price, purchasedCount, exchangeCredit, needsReply];
+}
+
+/// The account exchanged this thread with the forum's exchange plugin: the paid content is an exchange message, not
+/// in the thread.
+final class _LockedExchanged extends _LockedInfo {
+  const _LockedExchanged({required this.price, required this.creditTitle, required this.messageId, required this.tid})
+    : super._();
+
+  /// The price paid.
+  final int price;
+
+  /// The name of the credit of the price, empty when not known.
+  final String creditTitle;
+
+  /// The exchange message (`hhid`), 0 when there is none to open.
+  final int messageId;
+
+  /// Thread id.
+  final String tid;
+
+  @override
+  List<Object?> get props => [price, creditTitle, messageId, tid];
 }
 
 /// This section is locked with purchase but the current user is the provider of thread so content are different.
@@ -165,8 +200,26 @@ class Locked extends Equatable {
   /// 2.1.0): the lock [Locked.fromLockDivNode] reads from the `div.locked` of the first floor of a paid thread the
   /// viewer has not bought (its [price], the [purchasedCount] the page prints when somebody bought it, the thread [tid]
   /// and the floor [pid] of the pay link).
-  Locked.purchase({required int price, required int? purchasedCount, required String tid, required String pid})
-    : _info = _LockedWithPurchase(price: price, purchasedCount: purchasedCount, tid: tid, pid: pid);
+  Locked.purchase({
+    required int price,
+    required int? purchasedCount,
+    required String tid,
+    required String pid,
+    String? exchangeCredit,
+    bool needsReply = false,
+  }) : _info = _LockedWithPurchase(
+         price: price,
+         purchasedCount: purchasedCount,
+         tid: tid,
+         pid: pid,
+         exchangeCredit: exchangeCredit,
+         needsReply: needsReply,
+       );
+
+  /// The first floor of a thread the account exchanged with the forum's exchange plugin (`exchange.exchanged` of the
+  /// thread page, plugin 4.3.0): the paid content is the exchange message [messageId] (0 when there is none to open).
+  Locked.exchanged({required int price, required String creditTitle, required int messageId, required String tid})
+    : _info = _LockedExchanged(price: price, creditTitle: creditTitle, messageId: messageId, tid: tid);
 
   static final _purchareRe = RegExp(r'forum.php\?mod=misc&action=pay&tid=(?<tid>\d+)&pid=(?<pid>\d+)');
   static final _salesCountRe = RegExp(r'已购买人数\s*[:：]\s*(?<count>\d+)');
@@ -194,6 +247,28 @@ class Locked extends Equatable {
   /// Is it a hidden section of no known kind, see [unknownText].
   bool get lockedWithUnknown => _info != null && _info is _LockedUnknown;
 
+  /// The purchase ([lockedWithPurchase]) is an exchange of the forum's exchange plugin.
+  bool get exchange => _info is _LockedWithPurchase && _info.exchangeCredit != null;
+
+  /// The name of the credit of an exchange's price ([exchange], [lockedWithExchanged]), empty when not known.
+  String get exchangeCredit => switch (_info) {
+    _LockedWithPurchase(:final exchangeCredit?) => exchangeCredit,
+    _LockedExchanged(:final creditTitle) => creditTitle,
+    _ => '',
+  };
+
+  /// The exchange ([exchange]) would be refused until the account replies to the thread.
+  bool get needsReply => _info is _LockedWithPurchase && _info.needsReply;
+
+  /// The account exchanged the thread, its content is an exchange message ([exchangeMessageId]).
+  bool get lockedWithExchanged => _info != null && _info is _LockedExchanged;
+
+  /// The exchange message of an exchanged thread ([lockedWithExchanged]), 0 when there is none to open.
+  int get exchangeMessageId => switch (_info) {
+    _LockedExchanged(:final messageId) => messageId,
+    _ => 0,
+  };
+
   /// The notice of a hidden section of no known kind, as the forum wrote it.
   String? get unknownText => switch (_info) {
     _LockedUnknown(:final text) => text,
@@ -209,6 +284,9 @@ class Locked extends Equatable {
       return _info.tid;
     }
     if (_info is _LockedWithSale) {
+      return _info.tid;
+    }
+    if (_info is _LockedExchanged) {
       return _info.tid;
     }
     return null;
@@ -236,6 +314,9 @@ class Locked extends Equatable {
       return _info.price;
     }
     if (_info is _LockedWithSale) {
+      return _info.price;
+    }
+    if (_info is _LockedExchanged) {
       return _info.price;
     }
     return null;
@@ -446,6 +527,9 @@ class Locked extends Equatable {
     }
     if (_info is _LockedWithSale) {
       return _info.price > 0 && tid != null;
+    }
+    if (_info is _LockedExchanged) {
+      return _info.price > 0;
     }
     if (_info is _LockedWithPoints ||
         _info is _LockedWithAuthor ||

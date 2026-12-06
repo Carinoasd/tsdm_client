@@ -12,6 +12,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/blocking/utils/block_filter.dart';
 import 'package:tsdm_client/features/blocking/utils/notice_block_filter.dart';
+import 'package:tsdm_client/features/exchange_message/repository/exchange_message_repository.dart';
 import 'package:tsdm_client/features/home/cubit/home_cubit.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/local_notice/notification_permission_prompt.dart';
@@ -543,6 +544,30 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
             appBar: AppBar(
               title: _searching ? _buildSearchField(context) : Text(tr.title),
               actions: [
+                // The exchange messages of the forum's exchange plugin (plugin 4.3.0): their own pages, with the
+                // unread ones `notify` told.
+                if (state.status == NotificationStatus.success && !foreign && !_searching)
+                  ValueListenableBuilder(
+                    valueListenable: TsdmAppApi.pluginInfo,
+                    builder: (context, _, _) => !TsdmAppApi.knowsExchangeMessages
+                        ? const SizedBox.shrink()
+                        : ValueListenableBuilder(
+                            valueListenable: ExchangeCountsStore.latest,
+                            builder: (context, _, _) {
+                              final unread = ExchangeCountsStore.unreadOf(inUse);
+                              return IconButton(
+                                key: const ValueKey('notice-exchange-messages'),
+                                icon: Badge(
+                                  isLabelVisible: unread > 0,
+                                  label: Text('$unread'),
+                                  child: const Icon(Icons.swap_horiz_outlined),
+                                ),
+                                tooltip: context.t.exchangeMessage.title,
+                                onPressed: () async => context.pushNamed(ScreenPaths.exchangeMessages),
+                              );
+                            },
+                          ),
+                  ),
                 if (state.status == NotificationStatus.success && !foreign)
                   IconButton(
                     key: const ValueKey('notice-search'),

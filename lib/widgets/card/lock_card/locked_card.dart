@@ -29,13 +29,17 @@ import 'package:tsdm_client/widgets/text_widget_span.dart';
 /// Widget shows a locked area in `post`.
 class LockedCard extends StatefulWidget {
   /// Constructor.
-  const LockedCard(this.locked, {this.elevation, super.key});
+  const LockedCard(this.locked, {this.elevation, this.onReplyToThread, super.key});
 
   /// Locked area model.
   final Locked locked;
 
   /// Nesting elevation given by the HTML renderer; a nested block gets a higher surface container, no shadow.
   final double? elevation;
+
+  /// Open the reply to the thread: what an exchange that needs a reply first ([Locked.needsReply]) offers instead of
+  /// the exchange. Null where the account cannot reply now (the button is not shown then).
+  final VoidCallback? onReplyToThread;
 
   @override
   State<LockedCard> createState() => _LockedCardState();
@@ -73,15 +77,23 @@ class _LockedCardState extends State<LockedCard> with LoggerMixin {
             // Ask the user.
             final info = state.confirmInfo!;
 
+            final exchange = widget.locked.exchange;
             final purchase = await showQuestionDialog(
               context: context,
-              title: tr.confirmPurchase,
-              message: tr.confirmInfo(
-                author: info.author ?? '',
-                price: info.price ?? '',
-                authorProfit: info.authorProfit ?? '',
-                coinsLast: info.coinsLast ?? '',
-              ),
+              title: exchange ? context.t.lockedCard.exchange.confirm : tr.confirmPurchase,
+              message: exchange
+                  ? context.t.lockedCard.exchange.confirmInfo(
+                      author: info.author ?? '',
+                      price: info.price ?? '',
+                      authorProfit: info.authorProfit ?? '',
+                      coinsLast: info.coinsLast ?? '',
+                    )
+                  : tr.confirmInfo(
+                      author: info.author ?? '',
+                      price: info.price ?? '',
+                      authorProfit: info.authorProfit ?? '',
+                      coinsLast: info.coinsLast ?? '',
+                    ),
             );
             if (!context.mounted) {
               return;
@@ -95,7 +107,10 @@ class _LockedCardState extends State<LockedCard> with LoggerMixin {
             }
             return;
           } else if (state.status == PurchaseStatus.success) {
-            showSnackBar(context: context, message: tr.successPurchaseInfo);
+            showSnackBar(
+              context: context,
+              message: widget.locked.exchange ? context.t.lockedCard.exchange.success : tr.successPurchaseInfo,
+            );
             if (!context.mounted) {
               return;
             }
@@ -112,6 +127,11 @@ class _LockedCardState extends State<LockedCard> with LoggerMixin {
             }
             // Reset purchase state.
             context.read<PurchaseBloc>().add(PurchasePurchasedCanceled());
+            // The exchange plugin refuses an account that exchanged the thread already (another device, the web):
+            // the page shows it exchanged once reloaded.
+            if (widget.locked.exchange) {
+              context.readOrNull<ThreadBloc>()?.add(ThreadRefreshRequested());
+            }
             return;
           }
         },
@@ -159,6 +179,49 @@ class _LockedCardState extends State<LockedCard> with LoggerMixin {
               : tr.points.detailPassed(requiredPoints: '${widget.locked.requiredPoints!}'),
           style: secondaryStyle,
         ),
+      ]);
+    } else if (widget.locked.lockedWithPurchase && widget.locked.exchange) {
+      // An exchange of the forum's exchange plugin: its buyers, and the exchange; a reply first when the plugin takes
+      // no exchange before it.
+      title = tr.exchange.title;
+      widgets.addAll([
+        if (widget.locked.purchasedCount != null)
+          Text.rich(
+            tr.exchange.buyers(num: _buildUnderlineText(context, '${widget.locked.purchasedCount!}')),
+            style: secondaryStyle,
+          ),
+        // Read back from an offline copy of the thread: no exchange without network.
+        if (!isOfflineFloor(context))
+          if (widget.locked.needsReply) ...[
+            if (widget.onReplyToThread != null) ...[
+              sizedBoxW4H4,
+              OutlinedButton.icon(
+                key: const ValueKey('exchange-reply-first'),
+                icon: const Icon(Icons.reply_outlined),
+                label: Text(tr.exchange.replyFirst),
+                onPressed: widget.onReplyToThread,
+              ),
+            ],
+          ] else ...[
+            sizedBoxW4H4,
+            _buildPurchaseBody(context),
+          ],
+      ]);
+    } else if (widget.locked.lockedWithExchanged) {
+      title = tr.exchange.exchanged;
+      final hhid = widget.locked.exchangeMessageId;
+      widgets.addAll([
+        if (!isOfflineFloor(context)) ...[
+          sizedBoxW4H4,
+          OutlinedButton.icon(
+            key: const ValueKey('exchange-view-message'),
+            icon: const Icon(Icons.mark_email_read_outlined),
+            label: Text(tr.exchange.view),
+            onPressed: () async => hhid > 0
+                ? context.pushNamed(ScreenPaths.exchangeMessageDetail, pathParameters: {'hhid': '$hhid'})
+                : context.pushNamed(ScreenPaths.exchangeMessages),
+          ),
+        ],
       ]);
     } else if (widget.locked.lockedWithPurchase) {
       title = tr.purchase.title;
@@ -290,7 +353,13 @@ class _LockedCardState extends State<LockedCard> with LoggerMixin {
     }
 
     return AppEmbedCard(
-      icon: widget.locked.lockedWithSale ? Icons.sell_outlined : Icons.lock_outlined,
+      icon: widget.locked.lockedWithSale
+          ? Icons.sell_outlined
+          : widget.locked.lockedWithExchanged
+          ? Icons.mark_email_read_outlined
+          : widget.locked.exchange
+          ? Icons.swap_horiz_outlined
+          : Icons.lock_outlined,
       title: title,
       color: appEmbedColor(context, widget.elevation),
       child: widgets.isEmpty
