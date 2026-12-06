@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/layout.dart';
@@ -20,6 +19,7 @@ import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/utils/browser_launcher.dart';
+import 'package:tsdm_client/utils/clipboard.dart';
 import 'package:tsdm_client/utils/html/html_muncher.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
@@ -383,12 +383,7 @@ class _ExchangeMessageDetailPageState extends State<ExchangeMessageDetailPage> {
                   ),
                   InkWell(
                     onTap: () async => context.dispatchAsUrl(m.url, external: true),
-                    onLongPress: () async {
-                      await Clipboard.setData(ClipboardData(text: m.url));
-                      if (context.mounted) {
-                        showSnackBar(context: context, message: context.t.general.copiedToClipboard);
-                      }
-                    },
+                    onLongPress: () async => copyToClipboard(context, m.url),
                     child: Text(
                       m.url,
                       style: textTheme.bodyMedium?.copyWith(
