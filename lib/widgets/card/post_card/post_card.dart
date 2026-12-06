@@ -93,6 +93,7 @@ class PostCard extends StatefulWidget {
     this.replyCallback,
     this.onEdited,
     this.onJoinDebate,
+    this.onReplyToThread,
     this.onModerate,
     this.moderateActions,
     this.canRemoveRate = true,
@@ -113,6 +114,10 @@ class PostCard extends StatefulWidget {
 
   /// Reply on side `stand` of a debate thread (the debate card's "加入正方／反方"); null where the account cannot reply.
   final void Function(int stand)? onJoinDebate;
+
+  /// Open the reply to the thread: the exchange card of the first floor offers it when the forum's exchange plugin
+  /// takes no exchange before the account replied. Null where the account cannot reply now.
+  final VoidCallback? onReplyToThread;
 
   /// Manage this floor as a moderator (warn, hide, delete the reply); null where the account does not moderate the
   /// thread's forum.
@@ -882,7 +887,10 @@ class _PostCardState extends State<PostCard> with LoggerMixin {
           ),
         _buildPostBody(context),
         // 红包 if any.
-        if (widget.post.locked.isNotEmpty) ...widget.post.locked.where((e) => e.isValid()).map(LockedCard.new),
+        if (widget.post.locked.isNotEmpty)
+          ...widget.post.locked
+              .where((e) => e.isValid())
+              .map((e) => LockedCard(e, onReplyToThread: isOfflineFloor(context) ? null : widget.onReplyToThread)),
         if (widget.post.special case final special?) ...[
           if (!SpecialThreadCard.aboveContent(special))
             SpecialThreadCard(

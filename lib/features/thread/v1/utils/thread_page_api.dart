@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:tsdm_client/constants/url.dart';
+import 'package:tsdm_client/features/exchange_message/models/exchange_message.dart';
 import 'package:tsdm_client/features/forum/models/models.dart';
 import 'package:tsdm_client/features/moderate/models/thread_perms.dart';
 import 'package:tsdm_client/features/thread/v1/models/models.dart';
@@ -150,6 +151,9 @@ ThreadPageInfo threadPageFromApi(Map<String, dynamic> json, int pageNumber) {
     viewerUid: uid,
     formHash: _text(json['formhash']),
   );
+  // The exchange of a thread of the forum's exchange plugin (plugin 4.3.0, asked with `tsdmv=4`): the first floor's
+  // purchase lock, or the card of the exchange message of an account that exchanged it.
+  final exchange = ThreadExchange.fromApi(json['exchange']);
   final floors = _list(json['posts']).where((p) => _int(p['deleted']) != 1).toList();
   // Plugin 3.8.0 tells the stuck replies with each floor (`stick`); an older answer does not.
   final tellsStuck = floors.any((p) => p['stick'] is num);
@@ -167,6 +171,7 @@ ThreadPageInfo threadPageFromApi(Map<String, dynamic> json, int pageNumber) {
       smiliesVersion: json['smilies_version'] is String ? json['smilies_version'] as String : null,
       threadSpecial: _int(thread['special']),
       timeOffset: timeOffset,
+      exchange: exchange,
     );
     post = _withSpecial(post, special, first: first);
     if (first && recommend != null) {

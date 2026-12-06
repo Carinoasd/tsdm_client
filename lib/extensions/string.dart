@@ -37,6 +37,10 @@ extension ParseUrl on String {
   /// Anchor is not supported in dart url parsing.
   static final _anchorRe = RegExp(r'#pid(?<anchor>\d+)');
 
+  /// The query of the exchange message pages the app shows itself ([ScreenPaths.exchangeMessages],
+  /// [ScreenPaths.exchangeMessageDetail]); any other parameter is one of the web page's tools.
+  static const _exchangeMessageKeys = {'mod', 'do', 'filter', 'hhid', 'hhunread', 'page'};
+
   /// Try parse string to [RecognizedRoute] with arguments.
   /// Return null if string is unsupported route.
   ///
@@ -302,6 +306,19 @@ extension ParseUrl on String {
         pathParameters: {'editType': '${PostEditType.editPost.index}', 'fid': '${queryParameters["fid"]}'},
         queryParameters: {'tid': '${queryParameters["tid"]}', 'pid': '${queryParameters["pid"]}'},
       );
+    }
+
+    // The exchange messages of the forum's exchange plugin: the list, or one message (`hhid`). Only those: the pages of
+    // the authors' and moderators' tools there (the mirrors to review, the broken-link reports, the rankings…) carry
+    // other parameters and stay web pages.
+    if (mod == 'space' && queryParameters['do'] == 'pm' && queryParameters['filter'] == 'hhmsg') {
+      if (queryParameters.keys.any((k) => !_exchangeMessageKeys.contains(k))) {
+        return null;
+      }
+      final hhid = queryParameters['hhid'];
+      return hhid == null
+          ? const RecognizedRoute(ScreenPaths.exchangeMessages)
+          : RecognizedRoute(ScreenPaths.exchangeMessageDetail, pathParameters: {'hhid': hhid});
     }
 
     // Broadcast message detail page.

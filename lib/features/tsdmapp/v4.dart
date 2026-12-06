@@ -215,6 +215,18 @@ String withTsdmAppV4Page(String url) =>
 String withTsdmAppV4Form(String url) =>
     _withQuery(url, const [tsdmAppJsonQuery, tsdmAppV4Query, 'tsdmform=1', tsdmAppNodocQuery]);
 
+/// [url], a thread page asked in the JSON mode ([withTsdmAppJson]), with [tsdmAppV4Query] added when the plugin answers
+/// the exchange messages (`status` `hhmsg: 1`, plugin 4.3.0, [TsdmAppApi.knowsExchangeMessages]): the thread page then
+/// carries the exchange block of its first floor (`exchange`, `schema` 82, only keys added to the answer asked
+/// without it). Elsewhere the request stays exactly what it was. The forum's redirect to a floor carries the parameter
+/// on to the thread page it redirects to.
+String withTsdmAppThread(String url) {
+  final json = withTsdmAppJson(url);
+  return TsdmAppApi.knowsExchangeMessages && json.contains(tsdmAppJsonQuery)
+      ? _withQuery(json, const [tsdmAppV4Query])
+      : json;
+}
+
 /// [url], the target of a write of plugin 4.0.0 (a form posted back, a GET that writes), as it is sent:
 /// [tsdmAppJsonWriteQuery] and [tsdmAppV4Query] added. The plugin then fills `message_key` where the forum gives
 /// none, and answers a form the forum draws again with the same page (`schema`) instead of the 3.9.0 result.

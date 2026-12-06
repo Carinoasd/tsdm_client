@@ -2163,6 +2163,10 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                                         onJoinDebate: state.replyParameters == null || state.threadClosed
                                             ? null
                                             : _joinDebate,
+                                        onReplyToThread:
+                                            state.replyParameters == null || state.threadClosed || state.isOffline
+                                            ? null
+                                            : _replyToThread,
                                         onModerate: management.offered
                                             ? (action) => _moderateFloor(context, state, post, action)
                                             : null,

@@ -419,7 +419,7 @@ class ThreadRepository {
     final respEither = await getIt
         .get<NetClientProvider>()
         .get(
-          withTsdmAppJson(_threadUrl!),
+          withTsdmAppThread(_threadUrl!),
           options: onNotFound == null
               ? null
               : Options(validateStatus: (s) => s != null && ((s >= 200 && s < 300) || s == HttpStatus.notFound)),

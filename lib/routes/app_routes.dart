@@ -30,6 +30,7 @@ import 'package:tsdm_client/features/diagnostics/view/feedback_page.dart';
 import 'package:tsdm_client/features/doing/view/doing_page.dart';
 import 'package:tsdm_client/features/editor/utils/mention_suggestions.dart';
 import 'package:tsdm_client/features/editor/view/quick_phrases_page.dart';
+import 'package:tsdm_client/features/exchange_message/view/exchange_message_pages.dart';
 import 'package:tsdm_client/features/favorite/models/models.dart';
 import 'package:tsdm_client/features/favorite/view/favorite_page.dart';
 import 'package:tsdm_client/features/floor_bookmark/view/floor_bookmark_page.dart';
@@ -592,6 +593,11 @@ final List<RouteBase> _appRoutes = [
       final pmid = state.pathParameters['pmid']!;
       return BroadcastMessageDetailPage(pmid: pmid);
     },
+  ),
+  AppRoute(path: ScreenPaths.exchangeMessages, builder: (_) => const ExchangeMessagesGate()),
+  AppRoute(
+    path: ScreenPaths.exchangeMessageDetail,
+    builder: (state) => ExchangeMessagesGate(hhid: int.tryParse(state.pathParameters['hhid'] ?? '') ?? 0),
   ),
   AppRoute(
     path: ScreenPaths.chat,

@@ -2091,6 +2091,16 @@
         "title": "出售记录",
         "price": "${price: String} tsb"
       }
+    },
+    "exchange": {
+      "title": "向作者交换本主题",
+      "buyers(rich)": "已有 $num 人交换",
+      "replyFirst": "先回复主题",
+      "exchanged": "已交换",
+      "view": "查看交换内容",
+      "confirm": "确认交换",
+      "confirmInfo": "以 $price 个天使币向 $author 交换本主题。\n作者会得到 $authorProfit 个天使币。\n交换后你还有 $coinsLast 个天使币。",
+      "success": "交换成功，内容已发到互换消息"
     }
   },
   "rateCard": {
@@ -4855,5 +4865,19 @@
     "open": "筛选列表",
     "hint": "筛选",
     "noMatch": "没有符合“${query}”的项目"
+  },
+  "exchangeMessage": {
+    "title": "互换消息",
+    "empty": "暂无互换消息",
+    "openThread": "查看原主题",
+    "browserFailed": "无法打开浏览器",
+    "mirrorCancelled": "你的分流已取消：$reason",
+    "mirrors": "分流",
+    "ownMirror": {
+      "pending": "你的分流等待作者确认",
+      "confirmed": "你的分流已确认",
+      "cancelled": "你的分流已取消：$reason",
+      "revoked": "你的分流已被管理人员取消：$reason"
+    }
   }
 }

@@ -155,6 +155,12 @@ class Post with PostMappable {
   /// the block of `body_html`, which is cut out either way), `can.comment` with `urls.comment` ([commentAction]) and
   /// `can.warn` ([canWarn]); plugin 3.8.0 (`schema: 23`) `stick` ([stuck]). An answer without one of them leaves
   /// what it feeds as it was before: read from the floor's html, or not known.
+  ///
+  /// Plugin 4.3.0 (`schema: 82`, asked with `tsdmv=4`) gives a thread whose purchase is an exchange of the forum's
+  /// exchange plugin its [exchange] block: on the first floor the purchase lock is the exchange (its buyers, whether a
+  /// reply is needed first), and a thread the account exchanged gets the card opening its exchange message instead.
+  /// The first floor's content of such a buyer is the forum's free part and link (`message_reason` `exchange`), drawn
+  /// from its html as any floor whose bbcode the answer withholds.
   factory Post.fromApi(
     Map<String, dynamic> p, {
     required String tid,
@@ -167,6 +173,7 @@ class Post with PostMappable {
     String? smiliesVersion,
     int threadSpecial = 0,
     num timeOffset = 8,
+    ThreadExchange? exchange,
   }) {
     final pid = _apiInt(p['pid']);
     final postID = '$pid';
@@ -220,13 +227,25 @@ class Post with PostMappable {
 
     final locked = <Locked>[];
     if (first && pay != null && _apiInt(pay['need_pay']) == 1 && _apiInt(pay['price']) > 0) {
-      final payers = _apiInt(pay['payers']);
+      // An exchange counts its buyers as the exchange plugin prints them (its own records of the exchanges included).
+      final payers = exchange != null ? exchange.buyers : _apiInt(pay['payers']);
       locked.add(
         Locked.purchase(
           price: _apiInt(pay['price']),
           purchasedCount: payers > 0 ? payers : null,
           tid: tid,
           pid: postID,
+          exchangeCredit: exchange?.creditTitle,
+          needsReply: exchange?.needsReply ?? false,
+        ),
+      );
+    } else if (first && exchange != null && exchange.exchanged) {
+      locked.add(
+        Locked.exchanged(
+          price: exchange.price,
+          creditTitle: exchange.creditTitle,
+          messageId: exchange.messageId,
+          tid: tid,
         ),
       );
     }

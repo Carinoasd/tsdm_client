@@ -2091,6 +2091,16 @@
         "title": "出售記錄",
         "price": "${price: String} tsb"
       }
+    },
+    "exchange": {
+      "title": "向作者交換本主題",
+      "buyers(rich)": "已有 $num 人交換",
+      "replyFirst": "先回覆主題",
+      "exchanged": "已交換",
+      "view": "查看交換內容",
+      "confirm": "確認交換",
+      "confirmInfo": "以 $price 個天使幣向 $author 交換本主題。\n作者會得到 $authorProfit 個天使幣。\n交換後你還有 $coinsLast 個天使幣。",
+      "success": "交換成功，內容已送到互換消息"
     }
   },
   "rateCard": {
@@ -4855,5 +4865,19 @@
     "open": "篩選列表",
     "hint": "篩選",
     "noMatch": "找不到符合「${query}」的項目"
+  },
+  "exchangeMessage": {
+    "title": "互換消息",
+    "empty": "暫無互換消息",
+    "openThread": "查看原主題",
+    "browserFailed": "無法開啟瀏覽器",
+    "mirrorCancelled": "你的分流已取消：$reason",
+    "mirrors": "分流",
+    "ownMirror": {
+      "pending": "你的分流等待作者確認",
+      "confirmed": "你的分流已確認",
+      "cancelled": "你的分流已取消：$reason",
+      "revoked": "你的分流已被管理人員取消：$reason"
+    }
   }
 }

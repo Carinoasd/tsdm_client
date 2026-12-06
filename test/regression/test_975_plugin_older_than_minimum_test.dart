@@ -112,7 +112,7 @@ void main() {
 
   test('the minimum and the expected version', () {
     expect(tsdmAppMinimumVersion, '3.5.0');
-    expect(expectedTsdmAppVersion, '4.2.0');
+    expect(expectedTsdmAppVersion, '4.3.0');
     expect(compareTsdmAppVersions(expectedTsdmAppVersion, tsdmAppMinimumVersion), greaterThan(0));
   });
 
