@@ -826,6 +826,13 @@ void main() {
   });
 
   group('review follow-ups', () {
+    test('the mirror form of the exchange plugin: link and code redacted, the rest kept', () {
+      expect(
+        redactSensitive('mirror_url=https://example.com/s/Mirror-3b7a&mirror_note=Code-7c1e&hhmirror_submit=1&tid=5'),
+        'mirror_url=$redactionMask&mirror_note=$redactionMask&hhmirror_submit=1&tid=5',
+      );
+    });
+
     test('unencoded content starting with bbcode or braces is redacted', () {
       expect(
         redactSensitive(

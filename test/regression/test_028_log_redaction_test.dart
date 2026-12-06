@@ -68,6 +68,17 @@ void main() {
       // The account a message goes to is left out too (test_244).
       expect(redactSensitive('"message":"private","touid":"1000"'), '"message":<redacted>,"touid":<redacted>');
       expect(redactSensitive('answer=42&questionid=3'), 'answer=<redacted>&questionid=<redacted>');
+      // The mirror of an exchanged thread (the exchange plugin's form): its link and code open the paid content.
+      expect(
+        redactSensitive(
+          'formhash=abcd1234&tid=5&hhmirror_submit=1&mirror_url=https%3A%2F%2Fexample.com%2Fs%2Fab&mirror_note=code+1234',
+        ),
+        'formhash=<redacted>&tid=5&hhmirror_submit=1&mirror_url=<redacted>&mirror_note=<redacted>',
+      );
+      expect(
+        redactSensitive('{mirror_url: https://example.com/s/ab, mirror_note: code 1234, tid: 5}'),
+        '{mirror_url: <redacted>, mirror_note: <redacted>, tid: 5}',
+      );
     });
 
     test('prose and harmless values are left alone', () {

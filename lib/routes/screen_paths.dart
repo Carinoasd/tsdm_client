@@ -269,6 +269,13 @@ class ScreenPaths {
   /// One exchange message (`…&filter=hhmsg&hhid=N`).
   static const String exchangeMessageDetail = '/exchangeMessages/:hhid';
 
+  /// The mirrors the account received as a thread author (`…&filter=hhmsg&hhreviews=1`), from the app API where the
+  /// plugin has them (4.4.0), the forum's web page otherwise.
+  static const String exchangeMirrors = '/exchangeMirrors';
+
+  /// The review of one of them (`…&hhreviews=1&hhsubmission=N`).
+  static const String exchangeMirrorReview = '/exchangeMirrors/:hhsubmission';
+
   /// Chat page describes the chat dialog on server side.
   ///
   /// Inside node `<div class="pm">`.

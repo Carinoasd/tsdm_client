@@ -4878,6 +4878,64 @@
       "confirmed": "你的分流已确认",
       "cancelled": "你的分流已取消：$reason",
       "revoked": "你的分流已被管理人员取消：$reason"
+    },
+    "mirrorQuota": "已确认 $accepted / $limit",
+    "mirrorReward": "确认后可得：$reward",
+    "noMoreMirrors": "该主题分流名额已满",
+    "mirrorPriceBlocked": "该主题售价未达到分流奖励门槛",
+    "mirrorsClosed": "该主题当前未开放分流",
+    "submitMirror": "提交分流",
+    "updateMirror": "更新分流",
+    "mirrorUrl": "下载地址",
+    "mirrorNote": "提取码或说明",
+    "mirrorUrlInvalid": "请输入完整的 http:// 或 https:// 地址",
+    "tooLong": "太长了",
+    "send": "发送",
+    "reportDeadLink": "失效提醒",
+    "reportOriginalConfirm": "告诉作者下载地址已失效？",
+    "reportMirrorConfirm": "告诉 $name 这个分流已失效？",
+    "received": "收到的分流",
+    "receivedEmpty": "暂未收到分流",
+    "mirrorStatus": {
+      "pending": "待确认",
+      "confirmed": "已确认",
+      "cancelled": "已取消",
+      "revoked": "已扣回"
+    },
+    "review": {
+      "providerReward": "$name 的奖励：$reward",
+      "authorReward": "你确认后可得：$reward",
+      "authorRewardPaid": "你的奖励已到账：$reward",
+      "confirm": "确认",
+      "confirmTitle": "确认这个分流？",
+      "cancel": "取消分流",
+      "cancelTitle": "取消这个分流？",
+      "noMoreTaken": "该主题分流名额已满，不能再确认",
+      "priceBlocked": "该主题售价未达到分流奖励门槛",
+      "confirmedByStaff": "管理人员已代确认",
+      "confirmed": "已确认",
+      "cancelled": "已取消：$reason"
+    },
+    "cancelReason": {
+      "earlier": "他人更早提交",
+      "invalid": "网盘无效"
+    },
+    "outcome": {
+      "submitted": "分流已提交给作者",
+      "reported": "已发送失效提醒",
+      "confirmed": "分流已确认",
+      "cancelled": "分流已取消",
+      "unknown": "不确定是否成功",
+      "reportUnknown": "不确定是否已发送，再发送一次不会重复",
+      "notDone": "没有成功",
+      "failed": "失败",
+      "refresh": "刷新",
+      "formExpired": "页面已过期，请重试",
+      "retry": "论坛忙碌中，请重试",
+      "processed": "你的分流已处理",
+      "alreadyConfirmed": "这个分流已经确认过了",
+      "alreadyCancelled": "这个分流已经取消了",
+      "reasonRequired": "请选择原因"
     }
   }
 }

@@ -410,7 +410,7 @@ void main() {
       expect(detail.bodyHtml, contains('PAID CONTENT'));
       expect(detail.deliveryNotice, 'Do not repost');
       expect(detail.mirrors!.approved.single.url, 'https://example.com/mirror/1');
-      expect(detail.mirrors!.ownStatus, ExchangeOwnMirrorStatus.cancelled);
+      expect(detail.mirrors!.ownStatus, ExchangeMirrorStatus.cancelled);
       expect(detail.mirrors!.ownReason, '网盘无效');
       expect(ExchangeCountsStore.wasOpened(21), isTrue);
       expect(ExchangeCountsStore.unreadOf(_uid), 0);
@@ -431,13 +431,13 @@ void main() {
     });
 
     test('own mirror statuses', () {
-      ExchangeOwnMirrorStatus? statusOf(int s) => ExchangeMirrors.fromApi({
+      ExchangeMirrorStatus? statusOf(int s) => ExchangeMirrors.fromApi({
         'own': {'status': s},
       }, timeOffset: 8)!.ownStatus;
-      expect(statusOf(0), ExchangeOwnMirrorStatus.pending);
-      expect(statusOf(1), ExchangeOwnMirrorStatus.confirmed);
-      expect(statusOf(2), ExchangeOwnMirrorStatus.cancelled);
-      expect(statusOf(3), ExchangeOwnMirrorStatus.revoked);
+      expect(statusOf(0), ExchangeMirrorStatus.pending);
+      expect(statusOf(1), ExchangeMirrorStatus.confirmed);
+      expect(statusOf(2), ExchangeMirrorStatus.cancelled);
+      expect(statusOf(3), ExchangeMirrorStatus.revoked);
       expect(ExchangeMirrors.fromApi({'own': null}, timeOffset: 8)!.ownStatus, isNull);
     });
   });
@@ -461,6 +461,7 @@ void main() {
 
   group('links', () {
     test("the list and one message open the app's pages; the tools stay web pages", () {
+      // The received mirrors and their review (`hhreviews`) are the app's pages of plugin 4.4.0: test_1435.
       expect(
         '$baseUrl/home.php?mod=space&do=pm&filter=hhmsg'.parseUrlToRoute()?.screenPath,
         ScreenPaths.exchangeMessages,
@@ -474,8 +475,6 @@ void main() {
       expect(one?.pathParameters, {'hhid': '21'});
       expect('home.php?mod=space&do=pm&filter=hhmsg&hhid=abc'.parseUrlToRoute(), isNull, reason: 'not a number');
       for (final tool in [
-        'hhreviews=1',
-        'hhreviews=1&hhsubmission=3',
         'hhalerts=1',
         'hhmine=1',
         'hhrank=1',
