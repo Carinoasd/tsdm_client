@@ -16,14 +16,12 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## 最新更新：1.65.0（2026-12-05）
+## 最新更新：1.65.1（2026-12-06）
 
-- 新增「線上會員」頁（全部／好友），好友列表用綠點標出線上的好友。
-- 定時檢查通知不再讓帳號顯示為線上。
-- 遇到網站要求瀏覽器驗證時可以在 App 內通過；頁面載入失敗時顯示各自的原因。
-- Android 建置編號為 185，可直接覆蓋之前的正式版與測試版。
+- 修正 Windows 在 App 內通過網站驗證後仍無法繼續的問題。
+- Android 建置編號為 186，可直接覆蓋之前的正式版與測試版。
 
-[下載 1.65.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.65.0) · [完整更新日誌](./CHANGELOG.md)
+[下載 1.65.1](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.65.1) · [完整更新日誌](./CHANGELOG.md)
 
 ## 這是什麼
 

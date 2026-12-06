@@ -16,14 +16,12 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## Latest update: 1.65.0 (2026-12-05)
+## Latest update: 1.65.1 (2026-12-06)
 
-- New "Online members" page (All / Friends); online friends get a green dot in your friend list.
-- Scheduled notification checks no longer make your account show as online.
-- When a site asks for a browser check, you can pass it inside the app; pages that fail to load show their own reason.
-- Android build number 185 installs over earlier releases and test builds.
+- Fixed on Windows: after passing the site's browser check inside the app, the app still could not continue.
+- Android build number 186 installs over earlier releases and test builds.
 
-[Download 1.65.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.65.0) · [Full changelog](./CHANGELOG.md)
+[Download 1.65.1](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.65.1) · [Full changelog](./CHANGELOG.md)
 
 ## What it is
 

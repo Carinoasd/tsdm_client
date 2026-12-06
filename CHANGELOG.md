@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.65.1] - 2026-12-06
+
+### Fixed
+
+- Windows：在 App 内通过网站验证后，不会再提示「验证已通过，但应用无法取得网站发给网页的凭证」而无法继续。
+
 ## [1.65.0] - 2026-12-05
 
 ### Added
