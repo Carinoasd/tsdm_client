@@ -6,7 +6,8 @@
 # Layout of the WebDAV root (the shared release folder):
 #   v1.2.3/<asset>   every asset of the release
 #   version.json     the tag's version.json plus "assets": name → size and SHA-256; written last, and only when the
-#                    tag is not older than what it already names
+#                    tag is not older than what it already names. The checkout's version.json is used instead when
+#                    it names the same build (notes corrected after the tag, mirrored again by hand)
 #   <platform>/<asset>  one shared folder per build holding only the newest release's file, for people who download
 #                    by hand; refreshed along with version.json
 # Only the newest KEEP release folders are kept.
@@ -47,6 +48,17 @@ gh api "repos/$repo/releases/tags/$tag" > "$work/release.json"
 mkdir "$work/assets"
 gh release download "$tag" -R "$repo" -D "$work/assets"
 git show "$tag:version.json" > "$work/repo-version.json"
+# A run by hand on a branch whose version.json still names the tag's build takes that file: the release notes may have
+# been corrected after the tag. The Release build runs on the tag itself, where both are the same file.
+here=$(git rev-parse --show-toplevel)/version.json
+if [[ -f "$here" ]] && python3 -c '
+import json, sys
+tagged, checked_out = (json.load(open(p)) for p in sys.argv[1:3])
+same = all(tagged.get(k) == checked_out.get(k) for k in ("version", "versionCode"))
+sys.exit(0 if same and isinstance(checked_out.get("changelog"), str) else 1)
+' "$work/repo-version.json" "$here"; then
+  cp "$here" "$work/repo-version.json"
+fi
 
 # The mirror's version.json; every file must match GitHub's published size and digest.
 python3 - "$tag" "$work" <<'EOF'
