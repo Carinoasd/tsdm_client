@@ -25,7 +25,12 @@ class AppSurfaces extends ThemeExtension<AppSurfaces> {
   /// lines 2 more); [muted] is a tone of the neutral variant palette of the seed's scheme.
   ///
   /// The dark page is tone 4: black stays black. A stronger tint (chroma 10 from tone 7) read as a colored ground.
-  factory AppSurfaces.forSeed(Color seed, Brightness brightness) {
+  ///
+  /// With [pureBlack] the dark page and the bars are black itself (an OLED screen lights no pixel for them) and the
+  /// layers on it start lower, the same steps apart, so a card still stands off the page and a quote off its card;
+  /// the lines and the quiet text keep their tones (they are read against the layers, not lit areas). The light
+  /// layers are the same either way.
+  factory AppSurfaces.forSeed(Color seed, Brightness brightness, {bool pureBlack = false}) {
     final dark = brightness == Brightness.dark;
     final hct = Hct.fromInt(seed.toARGB32());
     const chroma = 6.0;
@@ -33,6 +38,18 @@ class AppSurfaces extends ThemeExtension<AppSurfaces> {
     final nv = TonalPalette.of(hct.hue, chroma + 2);
     final text = SchemeTonalSpot(sourceColorHct: hct, isDark: dark, contrastLevel: 0).neutralVariantPalette;
     Color c(int argb) => Color(argb);
+    if (dark && pureBlack) {
+      return AppSurfaces(
+        page: const Color(0xFF000000),
+        card: c(n.get(6)),
+        inset: c(n.get(10)),
+        control: c(n.get(14)),
+        bar: const Color(0xFF000000),
+        line: c(nv.get(21)),
+        lineStrong: c(nv.get(31)),
+        muted: c(text.get(66)),
+      );
+    }
     return dark
         ? AppSurfaces(
             page: c(n.get(4)),

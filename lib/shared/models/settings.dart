@@ -99,6 +99,10 @@ enum SettingsKeys<T> implements Comparable<SettingsKeys<T>> {
   /// The clock decides the theme: dark from [darkScheduleStart] to [darkScheduleEnd], light outside.
   themeModeScheduled<bool>(name: 'themeModeScheduled', type: bool, defaultValue: false),
 
+  /// The dark theme has a pure black page (GitHub #459): an OLED screen lights no pixel for it. Of this device's
+  /// screen, so not synced.
+  darkPureBlack<bool>(name: 'darkPureBlack', type: bool, defaultValue: false),
+
   /// Start of the dark hours, minutes after midnight (22:00).
   darkScheduleStart<int>(name: 'darkScheduleStart', type: int, defaultValue: 1320),
 

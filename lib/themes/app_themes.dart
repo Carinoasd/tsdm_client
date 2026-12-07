@@ -279,8 +279,10 @@ class AppTheme {
   static const Color defaultSeedColor = FlexColor.bahamaBlueLightPrimary;
 
   /// The surface layers of the app for [seedColor] ([defaultSeedColor] when null) in [brightness].
-  static AppSurfaces surfacesOf(Color? seedColor, Brightness brightness) =>
-      AppSurfaces.forSeed(seedColor ?? defaultSeedColor, brightness);
+  ///
+  /// With [pureBlack] the dark layers start at black (see [AppSurfaces.forSeed]); the light ones are not changed.
+  static AppSurfaces surfacesOf(Color? seedColor, Brightness brightness, {bool pureBlack = false}) =>
+      AppSurfaces.forSeed(seedColor ?? defaultSeedColor, brightness, pureBlack: pureBlack);
 
   /// The color scheme of the app for [seedColor] ([defaultSeedColor] when null) in [brightness].
   ///
@@ -288,14 +290,20 @@ class AppTheme {
   /// accents and the text, its surfaces replaced by the layers of [surfacesOf] (the seed's hue). The default used to
   /// come from the bahamaBlue scheme of FlexColorScheme with its blended surfaces, a chosen color from
   /// [ColorScheme.fromSeed], and the layers of the two went opposite ways in the light theme.
-  static ColorScheme colorSchemeOf(Color? seedColor, Brightness brightness) => surfacesOf(
+  static ColorScheme colorSchemeOf(Color? seedColor, Brightness brightness, {bool pureBlack = false}) => surfacesOf(
     seedColor,
     brightness,
+    pureBlack: pureBlack,
   ).applyTo(ColorScheme.fromSeed(seedColor: seedColor ?? defaultSeedColor, brightness: brightness));
 
-  static ThemeData _make(Brightness brightness, {required Color? seedColor, required String fontFamily}) {
-    final surfaces = surfacesOf(seedColor, brightness);
-    final colorScheme = colorSchemeOf(seedColor, brightness);
+  static ThemeData _make(
+    Brightness brightness, {
+    required Color? seedColor,
+    required String fontFamily,
+    bool pureBlack = false,
+  }) {
+    final surfaces = surfacesOf(seedColor, brightness, pureBlack: pureBlack);
+    final colorScheme = colorSchemeOf(seedColor, brightness, pureBlack: pureBlack);
     final family = fontFamily.isEmpty ? null : fontFamily;
     final base = brightness == Brightness.light
         ? FlexThemeData.light(
@@ -322,8 +330,14 @@ class AppTheme {
       _make(Brightness.light, seedColor: seedColor, fontFamily: fontFamily);
 
   /// App dark themes.
-  static ThemeData makeDark(BuildContext context, {required Color? seedColor, required String fontFamily}) =>
-      _make(Brightness.dark, seedColor: seedColor, fontFamily: fontFamily);
+  ///
+  /// [pureBlack]: the page is black and the layers on it one step darker each (the setting of GitHub #459).
+  static ThemeData makeDark(
+    BuildContext context, {
+    required Color? seedColor,
+    required String fontFamily,
+    bool pureBlack = false,
+  }) => _make(Brightness.dark, seedColor: seedColor, fontFamily: fontFamily, pureBlack: pureBlack);
 }
 
 // If you do not have a themeMode switch, uncomment this line

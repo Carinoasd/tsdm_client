@@ -118,6 +118,7 @@ class SettingsMap with SettingsMapMappable {
     this.inAppBrowserForAll = false,
     this.clipboardLinkPrompt = false,
     this.themeModeScheduled = false,
+    this.darkPureBlack = false,
     this.darkScheduleStart = 1320,
     this.darkScheduleEnd = 420,
     this.crossDeviceSync = true,
@@ -359,6 +360,9 @@ class SettingsMap with SettingsMapMappable {
   /// The clock decides the theme. Not required: backups from older versions lack it.
   final bool themeModeScheduled;
 
+  /// The dark theme has a pure black page. Not required: backups from older versions lack it.
+  final bool darkPureBlack;
+
   /// Start of the dark hours, minutes after midnight. Not required: backups from older versions lack it.
   final int darkScheduleStart;
 
@@ -553,6 +557,7 @@ class SettingsMap with SettingsMapMappable {
       SettingsKeys.crossDeviceSyncFollowedThreads => copyWith(crossDeviceSyncFollowedThreads: value as bool?),
       SettingsKeys.crossDeviceSyncCustomImages => copyWith(crossDeviceSyncCustomImages: value as bool?),
       SettingsKeys.themeModeScheduled => copyWith(themeModeScheduled: value as bool?),
+      SettingsKeys.darkPureBlack => copyWith(darkPureBlack: value as bool?),
       SettingsKeys.darkScheduleStart => copyWith(darkScheduleStart: value as int?),
       SettingsKeys.darkScheduleEnd => copyWith(darkScheduleEnd: value as int?),
       SettingsKeys.threadFloorInteractionMode => copyWith(

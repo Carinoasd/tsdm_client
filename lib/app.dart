@@ -902,7 +902,13 @@ class _AppState extends State<App> with WindowListener, WidgetsBindingObserver, 
                   );
 
                   final lightTheme = AppTheme.makeLight(context, seedColor: accentColor, fontFamily: fontFamily);
-                  final darkTheme = AppTheme.makeDark(context, seedColor: accentColor, fontFamily: fontFamily);
+                  final pureBlack = context.select<SettingsBloc, bool>((bloc) => bloc.state.settingsMap.darkPureBlack);
+                  final darkTheme = AppTheme.makeDark(
+                    context,
+                    seedColor: accentColor,
+                    fontFamily: fontFamily,
+                    pureBlack: pureBlack,
+                  );
 
                   return MaterialApp.router(
                     title: context.t.appName,

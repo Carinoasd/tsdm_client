@@ -405,6 +405,9 @@
         "start": "Start",
         "end": "End"
       },
+      "darkPureBlack": {
+        "title": "Pure black background in dark theme"
+      },
       "colorSchemeFollowSystem": {
         "title": "Use system color",
         "detail": "Use the system color as the app's accent color"
