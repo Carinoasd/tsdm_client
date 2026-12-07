@@ -138,9 +138,9 @@ class _RegisterBodyState extends State<_RegisterBody> {
       case RegisterFieldKind.select:
         final value = _choices[field.name] ?? field.value;
         return DropdownButtonFormField<String>(
+          style: AppTheme.dropdownStyle(context),
           initialValue: field.options.any((o) => o.value == value) ? value : null,
           isExpanded: true,
-          style: AppTheme.dropdownStyle(context),
           borderRadius: BorderRadius.circular(appInnerRadius),
           decoration: appFieldDecoration(label: field.label, helper: field.hint.isEmpty ? null : field.hint),
           items: [

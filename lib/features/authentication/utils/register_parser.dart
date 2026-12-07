@@ -193,7 +193,7 @@ abstract final class RegisterParser {
 
   static String _label(uh.Element? head) {
     final text = _plain(head?.querySelector('label')?.innerHtml ?? head?.innerHtml);
-    return text.replaceFirst(RegExp(r'^\*\s*'), '').replaceFirst(RegExp(r'\s*[:：]\s*$'), '');
+    return text.replaceFirst(RegExp(r'^\*\s*'), '').replaceFirst(RegExp(r'\s*[:\uFF1A]\s*$'), '');
   }
 
   /// Text of the radio button [radio] in [row]: its `<label for>`, else the label wrapping it.
