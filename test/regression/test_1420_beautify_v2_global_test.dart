@@ -3,7 +3,7 @@
 ///
 /// 1. two weights: every style of the text theme is 400 or 700 with tabular figures; titles and the large label
 ///    (buttons) bold, the small labels regular; the app bar title is 20 and bold, in the text color;
-/// 2. icons: weight 400, grade -25 in the dark theme (0 in the light one);
+/// 2. icons: weight 600 (`AppTheme.iconWeight`, issue 494), grade -25 in the dark theme (0 in the light one);
 /// 3. navigation (bar, rail, drawer): the selected destination on the primary container, its icon filled in the on
 ///    primary container color, its label bold; the others regular;
 /// 4. settings groups: rows 52 high, the line between two rows starts at the text (after a leading icon), corners 20;
@@ -125,10 +125,11 @@ void main() {
         }
       });
 
-      test('icons: weight 400, grade -25 in the dark theme', () {
+      test('icons: weight 600, grade -25 in the dark theme', () {
         final theme = _theme(dark: dark);
         for (final icons in [theme.iconTheme, theme.primaryIconTheme, theme.appBarTheme.iconTheme!]) {
-          expect(icons.weight, 400);
+          expect(icons.weight, AppTheme.iconWeight);
+          expect(icons.weight, 600);
           expect(icons.grade, dark ? -25 : 0);
         }
       });
@@ -152,7 +153,7 @@ void main() {
         expect(style.color, theme.colorScheme.onSurface);
         final icon = tester.element(find.byIcon(Icons.search));
         expect(IconTheme.of(icon).grade, dark ? -25 : 0);
-        expect(IconTheme.of(icon).weight, 400);
+        expect(IconTheme.of(icon).weight, 600);
       });
 
       testWidgets('chips are regular and keep the colors of Material 3', (tester) async {
