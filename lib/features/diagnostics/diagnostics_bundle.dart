@@ -83,6 +83,7 @@ const diagnosticSettingNames = <String>[
   'locale',
   'themeMode',
   'themeModeScheduled',
+  'darkPureBlack',
   'accentColorFollowSystem',
   'chineseDisplayMode',
   'textScaleFactor',

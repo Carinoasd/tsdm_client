@@ -203,6 +203,7 @@ class _AppearanceSection extends StatelessWidget {
       appIcon: m.appIcon,
       chineseDisplayMode: m.chineseDisplayMode,
       collapsePinnedThreads: m.collapsePinnedThreads,
+      darkPureBlack: m.darkPureBlack,
       darkScheduleEnd: m.darkScheduleEnd,
       darkScheduleStart: m.darkScheduleStart,
       fontFamily: m.fontFamily,
@@ -252,6 +253,13 @@ class _AppearanceSection extends StatelessWidget {
               context,
               DarkSchedule(start: s.darkScheduleStart, end: s.darkScheduleEnd),
             ),
+          SectionSwitchListTile(
+            key: const ValueKey('settings-dark-pure-black'),
+            secondary: const Icon(Icons.contrast_outlined),
+            title: Text(tr.darkPureBlack.title),
+            value: s.darkPureBlack,
+            onChanged: (v) => context.read<SettingsBloc>().add(SettingsValueChanged(SettingsKeys.darkPureBlack, v)),
+          ),
           SectionListTile(
             key: const ValueKey('settings-language'),
             leading: const Icon(Icons.translate_outlined),

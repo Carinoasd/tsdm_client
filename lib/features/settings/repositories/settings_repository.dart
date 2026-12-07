@@ -251,6 +251,7 @@ final class SettingsRepository with LoggerMixin {
       crossDeviceSyncFollowedThreads: s.extract(_SK.crossDeviceSyncFollowedThreads),
       crossDeviceSyncCustomImages: s.extract(_SK.crossDeviceSyncCustomImages),
       themeModeScheduled: s.extract(_SK.themeModeScheduled),
+      darkPureBlack: s.extract(_SK.darkPureBlack),
       darkScheduleStart: s.extract(_SK.darkScheduleStart),
       darkScheduleEnd: s.extract(_SK.darkScheduleEnd),
       textScaleFactor: s.extract(_SK.textScaleFactor),

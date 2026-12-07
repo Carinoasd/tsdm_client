@@ -405,6 +405,9 @@
         "start": "开始",
         "end": "结束"
       },
+      "darkPureBlack": {
+        "title": "深色主题使用纯黑背景"
+      },
       "colorSchemeFollowSystem": {
         "title": "色调跟随系统颜色",
         "detail": "使用系统颜色作为应用主色调"
