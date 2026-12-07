@@ -11,6 +11,7 @@ import 'package:tsdm_client/features/in_app_browser/utils/open_forum_page.dart';
 import 'package:tsdm_client/features/local_notice/notification_permission_prompt.dart';
 import 'package:tsdm_client/features/notification/bloc/auto_notification_cubit.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/themes/app_themes.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
@@ -119,6 +120,35 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
     }
     context.read<AutoNotificationCubit>().pause('login');
     context.read<AuthenticationBloc>().add(AuthenticationLoginRequested(credential));
+  }
+
+  /// Leave the login page now that an account is logged in: back, or on to the page the login was asked for.
+  void _leaveLoggedIn(BuildContext context) {
+    if (widget.redirectPath == null) {
+      debug('login success, redirect back');
+      Navigator.of(context).pop();
+    } else {
+      debug(
+        'login success, redirect back to: path=${widget.redirectPath} '
+        'with parameters=${widget.redirectPathParameters}, '
+        'extra=${widget.redirectExtra}',
+      );
+      context.pushReplacementNamed(
+        widget.redirectPath!,
+        pathParameters: widget.redirectPathParameters ?? {},
+        extra: widget.redirectExtra,
+      );
+    }
+  }
+
+  /// Open the sign up page; it comes back with true once the new account is logged in on this device.
+  Future<void> _register(BuildContext context) async {
+    final done = await context.pushNamed<bool>(ScreenPaths.register);
+    if (done != true || !context.mounted) {
+      return;
+    }
+    _leaveLoggedIn(context);
+    askNotificationPermissionAfterLogin();
   }
 
   /// Icon and title above the fields.
@@ -310,7 +340,7 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
                 TextButton(
                   key: const ValueKey('login-sign-up'),
                   child: Text(tr.signUp),
-                  onPressed: () async => _openSignedOut(context, signUpPage),
+                  onPressed: () async => _register(context),
                 ),
                 TextButton(
                   key: const ValueKey('login-lost-password'),
@@ -358,21 +388,7 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
     return BlocListener<AuthenticationBloc, AuthenticationState>(
       listener: (context, state) async {
         if (state.status == AuthenticationStatus.success) {
-          if (widget.redirectPath == null) {
-            debug('login success, redirect back');
-            Navigator.of(context).pop();
-          } else {
-            debug(
-              'login success, redirect back to: path=${widget.redirectPath} '
-              'with parameters=${widget.redirectPathParameters}, '
-              'extra=${widget.redirectExtra}',
-            );
-            context.pushReplacementNamed(
-              widget.redirectPath!,
-              pathParameters: widget.redirectPathParameters ?? {},
-              extra: widget.redirectExtra,
-            );
-          }
+          _leaveLoggedIn(context);
           // Same reason as the pause above: the auto sync resumes only when the holder that paused it resumes.
           context.read<AutoNotificationCubit>().resume('login');
           // Now that there is an account to notify for: the card explaining the notification permission, once.

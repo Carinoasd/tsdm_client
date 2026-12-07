@@ -12,6 +12,7 @@ import 'package:tsdm_client/features/admin_tools/view/admin_group_page.dart';
 import 'package:tsdm_client/features/attachment_download/view/attachment_downloads_page.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/view/login_page.dart';
+import 'package:tsdm_client/features/authentication/view/register_page.dart';
 import 'package:tsdm_client/features/background_grant/view/background_grant_page.dart';
 import 'package:tsdm_client/features/background_shop/view/background_shop_page.dart';
 import 'package:tsdm_client/features/bank/view/bank_page.dart';
@@ -409,6 +410,7 @@ final List<RouteBase> _appRoutes = [
       return LatestThreadPage(url: url, title: state.uri.queryParameters['title']);
     },
   ),
+  AppRoute(path: ScreenPaths.register, builder: (_) => const RegisterPage()),
   AppRoute(
     path: ScreenPaths.login,
     builder: (state) {

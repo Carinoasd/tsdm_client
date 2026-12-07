@@ -233,6 +233,32 @@ final class LoginOtherErrorException extends AppException with LoginOtherErrorEx
   LoginOtherErrorException(String message) : super(message: message);
 }
 
+/// The sign up page has no form and says nothing the app can show: not the page expected.
+@MappableClass()
+final class RegisterFormNotFoundException extends AppException with RegisterFormNotFoundExceptionMappable {}
+
+/// The forum shows a message instead of the sign up form: closed, an invite is needed, this address may not sign up.
+@MappableClass()
+final class RegisterUnavailableException extends AppException with RegisterUnavailableExceptionMappable {
+  /// Constructor.
+  RegisterUnavailableException(String message) : super(message: message);
+}
+
+/// The forum refused the sign up; [message] is what it says (name taken, wrong captcha, password too weak…).
+@MappableClass()
+final class RegisterRejectedException extends AppException with RegisterRejectedExceptionMappable {
+  /// Constructor.
+  RegisterRejectedException(String message) : super(message: message);
+}
+
+/// The answer to a sign up is neither an acceptance nor a refusal: unknown whether the account was made.
+@MappableClass()
+final class RegisterMessageNotFoundException extends AppException with RegisterMessageNotFoundExceptionMappable {}
+
+/// The page asks for something the app cannot draw (see `RegisterForm.unsupported`) or a captcha that is not an image.
+@MappableClass()
+final class RegisterUnsupportedException extends AppException with RegisterUnsupportedExceptionMappable {}
+
 /// Incomplete user info parsed from html document in login progress.
 ///
 /// This means either an unexpected html doc change, or not authorized.

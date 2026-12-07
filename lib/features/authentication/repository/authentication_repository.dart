@@ -10,8 +10,10 @@ import 'package:tsdm_client/extensions/fp.dart';
 import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/extensions/universal_html.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
+import 'package:tsdm_client/features/authentication/repository/models/register_form.dart';
 import 'package:tsdm_client/features/authentication/utils/logged_user_parser.dart';
 import 'package:tsdm_client/features/authentication/utils/login_parser.dart';
+import 'package:tsdm_client/features/authentication/utils/register_parser.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/instance.dart';
@@ -299,6 +301,142 @@ class AuthenticationRepository with LoggerMixin {
       debug('end login with success');
 
       return rightVoid();
+    }),
+  );
+
+  /// Cookie of the sign up in progress: the form hash, the captcha and the question are bound to its session.
+  CookieProvider? _registerCookie;
+
+  /// The sign up form fetched last with [_registerCookie].
+  RegisterForm? _registerForm;
+
+  /// The forum checks where its captcha and question are asked from.
+  static const Map<String, String> _registerHeaders = {HttpHeaders.refererHeader: signUpPage};
+
+  /// Start a sign up: fetch the forum's sign up page with a clean cookie and parse its form.
+  ///
+  /// A clean cookie for the same reasons as [fetchHash]; the page is the guest's (an account in use is not asked
+  /// with). Every later step ([fetchRegisterCaptchaImage], [fetchRegisterQuestion], [register]) uses that cookie.
+  AsyncEither<RegisterForm> fetchRegisterForm() {
+    final cookie = getIt.get<CookieProvider>(instanceName: ServiceKeys.empty);
+    _registerCookie = null;
+    _registerForm = null;
+    return _clientFactory(cookie)
+        .get(signUpPage)
+        .flatMap((v) {
+          if (v.statusCode != HttpStatus.ok) {
+            return taskLeft<AppException, RegisterForm>(HttpRequestFailedException(v.statusCode));
+          }
+          return AsyncEither.fromEither(RegisterParser.parseForm(v.data as String));
+        })
+        .map((form) {
+          _registerCookie = cookie;
+          _registerForm = form;
+          return form;
+        });
+  }
+
+  /// Fetch the captcha image of the sign up in progress.
+  AsyncEither<Response<dynamic>> fetchRegisterCaptchaImage() {
+    final cookie = _registerCookie;
+    final secCodeHash = _registerForm?.secCodeHash;
+    if (cookie == null || secCodeHash == null) {
+      return taskLeft(RegisterFormNotFoundException());
+    }
+    final rand = DateTime.now().millisecondsSinceEpoch;
+    return _clientFactory(cookie).getImage(
+      '$baseUrl/misc.php?mod=seccode&update=$rand&idhash=$secCodeHash',
+      headers: _registerHeaders,
+      maxBytes: maxSmallImageBytes,
+    );
+  }
+
+  /// Fetch the question of the sign up in progress, as plain text.
+  AsyncEither<String> fetchRegisterQuestion() {
+    final cookie = _registerCookie;
+    final secQaaHash = _registerForm?.secQaaHash;
+    if (cookie == null || secQaaHash == null) {
+      return taskLeft(RegisterFormNotFoundException());
+    }
+    return _clientFactory(cookie)
+        .get(
+          '$baseUrl/misc.php?mod=secqaa&action=update&idhash=$secQaaHash&inajax=1',
+          options: Options(headers: _registerHeaders),
+        )
+        .flatMap((v) {
+          final question = v.statusCode == HttpStatus.ok ? RegisterParser.parseQuestion(v.data as String) : '';
+          return question.isEmpty
+              ? taskLeft<AppException, String>(RegisterUnsupportedException())
+              : taskRight<AppException, String>(question);
+        });
+  }
+
+  /// Send the sign up form with [values] (name of the field to what was typed), [captcha] and [answer] when the form
+  /// asks for them, and [agreed] the rules.
+  ///
+  /// When the forum made the account it logged this session in as it: the app starts using it, as after
+  /// [loginWithPassword]. Nothing changes when the forum refused ([RegisterRejectedException] carries its message).
+  AsyncEither<RegisterResult> register({
+    required Map<String, String> values,
+    String captcha = '',
+    String answer = '',
+    bool agreed = false,
+  }) => AsyncEither(
+    () => _identityWrite(() async {
+      final cookie = _registerCookie;
+      final form = _registerForm;
+      if (cookie == null || form == null) {
+        return left(RegisterFormNotFoundException());
+      }
+      final data = <String, String>{
+        ...form.hidden,
+        ...values,
+        if (form.secCodeHash != null) ...{
+          'seccodehash': form.secCodeHash!,
+          'seccodemodid': form.secCodeModule,
+          'seccodeverify': captcha,
+        },
+        if (form.secQaaHash != null) ...{'secqaahash': form.secQaaHash!, 'secanswer': answer},
+        if (form.rulesValue != null && agreed) 'agreebbrule': form.rulesValue!,
+      };
+      // The answer names its handler after the form's own `handlekey` when it has one (the email step).
+      final action = Uri.parse('$baseUrl/${form.action}');
+      final target = action.replace(
+        queryParameters: {
+          ...action.queryParameters,
+          'inajax': '1',
+          if (!form.hidden.containsKey('handlekey')) 'handlekey': 'register',
+        },
+      );
+      // Never sent twice: the forum may have made the account although the answer was lost.
+      final respEither = await _clientFactory(cookie)
+          .postForm(target.toString(), data: data, tsdmAppJson: false, singleAttempt: true, headers: _registerHeaders)
+          .run();
+      if (respEither.isLeft()) {
+        return left(respEither.unwrapErr());
+      }
+      final resp = respEither.unwrap();
+      if (resp.statusCode != HttpStatus.ok) {
+        return left(HttpRequestFailedException(resp.statusCode));
+      }
+      final resultEither = RegisterParser.parseResult(resp.data as String);
+      if (resultEither.isLeft()) {
+        return left(resultEither.unwrapErr());
+      }
+      final result = resultEither.unwrap();
+      // The session of this form is used up either way: an account logged in, or an email sent.
+      _registerCookie = null;
+      _registerForm = null;
+      if (result case RegisterLoggedIn(:final user)) {
+        await _beforeIdentityChange();
+        _changedIdentity();
+        await cookie.updateUserInfo(user);
+        await cookie.saveCookieToStorage();
+        await getIt.get<CookieProvider>().loadCookieFromStorage(user);
+        await _markAuthenticated(user);
+        debug('signed up and logged in');
+      }
+      return right(result);
     }),
   );
 

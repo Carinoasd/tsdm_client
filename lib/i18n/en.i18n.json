@@ -1077,6 +1077,18 @@
     "perhapsExpired": "Login failed. Your login may have expired; log in again",
     "noSecurityQuestion": "No security question"
   },
+  "registerPage": {
+    "title": "Sign up",
+    "submit": "Sign up",
+    "agreeRules": "I have read and agree to the rules",
+    "rules": "Rules",
+    "rulesNotAgreed": "Agree to the rules first",
+    "fieldEmpty": "$name can not be empty",
+    "passwordMismatch": "The two passwords are different",
+    "openInBrowser": "Sign up in browser",
+    "unsupported": "This sign up can not be finished in the app",
+    "unknownResult": "Can not tell whether the account was created, try to log in"
+  },
   "rootPage": {
     "initFailed": "Initialization failed: $err",
     "initializingData": "Initializing data",
