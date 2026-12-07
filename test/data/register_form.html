@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8" /><title>立即注册</title></head>
+<body>
+<div class="bm" id="main_message">
+<div class="bm_h bbs" id="main_hnav">
+<span class="y">
+<a href="member.php?mod=logging&amp;action=login&amp;referer=https%3A%2F%2Fexample.com%2F.%2F" onclick="showWindow('login', this.href);return false;" class="xi2">已有账号？现在登录</a>
+</span>
+<h3 id="layer_reginfo_t" class="xs2">
+立即注册</h3>
+</div>
+<p id="returnmessage4"></p>
+<form method="post" autocomplete="off" name="register" id="registerform" enctype="multipart/form-data" onsubmit="checksubmit();return false;" action="member.php?mod=register">
+<div id="layer_reg" class="bm_c">
+<input type="hidden" name="regsubmit" value="yes" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
+<input type="hidden" name="referer" value="https://example.com/./" />
+<input type="hidden" name="activationauth" value="" />
+<div class="mtw">
+<div id="reginfo_a">
+<div class="rfm">
+<table>
+<tr>
+<th><span class="rq">*</span><label for="o34Rtv">用户名:</label></th>
+<td><input type="text" id="o34Rtv" name="" class="px" value="" autocomplete="off" size="25" maxlength="15" required /></td>
+<td class="tipcol"><i id="tip_o34Rtv" class="p_tip">用户名由 3 到 15 个字符组成</i><kbd id="chk_o34Rtv" class="p_chk"></kbd></td>
+</tr>
+</table>
+</div>
+<div class="rfm">
+<table>
+<tr>
+<th><span class="rq">*</span><label for="R3qf1l">密码:</label></th>
+<td><input type="password" id="R3qf1l" name="" size="25" class="px" required /></td>
+<td class="tipcol"><i id="tip_R3qf1l" class="p_tip">请填写密码, 最小长度为 6 个字符</i><kbd id="chk_R3qf1l" class="p_chk"></kbd></td>
+</tr>
+</table>
+</div>
+<div class="rfm">
+<table>
+<tr>
+<th><span class="rq">*</span><label for="jEYeT3">确认密码:</label></th>
+<td><input type="password" id="jEYeT3" name="" size="25" value="" class="px" required /></td>
+<td class="tipcol"><i id="tip_jEYeT3" class="p_tip">请再次输入密码</i><kbd id="chk_jEYeT3" class="p_chk"></kbd></td>
+</tr>
+</table>
+</div>
+                            <div class="rfm">
+<table>
+<tr>
+<th><label for="ayI94N">Email:</label></th>
+<td><input type="text" id="ayI94N" name="" autocomplete="off" size="25" class="px" value=""  /><br /><em id="emailmore">&nbsp;</em></td>
+<td class="tipcol"><i id="tip_ayI94N" class="p_tip">请输入正确的邮箱地址</i><kbd id="chk_ayI94N" class="p_chk"></kbd></td>
+</tr>
+</table>
+</div>
+<span id="seccode_cSnCh6rd"></span>		
+<script type="text/javascript" reload="1">updateseccode('cSnCh6rd', '<div class="rfm"><table><tr><th><span class="rq">*</span><sec>: </th><td><sec><br /><sec></td></tr></table></div>', 'member::register');</script>
+</div>
+</div>
+</div>
+<div id="layer_reginfo_b">
+<div class="rfm mbw bw0">
+<table width="100%">
+<tr>
+<th>&nbsp;</th>
+<td>
+<span id="reginfo_a_btn">
+<em>&nbsp;</em><button class="pn pnc" id="registerformsubmit" type="submit" name="regsubmit" value="true"><strong>提交</strong></button>
+</span>
+</td>
+<td></td>
+</tr>
+</table>
+</div>
+</div>
+</form>
+</div>
+<div id="layer_regmessage"class="f_c blr nfl" style="display: none">
+<div class="c"><div class="alert_right">
+<div id="messageleft1"></div>
+<p class="alert_btnleft" id="messageright1"></p>
+</div>
+</div>
+<div id="layer_bbrule" style="display: none">
+<div class="c" style="width:700px;height:350px;overflow:auto"><br />
+<br />
+<br />
+</div>
+<p class="fsb pns cl hm">
+<button class="pn pnc" onclick="$('agreebbrule').checked = true;hideMenu('fwin_dialog', 'dialog');"><span>同意</span></button>
+<button class="pn" onclick="location.href='https://example.com/'"><span>不同意</span></button>
+</p>
+</div>
+</body>
+</html>

@@ -27,10 +27,13 @@ const double _indicatorBoxWidth = (_renderHeight / _captchaImageHeight) * _captc
 /// the cookie session used to login.
 class CaptchaImage extends StatefulWidget {
   /// Constructor.
-  const CaptchaImage(this.controller, {super.key});
+  const CaptchaImage(this.controller, {this.fetch, super.key});
 
   /// Injected controller.
   final CaptchaImageController controller;
+
+  /// Fetches the image; the captcha of the login session when null (the sign up form has its own session).
+  final AsyncEither<Response<dynamic>> Function()? fetch;
 
   @override
   State<CaptchaImage> createState() => _VerityImageState();
@@ -52,7 +55,7 @@ class _VerityImageState extends State<CaptchaImage> with LoggerMixin {
       return;
     }
     debug('fetching login captcha');
-    f = context.read<AuthenticationRepository>().fetchCaptchaImage().run().whenComplete(() {
+    f = (widget.fetch ?? context.read<AuthenticationRepository>().fetchCaptchaImage)().run().whenComplete(() {
       futureComplete = true;
     });
 

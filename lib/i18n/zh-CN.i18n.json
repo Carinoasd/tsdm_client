@@ -1074,6 +1074,18 @@
     "perhapsExpired": "登录失败，可能身份已过期，请重新登录",
     "noSecurityQuestion": "无安全问题"
   },
+  "registerPage": {
+    "title": "注册账号",
+    "submit": "注册",
+    "agreeRules": "我已阅读并同意服务条款",
+    "rules": "服务条款",
+    "rulesNotAgreed": "请先同意服务条款",
+    "fieldEmpty": "$name不能为空",
+    "passwordMismatch": "两次输入的密码不一致",
+    "openInBrowser": "改用浏览器注册",
+    "unsupported": "这个注册流程无法在 App 内完成",
+    "unknownResult": "无法确认账号是否已建立，请尝试登录"
+  },
   "rootPage": {
     "initFailed": "初始化失败: $err",
     "initializingData": "正在初始化数据",

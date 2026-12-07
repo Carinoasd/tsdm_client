@@ -57,6 +57,9 @@ class ScreenPaths {
   ///
   static const String login = '/login';
 
+  /// Sign up in the app, with the forum's own sign up form.
+  static const String register = '/register';
+
   /// A notice page that show the user need to login to see this page.
   static const String needLogin = '/needLogin';
 

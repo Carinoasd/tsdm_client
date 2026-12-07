@@ -1074,6 +1074,18 @@
     "perhapsExpired": "登入失敗，可能身分已過期，請重新登入",
     "noSecurityQuestion": "無安全問題"
   },
+  "registerPage": {
+    "title": "註冊帳號",
+    "submit": "註冊",
+    "agreeRules": "我已閱讀並同意服務條款",
+    "rules": "服務條款",
+    "rulesNotAgreed": "請先同意服務條款",
+    "fieldEmpty": "$name不能為空",
+    "passwordMismatch": "兩次輸入的密碼不一致",
+    "openInBrowser": "改用瀏覽器註冊",
+    "unsupported": "這個註冊流程無法在 App 內完成",
+    "unknownResult": "無法確認帳號是否已建立，請嘗試登入"
+  },
   "rootPage": {
     "initFailed": "初始化失敗: $err",
     "initializingData": "正在初始化資料",
