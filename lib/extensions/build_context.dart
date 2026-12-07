@@ -7,6 +7,8 @@ import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/friend/utils/approve_friend_link.dart';
 import 'package:tsdm_client/features/friend/widgets/approve_friend_dialog.dart';
 import 'package:tsdm_client/features/in_app_browser/utils/link_routing.dart';
+import 'package:tsdm_client/features/purchase/utils/sales_history.dart';
+import 'package:tsdm_client/features/purchase/widgets/sales_history_dialog.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/utils/external_launch.dart';
@@ -60,6 +62,12 @@ extension DispatchUrl<T> on BuildContext {
     final approveUid = friendApprovalUidOfUrl(url);
     if (approveUid != null) {
       await showApproveFriendDialog(this, targetUid: approveUid);
+      return null;
+    }
+    // The forum's "记录" link of a paid or exchanged thread: the app's sales history instead of the web page.
+    final salesTid = salesHistoryTidOfUrl(url);
+    if (salesTid != null) {
+      await showSalesHistoryDialog(this, salesTid);
       return null;
     }
     final route = url.parseUrlToRoute();
