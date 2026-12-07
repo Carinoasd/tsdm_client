@@ -5,10 +5,12 @@ import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/extensions/fp.dart';
 import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/extensions/universal_html.dart';
+import 'package:tsdm_client/features/blocking/utils/forum_url.dart';
 import 'package:tsdm_client/features/tsdmapp/small_form.dart' show currentLoginUid;
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/features/tsdmapp/v4.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/shared/models/models.dart' show parsePositiveForumId;
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:universal_html/html.dart' as uh;
 import 'package:universal_html/parsing.dart';
@@ -44,6 +46,24 @@ final class SaleLogItem {
 
   @override
   String toString() => 'SaleLogItem($username, $uid, $time, $price)';
+}
+
+/// The thread whose sales history [url] is: the forum's own "记录" link
+/// (`forum.php?mod=misc&action=viewpayments&tid=N`, relative or on the forum's hosts), null for anything else.
+///
+/// The link is printed beside the price of a paid thread and by the exchange plugin in the first floor of an
+/// exchanged one; tapped, it opens the app's sales history instead of the web page.
+String? salesHistoryTidOfUrl(String url) {
+  final uri = Uri.tryParse(url.replaceAll('&amp;', '&'));
+  if (uri == null || !isForumScript(uri, 'forum.php')) {
+    return null;
+  }
+  final query = safeQueryParameters(uri);
+  if (query == null || query['mod'] != 'misc' || query['action'] != 'viewpayments') {
+    return null;
+  }
+  final tid = parsePositiveForumId(query['tid']);
+  return tid == null ? null : '$tid';
 }
 
 /// The sales history page of thread [tid] as the forum's floating window asks it (an AJAX xml answer).
