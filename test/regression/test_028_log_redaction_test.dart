@@ -92,6 +92,23 @@ void main() {
         '{formhash: <redacted>, alertid: 3, hhalert_repair: 1, url: <redacted>, note: <redacted>}',
       );
       expect(redactSensitive('GET /x?url=https%3A%2F%2Fexample.com'), 'GET /x?url=https%3A%2F%2Fexample.com');
+      // The form of the forms plugin (formpost): every value of the form, its other fields and the tags.
+      expect(
+        redactSensitive(
+          'fid=11&fp_tpl=1&fp%5Bintro%5D=%E4%BB%8B%E7%BB%8D&fp[link]=https://pan.example.com/s/1&fp[extras][0]=CUE'
+          '&fp_src=mora%3A1%7C0&fp_meta=m1.abc&fpbt_book=Book&fp_price=5',
+        ),
+        'fid=11&fp_tpl=<redacted>&fp%5Bintro%5D=<redacted>&fp[link]=<redacted>&fp[extras][0]=<redacted>'
+        '&fp_src=<redacted>&fp_meta=<redacted>&fpbt_book=<redacted>&fp_price=<redacted>',
+      );
+      expect(
+        redactSensitive('{fp[intro]: [b]Intro[/b] text, fp[link]: https://x.example/s/1, fpbt_author: Who, fid: 11}'),
+        '{fp[intro]: <redacted>, fp[link]: <redacted>, fpbt_author: <redacted>, fid: 11}',
+      );
+      expect(
+        redactSensitive('{"fp[code]":"ab12","fp_meta":"m1.x","tid":0}'),
+        '{"fp[code]":<redacted>,"fp_meta":<redacted>,"tid":0}',
+      );
     });
 
     test('prose and harmless values are left alone', () {

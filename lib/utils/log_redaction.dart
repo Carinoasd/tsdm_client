@@ -175,6 +175,22 @@ final _formContentJsonRe = RegExp(
   caseSensitive: false,
 );
 
+/// The fields of the forms plugin (`formpost`): the values of a new thread's form (`fp[key]`, `fp[key][0]`, url-encoded
+/// `fp%5Bkey%5D`), its other fields (`fp_src`, `fp_meta`, `fp_price`, `fp_tpl`…) and the tags of a thread
+/// (`fpbt_book`, `fpbt_author`): what the member writes, and signed product data.
+const _formPostNames = r'(?:fp(?:\[[^\]=&\s\r\n]*\])+|fp(?:%5B[^=&\s]*?%5D)+|fp_\w+|fpbt_\w+)';
+
+/// The fields of [_formPostNames] in a form body or a url query: `fp[intro]=…`.
+final _formPostFormRe = RegExp('(?<key>(?<![\\w-])$_formPostNames=)(?<value>[^&\\s]+)', caseSensitive: false);
+
+/// The fields of [_formPostNames] as map / JSON entries (`{fp[intro]: a, fp[link]: https://x}`): the value up to the
+/// next key, which may be bracketed itself, a `]` in a value (BBCode) kept in it.
+final _formPostMapRe = RegExp(
+  '(?<key>$_keyContext["\']?$_formPostNames["\']?\\s*:\\s*)'
+  '(?<value>$_quoted|(?:(?![,;]\\s*["\']?[\\w\\[\\]%-]+["\']?\\s*[:=])[^}\\r\\n])*)',
+  caseSensitive: false,
+);
+
 /// The form handling a dead-link report of the exchange plugin (`hhalert_repair`) sends the mirror's corrected address
 /// as `url` (its code as `note`, a content name already): a name too common to redact everywhere (every request names
 /// a url), so only on a line that is that form ([_redactRepairForm]).
@@ -264,6 +280,8 @@ String redactSensitive(String text) {
     return text;
   }
   var out = _redactCredentials(text, _secretFieldRes);
+  out = out.replaceAllMapped(_formPostFormRe, _keepContentForm);
+  out = out.replaceAllMapped(_formPostMapRe, _keepNonEmpty);
   out = out.replaceAllMapped(_contentFormRe, _keepContentForm);
   out = out.replaceAllMapped(_contentMapRe, _keepNonEmpty);
   out = out.replaceAllMapped(_formContentJsonRe, _keepNonEmpty);

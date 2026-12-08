@@ -1,0 +1,39 @@
+{
+ "views": {},
+ "ok": 1,
+ "bbcode": 1,
+ "subject": "[自购][BD]",
+ "message": "[free]\n\n[hr]\n网盘 Cloud：百度网盘\n是否自购 Self-purchased：是\n[/free]\n\n网盘链接 Link：not a url\n\n自购证明：\n[hide=99999999]\n\n[/hide]",
+ "html": "<div class=\"quote\"><blockquote><hr class=\"l\" /><br />\n网盘 Cloud：百度网盘<br />\n是否自购 Self-purchased：是</blockquote></div>网盘链接 Link：not a url<br />\n<br />\n自购证明：<br />\n<div class=\"showhide\"><h4>以下内容积分高于 99999999 才可浏览（版主与作者看得到）</h4><br />\n<br /></div>",
+ "price": 0,
+ "errors": [
+  {
+   "key": "title",
+   "msg": "「标题」为必填"
+  },
+  {
+   "key": "intro",
+   "msg": "「介绍」为必填"
+  },
+  {
+   "key": "link",
+   "msg": "「网盘链接」必须是 http:// 或 https:// 开头的网址"
+  }
+ ],
+ "hidden": [
+  "store_other",
+  "cddate",
+  "format2",
+  "size2",
+  "format3",
+  "size3",
+  "link2",
+  "code2",
+  "drive3",
+  "link3",
+  "code3"
+ ],
+ "slen": 10,
+ "smax": 255,
+ "skey": "title"
+}

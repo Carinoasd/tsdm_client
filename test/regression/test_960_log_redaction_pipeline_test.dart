@@ -837,6 +837,23 @@ void main() {
       expect(redactSensitive(once), once);
     });
 
+    test('the form of the forms plugin: every value redacted, the names kept, idempotent', () {
+      const text =
+          'POST /plugin.php?id=formpost:preview {formhash: XXXXXXXX, fp_preview: 1, fid: 11, fp[title]: Title-1a2b, '
+          'fp[extras][0]: CUE, fp[extras][1]: LOG, fp[intro]: Line [b]Bold-3c4d[/b], fp_price: 5}';
+      final once = redactSensitive(text);
+      for (final secret in ['Title-1a2b', 'CUE', 'LOG', 'Bold-3c4d', 'XXXXXXXX']) {
+        expect(once, isNot(contains(secret)), reason: secret);
+      }
+      expect(once, contains('fp[extras][1]: $redactionMask'));
+      expect(once, contains('fid: 11'));
+      expect(redactSensitive(once), once);
+      expect(
+        redactLogText('fp%5Bproof%5D%5B0%5D=Proof-5e6f&fpbt_book=B'),
+        'fp%5Bproof%5D%5B0%5D=$redactionMask&fpbt_book=$redactionMask',
+      );
+    });
+
     test('the mirror form of the exchange plugin: link and code redacted, the rest kept', () {
       expect(
         redactSensitive('mirror_url=https://example.com/s/Mirror-3b7a&mirror_note=Code-7c1e&hhmirror_submit=1&tid=5'),

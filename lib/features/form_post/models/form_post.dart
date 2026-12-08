@@ -507,9 +507,10 @@ final class FormPostDefinition {
     this.userTemplateMaxLength = 0,
   });
 
-  /// The form of the answer [json] (`ok` 1 with `api`), null for anything else.
+  /// The form of the answer [json] (`ok` 1 with `api` and `templates`), null for anything else.
   static FormPostDefinition? fromJson(Map<String, dynamic> json) {
-    if (!formPostFlag(json['ok']) || formPostInt(json['api']) < 1) {
+    // The plugin's own answer: `api` and the list of templates (the app API's post form has an `api` too).
+    if (!formPostFlag(json['ok']) || formPostInt(json['api']) < 1 || json['templates'] is! List) {
       return null;
     }
     final templates = <FormPostTemplate>[];

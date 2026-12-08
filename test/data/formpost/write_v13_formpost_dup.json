@@ -1,0 +1,17 @@
+{
+ "ok": 1,
+ "api": 1,
+ "time": 1796693647,
+ "uid": 1000,
+ "formhash": "XXXXXXXX",
+ "type": "result",
+ "schema": 13,
+ "kind": "message",
+ "message": "你刚刚已经发表过相同的主题（标题与内容完全一样），这次没有重复发表。将前往刚才发表的主题",
+ "message_key": "",
+ "url": "forum.php?mod=viewthread&tid=9203974",
+ "handlekey": "",
+ "values": {},
+ "login": 0,
+ "alert": "info"
+}

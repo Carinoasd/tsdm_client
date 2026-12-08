@@ -158,7 +158,7 @@ class FormPostView extends StatefulWidget {
   final bool enabled;
 
   /// The padding around the form.
-  final EdgeInsets padding;
+  final EdgeInsetsGeometry padding;
 
   @override
   State<FormPostView> createState() => _FormPostViewState();

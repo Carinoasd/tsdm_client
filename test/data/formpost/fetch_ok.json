@@ -1,0 +1,101 @@
+{
+ "ok": 1,
+ "mode": "url",
+ "source": "mora",
+ "cached": 1,
+ "epub": null,
+ "album": {
+  "store": "mora",
+  "title": "アイシカケ",
+  "artist": "音乃瀬奏",
+  "tracks": 2,
+  "bonus": 0,
+  "url": "https://mora.jp/package/43000066/CVRD-836H/",
+  "hires": 1,
+  "bgm": null
+ },
+ "fills": {
+  "title": "[261013] 音乃瀬奏 - アイシカケ",
+  "store": "mora",
+  "format": "FLAC 96.0kHz/24bit",
+  "size": "216.0MB",
+  "intro": "购买原地址 Original Site：[url]https://mora.jp/package/43000066/CVRD-836H/[/url]\n[img]https://cf.mora.jp/contents/package/0000/00000166/0049/202/423/0049202423.200.jpg[/img]\n[hr]\nアルバム情報\nタイトル：アイシカケ\nアーティスト：音乃瀬奏\n発売日：2026.10.13\nレーベル：hololive RECORDS\nフォーマット：ハイレゾ｜FLAC｜96.0kHz/24bit\n曲数：2\n収録時間：6:24\n容量：216.0MB\n[spoiler=収録曲]\n[list]\n[*]1. アイシカケ\n[*]2. アイシカケ (Instrumental)\n[/list]\n[/spoiler]"
+ },
+ "cover": {
+  "mode": "link",
+  "aid": 0,
+  "attached": 0,
+  "bb": "[img]https://cf.mora.jp/contents/package/0000/00000166/0049/202/423/0049202423.200.jpg[/img]",
+  "thumb": "https://cf.mora.jp/contents/package/0000/00000166/0049/202/423/0049202423.200.jpg"
+ },
+ "warnings": [],
+ "src": {
+  "key": "mora:43000066/cvrd-836h",
+  "token": "mora:43000066/cvrd-836h|0|1796693665|00000000000000000000000000000000"
+ },
+ "meta": {
+  "token": "m1.eyJrIjoibW9yYTo0MzAwMDA2NlwvY3ZyZC04MzZoIiwiYSI6Iumfs-S5g-eArOWljyIsInQiOiLjgqLjgqTjgrfjgqvjgrEiLCJsIjoiaG9sb2xpdmUgUkVDT1JEUyIsImQiOjIwMjYxMDEzLCJmIjoiRkxBQyIsImIiOjI0LCJyIjo5NjAwMCwiaCI6MSwicyI6Im1vcmEiLCJtIjoidXJsIn0.1796693665.00000000000000000000000000000000"
+ },
+ "dup": [
+  {
+   "tid": 9199770,
+   "subject": "[百度网盘] [261013] 音乃瀬奏 - アイシカケ [FLAC 96.0kHz/24bit]",
+   "author": "Alice",
+   "date": "2026-10-16",
+   "url": "forum.php?mod=viewthread&tid=9199770",
+   "why": [
+    "src",
+    "title"
+   ]
+  },
+  {
+   "tid": 9199760,
+   "subject": "[百度网盘] [261013] 音乃瀬奏 - アイシカケ [FLAC 96.0kHz/24bit]",
+   "author": "Alice",
+   "date": "2026-10-16",
+   "url": "forum.php?mod=viewthread&tid=9199760",
+   "why": [
+    "src",
+    "title"
+   ]
+  },
+  {
+   "tid": 9199757,
+   "subject": "[百度网盘] [261013] 音乃瀬奏 - アイシカケ [FLAC 96.0kHz/24bit]",
+   "author": "Alice",
+   "date": "2026-10-16",
+   "url": "forum.php?mod=viewthread&tid=9199757",
+   "why": [
+    "src",
+    "title"
+   ]
+  },
+  {
+   "tid": 9199749,
+   "subject": "[百度网盘] [261013] 音乃瀬奏 - アイシカケ [FLAC 96.0kHz/24bit]",
+   "author": "Alice",
+   "date": "2026-10-15",
+   "url": "forum.php?mod=viewthread&tid=9199749",
+   "why": [
+    "src",
+    "title"
+   ]
+  },
+  {
+   "tid": 9199735,
+   "subject": "[MEGA] [261013] 音乃瀬奏 - アイシカケ [FLAC 48.0kHz/24bit]",
+   "author": "Bob",
+   "date": "2026-10-15",
+   "url": "forum.php?mod=viewthread&tid=9199735",
+   "why": [
+    "title"
+   ]
+  }
+ ],
+ "dupMore": 1,
+ "cover2": {
+  "artist": "音乃瀬奏",
+  "title": "アイシカケ",
+  "tok": "cv1.WyLpn7PkuYPngKzlpY8iLCLjgqLjgqTjgrfjgqvjgrEiXQ.1796693665.00000000000000000000000000000000"
+ }
+}
