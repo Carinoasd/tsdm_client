@@ -124,9 +124,17 @@ final class FormPostRepository {
   @visibleForTesting
   static void resetAbsence() => forgetAbsence();
 
-  /// What the forum says when a plugin's page is not there (`plugin_nonexistence`, Simplified and Traditional Chinese,
-  /// English): a forum without the plugin, or with one before the app's endpoint.
-  static const pluginMissingTexts = ['插件不存在或已关闭', '插件不存在或已關閉', 'Plugin does not exist or is disabled'];
+  /// What the forum says when a plugin's page is not there (Simplified and Traditional Chinese, English): the plugin
+  /// missing or off (`plugin_nonexistence`), or its file of the app's endpoint missing (`plugin_module_nonexistence`:
+  /// a plugin before 2.9.0, whose files have no `app.inc.php`).
+  static const pluginMissingTexts = [
+    '插件不存在或已关闭',
+    '插件不存在或已關閉',
+    'Plugin does not exist or is disabled',
+    '指定的插件模块文件',
+    '指定的插件模塊文件',
+    'The specified plugin module file',
+  ];
 
   /// The form hash of the last form asked ([probe]).
   String _formHash = '';

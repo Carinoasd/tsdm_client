@@ -251,6 +251,9 @@ void main() {
         (status: 200, data: '<div id="messagetext"><p>插件不存在或已关闭</p></div>'),
         (status: 200, data: '<p>插件不存在或已關閉</p>'),
         (status: 200, data: '<p>Plugin does not exist or is disabled</p>'),
+        // A plugin before 2.9.0: its file of the endpoint is not there.
+        (status: 200, data: '<p>指定的插件模块文件(formpost/app.inc.php)不存在或存在语法错误，请检查是否已将插件完整上传</p>'),
+        (status: 200, data: '<p>The specified plugin module file (formpost/app.inc.php) does not exist</p>'),
         (status: 200, data: {'ok': 0, 'code': 'off', 'error': '已关闭'}),
       ]) {
         FormPostRepository.resetAbsence();
