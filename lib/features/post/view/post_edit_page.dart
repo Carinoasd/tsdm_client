@@ -1456,6 +1456,8 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// Tell the member to look at the fields marked, the first one scrolled to.
   void _showFormError(BuildContext context, FormPostController form) {
     showSnackBar(context: context, message: form.errors[''] ?? context.t.formPost.checkFields);
+    // The field being typed in would be scrolled back into view as the keyboard goes (its caret kept on screen).
+    FocusManager.instance.primaryFocus?.unfocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = form.fieldKeys[form.firstErrorKey]?.currentContext;
       if (target != null && target.mounted) {

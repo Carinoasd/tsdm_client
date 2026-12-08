@@ -268,7 +268,7 @@ void main() {
       ..add({
         ..._json('preview_ok'),
         'html':
-            '<div class="fp-pv"><b>封面</b><br />'
+            '<div class="fp-pv"><b>封面</b><br /> '
             '网盘 Cloud：百度网盘<br /><a href="https://example.com/s/1abc" target="_blank">https://example.com/s/1abc</a></div>',
       });
     await pump(tester);
@@ -661,6 +661,30 @@ void main() {
     expect(find.text(context(tester).t.formPost.draftNotPlaced), findsOneWidget);
     await _io(tester);
     expect((await getIt.get<LocalDraftStore>().list(1001)).single.body, '编辑器内文');
+    await _unpump(tester);
+  });
+
+  testWidgets('the tags the forum fills from the title: checked with the title of the preview, typing stopped', (
+    tester,
+  ) async {
+    forum.previews
+      ..clear()
+      ..add({..._json('preview_ok'), 'html': _json('preview_errors')['html']});
+    await pump(tester);
+    await tester.enterText(_field('标题'), 'AP290 測試');
+    await choose(tester, '网盘', '百度网盘');
+    await tester.tap(find.widgetWithText(ChoiceChip, '是'));
+    await tester.enterText(_field('介绍'), '介紹');
+    await tester.enterText(_field('网盘链接'), 'https://pan.baidu.com/s/1abc');
+    await tester.pumpAndSettle();
+    await tester.showKeyboard(_field('网盘链接'));
+    await tester.tap(find.byKey(const ValueKey('post-edit-publish')));
+    await _settle(tester);
+    // Asked: the music title of the preview has no 《book》.
+    expect(forum.posts.single.$1.queryParameters['id'], 'formpost:preview');
+    expect(find.text(context(tester).t.formPost.required(label: '书名')), findsWidgets);
+    // The field typed in lets go: its caret would keep it on screen while the keyboard goes, not the tags.
+    expect(tester.testTextInput.isVisible, isFalse);
     await _unpump(tester);
   });
 }
