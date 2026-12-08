@@ -85,6 +85,18 @@ lib/features/favorite/utils/parse_favorite.dart	'已收藏'
 lib/features/favorite/utils/parse_favorite.dart	'已收藏'
 lib/features/favorite/utils/parse_favorite.dart	'不存在'
 lib/features/favorite/utils/parse_favorite.dart	'不存在'
+lib/features/form_post/models/form_post.dart	'[\\n,，、|]+'
+lib/features/form_post/repository/form_post_repository.dart	'插件不存在或已关闭'
+lib/features/form_post/repository/form_post_repository.dart	'插件不存在或已關閉'
+lib/features/form_post/repository/form_post_repository.dart	'指定的插件模块文件'
+lib/features/form_post/repository/form_post_repository.dart	'指定的插件模塊文件'
+lib/features/form_post/utils/form_post_rules.dart	'、'
+lib/features/form_post/utils/form_post_rules.dart	'本版发帖请使用表单'
+lib/features/form_post/utils/form_post_rules.dart	'本版發帖請使用表單'
+lib/features/form_post/utils/form_post_rules.dart	'《$_phpSpace*([^《》]+?)$_phpSpace*》'
+lib/features/form_post/utils/form_post_rules.dart	'^$_phpSpace*[\\\\[【［]$_phpSpace*([^\\\\]】］\\\\[【［]+?)$_phpSpace*[\\\\]】］]'
+lib/features/form_post/utils/form_post_rules.dart	'已经发表过相同的主题'
+lib/features/form_post/utils/form_post_rules.dart	'已經發表過相同的主題'
 lib/features/friend/utils/parse_friend.dart	'^(.*?)的好友'
 lib/features/friend/utils/parse_friend.dart	r'积分数:\\s*(\\d+)'
 lib/features/friend/utils/parse_friend.dart	'登录'
@@ -398,6 +410,7 @@ lib/features/title_shop/models/title_shop.dart	'$creditTitle：${credit['balance
 
 # == 送到論壇的內容與表單值
 lib/features/background_grant/models/background_grant.dart	'$days天'
+lib/features/form_post/widgets/form_post_controller.dart	'：'
 lib/shared/models/settings.dart	'每日签到'
 
 # == 名稱：語言名、維護者帳號、網盤品牌

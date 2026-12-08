@@ -11,6 +11,7 @@ import 'package:tsdm_client/features/post/widgets/image_upload_button.dart';
 import 'package:tsdm_client/features/root/view/root_page.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/themes/app_themes.dart';
 import 'package:tsdm_client/utils/show_dialog.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
@@ -270,6 +271,7 @@ class _FormPostViewState extends State<FormPostView> {
               if (widget.leading case final leading?) ...[leading, sizedBoxW12H12],
               if (_c.definition.templates.length > 1) ...[
                 DropdownButtonFormField<int>(
+                  style: AppTheme.dropdownStyle(context),
                   key: ValueKey('form-post-template-${template?.id}-$_pickerSerial'),
                   initialValue: template?.id,
                   isExpanded: true,
@@ -434,6 +436,7 @@ class _FormPostFieldView extends StatelessWidget {
       case FormPostFieldType.select:
         final value = controller.valueOf(field) as String;
         return DropdownButtonFormField<String>(
+          style: AppTheme.dropdownStyle(context),
           initialValue: field.options.any((o) => o.value == value) ? value : '',
           isExpanded: true,
           decoration: InputDecoration(
