@@ -65,6 +65,9 @@ final class _Forum implements HttpClientAdapter {
   /// When set, a preview is answered once it completes.
   Completer<void>? previewGate;
 
+  /// The forum's answer to the thread posted.
+  String write = 'write_v13_formpost_ok';
+
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancel) async {
     final uri = options.uri;
@@ -95,7 +98,7 @@ final class _Forum implements HttpClientAdapter {
         await previewGate?.future;
         answer = previews.length > 1 ? previews.removeAt(0) : previews.single;
       } else if (query['mod'] == 'post') {
-        answer = _json('write_v13_formpost_ok');
+        answer = _json(write);
       }
     }
     if (answer == null) {
@@ -685,6 +688,31 @@ void main() {
     expect(find.text(context(tester).t.formPost.required(label: '书名')), findsWidgets);
     // The field typed in lets go: its caret would keep it on screen while the keyboard goes, not the tags.
     expect(tester.testTextInput.isVisible, isFalse);
+    await _unpump(tester);
+  });
+
+  testWidgets('refused for the form (a plugin before 2.9.0): the way to the website stays until taken', (tester) async {
+    forum
+      ..form = _json('form_new_booktag')
+      ..write = 'write_v13_formpost_nofp';
+    await pump(
+      tester,
+      fid: '2',
+      transfer: const ThreadModeTransfer(uid: 1001, fid: '2', subject: '專輯標題', body: '內文內文內文內文'),
+    );
+    await tester.enterText(_field('专辑'), '某专辑');
+    await tester.tap(find.byKey(const ValueKey('post-edit-publish')));
+    await _settle(tester);
+    await tester.tap(find.text('確定').last);
+    await _settle(tester);
+    expect(find.text('本版发帖请使用表单'), findsOneWidget);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text(context(tester).t.draftBox.openBrowser), findsOneWidget, reason: 'still there after 20 s');
+    await tester.tap(find.descendant(of: find.byType(SnackBar), matching: find.byIcon(Icons.close)));
+    await tester.pumpAndSettle();
+    expect(find.text('本版发帖请使用表单'), findsNothing);
     await _unpump(tester);
   });
 }

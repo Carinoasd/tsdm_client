@@ -2357,6 +2357,9 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         action: state.offersBrowser
             ? SnackBarAction(label: context.t.draftBox.openBrowser, onPressed: () async => _openBrowser(context))
             : null,
+        // The way on is that action, and the page offers it nowhere else: kept long enough to be taken, closed at will.
+        duration: state.offersBrowser ? const Duration(seconds: 30) : null,
+        showCloseIcon: state.offersBrowser,
       );
       if (isMobile) {
         WidgetsBinding.instance.focusManager.primaryFocus?.unfocus();
