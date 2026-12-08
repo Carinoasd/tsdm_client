@@ -35,6 +35,7 @@ import 'package:tsdm_client/features/editor/widgets/rich_editor.dart';
 import 'package:tsdm_client/features/editor/widgets/toolbar.dart';
 import 'package:tsdm_client/features/form_post/models/form_post.dart';
 import 'package:tsdm_client/features/form_post/repository/form_post_repository.dart';
+import 'package:tsdm_client/features/form_post/utils/form_post_rules.dart';
 import 'package:tsdm_client/features/form_post/widgets/form_post_controller.dart';
 import 'package:tsdm_client/features/form_post/widgets/form_post_view.dart';
 import 'package:tsdm_client/features/in_app_browser/utils/open_forum_page.dart';
@@ -70,6 +71,7 @@ import 'package:tsdm_client/features/post/widgets/poll_settings_dialog.dart';
 import 'package:tsdm_client/features/post/widgets/reward_price_dialog.dart';
 import 'package:tsdm_client/features/post/widgets/sec_check_dialog.dart';
 import 'package:tsdm_client/features/post/widgets/select_perm_dialog.dart';
+import 'package:tsdm_client/features/root/view/root_page.dart';
 import 'package:tsdm_client/features/settings/bloc/settings_bloc.dart';
 import 'package:tsdm_client/features/share_receive/models/shared_content.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -403,6 +405,10 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// The preview of the form is being asked.
   bool _previewing = false;
 
+  /// The form of a draft restored where the forum gave no form this time ([_formPost] null): kept with the drafts
+  /// written after, so its values come back once the form is there again.
+  Map<String, dynamic>? _keptFormDraft;
+
   /// Whether the thread is written in the form of the forms plugin (not the forum's editor).
   bool get _formMode => _formPost?.usesForm ?? false;
 
@@ -446,7 +452,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         body: inForm ? form.summary() : bbcodeController.toForumBBCode(),
         delta: inForm ? null : bbcodeController.toQuillDelta(),
         subject: inForm ? null : threadTitleController.text,
-        formPost: form?.toDraft(),
+        formPost: form?.toDraft() ?? _keptFormDraft,
         updatedAt: DateTime.now(),
         fid: widget.fid,
         tid: widget.tid,
@@ -530,24 +536,32 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     // The form's own draft goes back into the form; a draft of the forum's editor goes there (the form switched to the
     // editor where the forum allows it, else into the form's first multi-line field).
     final form = _formPost;
-    if (form != null) {
-      if (draft.formPost case final kept?) {
-        form.restoreDraft(kept);
-        if (form.usesForm) {
-          setState(() {});
-          _drafts.flush();
-          return;
+    if (form == null) {
+      // No form this time: the form's values are kept for the drafts written after.
+      _keptFormDraft = draft.formPost;
+    } else {
+      final kept = draft.formPost;
+      if (kept != null) form.restoreDraft(kept);
+      // Written with the forum's editor (no form then, or switched to it): there again where the forum allows it.
+      final written = kept == null || kept['bypass'] == true;
+      if (written && form.usesForm && form.canBypass) {
+        form.bypass = true;
+      }
+      if (form.usesForm) {
+        setState(() => _restoreThreadType(state, draft.typeId));
+        if (written && ((draft.subject?.trim().isNotEmpty ?? false) || draft.body.trim().isNotEmpty)) {
+          // The forum requires the form now: the title and the post go into its first multi-line field; without one
+          // the draft stays as it is, kept until something is written here.
+          final area = form.uploadTarget;
+          if (area == null) {
+            showSnackBar(context: context, message: context.t.formPost.draftNotPlaced);
+            return;
+          }
+          final subject = draft.subject?.trim() ?? '';
+          form.insertInto(area, [if (subject.isNotEmpty) subject, draft.body].join('\n'));
         }
-      } else if (form.usesForm) {
-        if (form.canBypass) {
-          form.bypass = true;
-        } else {
-          final area = form.template?.fields.where((f) => f.isMultiline).firstOrNull;
-          if (area != null) form.insertInto(area.key, draft.body);
-          setState(() {});
-          _drafts.flush();
-          return;
-        }
+        _drafts.flush();
+        return;
       }
     }
     setState(() {
@@ -570,11 +584,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
             (state.content?.threadTitleMaxLength ?? _defaultThreadTitleMaxlength) -
             (state.content?.titleLength(subject) ?? subject.parseUtf8Length);
       }
-      final type = state.content?.threadTypeList?.firstWhereOrNull((e) => e.typeID == draft.typeId);
-      if (draft.typeId != null && type != null) {
-        threadType = type;
-        threadTypeController.text = type.name;
-      }
+      _restoreThreadType(state, draft.typeId);
     });
     bbcodeController.loadDraft(
       draft.body,
@@ -582,6 +592,15 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       parse: context.read<SettingsBloc>().state.settingsMap.enableEditorBBCodeParser,
     );
     _drafts.flush();
+  }
+
+  /// The thread type [typeId] of a draft, chosen again when the forum still offers it.
+  void _restoreThreadType(PostEditState state, String? typeId) {
+    final type = state.content?.threadTypeList?.firstWhereOrNull((e) => e.typeID == typeId);
+    if (typeId != null && type != null) {
+      threadType = type;
+      threadTypeController.text = type.name;
+    }
   }
 
   /// Keep nothing more for the local draft, and delete it when [delete] (sent, discarded).
@@ -931,11 +950,16 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
           },
           (aid) {
             _attachNew.add(aid);
-            // In the form: into the multi-line field the upload was asked from.
+            // In the form: into the multi-line field the upload was asked from (else the first one shown); never into the
+            // forum's editor, which is not shown then.
             final form = _formPost;
-            final area = form?.lastTextArea;
-            if (form != null && form.usesForm && area != null) {
-              form.insertInto(area, '${attachmentImageBBCode(aid)}\n');
+            if (form != null && form.usesForm) {
+              final area = form.uploadTarget;
+              if (area != null) {
+                form.insertInto(area, '${attachmentImageBBCode(aid)}\n');
+              } else if (mounted) {
+                showSnackBar(context: context, message: context.t.formPost.noImageField);
+              }
             } else {
               bbcodeController.insertTextAtCursor('${attachmentImageBBCode(aid)}\n');
             }
@@ -1184,12 +1208,13 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     final formPost = widget.editType == PostEditType.newThread ? _formPost : null;
     FormPostPreview? preview;
     if (formPost != null) {
+      // A draft kept on the forum is not checked for its tags, as the forum does not.
       if (formPost.usesForm) {
         if (_previewing) return;
-        preview = await _previewForm(context, formPost);
+        preview = await _previewForm(context, formPost, tags: !saveDraft);
         if (preview == null || !context.mounted) return;
         threadTitleController.text = preview.subject;
-      } else if (!_checkForm(context, formPost)) {
+      } else if (!_checkForm(context, formPost, tags: !saveDraft, subject: threadTitleController.text)) {
         return;
       }
     }
@@ -1402,10 +1427,15 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
 
   /// Check what the app can of the form [form] (the tags; the fields and the price when it is written), the problems
   /// shown on their fields. Whether nothing is wrong.
-  bool _checkForm(BuildContext context, FormPostController form) {
+  ///
+  /// [tags] false leaves the tags unchecked (a draft); [subject] is the title the forum gets, null when the form makes
+  /// it ([FormPostController.issues]).
+  bool _checkForm(BuildContext context, FormPostController form, {bool tags = true, String? subject}) {
     final tr = context.t.formPost;
     final price = form.definition.price;
     final issues = form.issues(
+      tags: tags,
+      subject: subject,
       describe: (issue, label) => formPostIssueText(context, issue, label),
       required: (label) => tr.required(label: label),
       priceIssue: (value) {
@@ -1436,9 +1466,17 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
 
   /// The forum's preview of the form [form] after the app's checks ([_checkForm]): its errors shown on their fields
   /// (null then), else the title and the post to send. Null too when it could not be asked (told why).
-  Future<FormPostPreview?> _previewForm(BuildContext context, FormPostController form, {bool check = true}) async {
+  ///
+  /// The tags the forum fills from the title ([FormPostBookTag.fromTitle]) are checked with the title of the preview;
+  /// none with [tags] false.
+  Future<FormPostPreview?> _previewForm(
+    BuildContext context,
+    FormPostController form, {
+    bool check = true,
+    bool tags = true,
+  }) async {
     final template = form.template;
-    if (template == null || _previewing || (check && !_checkForm(context, form))) return null;
+    if (template == null || _previewing || (check && !_checkForm(context, form, tags: tags))) return null;
     final repo = context.read<FormPostRepository>();
     final tr = context.t.formPost;
     setState(() => _previewing = true);
@@ -1463,8 +1501,11 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       if (mounted) setState(() => _previewing = false);
     }
     if (!context.mounted || form.template?.id != template.id) return null;
-    if (check && preview.errors.isNotEmpty) {
-      form.showErrors(preview.errors);
+    final missingTags = check && tags && (form.definition.bookTag?.fromTitle ?? false)
+        ? form.tagIssues(required: (label) => tr.required(label: label), subject: preview.subject)
+        : const <String, String>{};
+    if (check && (preview.errors.isNotEmpty || missingTags.isNotEmpty)) {
+      form.showErrors(preview.errors, also: missingTags);
       _showFormError(context, form);
       return null;
     }
@@ -1481,11 +1522,14 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         : const HtmlEscape().convert(preview.message).replaceAll('\n', '<br />');
     await showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: SelectableText(preview.subject),
-        content: munchElement(context, parseHtmlDocument('<div>$html</div>').body!),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(context.t.general.close))],
+      builder: (context) => RootPage(
+        DialogPaths.formPostPreview,
+        AlertDialog(
+          scrollable: true,
+          title: SelectableText(preview.subject, style: Theme.of(context).textTheme.titleMedium),
+          content: munchElement(context, parseHtmlDocument('<div>$html</div>').body!),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(context.t.general.close))],
+        ),
       ),
     );
   }
@@ -2219,7 +2263,8 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
               controller: form,
               repository: context.read<FormPostRepository>(),
               fid: widget.fid,
-              enabled: !busy,
+              // Not while the preview is asked: what is sent is what it was asked with.
+              enabled: !busy && !_previewing,
               padding: horizontal.add(const EdgeInsets.symmetric(vertical: 12)),
               leading: _buildTitleRow(context, state, typeOnly: true),
               editsImagesByDefault: context.read<SettingsBloc>().state.settingsMap.editImageBeforeUpload,
@@ -2229,6 +2274,9 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
             ),
           ),
           _buildControlRow(context, state, horizontal),
+          // The page does not shrink for the keyboard (the editor's bar does it there): the form is lifted above it, a
+          // field at its end still scrolls into view.
+          SizedBox(height: MediaQuery.viewInsetsOf(context).bottom),
         ],
       );
     },
@@ -2250,8 +2298,11 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       // What was written stays the draft of the account it was written for; nothing goes to the next one.
       _stopDraft(delete: false);
       _transfer = null;
-      _formPost?.removeListener(_drafts.changed);
+      final gone = _formPost?..removeListener(_drafts.changed);
       _formPost = null;
+      _keptFormDraft = null;
+      // Its fields are on screen until the next frame.
+      if (gone != null) WidgetsBinding.instance.addPostFrameCallback((_) => gone.dispose());
       _attachNew.clear();
       _customEmojiAids.clear();
       threadTitleController.clear();
@@ -2276,6 +2327,10 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         );
       });
       return;
+    }
+    if (state.status == PostEditStatus.failedToUpload && isFormPostRequiredRefusal(state.errorText)) {
+      // The forum requires the form of its plugin: the plugin is there, though it was not reached before.
+      FormPostRepository.forgetAbsence();
     }
     if (state.status == PostEditStatus.failedToUpload) {
       if (state.maybeSent) {
@@ -2648,8 +2703,9 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                   _previewing ||
                   _waitingSeconds > 0 ||
                   !context.read<PostEditBloc>().canSubmit);
+          // Made here, before the page's body: the bar's buttons of the form are there from the first frame.
           final formPost = state.status == PostEditStatus.editing || state.status == PostEditStatus.failedToUpload
-              ? _formPost
+              ? _formPostOf(state)
               : null;
           // Below the bloc: leaving asks what to do with content not sent yet, and may save it as a draft.
           return PopScope(

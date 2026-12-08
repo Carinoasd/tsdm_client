@@ -19,9 +19,16 @@ final class FormPostController extends ChangeNotifier {
       bookTag1.text = tag.value1;
       bookTag2.text = tag.value2;
     }
-    bookTag1.addListener(notifyListeners);
-    bookTag2.addListener(notifyListeners);
-    price.addListener(notifyListeners);
+    // An edit clears the error shown on what was edited.
+    bookTag1.addListener(() => _edited(tag?.name1));
+    bookTag2.addListener(() => _edited(tag?.name2));
+    price.addListener(() => _edited('_price'));
+  }
+
+  /// [key] was edited: its error goes, the listeners are told.
+  void _edited(String? key) {
+    if (key != null) _errors.remove(key);
+    notifyListeners();
   }
 
   /// The form.
@@ -100,9 +107,12 @@ final class FormPostController extends ChangeNotifier {
   TextEditingController textController(FormPostField field) => _texts.putIfAbsent(field.key, () {
     final c = TextEditingController(text: _values[field.key] is String ? _values[field.key]! as String : '');
     c.addListener(() {
+      // A controller of a template no longer chosen ([_select]) is still on screen until the next frame: its text is no
+      // value of the form now.
+      if (!identical(_texts[field.key], c)) return;
       if (_values[field.key] != c.text) {
         _values[field.key] = c.text;
-        notifyListeners();
+        _edited(field.key);
       }
     });
     return c;
@@ -150,7 +160,8 @@ final class FormPostController extends ChangeNotifier {
       }
     }
     final tag = definition.bookTag;
-    return price.text.trim().isNotEmpty ||
+    // The price as a new form of the template sets it ([_select]) is no content.
+    return price.text.trim() != _initialPrice.trim() ||
         srcToken.isNotEmpty ||
         (tag != null && (bookTag1.text != tag.value1 || bookTag2.text != tag.value2));
   }
@@ -165,12 +176,19 @@ final class FormPostController extends ChangeNotifier {
     srcToken = '';
     metaToken = '';
     coverAids.clear();
-    price.text = template.priceMode == FormPostPriceMode.member && definition.price.max > 0
-        ? '${template.priceDefault.clamp(0, definition.price.max)}'
-        : '';
+    lastTextArea = null;
+    price.text = _initialPrice;
     if (_bypass && !canBypass) {
       _bypass = false;
     }
+  }
+
+  /// The price a new form of the template shows: its default where the member sets the price, else none.
+  String get _initialPrice {
+    final t = _template;
+    return t != null && t.priceMode == FormPostPriceMode.member && definition.price.max > 0
+        ? '${t.priceDefault.clamp(0, definition.price.max)}'
+        : '';
   }
 
   /// Choose template [id]: the values are cleared.
@@ -184,9 +202,11 @@ final class FormPostController extends ChangeNotifier {
   }
 
   /// Show the forum's [errors] (`errors` of the preview) on their fields; one of a field the form does not show is the
-  /// form's.
-  void showErrors(List<FormPostError> errors) {
-    _errors.clear();
+  /// form's. [also]: the app's own, by key ([tagIssues]).
+  void showErrors(List<FormPostError> errors, {Map<String, String> also = const {}}) {
+    _errors
+      ..clear()
+      ..addAll(also);
     final shown = {...?_template?.fields.where((f) => f.isInput).map((f) => f.key), if (asksPrice) '_price'};
     for (final e in errors) {
       final key = shown.contains(e.key) ? e.key : '';
@@ -224,21 +244,18 @@ final class FormPostController extends ChangeNotifier {
 
   /// The texts the member must fix before anything is sent, by key: the required tags, the fields ([formPostIssues],
   /// [describe] turning each into words), the price out of range ([priceIssue]).
+  ///
+  /// The tags are checked as the forum checks them before it takes the thread: not for a draft ([tags] false); where
+  /// the forum fills an empty tag from the title ([FormPostBookTag.fromTitle]), only with the [subject] it will get
+  /// (null when not known yet: the title of the form is made by the preview, [tagIssues] checks them then).
   Map<String, String> issues({
     required String Function(FormPostIssue issue, String label) describe,
     required String Function(String label) required,
     required String? Function(int? price) priceIssue,
+    bool tags = true,
+    String? subject,
   }) {
-    final out = <String, String>{};
-    final tag = definition.bookTag;
-    if (tag != null) {
-      if (tag.required1 && formPostClean(bookTag1.text, multiline: false).isEmpty) {
-        out[tag.name1] = required(_appEn && tag.label1En.isNotEmpty ? tag.label1En : tag.label1);
-      }
-      if (tag.required2 && formPostClean(bookTag2.text, multiline: false).isEmpty) {
-        out[tag.name2] = required(_appEn && tag.label2En.isNotEmpty ? tag.label2En : tag.label2);
-      }
-    }
+    final out = <String, String>{if (tags) ...tagIssues(required: required, subject: subject)};
     final t = _template;
     if (t != null && usesForm) {
       for (final issue in formPostIssues(t, values, hidden)) {
@@ -252,6 +269,24 @@ final class FormPostController extends ChangeNotifier {
       }
     }
     return out;
+  }
+
+  /// The required tags left empty ([issues]): with [FormPostBookTag.fromTitle] what the title [subject] gives counts as
+  /// filled, and nothing is checked without the subject.
+  Map<String, String> tagIssues({required String Function(String label) required, String? subject}) {
+    final tag = definition.bookTag;
+    if (tag == null || (tag.fromTitle && subject == null)) {
+      return const {};
+    }
+    final (fromBook, fromAuthor) = tag.fromTitle ? formPostTitleTags(subject!) : ('', '');
+    bool empty(TextEditingController c, String fromTitle) =>
+        formPostClean(c.text, multiline: false).isEmpty && fromTitle.isEmpty;
+    return {
+      if (tag.required1 && empty(bookTag1, fromBook))
+        tag.name1: required(_appEn && tag.label1En.isNotEmpty ? tag.label1En : tag.label1),
+      if (tag.required2 && empty(bookTag2, fromAuthor))
+        tag.name2: required(_appEn && tag.label2En.isNotEmpty ? tag.label2En : tag.label2),
+    };
   }
 
   /// The price typed, null when not asked.
@@ -346,12 +381,13 @@ final class FormPostController extends ChangeNotifier {
     final t = _template;
     if (t == null) return '';
     final hiddenNow = hidden;
+    final sep = _appEn ? ': ' : '：';
     return [
       for (final f in t.fields)
         if (f.isInput && !hiddenNow.contains(f.key) && formPostValueStr(valueOf(f)).trim().isNotEmpty)
           f.isMultiline
-              ? '${f.labelIn(en: en)}：\n${formPostValueStr(valueOf(f))}'
-              : '${f.labelIn(en: en)}：${formPostValueStr(valueOf(f))}',
+              ? '${f.labelIn(en: en)}$sep\n${formPostValueStr(valueOf(f))}'
+              : '${f.labelIn(en: en)}$sep${formPostValueStr(valueOf(f))}',
     ].join('\n');
   }
 
@@ -402,8 +438,19 @@ final class FormPostController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The textarea the member worked in last, null for none: where an uploaded image goes.
+  /// The textarea the member worked in last, null for none: where an uploaded image goes ([uploadTarget]).
   String? lastTextArea;
+
+  /// The multi-line field an uploaded image goes into: the one worked in last while it is shown, else the first one
+  /// shown; null when the form shows none.
+  String? get uploadTarget {
+    final t = _template;
+    if (t == null) return null;
+    final hiddenNow = hidden;
+    bool shown(String? key) => key != null && !hiddenNow.contains(key) && (t.field(key)?.isMultiline ?? false);
+    if (shown(lastTextArea)) return lastTextArea;
+    return t.fields.where((f) => shown(f.key)).firstOrNull?.key;
+  }
 
   /// Insert [text] at the cursor of the textarea [key] (at its end without a cursor).
   void insertInto(String key, String text) {

@@ -5042,6 +5042,8 @@
     "url": "$label must start with http:// or https://",
     "number": "$label must be a number",
     "tooLong": "$label: at most $max characters (now $count)",
+    "noImageField": "No field here takes the image",
+    "draftNotPlaced": "The draft could not be put into this form; it is kept",
     "checkFields": "Check the marked fields",
     "preview": "Preview",
     "requestFailed": "The forum did not answer. Try again.",

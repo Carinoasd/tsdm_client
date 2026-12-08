@@ -121,15 +121,16 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
   /// is typed ([PostEditStatus.verificationRequired]).
   ///
   /// [formPost] is what the forms plugin said of the forum of a new ordinary thread: its form goes with the post form
-  /// of the app API ([PostEditState.formPost]) when the editor takes that one; its refusal (`login`, `perm`) is a failed
-  /// load with its words.
+  /// of the app API ([PostEditState.formPost]) when the editor takes that one. Its refusal for a session that ended
+  /// (`login`) is a failed load with its words; any other refusal is no form: the forum's own form decides (`perm` is the
+  /// plugin's own reading of the permission to post, which the forum's form answers itself).
   void _onFormLoaded(
     Either<AppException, PostEditFormAnswer> answer,
     _Emit emit, {
     required String action,
     FormPostProbe? formPost,
   }) {
-    if (formPost case FormPostRefused(:final message) when answer.isRight()) {
+    if (formPost case FormPostRefused(code: 'login', :final message) when answer.isRight()) {
       emit(state.copyWith(status: PostEditStatus.failedToLoad, errorText: message.isEmpty ? null : message));
       return;
     }

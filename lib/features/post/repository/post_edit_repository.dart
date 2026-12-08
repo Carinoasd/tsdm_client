@@ -6,6 +6,7 @@ import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/authentication/utils/logged_user_parser.dart';
 import 'package:tsdm_client/features/editor/utils/mention.dart';
+import 'package:tsdm_client/features/form_post/utils/form_post_rules.dart';
 import 'package:tsdm_client/features/post/models/models.dart';
 import 'package:tsdm_client/features/post/models/post_form.dart';
 import 'package:tsdm_client/features/post/models/special_thread_form.dart';
@@ -383,7 +384,8 @@ final class PostEditRepository with LoggerMixin {
         apiResult.kind == TsdmAppWriteKind.message &&
         apiResult.succeeded &&
         apiResult.alert == 'info' &&
-        apiResult.messageKey.isEmpty) {
+        apiResult.messageKey.isEmpty &&
+        isFormPostResentNote(apiResult.message)) {
       // The forms plugin's refusal without its form points back to the form page: no thread url, not taken here.
       if (submittedThreadUrl(apiResult.url, expectedTid: expectedTid) case final thread?) {
         return right(thread);

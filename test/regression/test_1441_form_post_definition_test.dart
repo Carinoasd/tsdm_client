@@ -224,8 +224,6 @@ void main() {
       ('the 404 of a missing plugin file', (status: 404, data: 'Not Found')),
       ('the forum page "plugin not found"', (status: 200, data: '<html><div id="messagetext">插件不存在或已关闭</div></html>')),
       ('the plugin switched off', (status: 200, data: {'ok': 0, 'code': 'off', 'error': '表单发帖已关闭'})),
-      ('JSON of something else', (status: 200, data: {'ok': 1, 'type': 'post'})),
-      ('an older plugin refusing the op without a code', (status: 200, data: {'ok': 0, 'error': '参数不对'})),
     ]) {
       test('no API: $what; not asked again for an hour', () async {
         var clock = DateTime(2026, 12, 8, 10);
@@ -244,8 +242,16 @@ void main() {
       });
     }
 
+    // Not the plugin telling it is not there: a page of a moment (maintenance, the sign-in page of a Wi-Fi), JSON of
+    // something else, a refusal without a code.
     test('no answer at all, or an error of a moment: no form this time, asked again next time', () async {
-      for (final answer in <FormPostHttp?>[null, (status: 502, data: '<html>Bad Gateway</html>')]) {
+      for (final answer in <FormPostHttp?>[
+        null,
+        (status: 502, data: '<html>Bad Gateway</html>'),
+        (status: 200, data: '<html>站点维护中</html>'),
+        (status: 200, data: {'ok': 1, 'type': 'post'}),
+        (status: 200, data: {'ok': 0, 'error': '参数不对'}),
+      ]) {
         FormPostRepository.resetAbsence();
         final forum = _Forum({'op=form': (_, _) => answer});
         expect(await forum.repo().probe('11'), isA<FormPostAbsent>());

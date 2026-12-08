@@ -165,8 +165,13 @@ void main() {
       })!;
       final c = _filled(definition: definition);
       String? price(int? p) => p == null || p > 100 ? 'range' : (p > 0 && p < 2 ? 'min' : null);
-      Map<String, String> issues() =>
-          c.issues(describe: (i, l) => '${i.kind.name}:$l', required: (l) => 'required:$l', priceIssue: price);
+      // The forum fills the tags from the title (`fromtitle`): checked against the title it gets.
+      Map<String, String> issues() => c.issues(
+        describe: (i, l) => '${i.kind.name}:$l',
+        required: (l) => 'required:$l',
+        priceIssue: price,
+        subject: '[转载][BD] AP290',
+      );
       expect(issues(), {'fpbt_book': 'required:书名', 'fpbt_author': 'required:小说作者'});
       c.bookTag1.text = '书';
       c.bookTag2.text = '作者';
@@ -491,11 +496,13 @@ void main() {
       expect(isFormPostRequiredRefusal(null), isFalse);
     });
 
-    test('a forum without the form, or one refusing: the editor as before, or the refusal told', () async {
+    test('a forum without the form, or one refusing: the editor as before, or the ended session told', () async {
       final forum = _Forum(form: _tsdmapp('post_v16_newthread'), write: () => null);
       for (final (answer, status, error) in <(Map<String, dynamic>, PostEditStatus, String?)>[
         (_json('form_new_none'), PostEditStatus.editing, null),
-        (_json('form_perm'), PostEditStatus.failedToLoad, '你没有在本版发帖的权限'),
+        // The plugin's own reading of the permission: the forum's form decides (it was served).
+        (_json('form_perm'), PostEditStatus.editing, null),
+        (_json('form_login'), PostEditStatus.failedToLoad, '请先登录'),
       ]) {
         FormPostRepository.resetAbsence();
         final bloc = PostEditBloc(

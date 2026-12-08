@@ -48,8 +48,12 @@ String formPostValueStr(Object? value) {
   return '$value'.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
 }
 
-final _condKeyRe = RegExp(r'^(!?)\s*([a-z_][a-z0-9_]*)$', unicode: true);
-final _condCmpRe = RegExp(r'^([a-z_][a-z0-9_]*)\s*(!=|=)\s*(.*)$', unicode: true, dotAll: true);
+/// The white space of the plugin's patterns with the `u` flag (`\s` of PCRE2 with Unicode properties, as PHP sets
+/// them): not U+FEFF, which `\s` of Dart takes; U+0085 and U+180E, which it does not.
+const _phpSpace = r'[\t\n\v\f\r \u0085\u00a0\u1680\u180e\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]';
+
+final _condKeyRe = RegExp('^(!?)$_phpSpace*([a-z_][a-z0-9_]*)\$', unicode: true);
+final _condCmpRe = RegExp('^([a-z_][a-z0-9_]*)$_phpSpace*(!=|=)$_phpSpace*(.*)\$', unicode: true, dotAll: true);
 
 /// Whether the condition [expr] holds for the values [vars] (`formpost_core::cond()`):
 ///
@@ -177,7 +181,8 @@ final class FormPostIssue {
   final int length;
 }
 
-final _urlRe = RegExp(r'''^https?://[^\s<>"']+$''', caseSensitive: false);
+// Without the `u` flag in the plugin: `\s` is ASCII white space alone.
+final _urlRe = RegExp(r'''^https?://[^\t\n\v\f\r <>"']+$''', caseSensitive: false);
 final _numberRe = RegExp(r'^-?\d+(\.\d+)?$');
 
 /// The problems of the fields of [template] the conditions show ([hidden] left out) with [values], checked as the
@@ -263,3 +268,27 @@ const formPostRequiredTexts = ['本版发帖请使用表单', '本版發帖請�
 /// Whether the forum's refusal [text] says the forum requires its form ([formPostRequiredTexts]).
 bool isFormPostRequiredRefusal(String? text) =>
     text != null && formPostRequiredTexts.any((e) => text.toLowerCase().contains(e.toLowerCase()));
+
+final _titleBookRe = RegExp('《$_phpSpace*([^《》]+?)$_phpSpace*》', unicode: true);
+final _titleAuthorRe = RegExp('^$_phpSpace*[\\[【［]$_phpSpace*([^\\]】］\\[【［]+?)$_phpSpace*[\\]】］]', unicode: true);
+
+/// The tags the forum takes from a title written `《book》[author]…` (`formpost_booktag::title_parse()`): the book and
+/// its author, empty when the title has none. The plugin also leaves out a book starting with a word of a kind
+/// (`小说`, `动画`…); that is not checked here, the forum's refusal tells it.
+(String, String) formPostTitleTags(String subject) {
+  final book = _titleBookRe.firstMatch(subject);
+  if (book == null) {
+    return ('', '');
+  }
+  final author = _titleAuthorRe.firstMatch(subject.substring(book.end));
+  return (book.group(1)!, author?.group(1) ?? '');
+}
+
+/// The words of the forms plugin's note on a thread sent again within minutes (`dup_guard`, plugin 2.5.1; Simplified and
+/// Traditional Chinese, English of `lang_en.php`): it was not posted again, the note goes to the thread posted before.
+const formPostResentTexts = ['已经发表过相同的主题', '已經發表過相同的主題', 'You just posted the same thread'];
+
+/// Whether the forum's note [text] is the forms plugin's on a thread sent again ([formPostResentTexts]); not its note on
+/// the same thread still being posted (`相同的主题正在发表中`), which goes to the forum and is no thread.
+bool isFormPostResentNote(String? text) =>
+    text != null && formPostResentTexts.any((e) => text.toLowerCase().contains(e.toLowerCase()));

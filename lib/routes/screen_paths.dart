@@ -661,6 +661,9 @@ class DialogPaths {
   /// Common dialog to show question.
   static const String question = '/dialog/question';
 
+  /// The forum's preview of a thread written in the form of the forms plugin.
+  static const String formPostPreview = '/dialog/formPostPreview';
+
   /// Dialog to fill a form of a special thread (the activity's application, its cancel).
   static const String specialThreadForm = '/dialog/specialThreadForm';
 

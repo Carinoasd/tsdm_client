@@ -21,6 +21,8 @@ import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/editor/repository/recent_emoji_store.dart';
 import 'package:tsdm_client/features/form_post/repository/form_post_repository.dart';
+import 'package:tsdm_client/features/form_post/widgets/form_post_view.dart';
+import 'package:tsdm_client/features/local_draft/models/local_draft.dart';
 import 'package:tsdm_client/features/local_draft/repository/local_draft_store.dart';
 import 'package:tsdm_client/features/post/models/models.dart';
 import 'package:tsdm_client/features/post/models/poll_create.dart';
@@ -57,6 +59,12 @@ final class _Forum implements HttpClientAdapter {
   /// The answers of the preview, in turn (the last one kept).
   final previews = <Map<String, dynamic>>[_json('preview_ok')];
 
+  /// The post form of the app API answered.
+  Map<String, dynamic> postForm = _json('post_v16_newthread_formpost');
+
+  /// When set, a preview is answered once it completes.
+  Completer<void>? previewGate;
+
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancel) async {
     final uri = options.uri;
@@ -67,7 +75,7 @@ final class _Forum implements HttpClientAdapter {
       if (query['id'] == 'formpost:app' && query['op'] == 'form') {
         answer = form;
       } else if (query['mod'] == 'post' && query['tsdmapp'] == 'json') {
-        answer = _json('post_v16_newthread_formpost');
+        answer = postForm;
       }
     } else {
       final body = <String, String>{};
@@ -84,6 +92,7 @@ final class _Forum implements HttpClientAdapter {
       }
       posts.add((uri, body));
       if (query['id'] == 'formpost:preview') {
+        await previewGate?.future;
         answer = previews.length > 1 ? previews.removeAt(0) : previews.single;
       } else if (query['mod'] == 'post') {
         answer = _json('write_v13_formpost_ok');
@@ -175,7 +184,7 @@ void main() {
     await db.close();
   });
 
-  Future<void> pump(WidgetTester tester, {String fid = '11', ThreadModeTransfer? transfer}) async {
+  Future<void> pump(WidgetTester tester, {String fid = '11', ThreadModeTransfer? transfer, bool settle = true}) async {
     tester.view
       ..physicalSize = const Size(1000, 4000)
       ..devicePixelRatio = 1;
@@ -225,7 +234,7 @@ void main() {
         extra: transfer,
       ),
     );
-    await _settle(tester);
+    if (settle) await _settle(tester);
   }
 
   Future<void> choose(WidgetTester tester, String label, String item) async {
@@ -253,9 +262,15 @@ void main() {
   }
 
   testWidgets("the preview: the forum's title and post shown, nothing posted", (tester) async {
+    // The forum's html as it comes: a link in it (an image needs the image cache, not in this test).
     forum.previews
       ..clear()
-      ..add({..._json('preview_ok'), 'html': _json('preview_errors')['html']});
+      ..add({
+        ..._json('preview_ok'),
+        'html':
+            '<div class="fp-pv"><b>封面</b><br />'
+            '网盘 Cloud：百度网盘<br /><a href="https://example.com/s/1abc" target="_blank">https://example.com/s/1abc</a></div>',
+      });
     await pump(tester);
     await fillRequired(tester);
     await tester.tap(find.byKey(const ValueKey('form-post-preview')));
@@ -263,6 +278,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text(_json('preview_ok')['subject'] as String), findsOneWidget);
     expect(find.textContaining('网盘 Cloud', findRichText: true), findsWidgets);
+    expect(find.textContaining('https://example.com/s/1abc', findRichText: true), findsWidgets);
     expect(forum.posts.single.$1.queryParameters['id'], 'formpost:preview');
     await tester.tap(find.text(context(tester).t.general.close));
     await _settle(tester);
@@ -464,6 +480,193 @@ void main() {
     expect(body.containsKey('fp_submit'), isFalse);
     await _unpump(tester);
   });
+
+  testWidgets("the bar's buttons of the form are there in the first frame of the form", (tester) async {
+    forum.form = {..._json('form_new_music'), 'modbypass': 1};
+    await pump(tester, settle: false);
+    var frames = 0;
+    while (find.byKey(const ValueKey('form-post-view')).evaluate().isEmpty && frames++ < 100) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.byKey(const ValueKey('form-post-view')), findsOneWidget);
+    // The same frame: no rebuild of the page needed.
+    expect(find.byKey(const ValueKey('form-post-preview')), findsOneWidget);
+    expect(find.byKey(const ValueKey('form-post-toggle')), findsOneWidget);
+    await _unpump(tester);
+  });
+
+  testWidgets('a multi-line field grows with its text: the page scrolls, not the field', (tester) async {
+    await pump(tester);
+    expect(tester.widget<TextField>(_field('介绍')).maxLines, isNull);
+    await _unpump(tester);
+  });
+
+  testWidgets('the keyboard: the form ends above it', (tester) async {
+    await pump(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(find.byType(FormPostView)).dy, lessThanOrEqualTo(4000 - 600));
+    await _unpump(tester);
+  });
+
+  testWidgets('another template cancelled: the picker shows the template still chosen', (tester) async {
+    final json = _json('form_new_music');
+    final first = (json['templates'] as List).single as Map<String, dynamic>;
+    forum.form = {
+      ...json,
+      'templates': [
+        first,
+        {...first, 'id': 2, 'name': '另一个模板'},
+      ],
+    };
+    await pump(tester);
+    await tester.enterText(_field('标题'), '写了');
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('另一个模板').last);
+    await tester.pumpAndSettle();
+    // Asked: the values would go.
+    await tester.tap(find.text(context(tester).t.general.cancel).last);
+    await tester.pumpAndSettle();
+    final picker = tester.widget<DropdownButtonFormField<int>>(find.byType(DropdownButtonFormField<int>));
+    expect(picker.initialValue, first['id']);
+    expect(find.text('另一个模板'), findsNothing);
+    expect(tester.widget<TextField>(_field('标题')).controller!.text, '写了');
+    await _unpump(tester);
+  });
+
+  testWidgets('the preview asked: the form waits, what is sent is what it was asked with', (tester) async {
+    forum
+      ..previewGate = Completer<void>()
+      ..previews.first = {..._json('preview_ok'), 'html': _json('preview_errors')['html']};
+    await pump(tester);
+    await fillRequired(tester);
+    await tester.tap(find.byKey(const ValueKey('form-post-preview')));
+    await tester.pump();
+    expect(tester.widget<FormPostView>(find.byType(FormPostView)).enabled, isFalse);
+    forum.previewGate!.complete();
+    await _settle(tester);
+    await tester.tap(find.text(context(tester).t.general.close));
+    await _settle(tester);
+    expect(tester.widget<FormPostView>(find.byType(FormPostView)).enabled, isTrue);
+    await _unpump(tester);
+  });
+
+  Future<void> restore(WidgetTester tester, LocalDraft draft) async {
+    getIt.get<LocalDraftStore>().save(1001, draft);
+    await _io(tester);
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('draft-offer-restore')));
+    await _settle(tester);
+  }
+
+  testWidgets('a draft of the form where the forum gives no form this time: its form kept in the drafts after', (
+    tester,
+  ) async {
+    forum
+      ..form = _json('form_new_none')
+      // The forum's own form without the tags of the plugin.
+      ..postForm = {
+        ...jsonDecode(File('test/data/tsdmapp/post_v16_newthread.json').readAsStringSync()) as Map<String, dynamic>,
+        'uid': 1001,
+      };
+    await restore(
+      tester,
+      LocalDraft(
+        key: LocalDraftKey.newThread('11'),
+        body: '标题：保留的',
+        updatedAt: DateTime(2026, 12, 8),
+        threadKind: 'normal',
+        formPost: const {
+          'tpl': 1,
+          'values': {'title': '保留的'},
+          'src': 'mora:1',
+        },
+      ),
+    );
+    expect(find.byKey(const ValueKey('form-post-view')), findsNothing);
+    await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == '標題'), '改了');
+    await tester.pump(const Duration(seconds: 5));
+    await _io(tester);
+    final kept = (await getIt.get<LocalDraftStore>().list(1001)).single;
+    expect(kept.formPost?['values'], {'title': '保留的'});
+    expect(kept.formPost?['src'], 'mora:1');
+    await _unpump(tester);
+  });
+
+  testWidgets("a draft written in the forum's editor where the form is now required: into its first multi-line field", (
+    tester,
+  ) async {
+    await restore(
+      tester,
+      LocalDraft(
+        key: LocalDraftKey.newThread('11'),
+        subject: '编辑器标题',
+        body: '编辑器内文',
+        updatedAt: DateTime(2026, 12, 8),
+        threadKind: 'normal',
+        formPost: const {'tpl': 1, 'values': <String, Object>{}, 'bypass': true},
+      ),
+    );
+    expect(find.byKey(const ValueKey('form-post-view')), findsOneWidget);
+    expect(tester.widget<TextField>(_field('介绍')).controller!.text, contains('编辑器标题\n编辑器内文'));
+    await _unpump(tester);
+  });
+
+  testWidgets('a draft of the form: its thread type chosen again', (tester) async {
+    forum.postForm = {..._json('post_v16_newthread_formpost'), 'types': _tsdmappTypes()};
+    await restore(
+      tester,
+      LocalDraft(
+        key: LocalDraftKey.newThread('11'),
+        body: '标题：有分类',
+        updatedAt: DateTime(2026, 12, 8),
+        threadKind: 'normal',
+        typeId: '5',
+        formPost: const {
+          'tpl': 1,
+          'values': {'title': '有分类'},
+        },
+      ),
+    );
+    expect(find.byKey(const ValueKey('form-post-view')), findsOneWidget);
+    expect(find.text('其他'), findsWidgets);
+    await _unpump(tester);
+  });
+
+  testWidgets('a draft that fits no field of the form: kept as it is', (tester) async {
+    final json = _json('form_new_music');
+    final first = (json['templates'] as List).single as Map<String, dynamic>;
+    forum.form = {
+      ...json,
+      'templates': [
+        {
+          ...first,
+          'fields': [
+            {'key': 'title', 'type': 'text', 'label': '标题', 'required': 1},
+          ],
+        },
+      ],
+    };
+    final draft = LocalDraft(
+      key: LocalDraftKey.newThread('11'),
+      subject: '编辑器标题',
+      body: '编辑器内文',
+      updatedAt: DateTime(2026, 12, 8),
+      threadKind: 'normal',
+    );
+    await restore(tester, draft);
+    expect(find.text(context(tester).t.formPost.draftNotPlaced), findsOneWidget);
+    await _io(tester);
+    expect((await getIt.get<LocalDraftStore>().list(1001)).single.body, '编辑器内文');
+    await _unpump(tester);
+  });
 }
 
 BuildContext context(WidgetTester tester) => tester.element(find.byType(PostEditPage));
+
+Map<String, dynamic> _tsdmappTypes() =>
+    (jsonDecode(File('test/data/tsdmapp/post_v16_newthread_types.json').readAsStringSync()) as Map<String, dynamic>)['types']
+        as Map<String, dynamic>;

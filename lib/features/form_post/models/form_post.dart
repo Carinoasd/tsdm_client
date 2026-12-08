@@ -414,6 +414,7 @@ final class FormPostBookTag {
     this.max2 = 0,
     this.value1 = '',
     this.value2 = '',
+    this.fromTitle = false,
   });
 
   /// The block of the answer [json], null when the forum asks for no tags.
@@ -442,8 +443,12 @@ final class FormPostBookTag {
       max2: formPostInt(json['max2']),
       value1: formPostText(json['value1']),
       value2: formPostText(json['value2']),
+      fromTitle: formPostFlag(json['fromtitle']),
     );
   }
+
+  /// Whether the forum fills an empty tag from a title written `《book》[author]…` (`fromtitle`).
+  final bool fromTitle;
 
   /// Names of the tags.
   final String label1;

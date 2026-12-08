@@ -214,6 +214,32 @@ String _redactRepairForm(String text) => !text.contains(_repairFormMark)
         onNonMatch: (n) => n,
       );
 
+/// The requests of the forms plugin's own templates (`op=tpl_save`: a template's `name` and `content`) and product
+/// reader (`formpost:fetch`: the product page as `url`): names too common to redact everywhere, so only on a line of
+/// such a request, told by the plugin's endpoint or by the fields only they send (`utid`, `fp_tpl`).
+final _formPostLineMarkRe = RegExp(r'formpost(?::|%3a)|(?<![\w-])(?:utid|fp_tpl)(?![\w-])', caseSensitive: false);
+
+/// The `name`, `content` and `url` fields of the lines of [_formPostLineMarkRe].
+final _formPostLineFieldRe = RegExp(
+  r'(?<key>(?<![\w-])(?:name|content|url)=)(?<value>[^&\s]+)'
+  // A `]` of BBCode kept in a content: the value runs to the next key.
+  '|(?<key2>$_keyContext["\']?(?:name|content|url)["\']?\\s*:\\s*)'
+  '(?<value2>$_quoted|(?:(?![,;]\\s*["\']?[\\w\\[\\]%-]+["\']?\\s*[:=])[^}\\r\\n])*)',
+  caseSensitive: false,
+);
+
+/// [text] with the fields of [_formPostLineFieldRe] redacted on the lines of the forms plugin's requests.
+String _redactFormPostLines(String text) => !_formPostLineMarkRe.hasMatch(text)
+    ? text
+    : text.splitMapJoin(
+        RegExp(r'[^\r\n]+'),
+        onMatch: (m) {
+          final line = m[0]!;
+          return _formPostLineMarkRe.hasMatch(line) ? line.replaceAllMapped(_formPostLineFieldRe, _keepContentForm) : line;
+        },
+        onNonMatch: (n) => n,
+      );
+
 /// Email addresses, also url-encoded (`a%40b.com`). A file name such as `avatar@2x.png` is not one.
 final _emailRe = RegExp(
   r'(?<![\w.%+-])[\w.+-]+(?:@|%40)[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?!(?:png|jpe?g|gif|webp|avif|bmp|svg|ico)\b)[a-z]{2,}\b',
@@ -286,6 +312,7 @@ String redactSensitive(String text) {
   out = out.replaceAllMapped(_contentMapRe, _keepNonEmpty);
   out = out.replaceAllMapped(_formContentJsonRe, _keepNonEmpty);
   out = _redactRepairForm(out);
+  out = _redactFormPostLines(out);
   out = out.replaceAllMapped(_emailRe, (_) => redactionMask);
   return out;
 }

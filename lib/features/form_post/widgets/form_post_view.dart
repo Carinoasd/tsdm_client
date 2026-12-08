@@ -168,6 +168,9 @@ class _FormPostViewState extends State<FormPostView> {
   final _fetchUrl = TextEditingController();
   bool _fetching = false;
 
+  /// Changes when a choice of template was cancelled: the picker is made again and shows the template still chosen.
+  int _pickerSerial = 0;
+
   FormPostController get _c => widget.controller;
 
   @override
@@ -185,7 +188,11 @@ class _FormPostViewState extends State<FormPostView> {
         title: tr.switchTemplate,
         message: tr.switchTemplateMessage,
       );
-      if (!(ok ?? false) || !mounted) return;
+      if (!mounted) return;
+      if (!(ok ?? false)) {
+        setState(() => _pickerSerial++);
+        return;
+      }
     }
     _c.selectTemplate(id);
     _fetchUrl.clear();
@@ -263,7 +270,7 @@ class _FormPostViewState extends State<FormPostView> {
               if (widget.leading case final leading?) ...[leading, sizedBoxW12H12],
               if (_c.definition.templates.length > 1) ...[
                 DropdownButtonFormField<int>(
-                  key: ValueKey('form-post-template-${template?.id}'),
+                  key: ValueKey('form-post-template-${template?.id}-$_pickerSerial'),
                   initialValue: template?.id,
                   isExpanded: true,
                   decoration: InputDecoration(labelText: tr.templatePicker),
@@ -503,8 +510,9 @@ class _FormPostFieldView extends StatelessWidget {
               TextField(
                 controller: controller.textController(field),
                 enabled: enabled,
+                // Grows with its text: a field scrolling inside the page took the drags meant for the page.
                 minLines: 4,
-                maxLines: 14,
+                maxLines: null,
                 keyboardType: TextInputType.multiline,
                 decoration: InputDecoration(
                   labelText: _label,
@@ -519,7 +527,7 @@ class _FormPostFieldView extends StatelessWidget {
               ),
               Row(
                 children: [
-                  if (onPickImages case final pick?)
+                  if (onPickImages case final pick? when enabled)
                     ImageUploadButton(
                       editsByDefault: editsImagesByDefault,
                       onPicked: (source, {required edit}) {
@@ -658,7 +666,8 @@ Future<void> showFormPostUserTemplates(
   final tr = context.t.formPost;
   List<FormPostUserTemplate> items;
   try {
-    items = await repository.userTemplates(en: controller.en);
+    // Asked again each time: a template saved on the website (or another device) meanwhile is listed.
+    items = await repository.userTemplates(refresh: true, en: controller.en);
   } on FormPostRequestFailed catch (e) {
     if (context.mounted) showSnackBar(context: context, message: e.message.isEmpty ? tr.requestFailed : e.message);
     return;

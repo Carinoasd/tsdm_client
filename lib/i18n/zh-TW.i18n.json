@@ -5042,6 +5042,8 @@
     "url": "「$label」必須是 http:// 或 https:// 開頭的網址",
     "number": "「$label」必須是數字",
     "tooLong": "「$label」最多 $max 個字（目前 $count 個）",
+    "noImageField": "表單裡沒有可以放圖片的欄位",
+    "draftNotPlaced": "草稿放不進這個表單，已保留",
     "checkFields": "請檢查標出的欄位",
     "preview": "預覽",
     "requestFailed": "論壇沒有回應，請重試",

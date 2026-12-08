@@ -106,19 +106,27 @@ final class FormPostRepository {
   final Future<FormPostHttp?> Function(String url) _get;
   final Future<FormPostHttp?> Function(String url, Map<String, String> body) _post;
 
-  /// Until when the forum is taken to have no form ([probe]) in this run of the app.
-  static DateTime? _absentUntil;
+  /// The account for which the forum is taken to have no form ([probe]), and until when, in this run of the app.
+  static ({int? uid, DateTime until})? _absent;
 
   /// How long a forum without the form is not asked again.
   static const absentFor = Duration(hours: 1);
 
-  /// The clock of [_absentUntil].
+  /// The clock of [_absent].
   @visibleForTesting
   static DateTime Function() now = DateTime.now;
 
-  /// Forget that the forum had no form.
+  /// Forget that the forum had no form: it refused a thread without the form (`isFormPostRequiredRefusal`), so the
+  /// plugin is there.
+  static void forgetAbsence() => _absent = null;
+
+  /// See [forgetAbsence].
   @visibleForTesting
-  static void resetAbsence() => _absentUntil = null;
+  static void resetAbsence() => forgetAbsence();
+
+  /// What the forum says when a plugin's page is not there (`plugin_nonexistence`, Simplified and Traditional Chinese,
+  /// English): a forum without the plugin, or with one before the app's endpoint.
+  static const pluginMissingTexts = ['插件不存在或已关闭', '插件不存在或已關閉', 'Plugin does not exist or is disabled'];
 
   /// The form hash of the last form asked ([probe]).
   String _formHash = '';
@@ -139,15 +147,16 @@ final class FormPostRepository {
 
   /// Ask the forum for the form of a new thread in forum [fid].
   ///
-  /// The plugin is taken to be missing ([FormPostAbsent]) when the answer is no JSON of its own (the forum's "plugin
-  /// not found" page, the 404 of the plugin's file), or the plugin says it is off (`code: off`); then it is not asked
-  /// again for [absentFor] in this run. A request that got no answer, or another error status (a 5xx), is
-  /// [FormPostAbsent] this time only.
+  /// The plugin is taken to be missing ([FormPostAbsent]) when the forum says so (its "plugin not found" page,
+  /// [pluginMissingTexts]; the 404 of the plugin's file), or the plugin says it is off (`code: off`); then it is not
+  /// asked again for [absentFor] in this run, for this account. Anything else that is not the form (no answer, an
+  /// error status, another page — a maintenance page, a sign-in page of a Wi-Fi —, a refusal without a code, an answer
+  /// that cannot be read) is [FormPostAbsent] this time only.
   ///
   /// Throws [IdentityChangedException] when the account changed meanwhile, or the form was served to another one.
   Future<FormPostProbe> probe(String fid) async {
-    final until = _absentUntil;
-    if (until != null && now().isBefore(until)) {
+    final absent = _absent;
+    if (absent != null && absent.uid == _ownerUid && now().isBefore(absent.until)) {
       return const FormPostAbsent();
     }
     if (!_isCurrent) {
@@ -162,24 +171,23 @@ final class FormPostRepository {
     }
     final json = answer.status == 200 ? _json(answer.data) : null;
     if (json == null) {
-      // The plugin's file missing (404) or the forum's page instead of JSON: no API. Another failure (a 5xx of a
-      // moment) is no answer this time only.
-      if (answer.status == 200 || answer.status == 404) {
+      // The plugin's file missing (404) or the forum's page telling the plugin is not there: no API. Another page or
+      // failure (a 5xx of a moment, a maintenance page) is no answer this time only.
+      final data = answer.data;
+      if (answer.status == 404 || (data is String && pluginMissingTexts.any(data.contains))) {
         _markAbsent();
       }
       return const FormPostAbsent();
     }
     if (!formPostFlag(json['ok'])) {
       final code = formPostText(json['code']);
-      if (code == 'off' || code.isEmpty) {
+      if (code == 'off') {
         _markAbsent();
-        return const FormPostAbsent();
       }
-      return FormPostRefused(code, formPostText(json['error']));
+      return code.isEmpty || code == 'off' ? const FormPostAbsent() : FormPostRefused(code, formPostText(json['error']));
     }
     final definition = FormPostDefinition.fromJson(json);
     if (definition == null) {
-      _markAbsent();
       return const FormPostAbsent();
     }
     if (definition.uid != _ownerUid) {
@@ -190,7 +198,7 @@ final class FormPostRepository {
     return FormPostAvailable(definition);
   }
 
-  static void _markAbsent() => _absentUntil = now().add(absentFor);
+  void _markAbsent() => _absent = (uid: _ownerUid, until: now().add(absentFor));
 
   /// Post [body] (the form hash added) to [url] once; a stale form hash (the forum's HTTP 503 page, an answer that is
   /// no JSON, `code: stale`) asks the form again for a new one and posts once more. The answer as a JSON object.
@@ -280,7 +288,8 @@ final class FormPostRepository {
     return result;
   }
 
-  /// The member's own templates, newest used first; the list asked once and kept ([refresh] asks again).
+  /// The member's own templates, newest used first; the list asked once and kept ([refresh] asks again, the list kept
+  /// given when that fails).
   ///
   /// Throws [FormPostRequestFailed] when they could not be read.
   Future<List<FormPostUserTemplate>> userTemplates({bool refresh = false, bool en = false}) async {
@@ -296,11 +305,11 @@ final class FormPostRepository {
       throw IdentityChangedException();
     }
     final json = answer != null && answer.status == 200 ? _json(answer.data) : null;
-    if (json == null) {
-      throw const FormPostRequestFailed('');
-    }
-    if (!formPostFlag(json['ok'])) {
-      throw FormPostRequestFailed(formPostText(json['error']), code: formPostText(json['code']));
+    if (json == null || !formPostFlag(json['ok'])) {
+      if (kept != null) return kept;
+      throw json == null
+          ? const FormPostRequestFailed('')
+          : FormPostRequestFailed(formPostText(json['error']), code: formPostText(json['code']));
     }
     return _templates = [
       for (final item in json['items'] is List ? json['items'] as List : const <Object?>[])
