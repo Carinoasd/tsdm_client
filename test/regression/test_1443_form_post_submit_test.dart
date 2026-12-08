@@ -462,9 +462,9 @@ void main() {
             price: null,
             perm: null,
             save: '',
-            options: const [],
+            options: [],
           ),
-          extraFields: const {'fp_submit': '1', 'fp_tpl': '1', 'fp[extras][0]': 'CUE', 'fpbt_book': '书'},
+          extraFields: {'fp_submit': '1', 'fp_tpl': '1', 'fp[extras][0]': 'CUE', 'fpbt_book': '书'},
           formPost: true,
         ),
       );

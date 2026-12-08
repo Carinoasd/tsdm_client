@@ -475,9 +475,11 @@ class _FormPostFieldView extends StatelessWidget {
                       label: Text(o.labelIn(en: en)),
                       selected: list.contains(o.value),
                       onSelected: enabled
+                          // The choices checked now: two taps before a rebuild keep both.
                           ? (on) => controller.setValue(field, [
                               for (final x in field.options)
-                                if (x.value == o.value ? on : list.contains(x.value)) x.value,
+                                if (x.value == o.value ? on : (controller.valueOf(field) as List).contains(x.value))
+                                  x.value,
                             ])
                           : null,
                     )

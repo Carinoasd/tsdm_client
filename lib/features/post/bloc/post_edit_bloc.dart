@@ -180,9 +180,7 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
         // The tags of the forms plugin are fields of the web page too (hook_fields): when the page did not give them,
         // the form of the plugin draws them and posts them itself.
         if (definition?.bookTag case final tag?
-            when form.hookValues == null &&
-                form.hookFields.isNotEmpty &&
-                form.hookFields.every(tag.names.contains)) {
+            when form.hookValues == null && form.hookFields.isNotEmpty && form.hookFields.every(tag.names.contains)) {
           form = form.withHookValues(const []);
         }
         switch (form.editorSupport(action)) {

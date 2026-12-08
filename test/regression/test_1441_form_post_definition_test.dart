@@ -126,6 +126,10 @@ void main() {
       final d = FormPostDefinition.fromJson(_json('form_edit'))!;
       expect(d.templates.single.id, 1);
       expect(d.bookTag!.value1, 'AP290書');
+      // The edit of a reply: no form at all.
+      final reply = FormPostDefinition.fromJson(_json('form_edit_reply'))!;
+      expect(reply.templates, isEmpty);
+      expect(reply.isUsed, isFalse);
     });
 
     test('lenient: numbers as text, keys missing, an unknown type, the checkbox default in either shape', () {
