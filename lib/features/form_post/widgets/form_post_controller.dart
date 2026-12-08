@@ -361,7 +361,7 @@ final class FormPostController extends ChangeNotifier {
     // In the order of the template: the same values are the same draft.
     'values': {
       for (final f in _template?.fields ?? const <FormPostField>[])
-        if (_values[f.key] case final value?) f.key: value,
+        f.key: ?_values[f.key],
     },
     if (asksPrice) 'price': price.text,
     if (definition.bookTag != null) 'tags': [bookTag1.text, bookTag2.text],
