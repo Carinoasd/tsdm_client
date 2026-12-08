@@ -5020,5 +5020,50 @@
         "edit": "编辑存档"
       }
     }
+  },
+  "formPost": {
+    "templatePicker": "模板",
+    "switchTemplate": "换模板？",
+    "switchTemplateMessage": "已填的内容会清空。",
+    "fetchUrl": "商品网址",
+    "fetchButton": "读取",
+    "fetchEmpty": "请先贴商品网址",
+    "fetchDone": "已读取 $what，填入 $count 个栏位",
+    "fetchWarnings": "$text。提醒：$warnings",
+    "fetchOverwrite": "覆盖已填的栏位？",
+    "fetchOverwriteMessage": "$fields",
+    "fetchReplace": "覆盖",
+    "fetchOnlyEmpty": "只填空白栏位",
+    "price": "售价（$unit）",
+    "priceRange": "0 到 $max",
+    "priceMin": "0 或至少 $min",
+    "required": "「$label」为必填",
+    "choice": "「$label」请从清单选择",
+    "url": "「$label」必须是 http:// 或 https:// 开头的网址",
+    "number": "「$label」必须是数字",
+    "tooLong": "「$label」最多 $max 个字（目前 $count 个）",
+    "checkFields": "请检查标出的栏位",
+    "preview": "预览",
+    "requestFailed": "论坛没有回应，请重试",
+    "useEditor": "改用一般编辑器",
+    "useForm": "改用表单",
+    "backToForm": "改回表单？",
+    "backToFormMessage": "编辑器里的内容不会带进表单。",
+    "suggestions": "建议",
+    "userTemplates": {
+      "title": "我的模板",
+      "save": "存成模板",
+      "name": "名称",
+      "rename": "改名",
+      "delete": "删除",
+      "deleteConfirm": "删除「$name」？",
+      "empty": "还没有模板",
+      "fieldEmpty": "栏位是空的",
+      "applyTitle": "栏位已有内容",
+      "replace": "取代",
+      "insert": "插入光标处",
+      "overwrite": "覆盖「$name」？",
+      "saved": "已保存"
+    }
   }
 }
