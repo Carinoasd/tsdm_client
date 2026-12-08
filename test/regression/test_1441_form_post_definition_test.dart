@@ -244,11 +244,14 @@ void main() {
       });
     }
 
-    test('no answer at all: no form this time, asked again next time', () async {
-      final forum = _Forum({'op=form': (_, _) => null});
-      expect(await forum.repo().probe('11'), isA<FormPostAbsent>());
-      expect(await forum.repo().probe('11'), isA<FormPostAbsent>());
-      expect(forum.gets, hasLength(2));
+    test('no answer at all, or an error of a moment: no form this time, asked again next time', () async {
+      for (final answer in <FormPostHttp?>[null, (status: 502, data: '<html>Bad Gateway</html>')]) {
+        FormPostRepository.resetAbsence();
+        final forum = _Forum({'op=form': (_, _) => answer});
+        expect(await forum.repo().probe('11'), isA<FormPostAbsent>());
+        expect(await forum.repo().probe('11'), isA<FormPostAbsent>());
+        expect(forum.gets, hasLength(2), reason: '$answer');
+      }
     });
 
     test('refused: login and perm, with the plugin words', () async {

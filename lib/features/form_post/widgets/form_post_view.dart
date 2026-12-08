@@ -379,7 +379,6 @@ class _FormPostViewState extends State<FormPostView> {
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         decoration: InputDecoration(
           labelText: tr.price(unit: price.unit),
-          helperText: tr.priceRange(max: price.max),
           errorText: _c.errors['_price'],
           errorMaxLines: 3,
         ),

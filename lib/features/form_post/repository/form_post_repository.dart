@@ -141,7 +141,8 @@ final class FormPostRepository {
   ///
   /// The plugin is taken to be missing ([FormPostAbsent]) when the answer is no JSON of its own (the forum's "plugin
   /// not found" page, the 404 of the plugin's file), or the plugin says it is off (`code: off`); then it is not asked
-  /// again for [absentFor] in this run. A request that got no answer is [FormPostAbsent] this time only.
+  /// again for [absentFor] in this run. A request that got no answer, or another error status (a 5xx), is
+  /// [FormPostAbsent] this time only.
   ///
   /// Throws [IdentityChangedException] when the account changed meanwhile, or the form was served to another one.
   Future<FormPostProbe> probe(String fid) async {
@@ -161,7 +162,11 @@ final class FormPostRepository {
     }
     final json = answer.status == 200 ? _json(answer.data) : null;
     if (json == null) {
-      _markAbsent();
+      // The plugin's file missing (404) or the forum's page instead of JSON: no API. Another failure (a 5xx of a
+      // moment) is no answer this time only.
+      if (answer.status == 200 || answer.status == 404) {
+        _markAbsent();
+      }
       return const FormPostAbsent();
     }
     if (!formPostFlag(json['ok'])) {

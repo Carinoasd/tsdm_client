@@ -39,6 +39,7 @@ final class FormPostController extends ChangeNotifier {
 
   final _values = <String, Object>{};
   final _texts = <String, TextEditingController>{};
+  final _retired = <TextEditingController>[];
 
   /// The keys of the widgets of the fields, to scroll to one with an error: a field key, `_price`, the names of the
   /// tags.
@@ -157,9 +158,8 @@ final class FormPostController extends ChangeNotifier {
   void _select(FormPostTemplate template) {
     _template = template;
     _values.clear();
-    for (final c in _texts.values) {
-      c.dispose();
-    }
+    // Still held by the fields on screen until the next frame: disposed with this controller.
+    _retired.addAll(_texts.values);
     _texts.clear();
     _errors.clear();
     srcToken = '';
@@ -358,8 +358,10 @@ final class FormPostController extends ChangeNotifier {
   /// The form as kept in a local draft (`LocalDraft.formPost`).
   Map<String, dynamic> toDraft() => {
     'tpl': _template?.id,
+    // In the order of the template: the same values are the same draft.
     'values': {
-      for (final MapEntry(:key, :value) in _values.entries) key: value,
+      for (final f in _template?.fields ?? const <FormPostField>[])
+        if (_values[f.key] case final value?) f.key: value,
     },
     if (asksPrice) 'price': price.text,
     if (definition.bookTag != null) 'tags': [bookTag1.text, bookTag2.text],
@@ -420,7 +422,7 @@ final class FormPostController extends ChangeNotifier {
 
   @override
   void dispose() {
-    for (final c in _texts.values) {
+    for (final c in [..._texts.values, ..._retired]) {
       c.dispose();
     }
     price.dispose();

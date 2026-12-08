@@ -105,6 +105,16 @@ final class _Forum implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Let the queued writes of the local drafts (in memory, on microtasks) finish.
+Future<void> _io(WidgetTester tester) async {
+  var done = false;
+  unawaited(getIt.get<LocalDraftStore>().pendingWrites.then((_) => done = true));
+  for (var i = 0; i < 50 && !done; i++) {
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+  await tester.pump();
+}
+
 /// The page gone, its timers done.
 Future<void> _unpump(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
@@ -229,6 +239,63 @@ void main() {
     await tester.tap(find.text(item).last);
     await tester.pumpAndSettle();
   }
+
+  /// Fill what the music form and its tags require.
+  Future<void> fillRequired(WidgetTester tester) async {
+    await tester.enterText(_field('标题'), 'AP290 測試');
+    await choose(tester, '网盘', '百度网盘');
+    await tester.tap(find.widgetWithText(ChoiceChip, '是'));
+    await tester.enterText(_field('介绍'), '介紹');
+    await tester.enterText(_field('网盘链接'), 'https://pan.baidu.com/s/1abc');
+    await tester.enterText(_field('书名'), '书');
+    await tester.enterText(_field('小说作者'), '作者');
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets("the preview: the forum's title and post shown, nothing posted", (tester) async {
+    forum.previews
+      ..clear()
+      ..add({..._json('preview_ok'), 'html': _json('preview_errors')['html']});
+    await pump(tester);
+    await fillRequired(tester);
+    await tester.tap(find.byKey(const ValueKey('form-post-preview')));
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text(_json('preview_ok')['subject'] as String), findsOneWidget);
+    expect(find.textContaining('网盘 Cloud', findRichText: true), findsWidgets);
+    expect(forum.posts.single.$1.queryParameters['id'], 'formpost:preview');
+    await tester.tap(find.text(context(tester).t.general.close));
+    await _settle(tester);
+    expect(forum.posts, hasLength(1));
+    await _unpump(tester);
+  });
+
+  testWidgets('the local draft: the form kept while it is filled, put back in a new editor', (tester) async {
+    await pump(tester);
+    await tester.enterText(_field('标题'), '草稿標題');
+    await tester.enterText(_field('介绍'), '草稿介紹\n第二行');
+    await tester.tap(find.widgetWithText(FilterChip, 'CUE'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    await _io(tester);
+    await tester.pumpWidget(const SizedBox());
+    await _io(tester);
+    await tester.pump(const Duration(seconds: 3));
+    final kept = (await getIt.get<LocalDraftStore>().list(1001)).single;
+    expect(kept.formPost?['tpl'], 1);
+    expect(kept.body, contains('草稿標題'));
+
+    await pump(tester);
+    expect(find.byKey(const ValueKey('draft-offer-banner')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('draft-offer-restore')));
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(tester.widget<TextField>(_field('标题')).controller!.text, '草稿標題');
+    expect(tester.widget<TextField>(_field('介绍')).controller!.text, '草稿介紹\n第二行');
+    expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'CUE')).selected, isTrue);
+    expect(forum.posts, isEmpty);
+    await _unpump(tester);
+  });
 
   testWidgets('the music template drawn: its intro, its fields, the tags; no title nor post of the forum', (
     tester,
