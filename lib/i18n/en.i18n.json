@@ -2831,6 +2831,9 @@
   "globalStatePage": {
     "autoCheckinRunning": "Checking in automatically…",
     "autoCheckinFinished": "Automatic check-in finished",
+    "autoCheckinSucceeded": "Checked in automatically",
+    "autoCheckinFailed": "Automatic check-in failed",
+    "autoCheckinCounts": "${done: int} checked in, ${failed: int} failed",
     "viewDetail": "View details",
     "syncAllFinished": "All accounts synced",
     "sessionExpired": {

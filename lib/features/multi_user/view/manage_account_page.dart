@@ -8,6 +8,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/checkin/bloc/auto_checkin_bloc.dart';
 import 'package:tsdm_client/features/checkin/models/models.dart';
+import 'package:tsdm_client/features/checkin/utils/auto_checkin_summary.dart';
 import 'package:tsdm_client/features/checkin/utils/checkin_day.dart';
 import 'package:tsdm_client/features/multi_user/bloc/manage_account_bloc.dart';
 import 'package:tsdm_client/features/multi_user/bloc/switch_user_bloc.dart';
@@ -295,7 +296,7 @@ class _UserInfoListTile extends StatelessWidget with LoggerMixin {
       return null;
     }
     for (final (user, result) in state.failed) {
-      if (user.uid == userInfo.uid && result is! CheckinResultAlreadyChecked) {
+      if (user.uid == userInfo.uid && isCheckinFailure(result)) {
         return CheckinResult.message(context, result);
       }
     }

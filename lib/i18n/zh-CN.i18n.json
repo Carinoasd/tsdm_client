@@ -2831,6 +2831,9 @@
   "globalStatePage": {
     "autoCheckinRunning": "正在自动签到",
     "autoCheckinFinished": "自动签到已完成",
+    "autoCheckinSucceeded": "自动签到成功",
+    "autoCheckinFailed": "自动签到失败",
+    "autoCheckinCounts": "已签到 ${done: int} 个，失败 ${failed: int} 个",
     "viewDetail": "查看详情",
     "syncAllFinished": "所有账户通知已同步",
     "sessionExpired": {
