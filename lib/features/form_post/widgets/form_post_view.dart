@@ -28,6 +28,171 @@ String formPostIssueText(BuildContext context, FormPostIssue issue, String label
   };
 }
 
+/// What the app's own checks find wrong with the form as it is now, in words by key ([FormPostController.issues],
+/// [tags] and [subject] as there): the text shown under a field.
+Map<String, String> formPostIssueTexts(
+  BuildContext context,
+  FormPostController controller, {
+  bool tags = true,
+  String? subject,
+}) {
+  final tr = context.t.formPost;
+  final price = controller.definition.price;
+  return controller.issues(
+    tags: tags,
+    subject: subject,
+    describe: (issue, label) => formPostIssueText(context, issue, label),
+    required: (label) => tr.required(label: label),
+    priceIssue: (value) {
+      if (value == null || value < 0 || value > price.max) return tr.priceRange(max: price.max);
+      if (value > 0 && value < price.min) return tr.priceMin(min: price.min);
+      return null;
+    },
+  );
+}
+
+/// The problems of the form as they are listed ([FormPostController.problems]), each with the key of what it is about
+/// ([FormPostController.fieldKeys]): the name of a field and the reason, never what the field holds.
+///
+/// The forum may tell several things of one field, a line each (a blank one is none). The app's reason for the price
+/// is written to stand under the price and names nothing: it gets the name of the price here.
+List<(String, String)> _formPostProblemLines(BuildContext context, FormPostController controller) {
+  final t = context.t;
+  final found = formPostIssueTexts(context, controller);
+  return [
+    for (final MapEntry(:key, value: text) in controller.problems(found).entries)
+      for (final line in text.split('\n'))
+        if (line.trim().isNotEmpty)
+          (
+            key,
+            key == '_price' && found.containsKey(key)
+                ? t.general.labelValue(
+                    label: t.formPost.price(unit: controller.definition.price.unit),
+                    value: line,
+                  )
+                : line,
+          ),
+  ];
+}
+
+/// The first of what the element [field] draws that takes the focus (the input of a field, the first of its choices),
+/// null for none.
+FocusNode? _firstFocusIn(BuildContext field) {
+  bool within(FocusNode node) {
+    var found = false;
+    node.context?.visitAncestorElements((element) {
+      found = element == field;
+      return !found;
+    });
+    return found;
+  }
+
+  return FocusScope.of(field, createDependency: false).traversalDescendants.where(within).firstOrNull;
+}
+
+/// List the problems of the form ([FormPostController.problems]) over the page, following the form while open. A tap
+/// on one closes the list and goes to its field: brought on screen, then the cursor put into it.
+///
+/// A help to find what to put right, checked by nothing: what is sent is decided by the checks before it and by the
+/// forum, as without the list.
+Future<void> showFormPostProblems(BuildContext context, FormPostController controller) async {
+  // Nothing gets the cursor back when the list closes: a field typed in before would be scrolled to as the keyboard
+  // comes back, against the field gone to.
+  FocusManager.instance.primaryFocus?.unfocus();
+  final key = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final theme = Theme.of(context);
+          final lines = _formPostProblemLines(context, controller);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: edgeInsetsL16R16B12,
+                child: Text(context.t.formPost.problemCount(count: lines.length), style: theme.textTheme.titleMedium),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final (key, text) in lines)
+                      ListTile(
+                        contentPadding: edgeInsetsL16R16,
+                        leading: Icon(Icons.error_outline, color: theme.colorScheme.error),
+                        title: Text(text),
+                        // What is told of the form as a whole is written above the form by a check: before one there
+                        // is nowhere to go to.
+                        onTap: key.isEmpty && !controller.errors.containsKey(key)
+                            ? null
+                            : () => Navigator.of(context).pop(key),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+  if (key == null || !context.mounted) return;
+  // Its field may be of a group not shown, drawn from the next frame on.
+  controller.showMoreOf(key);
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final field = controller.fieldKeys[key]?.currentContext;
+    if (field == null || !field.mounted) return;
+    // The cursor once the field is in place: a text field given the cursor brings its caret on screen itself, the
+    // shortest way, which would stop this scroll and may leave the reason under the field off the screen.
+    unawaited(
+      Scrollable.ensureVisible(field, duration: const Duration(milliseconds: 250), alignment: 0.1).then((_) {
+        if (field.mounted) _firstFocusIn(field)?.requestFocus();
+      }),
+    );
+  });
+}
+
+/// The count of the problems of the form ([FormPostController.problems]) for the bar under it, following the form as
+/// it is written and gone with the last problem; a tap lists them ([showFormPostProblems]).
+class FormPostProblemsChip extends StatelessWidget {
+  /// Constructor.
+  const FormPostProblemsChip({required this.controller, this.enabled = true, super.key});
+
+  /// The form.
+  final FormPostController controller;
+
+  /// Whether a tap opens the list.
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) {
+      final count = _formPostProblemLines(context, controller).length;
+      if (count == 0) {
+        return sizedBoxEmpty;
+      }
+      // One node for a screen reader, which says the count and takes the tap: a live region, told again as the count
+      // changes.
+      return MergeSemantics(
+        key: const ValueKey('form-post-problems'),
+        child: Semantics(
+          liveRegion: true,
+          child: ActionChip(
+            avatar: Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error),
+            label: Text(context.t.formPost.problemCount(count: count)),
+            onPressed: enabled ? () => unawaited(showFormPostProblems(context, controller)) : null,
+          ),
+        ),
+      );
+    },
+  );
+}
+
 /// The tags of the thread a forum asks for ([FormPostDefinition.bookTag]), two fields side by side on wide windows.
 class FormPostBookTagFields extends StatelessWidget {
   /// Constructor.

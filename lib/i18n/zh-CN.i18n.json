@@ -5056,6 +5056,7 @@
     "draftTemplateGone": "这份草稿的模板已不再提供，内容已套用到当前的模板",
     "draftValuesKeptAside": "有些内容在这个表单里已没有对应的栏位，已把整份另存到本机草稿",
     "checkFields": "请检查标出的栏位",
+    "problemCount": "$count 个问题",
     "formChanged": "预览之后表单有变动，没有送出，请再试一次",
     "preview": "预览",
     "requestFailed": "论坛没有回应，请重试",

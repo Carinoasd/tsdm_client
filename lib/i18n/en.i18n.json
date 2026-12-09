@@ -5056,6 +5056,7 @@
     "draftTemplateGone": "This draft's template is no longer offered; its values went into the current template",
     "draftValuesKeptAside": "Some values have no field in this form now; a copy with all of them was saved to Local drafts",
     "checkFields": "Check the marked fields",
+    "problemCount": "Problems: $count",
     "formChanged": "The form changed after its preview and nothing was sent; try again",
     "preview": "Preview",
     "requestFailed": "The forum did not answer. Try again.",

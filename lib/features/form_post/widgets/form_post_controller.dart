@@ -308,6 +308,15 @@ final class FormPostController extends ChangeNotifier {
     }
   }
 
+  /// Show the group holding the field [key] when it is not shown: a field listed with a problem ([problems]) is gone
+  /// to, which may be before the check that shows the groups with a mark ([showIssues]). Nothing once disposed: the
+  /// list may outlive the form (another account signed in meanwhile drops it).
+  void showMoreOf(String key) {
+    if (_disposed) return;
+    final index = _more?.groups.indexWhere((group) => group.contains(key)) ?? -1;
+    if (index >= 0 && _moreOpen.add(index)) notifyListeners();
+  }
+
   /// Show the first group not shown (the website's add button under the groups); the key of its first field, to put
   /// the cursor in, null when every group is shown.
   String? openMoreGroup() {
@@ -428,6 +437,7 @@ final class FormPostController extends ChangeNotifier {
     _moreOpen.clear();
     _openMoreWithValues();
     _errors.clear();
+    _toldByForum = false;
     srcToken = '';
     metaToken = '';
     coverAids.clear();
@@ -461,6 +471,7 @@ final class FormPostController extends ChangeNotifier {
   /// as when it gives a later link an address), which no widget would show. An error of a field of a group not shown
   /// ([moreHidden]) shows the group. [also]: the app's own, by key ([tagIssues]).
   void showErrors(List<FormPostError> errors, {Map<String, String> also = const {}}) {
+    _toldByForum = true;
     _errors
       ..clear()
       ..addAll(also);
@@ -480,6 +491,7 @@ final class FormPostController extends ChangeNotifier {
   /// Show the app's own [issues] ([formPostIssues], the price and the tags) on their fields, the groups of fields not
   /// shown that have one too ([moreShown]).
   void showIssues(Map<String, String> issues) {
+    _toldByForum = false;
     _errors
       ..clear()
       ..addAll(issues);
@@ -489,21 +501,46 @@ final class FormPostController extends ChangeNotifier {
 
   /// Clear the errors shown.
   void clearErrors() {
+    _toldByForum = false;
     if (_errors.isEmpty) return;
     _errors.clear();
     notifyListeners();
   }
 
-  /// The key of the first field with an error, in the order of the form: the tags, the fields, the price, the form.
-  String? get firstErrorKey {
+  /// The keys an error is shown under, in the order of the form: the tags, the fields, the price, the form.
+  List<String> get _errorOrder {
     final tag = definition.bookTag;
-    final order = [
+    return [
       if (tag != null) ...[tag.name1, tag.name2],
       ...?_template?.fields.map((f) => f.key),
       '_price',
       '',
     ];
-    return order.where(_errors.containsKey).firstOrNull;
+  }
+
+  /// The key of the first field with an error, in the order of the form ([_errorOrder]).
+  String? get firstErrorKey => _errorOrder.where(_errors.containsKey).firstOrNull;
+
+  /// Whether the errors shown are those of the forum's preview ([showErrors]), not the app's own ([showIssues]).
+  bool _toldByForum = false;
+
+  /// What is wrong with the form as it is now, in words by key, in the order of the form ([_errorOrder]): [found], what
+  /// the app's own checks find now ([issues]), then what the forum's preview told last ([showErrors]) of what they
+  /// find nothing wrong with.
+  ///
+  /// The app cannot check again what the forum told: it stays until its field is edited, as its mark does (that of the
+  /// form as a whole until the next check), or until the form hides the field ([hidden]: not sent, nowhere to go to).
+  /// A mark of the app's own check ([showIssues]) is no problem by itself: what it told may have been put right from
+  /// another field (a link pasted chooses the drive marked as missing), and [found] has it for as long as it is true.
+  Map<String, String> problems(Map<String, String> found) {
+    final hiddenNow = _toldByForum ? hidden : const <String>{};
+    final all = {
+      if (_toldByForum)
+        for (final MapEntry(:key, :value) in _errors.entries)
+          if (!hiddenNow.contains(key)) key: value,
+      ...found,
+    };
+    return {for (final key in _errorOrder) key: ?all[key]};
   }
 
   /// The texts the member must fix before anything is sent, by key: the required tags, the fields ([formPostIssues],

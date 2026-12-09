@@ -1923,19 +1923,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// [tags] false leaves the tags unchecked (a draft); [subject] is the title the forum gets, null when the form makes
   /// it ([FormPostController.issues]).
   bool _checkForm(BuildContext context, FormPostController form, {bool tags = true, String? subject}) {
-    final tr = context.t.formPost;
-    final price = form.definition.price;
-    final issues = form.issues(
-      tags: tags,
-      subject: subject,
-      describe: (issue, label) => formPostIssueText(context, issue, label),
-      required: (label) => tr.required(label: label),
-      priceIssue: (value) {
-        if (value == null || value < 0 || value > price.max) return tr.priceRange(max: price.max);
-        if (value > 0 && value < price.min) return tr.priceMin(min: price.min);
-        return null;
-      },
-    );
+    final issues = formPostIssueTexts(context, form, tags: tags, subject: subject);
     if (issues.isEmpty) {
       form.clearErrors();
       return true;
@@ -1945,11 +1933,21 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     return false;
   }
 
-  /// Tell the member to look at the fields marked, the first one scrolled to.
+  /// Tell the member what to put right, the first field marked scrolled to: the problems listed where the thread is
+  /// written in the form ([showFormPostProblems], which stays until closed and goes to a field), else (the tags beside
+  /// the forum's editor) to look at the fields marked.
+  ///
+  /// The list only over the page itself: the preview may come back once a dialog or a sheet was opened over it (back
+  /// pressed while it was asked, the options), which the list would cover, a line tapped then putting the cursor into a
+  /// field behind it. The count on the bar lists them once that is closed.
   void _showFormError(BuildContext context, FormPostController form) {
-    showSnackBar(context: context, message: form.errors[''] ?? context.t.formPost.checkFields);
-    // The field being typed in would be scrolled back into view as the keyboard goes (its caret kept on screen).
-    FocusManager.instance.primaryFocus?.unfocus();
+    if (form.usesForm && (ModalRoute.isCurrentOf(context) ?? true)) {
+      unawaited(showFormPostProblems(context, form));
+    } else {
+      showSnackBar(context: context, message: form.errors[''] ?? context.t.formPost.checkFields);
+      // The field being typed in would be scrolled back into view as the keyboard goes (its caret kept on screen).
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = form.fieldKeys[form.firstErrorKey]?.currentContext;
       if (target != null && target.mounted) {
@@ -2317,6 +2315,16 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   Widget _buildControlRow(BuildContext context, PostEditState state, EdgeInsets horizontalPadding) {
     return EditorControlBar(
       padding: horizontalPadding.add(edgeInsetsT4B4),
+      trailing: [
+        // The problems of the form, counted as it is written. Their list is not opened while the forum is asked or
+        // the thread sent: what follows (the confirmation, the page closing once the thread is taken) expects no list
+        // over the page.
+        if (_formPost case final form? when form.usesForm)
+          FormPostProblemsChip(
+            controller: form,
+            enabled: !(state.status == PostEditStatus.uploading || _confirming || _previewing),
+          ),
+      ],
       leading: [
         // Only control expand or collapse on mobile platforms.
         // For desktop, always expand the toolbar.
