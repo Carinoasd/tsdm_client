@@ -18,6 +18,30 @@ on:
       - 'lib/shared/providers/net_client_provider/**'
       - 'android/app/src/main/AndroidManifest.xml'
       - 'scripts/browser-routing-tests/**'
+      - 'scripts/ci_maven_central_mirror.gradle'
+      - '.github/workflows/browser_routing_test.yml'
+  push:
+    # setup-gradle saves the Gradle cache only on the default branch, and pull requests restore what master saved: a
+    # workflow that ran on pull requests alone started from an empty cache every time. Same paths as pull_request.
+    branches: [master]
+    paths:
+      - 'android/app/src/main/kotlin/**/Browser*.kt'
+      - 'android/app/src/test/kotlin/**/Browser*Test.kt'
+      - 'android/app/src/main/kotlin/**/HttpClient.kt'
+      - 'android/app/src/main/kotlin/**/MainActivity.kt'
+      - 'android/app/src/test/kotlin/**/HttpClientTest.kt'
+      - 'android/app/src/main/kotlin/**/Update*.kt'
+      - 'android/app/src/test/kotlin/**/Update*Test.kt'
+      - 'android/app/src/main/kotlin/**/InteractiveHtml*.kt'
+      - 'android/app/src/test/kotlin/**/InteractiveHtml*Test.kt'
+      - 'android/app/src/main/res/xml/update_file_paths.xml'
+      - 'lib/features/update/**'
+      - 'android/app/build.gradle'
+      - 'lib/features/bank/**'
+      - 'lib/shared/providers/net_client_provider/**'
+      - 'android/app/src/main/AndroidManifest.xml'
+      - 'scripts/browser-routing-tests/**'
+      - 'scripts/ci_maven_central_mirror.gradle'
       - '.github/workflows/browser_routing_test.yml'
   workflow_dispatch:
 jobs:
@@ -33,6 +57,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.2.1'
+      - name: Maven Central through Google's mirror
+        # Maven Central answers 429 once a runner's IP has made too many requests; see the script's header.
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp scripts/ci_maven_central_mirror.gradle ~/.gradle/init.d/
       - name: Test native browser routing, bank transport and APK installer
         working-directory: scripts/browser-routing-tests
         run: gradle testDebugUnitTest --no-daemon

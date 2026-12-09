@@ -1,0 +1,57 @@
+// Gradle init script for CI: the workflows that run Gradle copy it into ~/.gradle/init.d/. Builds on a developer's
+// machine do not use it.
+//
+// Maven Central (repo.maven.apache.org, repo1.maven.org) answers a runner with 429 "Your ip has exceeded rate limits"
+// once its IP has made too many requests, and it sends some big jars (kotlin-compiler-embeddable) on to GitHub Releases,
+// which time out now and then (504). Google's mirror of Central serves both directly. So in every build of the
+// invocation, Flutter's Gradle plugin (an included build) too, the mirror is looked at first and Central stays behind
+// it as the fallback: Gradle tries the next repository when one fails or lacks a module.
+
+def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+def isCentral = { repo ->
+    // url is null for a repository that gets its URL only after it has been added.
+    repo instanceof MavenArtifactRepository && repo.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']
+}
+
+// Puts the mirror in front of each Central repository as it is declared. A repository is only ever added next to one
+// the build declared itself, so a build that forbids project repositories (FAIL_ON_PROJECT_REPOS, as Flutter's Gradle
+// plugin does) never gets one there.
+def mirrorAheadOfCentral = { RepositoryHandler repos ->
+    repos.whenObjectAdded { repo ->
+        if (isCentral(repo)) {
+            def mirror = repos.maven { url = mirrorUrl }
+            repos.remove(mirror)
+            repos.add(repos.indexOf(repo), mirror)
+        }
+    }
+}
+
+beforeSettings { settings ->
+    // Before the settings script runs: its plugins {} block resolves from these repositories right away.
+    mirrorAheadOfCentral(settings.pluginManagement.repositories)
+    mirrorAheadOfCentral(settings.dependencyResolutionManagement.repositories)
+}
+
+settingsEvaluated { settings ->
+    // A build that declares no plugin repository resolves its plugins from the Gradle Plugin Portal alone, which
+    // redirects everything Central hosts (the Kotlin Gradle plugin and its dependencies) to repo.maven.apache.org.
+    // Flutter's Gradle plugin is such a build. Declaring the mirror there drops that default, so the portal comes back
+    // behind it.
+    def pluginRepos = settings.pluginManagement.repositories
+    if (pluginRepos.isEmpty()) {
+        pluginRepos.maven { url = mirrorUrl }
+        pluginRepos.gradlePluginPortal()
+    }
+}
+
+allprojects {
+    mirrorAheadOfCentral(buildscript.repositories)
+    mirrorAheadOfCentral(repositories)
+
+    // Robolectric fetches an android-all jar per SDK level itself at test time, from repo1.maven.org unless told
+    // otherwise, and without retrying. It takes a single repository, so these jars have no fallback.
+    tasks.withType(Test).configureEach {
+        systemProperty 'robolectric.dependency.repo.url', mirrorUrl
+    }
+}

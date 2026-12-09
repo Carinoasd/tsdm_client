@@ -141,34 +141,13 @@ jobs:
         run: |
           flutter pub get
           dart ./Makefile.dart
-      - name: Maven Central through a mirror
-        # Maven Central hands the big Kotlin jars over to GitHub Releases, which times out now and then (504): every
-        # Central repository of the invocation (Flutter's gradle plugin included) is pointed at a mirror of Central.
-        shell: bash
+      - name: Maven Central through Google's mirror
+        # Maven Central answers 429 once a runner's IP has made too many requests, and sends the big Kotlin jars on to
+        # GitHub Releases, which time out now and then (504). Every build of the invocation, Flutter's Gradle plugin
+        # included, looks in Google's mirror of Central first; see the script's header.
         run: |
           mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/kotlin-mirror.gradle <<'GRADLE'
-          // Every Maven Central repository of every build in this invocation points at a mirror of Central instead:
-          // rewriting a URL adds no repository, so FAIL_ON_PROJECT_REPOS and exclusive-content rules are untouched.
-          def mirror = 'https://maven.aliyun.com/repository/central/'
-          def central = { String u -> u.contains('repo.maven.apache.org') || u.contains('repo1.maven.org') }
-          def reroute = { RepositoryHandler handler ->
-            handler.all { repo ->
-              if (repo instanceof MavenArtifactRepository && central(repo.url.toString())) {
-                repo.url = mirror
-              }
-            }
-          }
-          settingsEvaluated { settings ->
-            reroute(settings.pluginManagement.repositories)
-            reroute(settings.dependencyResolutionManagement.repositories)
-          }
-          allprojects {
-            reroute(buildscript.repositories)
-            reroute(repositories)
-          }
-          GRADLE
-          cat ~/.gradle/init.d/kotlin-mirror.gradle
+          cp scripts/ci_maven_central_mirror.gradle ~/.gradle/init.d/
       - name: Gradle distribution fallback
         # GitHub's release downloads (services.gradle.org redirects there) time out now and then: take a mirror then.
         run: |

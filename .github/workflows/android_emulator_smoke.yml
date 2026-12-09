@@ -82,6 +82,11 @@ jobs:
         run: |
           printf '%s' "$KEYSTORE" | base64 --decode > android/app/key.jks
           printf '%s' "$KEY_PROPERTIES" > android/key.properties
+      - name: Maven Central through Google's mirror
+        # Maven Central answers 429 once a runner's IP has made too many requests; see the script's header.
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp scripts/ci_maven_central_mirror.gradle ~/.gradle/init.d/
       - name: Build emulator-only app and instrumentation
         env:
           # Instrumentation shares target dependencies. Release R8 otherwise
