@@ -187,6 +187,8 @@ final class DraftAutosaver implements DraftFlusher {
       rewardPrice: draft.rewardPrice,
       hongbao: draft.hongbao,
       formPost: draft.formPost,
+      perm: draft.perm,
+      price: draft.price,
     );
     final signature = _signature(saved);
     if (_written[id] == signature || _sent[id] == signature) {
@@ -339,6 +341,8 @@ final class DraftAutosaver implements DraftFlusher {
             rewardPrice: current.rewardPrice,
             hongbao: current.hongbao,
             formPost: current.formPost,
+            perm: current.perm,
+            price: current.price,
           ),
         );
       }
@@ -386,6 +390,8 @@ final class DraftAutosaver implements DraftFlusher {
           rewardPrice: current.rewardPrice,
           hongbao: current.hongbao,
           formPost: current.formPost,
+          perm: current.perm,
+          price: current.price,
         ),
       );
     }

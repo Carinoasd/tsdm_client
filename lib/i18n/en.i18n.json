@@ -4249,6 +4249,7 @@
     "savedAt": "Saved ${time}",
     "offerMaybeSent": "May have been sent, check first (${time})",
     "maybeSent": "May have been sent, check first",
+    "restorePermPriceDropped": "This draft's read permission or price is not offered here now; the current one was kept",
     "restoreEditTitle": "Restore this draft?",
     "restoreEditMessage": "The draft was saved ${time}. Restoring replaces the post content loaded now; if the post was edited on the forum since then, sending will overwrite the newer content."
   },

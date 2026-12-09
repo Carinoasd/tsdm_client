@@ -284,6 +284,11 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// Only used when editing thread, not other floors' posts.
   int? price;
 
+  /// The read permission ([ThreadPerm.perm]) and the price as the form served them: the local draft keeps only what
+  /// the member changed. One left as served is the thread's, which may change on the forum (a moderator, the website)
+  /// before the draft is restored.
+  ({String? perm, int? price})? _served;
+
   /// The activity of a new activity thread, null until set.
   ActivityEdits? activity;
 
@@ -790,6 +795,8 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         threadKind: widget.editType == PostEditType.newThread ? (_leavingFor ?? widget.threadKind).name : null,
         rewardPrice: rewardPrice,
         hongbao: hongbao?.toJson(),
+        perm: threadPerm?.perm == _served?.perm ? null : threadPerm?.perm,
+        price: price == _served?.price ? null : price,
       ),
     );
   }
@@ -835,7 +842,8 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// menu opened before the request began still answers the kind chosen in it.
   bool get _switchBlocked => _confirming || _uploading || (_formPost?.fetching ?? false);
 
-  /// Put the offered draft into the editor: its title, its post and its thread type.
+  /// Put the offered draft into the editor: its title, its post, its thread type, its read permission and its price
+  /// ([_restorePermPrice]).
   ///
   /// The draft of an edit is put over the post as loaded now: asked first, with the time the draft was saved (the post
   /// may have been edited on the forum since).
@@ -938,6 +946,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         return;
       }
     }
+    var permPriceKept = true;
     setState(() {
       // The settings of the kinds: the reward price of an edit only where the member may raise it.
       if (widget.editType == PostEditType.newThread) {
@@ -952,6 +961,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       if (widget.editType == PostEditType.newThread) {
         hongbao = HongbaoEdits.fromJson(draft.hongbao) ?? hongbao;
       }
+      permPriceKept = _restorePermPrice(state, draft);
       if (draft.subject case final String subject) {
         threadTitleController.text = subject;
         threadTitleRestLength =
@@ -960,6 +970,9 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       }
       _restoreThreadType(state, draft.typeId);
     });
+    if (!permPriceKept) {
+      showSnackBar(context: context, message: context.t.localDraft.restorePermPriceDropped);
+    }
     bbcodeController.loadDraft(
       draft.body,
       delta: draft.delta,
@@ -977,6 +990,24 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       threadType = type;
       threadTypeController.text = type.name;
     }
+  }
+
+  /// The read permission and the price of [draft], put back where the form of [state] still offers that permission and
+  /// allows that price (a price field, within its highest). A draft without one (left as served, or written before they
+  /// were kept) leaves the form's. False when the draft holds one that is not what the editor keeps now (the form's
+  /// stayed): the member is told, the thread would go out readable by others or at another price.
+  bool _restorePermPrice(PostEditState state, LocalDraft draft) {
+    final content = state.content;
+    if (draft.perm case final kept?) {
+      threadPerm = content?.permList?.firstWhereOrNull((e) => e.perm == kept) ?? threadPerm;
+    }
+    final max = content?.maxPrice;
+    if (draft.price case final kept? when content?.price != null && kept >= 0 && (max == null || kept <= max)) {
+      price = kept;
+    }
+    final permKept = draft.perm == null || draft.perm == (threadPerm?.perm ?? '');
+    final priceKept = draft.price == null || draft.price == (price ?? 0);
+    return permKept && priceKept;
   }
 
   /// Keep nothing more for the local draft, and delete it when [delete] (sent, discarded).
@@ -2412,6 +2443,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                 setState(() {
                   threadPerm = selectedPerm;
                 });
+                _drafts.changed();
               },
             ),
           ),
@@ -2433,6 +2465,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                   setState(() {
                     price = inputPrice;
                   });
+                  _drafts.changed();
                 }
               },
             ),
@@ -3048,8 +3081,11 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         // value.
         threadType ??= state.content?.threadTypeList?.firstOrNull;
         threadTypeController.text = threadType?.name ?? '';
+        // The read permission and the price as the form serves them, taken here only: the same form emitted again
+        // (an attachment of the edited post deleted) leaves what the member set.
         threadPerm = state.content?.permList?.where((e) => e.selected).lastOrNull;
         price = state.content?.price;
+        _served = (perm: threadPerm?.perm, price: price);
         // The first post of an open reward thread: its price, which the member may raise.
         if (state.content?.form?.reward case final info? when info.raising) {
           rewardPrice = info.current;
@@ -3068,11 +3104,6 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       _draftTitle = widget.editType == PostEditType.newThread || loadedTitle.isEmpty ? state.forumName : loadedTitle;
       // Once the post is in the editor (this frame), the draft kept for it is offered.
       WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_offerDraft()));
-    } else if (state.status == PostEditStatus.editing) {
-      setState(() {
-        threadPerm = state.content?.permList?.where((e) => e.selected).lastOrNull;
-        price = state.content?.price;
-      });
     }
   }
 
