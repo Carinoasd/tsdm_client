@@ -212,21 +212,36 @@ final _quotedRe = RegExp(_quoted);
 /// The next key after a value of a printed map or JSON, which may be bracketed itself: `, fp[link]:`, `; fid=`.
 final _nextKeyRe = RegExp(r"""[,;]\s*["']?[\w\[\]%-]+["']?\s*[:=]""");
 
+/// The next key as [_mapValue] reads it, a bracketed name left out: where the value of a content field ends for
+/// [_maskWholeValues], which goes over what [_contentMapRe] redacted. A name that pattern takes for a part of the value
+/// (`, fp[x]:`) has to be one here too: ending there, the same text redacted again would lose that name to
+/// [_contentMapRe], and redacting would not be idempotent.
+final _plainNextKeyRe = RegExp(r"""[,;]\s*["']?[\w-]+["']?\s*[:=]""");
+
+/// What follows a printed map inside a larger structure, after a comma or a semicolon: the next key ([_nextKeyRe]), or
+/// the next map or list of a list.
+final _afterStructureRe = RegExp(r"""[,;]\s*(?:["']?[\w\[\]%-]+["']?\s*[:=]|[{\[])""");
+
 /// The head of an entry of a log file (`[debug] | 12:00:00 000ms | `, talker's): a value of several lines ends before
 /// it, as [redactLogText] takes whole files.
 final _logEntryHeadRe = RegExp(r'\[[^\]\r\n]{1,40}\] \| \d');
 
+const _tab = 0x09;
 const _lf = 0x0a;
 const _cr = 0x0d;
+const _space = 0x20;
+const _parenOpen = 0x28;
+const _parenClose = 0x29;
 const _comma = 0x2c;
 const _semicolon = 0x3b;
+const _bracketClose = 0x5d;
 const _braceOpen = 0x7b;
 const _braceClose = 0x7d;
 
-/// Where the unquoted value of a map / JSON entry from [start] in [text] ends: at the next key ([_nextKeyRe]); with
+/// Where the unquoted value of a map / JSON entry from [start] in [text] ends: at the next key ([nextKey]); with
 /// [balanced] also at the `}` closing the map, past the braces the value opens and closes itself (a smiley
-/// `{:1_2:}`); at the end of its line, or with [lines] (an entry of a printed map, whose values keep their line
-/// breaks) at the end of its log entry ([_logEntryHeadRe]) or of [text].
+/// `{:1_2:}`) and the [open] ones it opened before [start]; at the end of its line, or with [lines] (an entry of a
+/// printed map, whose values keep their line breaks) at the end of its log entry ([_logEntryHeadRe]) or of [text].
 ///
 /// Without [balanced] (the braces of the value do not balance, or its map was cut short) a `}` ends nothing: it may be
 /// that of a smiley, and the member's text after it would be left in clear. Masking up to the next key, the end of the
@@ -234,8 +249,15 @@ const _braceClose = 0x7d;
 ///
 /// Not `closed` when [balanced] and a brace was still open at the end of the line, or with [lines] when neither ended
 /// the value (a brace it never closes, a map cut short); `end` is then where the scan stopped.
-({int end, bool closed}) _valueEnd(String text, int start, {required bool lines, required bool balanced}) {
-  var depth = 0;
+({int end, bool closed}) _valueEnd(
+  String text,
+  int start, {
+  required bool lines,
+  required bool balanced,
+  required RegExp nextKey,
+  int open = 0,
+}) {
+  var depth = open;
   for (var i = start; i < text.length; i++) {
     switch (text.codeUnitAt(i)) {
       case _braceOpen when balanced:
@@ -245,7 +267,7 @@ const _braceClose = 0x7d;
           return (end: i, closed: true);
         }
         depth--;
-      case _comma || _semicolon when depth == 0 && _nextKeyRe.matchAsPrefix(text, i) != null:
+      case _comma || _semicolon when depth == 0 && nextKey.matchAsPrefix(text, i) != null:
         return (end: i, closed: true);
       case _cr || _lf when !lines:
         return (end: i, closed: depth == 0);
@@ -265,6 +287,40 @@ int _lineEnd(String text, int index) {
   return i;
 }
 
+/// Where a value goes on in [text] when the `}` it ended at (at [end], after spaces) is one of its own, null when that
+/// brace may close a printed map or no `}` is there.
+///
+/// A printed map does not tell a `}` of a value (an archive password `ab}cd`) from the one closing it. The brace closes
+/// a map only when what comes after it, past the closing brackets and spaces behind it (`}})`, `} ]`), can come after
+/// a printed structure: the end of [text] or of the line, or a comma or semicolon and the next key or structure
+/// ([_afterStructureRe]). Anything else is the value going on (`ab}cd`, `ab} cd`, `ab}, cd`): text after a map on its
+/// line is then redacted as the rest of its last value, the safe side of the two.
+///
+/// A `}` last in a value (`ab}, fid: 11`) or last on a line of one still reads as the end of the map.
+int? _afterStrayBrace(String text, int end) {
+  var i = end;
+  while (i < text.length && (text.codeUnitAt(i) == _space || text.codeUnitAt(i) == _tab)) {
+    i++;
+  }
+  if (i == text.length || text.codeUnitAt(i) != _braceClose) {
+    return null;
+  }
+  for (i++; i < text.length; i++) {
+    final c = text.codeUnitAt(i);
+    if (c != _space && c != _tab && c != _braceClose && c != _bracketClose && c != _parenClose) {
+      break;
+    }
+  }
+  if (i == text.length) {
+    return null;
+  }
+  final c = text.codeUnitAt(i);
+  if (c == _cr || c == _lf || ((c == _comma || c == _semicolon) && _afterStructureRe.matchAsPrefix(text, i) != null)) {
+    return null;
+  }
+  return i;
+}
+
 /// [text] with the values of the map / JSON entries whose keys [keys] finds replaced with [redactionMask], an empty
 /// one (`''`, `""`) kept: a quoted value ([_quotedValueRe], [_quotedEntryRe]), else the value up to its end
 /// ([_valueEnd]), over its line breaks when the key follows `{` or `,` (an entry of a printed map:
@@ -276,10 +332,26 @@ int _lineEnd(String text, int index) {
 /// [accept]: the keys to take, by where they start; also those on the rest of the line where a value of several lines
 /// of one taken ends, as its map goes on there.
 ///
+/// [whole], for a text the other passes have redacted ([_maskWholeValues]): a value goes on past a `}` of its own
+/// ([_afterStrayBrace]), also after a quoted one; the first field of a printed model (`Foo(message: a\nb, id: 1)`, a
+/// key after `(`) keeps its line breaks as an entry of a map does. No `)` ends a value: the one closing a model is not
+/// told from one of the member's text (`:)`), so a last field runs to the end of its log entry. [nextKey]: what ends a
+/// value as the next key, [_nextKeyRe] unless given. [open]: by where a key starts, the braces its value opened in a
+/// part already redacted.
+///
 /// Linear in the length of [text]: once a scan for the braces of a value finds them not closed, the values starting
 /// before where it stopped end at the first next key (or the end of their line or log entry), so that no part of
-/// [text] is scanned twice for braces.
-String _maskMapValues(String text, RegExp keys, {bool Function(int index)? accept}) {
+/// [text] is scanned twice for braces. A value going on past a brace of its own is scanned from after that brace and
+/// the closing brackets behind it, each read once.
+String _maskMapValues(
+  String text,
+  RegExp keys, {
+  bool Function(int index)? accept,
+  bool whole = false,
+  RegExp? nextKey,
+  Map<int, int> open = const {},
+}) {
+  final next = nextKey ?? _nextKeyRe;
   final out = StringBuffer();
   var copied = 0;
   var from = 0;
@@ -296,18 +368,27 @@ String _maskMapValues(String text, RegExp keys, {bool Function(int index)? accep
     }
     final start = m.end;
     final before = m.start == 0 ? null : text.codeUnitAt(m.start - 1);
-    final lines = before == _braceOpen || before == _comma;
-    var end = (lines ? _quotedEntryRe : _quotedValueRe).matchAsPrefix(text, start)?.end;
-    if (end == null) {
-      // In an entry of a printed map a quoted start is only a part of the value: scanned on from after it, so that
-      // what looks like a next key inside the quotes does not end the value.
-      final scanFrom = lines ? (_quotedRe.matchAsPrefix(text, start)?.end ?? start) : start;
-      var found = scanFrom < unbalancedTo ? null : _valueEnd(text, scanFrom, lines: lines, balanced: true);
+    final lines = before == _braceOpen || before == _comma || (whole && before == _parenOpen);
+    final quoted = (lines ? _quotedEntryRe : _quotedValueRe).matchAsPrefix(text, start)?.end;
+    var end = quoted ?? start;
+    // In an entry of a printed map a quoted start is only a part of the value: scanned on from after it, so that
+    // what looks like a next key inside the quotes does not end the value.
+    var scanFrom = quoted != null
+        ? (whole ? _afterStrayBrace(text, end) : null)
+        : (lines ? (_quotedRe.matchAsPrefix(text, start)?.end ?? start) : start);
+    var depth = open[m.start] ?? 0;
+    while (scanFrom != null) {
+      var found = scanFrom < unbalancedTo
+          ? null
+          : _valueEnd(text, scanFrom, lines: lines, balanced: true, nextKey: next, open: depth);
       if (found != null && !found.closed) {
         unbalancedTo = found.end;
         found = null;
       }
-      end = (found ?? _valueEnd(text, scanFrom, lines: lines, balanced: false)).end;
+      end = (found ?? _valueEnd(text, scanFrom, lines: lines, balanced: false, nextKey: next)).end;
+      // Past a brace of its own the value is outside every brace it opened.
+      depth = 0;
+      scanFrom = whole ? _afterStrayBrace(text, end) : null;
     }
     final value = text.substring(start, end);
     if (value.isEmpty || value == "''" || value == '""') {
@@ -377,14 +458,21 @@ String _redactFormPostLines(String text) {
     onNonMatch: (n) => n,
   );
   // Told again in the text as it now is: a form value redacted moves the lines after it.
+  return _maskFormPostLineMaps(out);
+}
+
+/// [text] with the values of the keys of [_formPostLineKeyRe] redacted ([_maskMapValues], [whole] as there) on the
+/// lines of the forms plugin's requests ([_formPostLineMarkRe]).
+String _maskFormPostLineMaps(String text, {bool whole = false}) {
   final marked = [
-    for (final m in _lineRe.allMatches(out))
+    for (final m in _lineRe.allMatches(text))
       if (_formPostLineMarkRe.hasMatch(m[0]!)) m,
   ];
   var at = 0;
   return _maskMapValues(
-    out,
+    text,
     _formPostLineKeyRe,
+    whole: whole,
     accept: (index) {
       while (at < marked.length && marked[at].end <= index) {
         at++;
@@ -392,6 +480,40 @@ String _redactFormPostLines(String text) {
       return at < marked.length && marked[at].start <= index;
     },
   );
+}
+
+/// The keys of [_contentMapRe], whose values [_maskWholeValues] goes over.
+final _contentMapKeyRe = RegExp('$_keyContext["\']?(?:$_contentNames)["\']?\\s*:\\s*', caseSensitive: false);
+
+/// [text], redacted by the passes of [redactSensitive], with what they leave of a value of a printed map redacted too:
+/// the rest of a value after a `}` of its own (`{fp[unzip]: ab}cd, fid: 11}`, [_afterStrayBrace]); of a content field
+/// ([_contentMapRe] ends at the line, at a `]`, at a closing quote), the lines after its first
+/// (`{message: a\nb, tid: 5}`), the text after a `]` of BBCode or after a quoted start.
+///
+/// Passes of their own over the redacted text, not a wider reading of the values where they are first redacted: these
+/// only put [redactionMask] over more of the text, so whatever the text, nothing the passes before redact is left
+/// readable by them. A wider reading in place could: `{message: a\nnote: "b, k: c", tid: 5}` read over its lines ends
+/// at `, k:`, inside the quotes [_contentMapRe] redacts whole at `note:`.
+///
+/// [opened]: the braces each match of [_contentMapRe] left open in the value it redacted, in their order. A smiley
+/// last on its line (`{message: Hi {:1_2:}\nb, tid: 5}`) is redacted up to its `}`: read without its `{`, that brace
+/// would close the map and leave the lines after it. Used only while [text] has as many keys of content fields as
+/// [opened] has values, which are then the same keys (a later pass may redact one inside a value of its own, none
+/// makes one); otherwise every value is read as holding no open brace, as the passes before left it.
+String _maskWholeValues(String text, List<int> opened) {
+  var open = const <int, int>{};
+  if (opened.any((braces) => braces > 0)) {
+    final keys = _contentMapKeyRe.allMatches(text).toList();
+    if (keys.length == opened.length) {
+      open = {
+        for (final (i, key) in keys.indexed)
+          if (opened[i] > 0) key.start: opened[i],
+      };
+    }
+  }
+  var out = _maskMapValues(text, _contentMapKeyRe, whole: true, nextKey: _plainNextKeyRe, open: open);
+  out = _maskMapValues(out, _formPostMapKeyRe, whole: true);
+  return _formPostLineMarkRe.hasMatch(out) ? _maskFormPostLineMaps(out, whole: true) : out;
 }
 
 /// Email addresses, also url-encoded (`a%40b.com`). A file name such as `avatar@2x.png` is not one.
@@ -463,12 +585,19 @@ String redactSensitive(String text) {
   out = out.replaceAllMapped(_formPostFormRe, _keepContentForm);
   out = _maskMapValues(out, _formPostMapKeyRe);
   out = out.replaceAllMapped(_contentFormRe, _keepContentForm);
-  out = out.replaceAllMapped(_contentMapRe, _keepNonEmpty);
+  // The braces each content value opens in the part redacted here (an unquoted one holds no `}`), for the pass over
+  // its other lines: see [_maskWholeValues].
+  final opened = <int>[];
+  out = out.replaceAllMapped(_contentMapRe, (m) {
+    final value = (m as RegExpMatch).namedGroup('value')!;
+    opened.add(_quotedRe.matchAsPrefix(value) == null ? '{'.allMatches(value).length : 0);
+    return _keepNonEmpty(m);
+  });
   out = out.replaceAllMapped(_formContentJsonRe, _keepNonEmpty);
   out = _redactRepairForm(out);
   out = _redactFormPostLines(out);
   out = out.replaceAllMapped(_emailRe, (_) => redactionMask);
-  return out;
+  return _maskWholeValues(out, opened);
 }
 
 /// What [redactLogText] does with IPv4 addresses.

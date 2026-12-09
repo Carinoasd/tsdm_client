@@ -504,6 +504,212 @@ void main() {
         }
       }
     });
+
+    test('form values holding a closing brace leave nothing of them in any output', () async {
+      await client
+          .postForm(
+            '$baseUrl/plugin.php?id=formpost:preview',
+            data: {
+              'formhash': _formHash,
+              'fp_tpl': '2',
+              // An archive password with a brace, a code with several, a note of two lines; the last one ends the map.
+              'fp[unzip]': 'Unzip-1a2b}Unzip-3c4d',
+              'fp[code]': 'Code-5e6f}Code-7a8b}}Code-9c0d',
+              'fid': '11',
+              'fp[note]': 'Note-1e2f} Note-3a4b\nNote-5c6d}Note-7e8f',
+            },
+          )
+          .run();
+      // Sent with its braces: the dump of the request could have carried what follows them.
+      expect(forum.sent.last.body, allOf(contains('Unzip-3c4d'), contains('Note-7e8f')));
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (name, output) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final secret in [
+          'Unzip-1a2b',
+          'Unzip-3c4d',
+          'Code-5e6f',
+          'Code-7a8b',
+          'Code-9c0d',
+          'Note-1e2f',
+          'Note-3a4b',
+          'Note-5c6d',
+          'Note-7e8f',
+        ]) {
+          expect(output, isNot(contains(secret)), reason: '$name leaked "$secret"');
+        }
+        _expectNoSecret(output, kinds: ['formhash'], reason: name);
+        for (final kept in [
+          'formpost:preview',
+          'fp[unzip]: $redactionMask, fp[code]: $redactionMask, fid: 11, fp[note]: $redactionMask}',
+          '<p>ok</p>',
+        ]) {
+          expect(output, contains(kept), reason: '$name lost "$kept"');
+        }
+      }
+    });
+
+    test('a post body and a private message of several lines leave no line of them in any output', () async {
+      await client
+          .postForm(
+            '$baseUrl/forum.php?mod=post&action=reply&tid=1&replysubmit=yes',
+            data: {
+              'formhash': _formHash,
+              'subject': 'Title-1a2b',
+              // A smiley last on the first line, BBCode and a brace in the second, a blank line.
+              'message': 'Body-3c4d {:1_2:}\n[b]Body-5e6f[/b] }Body-7a8b\n\nBody-9c0d',
+              'usesig': '1',
+            },
+          )
+          .run();
+      // The message is the last field of the form; Windows line breaks.
+      await client
+          .postForm(
+            '$baseUrl/home.php?mod=spacecp&ac=pm&op=send&touid=1001&pmid=0',
+            data: {'formhash': _formHash, 'message': 'Pm-1e2f\r\nPm-3a4b\r\nPm-5c6d'},
+          )
+          .run();
+      expect(forum.sent.map((s) => s.body).join('\n'), allOf(contains('Body-9c0d'), contains('Pm-5c6d')));
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (name, output) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final secret in [
+          'Title-1a2b',
+          'Body-3c4d',
+          'Body-5e6f',
+          'Body-7a8b',
+          'Body-9c0d',
+          'Pm-1e2f',
+          'Pm-3a4b',
+          'Pm-5c6d',
+        ]) {
+          expect(output, isNot(contains(secret)), reason: '$name leaked "$secret"');
+        }
+        _expectNoSecret(output, kinds: ['formhash'], reason: name);
+        for (final kept in [
+          'action=reply',
+          'subject: $redactionMask, message: $redactionMask, usesig: 1}',
+          'ac=pm',
+          'message: $redactionMask}',
+          '<p>ok</p>',
+        ]) {
+          expect(output, contains(kept), reason: '$name lost "$kept"');
+        }
+      }
+    });
+
+    test('an exception and its stack trace after a redacted map stay in every output', () {
+      talker.error(
+        r'reply failed: {"status":0,"tid":5,"message":"Reply-1a2b\nReply-3c4d"}',
+        const FormatException('status code of 500'),
+        StackTrace.fromString('#0      main (file:///reply_test.dart:1:1)'),
+      );
+      _Repository().error(
+        'pm failed: {touid: 1001, message: Pm-1e2f\nPm-3a4b}',
+        const FormatException('status code of 502'),
+        StackTrace.fromString('#0      main (file:///pm_test.dart:1:1)'),
+      );
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (name, output) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final secret in ['Reply-1a2b', 'Reply-3c4d', 'Pm-1e2f', 'Pm-3a4b']) {
+          expect(output, isNot(contains(secret)), reason: '$name leaked "$secret"');
+        }
+        for (final kept in [
+          '"message":$redactionMask}',
+          'status code of 500',
+          'reply_test.dart',
+          'message: $redactionMask}',
+          'status code of 502',
+          'pm_test.dart',
+        ]) {
+          expect(output, contains(kept), reason: '$name lost "$kept"');
+        }
+      }
+    });
+
+    test('a closing brace in a nested map, in a list of maps, after a quoted start or last in a value: '
+        'nothing of the value in any output', () {
+      // As Dart prints them into a debugging line: a form kept inside another map, forms in a list.
+      final nested = {
+        'form': {'fid': 11, 'fp[unzip]': 'Unzip-1a2b}Unzip-3c4d'},
+        'tid': 5,
+      };
+      final drafts = [
+        {'fid': 11, 'fp[code]': 'Code-5e6f}Code-7a8b'},
+        {'fid': 12, 'fp[code]': 'Code-9c0d}Code-1e2f'},
+      ];
+      // The member's own quotes around the first word; a value JSON quotes whole; a brace last in a value.
+      final quoted = {'fp[link]': "'Link-7e8f'}Link-9a0b", 'fid': 11};
+      final json = jsonEncode({'fp[note]': 'Note-3a4b}Note-5c6d', 'fid': 11});
+      final last = {'fp[unzip]': 'Unzip-5c6d}', 'fid': 11};
+      // Post bodies in a list: a brace in one of one line; a smiley last on the first line of one of two, then a brace.
+      final replies = [
+        {'pid': 1, 'message': 'Reply-1a2b}Reply-3c4d'},
+        {'pid': 2, 'message': 'Reply-5e6f {:1_2:}\nReply-7a8b}Reply-9c0d'},
+      ];
+      talker
+        ..debug('draft kept: $nested')
+        ..debug('draft kept: $quoted')
+        ..debug('draft sent: $json')
+        ..debug('draft kept: $last');
+      _Repository()
+        ..debug('drafts kept: $drafts')
+        ..error(
+          'replies not kept: $replies',
+          const FormatException('status code of 500'),
+          StackTrace.fromString('#0      main (file:///reply_test.dart:1:1)'),
+        );
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (name, output) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final secret in [
+          'Unzip-1a2b',
+          'Unzip-3c4d',
+          'Code-5e6f',
+          'Code-7a8b',
+          'Code-9c0d',
+          'Code-1e2f',
+          'Link-7e8f',
+          'Link-9a0b',
+          'Note-3a4b',
+          'Note-5c6d',
+          'Unzip-5c6d',
+          'Reply-1a2b',
+          'Reply-3c4d',
+          'Reply-5e6f',
+          'Reply-7a8b',
+          'Reply-9c0d',
+        ]) {
+          expect(output, isNot(contains(secret)), reason: '$name leaked "$secret"');
+        }
+        // Every map still closes, and what follows it stays: the other map of the list, the exception of the entry.
+        for (final kept in [
+          '{form: {fid: 11, fp[unzip]: $redactionMask}, tid: 5}',
+          '[{fid: 11, fp[code]: $redactionMask}, {fid: 12, fp[code]: $redactionMask}]',
+          '{fp[link]: $redactionMask, fid: 11}',
+          '{"fp[note]":$redactionMask,"fid":11}',
+          '{fp[unzip]: $redactionMask}, fid: 11}',
+          '[{pid: 1, message: $redactionMask}, {pid: 2, message: $redactionMask}]',
+          'status code of 500',
+          'reply_test.dart',
+        ]) {
+          expect(output, contains(kept), reason: '$name lost "$kept"');
+        }
+      }
+    });
   });
 
   // -------------------------------------------------------------------------------------------------------------------
@@ -1042,6 +1248,91 @@ void main() {
       expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
     });
 
+    test('a content value of several lines: every line redacted in a log file and in a log written before', () {
+      final data = {
+        'subject': 'Title-1a2b',
+        'message': 'Body-3c4d {:1_2:}\nBody-5e6f}Body-7a8b\n\nBody-9c0d',
+        'usesig': '1',
+      };
+      final line = formatLogLine(TalkerLog('request POST /forum.php?mod=post&action=reply data=$data'));
+      // A log file of an older version, unredacted: the entry, then the next one.
+      const next = '[info] | 12:00:01 000ms | next entry: {tid: 5}, kept';
+      final once = redactLogText(
+        '[debug] | 12:00:00 000ms | request POST /forum.php?mod=post&action=reply data=$data\n$next',
+      );
+      for (final out in [line, once]) {
+        for (final secret in ['Title-1a2b', 'Body-3c4d', 'Body-5e6f', 'Body-7a8b', 'Body-9c0d']) {
+          expect(out, isNot(contains(secret)), reason: secret);
+        }
+        expect(out, contains('data={subject: $redactionMask, message: $redactionMask, usesig: 1}'));
+      }
+      expect(once, endsWith('usesig: 1}\n$next'));
+      expect(redactLogText(once), once);
+      // A log file of a version that redacted the first line only, or up to a brace: what it left is redacted now.
+      for (final (written, redacted) in [
+        ('data={tid: 5, message: $redactionMask\nBody-5e6f\nBody-9c0d}', 'data={tid: 5, message: $redactionMask}'),
+        ('data={message: $redactionMask}Body-7a8b, tid: 5}', 'data={message: $redactionMask, tid: 5}'),
+        ('data={fp[unzip]: $redactionMask}Unzip-3c4d, fid: 11}', 'data={fp[unzip]: $redactionMask, fid: 11}'),
+      ]) {
+        final again = redactLogText('[debug] | 12:00:00 000ms | $written\n$next');
+        expect(again, '[debug] | 12:00:00 000ms | $redacted\n$next');
+        expect(redactLogText(again), again);
+      }
+    });
+
+    test('values with many closing braces, or a brace after each of many keys, are redacted in linear time', () {
+      final inputs = [
+        // One value with a brace before text, a space, a comma, a key, other closing brackets; a long run of braces.
+        '{fp[a]: x${'}y' * 100000}, fid: 11}',
+        '{fp[a]: x${'} y' * 100000}}',
+        '{fp[a]: x${'},y' * 100000}',
+        '{fp[a]: x${'}, k: y' * 50000}}',
+        '{fp[a]: x${'})] ' * 50000}y}',
+        '{fp[a]: x${'}' * 200000}y, fid: 11}',
+        // A long run of spaces, of line breaks or of letters after a brace and a comma.
+        '{fp[a]: x},${' ' * 100000}y',
+        '{fp[a]: x},${'\n' * 100000}y: 1',
+        '{fp[a]: x${'},${'w' * 50}' * 10000}',
+        // A key before each brace, in one line or one a line; a run of braces at each key.
+        '{fp[a]: x}y, ' * 30000,
+        '{fp[a]: x}y\n' * 30000,
+        '{fp[a]: ${'}' * 300}y, ' * 1000,
+        // Quotes never closed, a quoted value before each brace.
+        '{fp[a]: "x}y, ' * 30000,
+        "{fp[a]: 'x'}y, " * 30000,
+        // A very long value around a brace.
+        '{fp[a]: ${'x' * 200000}}y${'z' * 200000}, fid: 11}',
+        // The fields of a template of the forms plugin, a brace in each.
+        'formpost:app {name: x}y, content: a}b\nc, url: u}v}\n' * 10000,
+      ];
+      final watch = Stopwatch()..start();
+      inputs.forEach(redactLogText);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
+    test('content values of many lines, or a content key on each of many lines, are redacted in linear time', () {
+      final inputs = [
+        // One value of many lines: up to the end of its map, or with no end; many braces in it.
+        '{tid: 5, message: a${'\nb' * 100000}}',
+        '{tid: 5, message: a${'\nb' * 100000}',
+        '{message: x${'}y' * 100000}, tid: 5}',
+        '{message: x${'{\n' * 100000}',
+        // A map with a content key on each line, none closed; a brace after each value; braces each value leaves open,
+        // at the end of its line or before the next key.
+        '{message: x\n' * 30000,
+        '{message: x\n, note: y' * 30000,
+        '{message: x}y, ' * 30000,
+        '{message: x {y\n' * 30000,
+        '{message: {x, k: 1, ' * 30000,
+        // A printed model on each line, its message the first field or the last.
+        'Foo(message: x\ny)\n' * 30000,
+        'Foo(a: 1, message: x\ny)\n' * 30000,
+      ];
+      final watch = Stopwatch()..start();
+      inputs.forEach(redactLogText);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
     test('the mirror form of the exchange plugin: link and code redacted, the rest kept', () {
       expect(
         redactSensitive('mirror_url=https://example.com/s/Mirror-3b7a&mirror_note=Code-7c1e&hhmirror_submit=1&tid=5'),
@@ -1124,6 +1415,9 @@ void main() {
         'avatar@2x.png not found',
         'removing gzip encoding in request: POST https://www.tsdm39.com/forum.php?mod=post&action=reply&tid=1',
         'device register refused: busy',
+        'reply stored: {"status":1,"tid":5,"pid":7} in 120 ms',
+        'state {page: 2, loading: false} changed: {tid: 5} done',
+        'request POST https://example.com/forum.php?mod=post data={tid: 5, fid: 2} status=200\nnext line: {kept}',
       ]) {
         expect(redactSensitive(line), line);
       }

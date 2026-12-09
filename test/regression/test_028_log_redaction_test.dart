@@ -255,6 +255,254 @@ void main() {
       }
     });
 
+    test('a closing brace inside a form value does not end it', () {
+      for (final (dump, redacted) in [
+        // An archive password holding a brace: before another field of the form, a harmless field, the end of the map.
+        ('{fp[unzip]: Unzip-1a}Unzip-2b, fp[note]: Note-3c}', '{fp[unzip]: <redacted>, fp[note]: <redacted>}'),
+        ('{fp[unzip]: Unzip-1a}Unzip-2b, fid: 11}', '{fp[unzip]: <redacted>, fid: 11}'),
+        ('{fid: 11, fp[unzip]: Unzip-1a}Unzip-2b}', '{fid: 11, fp[unzip]: <redacted>}'),
+        // Several braces; a space, a comma or other closing brackets after one; a brace first; one in every field.
+        (
+          '{fid: 11, fp[unzip]: Unzip-1a}Unzip-2b}Unzip-3c, fp_price: 5}',
+          '{fid: 11, fp[unzip]: <redacted>, fp_price: <redacted>}',
+        ),
+        ('{fp[unzip]: Unzip-1a} Unzip-2b, fid: 11}', '{fp[unzip]: <redacted>, fid: 11}'),
+        ('{fp[unzip]: Unzip-1a}, Unzip-2b, fid: 11}', '{fp[unzip]: <redacted>, fid: 11}'),
+        ('{fp[unzip]: Unzip-1a}}Unzip-2b, fid: 11}', '{fp[unzip]: <redacted>, fid: 11}'),
+        ('{fp[unzip]: Unzip-1a})]Unzip-2b, fid: 11}', '{fp[unzip]: <redacted>, fid: 11}'),
+        ('{fp[unzip]: }Unzip-2b, fid: 11}', '{fp[unzip]: <redacted>, fid: 11}'),
+        (
+          '{fp[extras][0]: Extra-1}Extra-2, fp[extras][1]: Extra-3}Extra-4, fpbt_book: Book-5}Book-6}',
+          '{fp[extras][0]: <redacted>, fp[extras][1]: <redacted>, fpbt_book: <redacted>}',
+        ),
+        // After the brace of a smiley, or of braces the value opened and closed itself.
+        ('{fp[unzip]: Unzip-1a{:1_2:}}Unzip-2b, fid: 11}', '{fp[unzip]: <redacted>, fid: 11}'),
+        ('{fp[unzip]: Unzip-1a{Unzip-2b}Unzip-3c}Unzip-4d, fid: 11}', '{fp[unzip]: <redacted>, fid: 11}'),
+        // Quoted: inside the quotes (one value already), after them, in the text after a quoted start.
+        ("{fp[unzip]: 'Unzip-1a}Unzip-2b', fid: 11}", '{fp[unzip]: <redacted>, fid: 11}'),
+        ('{"fp[unzip]":"Unzip-1a}Unzip-2b","fid":11}', '{"fp[unzip]":<redacted>,"fid":11}'),
+        ("{fp[unzip]: 'Unzip-1a'}Unzip-2b, fid: 11}", '{fp[unzip]: <redacted>, fid: 11}'),
+        ('{fid: 11, fp[unzip]: "Unzip-1a"}Unzip-2b}', '{fid: 11, fp[unzip]: <redacted>}'),
+        ("{fp[unzip]: 'Unzip-1a}Unzip-2b' Unzip-3c}Unzip-4d, fid: 11}", '{fp[unzip]: <redacted>, fid: 11}'),
+        // A value of several lines; a key at the start of a line, whose value is the rest of its line.
+        ('{fp[intro]: Intro-1}Intro-2\nIntro-3}Intro-4, fid: 11}', '{fp[intro]: <redacted>, fid: 11}'),
+        ('fp[unzip]: Unzip-1a}Unzip-2b\nnext line: {kept}', 'fp[unzip]: <redacted>\nnext line: {kept}'),
+        // In a nested map and in a list of maps: each map still closes.
+        ('{form: {fid: 11, fp[unzip]: Unzip-1a}Unzip-2b}, tid: 5}', '{form: {fid: 11, fp[unzip]: <redacted>}, tid: 5}'),
+        ('{form: {fp[unzip]: Unzip-1a}Unzip-2b, fid: 11}, tid: 5}', '{form: {fp[unzip]: <redacted>, fid: 11}, tid: 5}'),
+        (
+          '[{fid: 11, fp[unzip]: Unzip-1a}Unzip-2b}, {fid: 12, fp[unzip]: Unzip-3c}Unzip-4d}]',
+          '[{fid: 11, fp[unzip]: <redacted>}, {fid: 12, fp[unzip]: <redacted>}]',
+        ),
+        (
+          '[{fp[unzip]: Unzip-1a}Unzip-2b, fid: 11}, {fp[unzip]: Unzip-3c}Unzip-4d, fid: 12}]',
+          '[{fp[unzip]: <redacted>, fid: 11}, {fp[unzip]: <redacted>, fid: 12}]',
+        ),
+        // What follows the map stays.
+        (
+          'failed POST https://example.com/plugin.php?id=formpost:preview data={fp[unzip]: Unzip-1a}Unzip-2b, fid: 11} '
+              'status=500',
+          'failed POST https://example.com/plugin.php?id=formpost:preview data={fp[unzip]: <redacted>, fid: 11} '
+              'status=500',
+        ),
+        // The name and the content of one of the member's templates (forms plugin), the name of two lines too.
+        (
+          'POST https://example.com/plugin.php?id=formpost:app&op=tpl_save\n'
+              '{utid: 0, name: Name-1}Name-2, content: [b]Line-1}Line-2[/b]\nLine-3, fkey: intro}',
+          'POST https://example.com/plugin.php?id=formpost:app&op=tpl_save\n'
+              '{utid: 0, name: <redacted>, content: <redacted>, fkey: intro}',
+        ),
+        (
+          'POST https://example.com/plugin.php?id=formpost:app&op=tpl_save\n'
+              '{utid: 0, name: Name-1}Name-2\nName-3, content: Line-1}Line-2, fkey: intro}',
+          'POST https://example.com/plugin.php?id=formpost:app&op=tpl_save\n'
+              '{utid: 0, name: <redacted>, content: <redacted>, fkey: intro}',
+        ),
+      ]) {
+        final once = redactSensitive(dump);
+        expect(once, redacted, reason: dump);
+        expect(redactSensitive(once), once, reason: dump);
+        expect(redactLogText(dump), once, reason: dump);
+      }
+      // A log written when the mask stopped at the brace: what it left is redacted now.
+      expect(
+        redactLogText('data={fp[unzip]: <redacted>}Unzip-2b, fid: 11}\nnext line: kept'),
+        'data={fp[unzip]: <redacted>, fid: 11}\nnext line: kept',
+      );
+    });
+
+    test('the brace closing a map still ends its last value', () {
+      for (final (dump, redacted) in [
+        // The end of the line or of the text after it, more closing brackets, the next key, the next map of a list.
+        (
+          'data={fid: 11, fp[link]: https://example.com/s/1}\nnext line: kept',
+          'data={fid: 11, fp[link]: <redacted>}\nnext line: kept',
+        ),
+        (
+          'Foo(data: {fid: 11, fp[link]: https://example.com/s/1})\nnext line: kept',
+          'Foo(data: {fid: 11, fp[link]: <redacted>})\nnext line: kept',
+        ),
+        (
+          'Foo(data: {fid: 11, fp[link]: https://example.com/s/1}), next: kept',
+          'Foo(data: {fid: 11, fp[link]: <redacted>}), next: kept',
+        ),
+        ('{a: {fid: 11, fp[link]: https://example.com/s/1}, b: 2}', '{a: {fid: 11, fp[link]: <redacted>}, b: 2}'),
+        ('{a: {fid: 11, fp[link]: https://example.com/s/1}; b=2}', '{a: {fid: 11, fp[link]: <redacted>}; b=2}'),
+        (
+          '[{fid: 11, fp[link]: https://example.com/s/1}, {fid: 12, fp[link]: https://example.com/s/2}]',
+          '[{fid: 11, fp[link]: <redacted>}, {fid: 12, fp[link]: <redacted>}]',
+        ),
+        // A brace at the very end of a value reads as that brace: the value is redacted, the brace stays.
+        ('{fp[unzip]: Unzip-1a}, fid: 11}', '{fp[unzip]: <redacted>}, fid: 11}'),
+        ('{fid: 11, fp[unzip]: Unzip-1a}}', '{fid: 11, fp[unzip]: <redacted>}}'),
+      ]) {
+        final once = redactSensitive(dump);
+        expect(once, redacted, reason: dump);
+        expect(redactSensitive(once), once, reason: dump);
+      }
+      // Text after the brace on its line cannot be told from the rest of the value: redacted with it.
+      expect(
+        redactSensitive('data={fid: 11, fp[link]: https://example.com/s/1} status=500\nnext line: kept'),
+        'data={fid: 11, fp[link]: <redacted>',
+      );
+    });
+
+    test('content values of several lines are redacted whole', () {
+      for (final (dump, redacted) in [
+        // A post body of two and of three lines, a blank one among them; Windows line breaks.
+        ('{message: Line-1\nLine-2, tid: 5}', '{message: <redacted>, tid: 5}'),
+        (
+          '{subject: Title-1, message: Line-1\nLine-2\n\nLine-4, tid: 5}',
+          '{subject: <redacted>, message: <redacted>, tid: 5}',
+        ),
+        ('{message: Line-1\r\nLine-2\r\nLine-3, tid: 5}', '{message: <redacted>, tid: 5}'),
+        // The last key of the map; another content key after it; every content name.
+        ('{tid: 5, message: Line-1\nLine-2}\nnext line: kept', '{tid: 5, message: <redacted>}\nnext line: kept'),
+        ('{tid: 5, message: Line-1\r\nLine-2}', '{tid: 5, message: <redacted>}'),
+        ('{message: Line-1\nLine-2, note: Note-1\nNote-2}', '{message: <redacted>, note: <redacted>}'),
+        (
+          '{description: Line-1\nLine-2, comment: Line-3\nLine-4, signature: Line-5\nLine-6, sightml: Line-7\nLine-8}',
+          '{description: <redacted>, comment: <redacted>, signature: <redacted>, sightml: <redacted>}',
+        ),
+        ('{pmmessage: Line-1\nLine-2, touid: 1001}', '{pmmessage: <redacted>, touid: <redacted>}'),
+        (
+          '{mirror_url: https://example.com/s/ab, mirror_note: Code-1\nCode-2, tid: 5}',
+          '{mirror_url: <redacted>, mirror_note: <redacted>, tid: 5}',
+        ),
+        // BBCode, whose `]` ends nothing; a quoted first line.
+        ('{message: [quote]Line-1[/quote]\n[b]Line-2[/b], tid: 5}', '{message: <redacted>, tid: 5}'),
+        ('{message: "Line-1" said\nLine-2, tid: 5}', '{message: <redacted>, tid: 5}'),
+        ("{message: 'Line-1'\nLine-2, tid: 5}", '{message: <redacted>, tid: 5}'),
+        // Braces the value closes itself: a smiley last on its line, a brace closed on a later line. One it does not.
+        ('{tid: 5, message: Line-1 {:1_2:}\nLine-2, fid: 2}', '{tid: 5, message: <redacted>, fid: 2}'),
+        (
+          '{tid: 5, message: Line-1{:10_123:}\nLine-2}\nnext line: kept',
+          '{tid: 5, message: <redacted>}\nnext line: kept',
+        ),
+        ('{message: Line-1 {\nLine-2}\nLine-3, tid: 5}', '{message: <redacted>, tid: 5}'),
+        ('{message: Line-1}Line-2\nLine-3, tid: 5}', '{message: <redacted>, tid: 5}'),
+        ('{tid: 5, message: Line-1}Line-2}', '{tid: 5, message: <redacted>}'),
+        // Text like a field of a map in a line of the value is part of it.
+        ('{message: Line-1\n{note: Line-2}\nLine-3, tid: 5}', '{message: <redacted>, tid: 5}'),
+        // A model as its `toString` prints it: a later field, the first one; an exception keeps its stack trace.
+        (
+          'ChatMessage(author: Alice, message: Line-1\nLine-2, dateTime: 2026-01-01)',
+          'ChatMessage(author: Alice, message: <redacted>, dateTime: 2026-01-01)',
+        ),
+        (
+          'BroadcastMessage(message: Line-1\nLine-2, messageTime: 2026-01-01)',
+          'BroadcastMessage(message: <redacted>, messageTime: 2026-01-01)',
+        ),
+        (
+          'HttpRequestFailedException(statusCode: 500, message: Line-1\nLine-2, '
+              'stackTrace: #0      main (file:///x.dart:1:1)\n#1      run (file:///x.dart:2:2))',
+          'HttpRequestFailedException(statusCode: 500, message: <redacted>, '
+              'stackTrace: #0      main (file:///x.dart:1:1)\n#1      run (file:///x.dart:2:2))',
+        ),
+        // A request dump: what follows the map stays.
+        (
+          'request POST https://example.com/forum.php?mod=post&action=reply data={formhash: XXXXXXXX, '
+              'subject: Title-1, message: Line-1\nLine-2\n\nLine-4, usesig: 1}\nnext line: kept',
+          'request POST https://example.com/forum.php?mod=post&action=reply data={formhash: <redacted>, '
+              'subject: <redacted>, message: <redacted>, usesig: 1}\nnext line: kept',
+        ),
+      ]) {
+        final once = redactSensitive(dump);
+        expect(once, redacted, reason: dump);
+        expect(redactSensitive(once), once, reason: dump);
+        expect(redactLogText(dump), once, reason: dump);
+      }
+      // JSON carries the line breaks encoded: one value already.
+      expect(redactSensitive(r'{"message":"Line-1\nLine-2","tid":5}'), '{"message":<redacted>,"tid":5}');
+      // Outside a map (a key at the start of a line), the value is the rest of its line: the lines after it are not.
+      expect(redactSensitive('message: Line-1\nnext line: {kept}'), 'message: <redacted>\nnext line: {kept}');
+      // A log file: a map cut short ends before the next entry; one written when only the first line was redacted.
+      const next = '[info] | 12:00:01 000ms | next: {tid: 5}, kept';
+      expect(
+        redactLogText('[debug] | 12:00:00 000ms | data={tid: 5, message: Line-1\nLine-2\n$next'),
+        '[debug] | 12:00:00 000ms | data={tid: 5, message: <redacted>\n$next',
+      );
+      expect(
+        redactLogText('[debug] | 12:00:00 000ms | data={message: <redacted>\nLine-2\nLine-3, tid: 5}\n$next'),
+        '[debug] | 12:00:00 000ms | data={message: <redacted>, tid: 5}\n$next',
+      );
+      // A printed model whose last field is the content: its `)` is not told from the text (a line ending with `:)`),
+      // so the rest of the log entry is redacted with it, up to the next entry of a log file.
+      expect(
+        redactSensitive('Reply(tid: 5, message: Line-1\nLine-2)\nmore of the entry'),
+        'Reply(tid: 5, message: <redacted>',
+      );
+      expect(
+        redactLogText('[debug] | 12:00:00 000ms | Reply(tid: 5, message: Line-1\nLine-2)\nmore of the entry\n$next'),
+        '[debug] | 12:00:00 000ms | Reply(tid: 5, message: <redacted>\n$next',
+      );
+    });
+
+    test('maps, lists and printed models around a redacted value stay readable', () {
+      for (final (line, redacted) in [
+        (
+          'answered {"status":0,"message":"Text-1"}\nDioException [bad response]: status code of 500',
+          'answered {"status":0,"message":<redacted>}\nDioException [bad response]: status code of 500',
+        ),
+        (
+          'reply failed: {tid: 5, message: Text-1}\nException: status code of 500\n#0      main (file:///x.dart:1:1)',
+          'reply failed: {tid: 5, message: <redacted>}\nException: status code of 500\n#0      main (file:///x.dart:1:1)',
+        ),
+        (
+          '[{"pid":1,"message":"Text-1"},{"pid":2,"message":"Text-2"}]',
+          '[{"pid":1,"message":<redacted>},{"pid":2,"message":<redacted>}]',
+        ),
+        ('{"data":{"message":"Text-1"},"ok":1}', '{"data":{"message":<redacted>},"ok":1}'),
+        ('{"data":[{"message":"Text-1"}],"ok":1}', '{"data":[{"message":<redacted>}],"ok":1}'),
+        ('Foo(data: {tid: 5, message: Text-1}, page: 2)', 'Foo(data: {tid: 5, message: <redacted>}, page: 2)'),
+        ('{tid: 5, message: Text-1 {:1_2:}, fid: 2}', '{tid: 5, message: <redacted>, fid: 2}'),
+        (
+          'HttpRequestFailedException(statusCode: 500, message: Text-1, '
+              'stackTrace: #0      main (file:///x.dart:1:1)\n#1      run (file:///x.dart:2:2))',
+          'HttpRequestFailedException(statusCode: 500, message: <redacted>, '
+              'stackTrace: #0      main (file:///x.dart:1:1)\n#1      run (file:///x.dart:2:2))',
+        ),
+        (
+          'LoadFailure(LoadFailureKind.server, status: 500, message: Text-1, details: null)',
+          'LoadFailure(LoadFailureKind.server, status: 500, message: <redacted>, details: null)',
+        ),
+      ]) {
+        final once = redactSensitive(line);
+        expect(once, redacted, reason: line);
+        expect(redactSensitive(once), once, reason: line);
+      }
+      // Nothing to redact: braces, colons and line breaks of ordinary lines.
+      for (final line in [
+        'posted {fid: 2, tid: 5}\nnext line: {kept}',
+        'state {page: 2, loading: false} changed: {tid: 5} done',
+        'request POST https://example.com/forum.php?mod=post data={tid: 5, fid: 2} status=200',
+        '{"status":1,"message":"","tid":5}',
+        'smiley {:1_2:} parsed}, next: {tid: 5}',
+      ]) {
+        expect(redactSensitive(line), line);
+      }
+    });
+
     test('prose and harmless values are left alone', () {
       const prose = 'failed to build chat message: author not found';
       expect(redactSensitive(prose), prose);
