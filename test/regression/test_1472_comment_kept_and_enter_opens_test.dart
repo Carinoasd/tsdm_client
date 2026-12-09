@@ -3,16 +3,25 @@
 // reply-8: the comment (点评) dialog closed on a tap outside it, on Esc and on the system back, and what was typed was
 // gone: the text lives in the dialog's own controller. With text typed only Cancel closes it; an empty one still closes
 // on any of the three.
+//
+// find-6: on the Open in app page, Enter (desktop) or the keyboard's action key (phone) only took the focus from the
+// field: the Open button had to be tapped. The key says Go and opens what was typed, checked as the button checks it.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:talker_flutter/talker_flutter.dart';
+import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
+import 'package:tsdm_client/features/open_in_app/view/open_in_app_page.dart';
 import 'package:tsdm_client/features/post_comment/repository/post_comment_repository.dart';
 import 'package:tsdm_client/features/post_comment/widgets/post_comment_widgets.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/routes/screen_paths.dart';
 
 /// The forum's comment window as its AJAX fragment (a forum without the app plugin): the form and its limit.
 const _windowFragment = '''
@@ -126,6 +135,74 @@ void main() {
         }
       }
       expect(sent, 0);
+    });
+  });
+
+  group('find-6: Enter or the Go key opens what was typed', () {
+    final opened = <String>[];
+    setUp(opened.clear);
+
+    /// The Open in app page pushed above a home page, as the app opens it; the thread route records what it opened.
+    Future<void> pumpPage(WidgetTester tester) async {
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => const Scaffold(body: Text('home')),
+          ),
+          GoRoute(
+            path: ScreenPaths.openInApp,
+            name: ScreenPaths.openInApp,
+            builder: (context, state) => const OpenInAppPage(),
+          ),
+          GoRoute(
+            path: ScreenPaths.threadV1,
+            name: ScreenPaths.threadV1,
+            builder: (context, state) {
+              opened.add(state.uri.toString());
+              return const Scaffold(body: Text('thread'));
+            },
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(TranslationProvider(child: MaterialApp.router(routerConfig: router)));
+      unawaited(router.pushNamed(ScreenPaths.openInApp));
+      await tester.pumpAndSettle();
+    }
+
+    /// Type [text] and send the field's action: the phone keyboard's Go key, what Enter sends on a desktop.
+    Future<void> submit(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextFormField), text);
+      await tester.pump();
+      expect(tester.testTextInput.setClientArgs?['inputAction'], TextInputAction.go.toString());
+      await tester.testTextInput.receiveAction(TextInputAction.go);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a thread link: the thread replaces the page', (tester) async {
+      await pumpPage(tester);
+      await submit(tester, '$baseUrl/forum.php?mod=viewthread&tid=1000');
+      expect(opened.single, contains('tid=1000'));
+      expect(find.text('thread'), findsOneWidget);
+      expect(find.byType(OpenInAppPage, skipOffstage: false), findsNothing, reason: 'replaced, not pushed over');
+    });
+
+    testWidgets('a thread id: the same', (tester) async {
+      await pumpPage(tester);
+      await tester.tap(find.text(t.openInAppPage.tid.title));
+      await tester.pump();
+      await submit(tester, '1001');
+      expect(opened.single, contains('tid=1001'));
+      expect(find.byType(OpenInAppPage, skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('an input that opens nothing: the reason under the field, the page stays', (tester) async {
+      await pumpPage(tester);
+      await submit(tester, 'not a link');
+      expect(find.text(t.openInAppPage.url.unsupportedUrl), findsOneWidget);
+      expect(find.byType(OpenInAppPage), findsOneWidget);
+      expect(opened, isEmpty);
     });
   });
 }
