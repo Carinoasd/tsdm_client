@@ -149,6 +149,17 @@ final class ThreadPubFetchInfoRequested extends PostEditEvent with ThreadPubFetc
   final ThreadKind kind;
 }
 
+/// Ask the forms plugin again for the form of forum [fid] it did not answer for ([FormPostQuery.unanswered]). The
+/// editor stays as it is, with what was typed.
+@MappableClass()
+final class ThreadPubFormPostRequested extends PostEditEvent with ThreadPubFormPostRequestedMappable {
+  /// Constructor.
+  const ThreadPubFormPostRequested({required this.fid});
+
+  /// Forum id.
+  final String fid;
+}
+
 /// Post a new thread to forum.
 @MappableClass()
 final class ThreadPubPostThread extends PostEditEvent with ThreadPubPostThreadMappable {

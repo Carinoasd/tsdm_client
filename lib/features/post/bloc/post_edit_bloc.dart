@@ -49,6 +49,7 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
     on<PostEditLoadDataRequested>(_onPostEditLoadDataRequested);
     on<PostEditCompleteEditRequested>(_sending(_onPostEditCompleteEditRequested));
     on<ThreadPubFetchInfoRequested>((event, emit) => _onFetchNewThreadInfo(event.fid, emit, kind: event.kind));
+    on<ThreadPubFormPostRequested>(_onFormPostRequested);
     on<ThreadPubPostThread>(_sending(_onPostNewThread));
     on<PostEditIdentityChanged>((event, emit) => emit(const PostEditState(status: PostEditStatus.identityChanged)));
     on<PostEditAttachmentDeleted>(_onAttachmentDeleted);
@@ -67,11 +68,13 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
   StreamSubscription<AuthStatus>? _authenticationSubscription;
   bool _submitting = false;
 
-  /// The loaded form can only be used by its original account.
+  /// The loaded form can only be used by its original account. Not while the form of the forms plugin is asked again
+  /// ([FormPostQuery.asking]): its answer decides what the thread is sent with.
   bool get canSubmit =>
       _repo.isCurrent &&
       !_submitting &&
       state.content != null &&
+      state.formPostQuery != FormPostQuery.asking &&
       (state.status == PostEditStatus.editing || state.status == PostEditStatus.failedToUpload);
 
   @override
@@ -124,7 +127,9 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
   /// [formPost] is what the forms plugin said of the forum of a new ordinary thread: its form goes with the post form
   /// of the app API ([PostEditState.formPost]) when the editor takes that one. Its refusal for a session that ended
   /// (`login`) is a failed load with its words; any other refusal is no form: the forum's own form decides (`perm` is the
-  /// plugin's own reading of the permission to post, which the forum's form answers itself).
+  /// plugin's own reading of the permission to post, which the forum's form answers itself). No answer
+  /// ([FormPostUnanswered]) opens the forum's editor all the same and leaves the question open
+  /// ([FormPostQuery.unanswered]); not on the web page, which cannot post the plugin's form.
   void _onFormLoaded(
     Either<AppException, PostEditFormAnswer> answer,
     _Emit emit, {
@@ -200,13 +205,17 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
           emit(state.copyWith(status: PostEditStatus.failedToLoad));
           return;
         }
+        // Only for an ordinary thread: a special thread has its own fields.
+        final ordinary = form.special == 0 && !form.isHongbao;
         emit(
           state.copyWith(
             status: PostEditStatus.editing,
             content: content,
             forumName: form.forumName,
-            // Only for an ordinary thread: a special thread has its own fields.
-            formPost: form.special == 0 && !form.isHongbao ? definition : null,
+            formPost: ordinary ? definition : null,
+            formPostQuery: ordinary && formPost is FormPostUnanswered
+                ? FormPostQuery.unanswered
+                : FormPostQuery.settled,
           ),
         );
     }
@@ -342,7 +351,7 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
   }
 
   /// What the forms plugin says of forum [fid], its words in English when the app is; null when the account changed
-  /// meanwhile, [FormPostAbsent] when the question failed.
+  /// meanwhile, [FormPostUnanswered] when the question failed.
   Future<FormPostProbe?> _probeFormPost(FormPostRepository repo, String fid) async {
     try {
       return await repo.probe(fid, en: LocaleSettings.currentLocale == AppLocale.en);
@@ -350,8 +359,43 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
       return null;
     } on Object catch (e, st) {
       handleRaw(e, st);
-      return const FormPostAbsent();
+      return const FormPostUnanswered();
     }
+  }
+
+  /// Ask the forms plugin again for the form it did not answer for ([FormPostQuery.unanswered]). The forum's own form
+  /// is not loaded again and the status stays: only [PostEditState.formPost] and what is known of it change, so the
+  /// editor keeps what was typed and takes the form when it comes.
+  ///
+  /// No answer again leaves the question open, and so does a refusal for a session that ended (`login`: the member
+  /// signs in and asks again). Anything else settles it: the form; no plugin, another refusal or a forum without a
+  /// form, where the forum's own form decides as when the editor opened. A refusal is told in the plugin's words
+  /// ([PostEditState.formPostRefusal]).
+  Future<void> _onFormPostRequested(ThreadPubFormPostRequested event, _Emit emit) async {
+    final formRepo = _formRepo;
+    if (formRepo == null || state.formPostQuery != FormPostQuery.unanswered || !canSubmit || !_active(emit)) return;
+    emit(state.copyWith(formPostQuery: FormPostQuery.asking, formPostRefusal: null));
+    final probe = await _probeFormPost(formRepo, event.fid);
+    // Another state took over meanwhile (the account changed): its question is not this one.
+    if (!_active(emit) || state.formPostQuery != FormPostQuery.asking) return;
+    if (probe == null) {
+      // Asked for another account.
+      emit(const PostEditState(status: PostEditStatus.identityChanged));
+      return;
+    }
+    final refusal = probe is FormPostRefused ? probe : null;
+    emit(
+      state.copyWith(
+        formPost: switch (probe) {
+          FormPostAvailable(:final definition) when definition.isUsed => definition,
+          _ => null,
+        },
+        formPostQuery: probe is FormPostUnanswered || refusal?.code == 'login'
+            ? FormPostQuery.unanswered
+            : FormPostQuery.settled,
+        formPostRefusal: refusal == null || refusal.message.isEmpty ? null : refusal.message,
+      ),
+    );
   }
 
   /// The failed upload of [error]: the forum's reason, or what it asks before taking the post ([SecCheck]: the page asks
@@ -374,14 +418,29 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
     }
   }
 
-  PostEditState _uploadFailed(AppException error) => state.copyWith(
-    maybeSent: _mayHaveSent(error),
-    status: PostEditStatus.failedToUpload,
-    errorText: error is PostEditFailedToUploadResult ? error.errorText : null,
-    needsBrowser: error is PostVerificationRequiredException && error.check == null,
-    secCheck: error is PostVerificationRequiredException ? error.check : null,
-    wrongAnswer: error is PostVerificationRequiredException && error.wrongAnswer,
-  );
+  PostEditState _uploadFailed(AppException error) {
+    final errorText = error is PostEditFailedToUploadResult ? error.errorText : null;
+    final form = state.content?.form;
+    // A new ordinary thread refused for lack of the form of the forms plugin, which the editor has not got (not
+    // answered, or taken as absent before): the plugin is there, and its form may be asked for again. Only with the
+    // post form of the app API, which is what posts the plugin's form.
+    final lacksForm =
+        _formRepo != null &&
+        state.formPost == null &&
+        form != null &&
+        form.special == 0 &&
+        !form.isHongbao &&
+        isFormPostRequiredRefusal(errorText);
+    return state.copyWith(
+      maybeSent: _mayHaveSent(error),
+      status: PostEditStatus.failedToUpload,
+      errorText: errorText,
+      needsBrowser: error is PostVerificationRequiredException && error.check == null,
+      secCheck: error is PostVerificationRequiredException ? error.check : null,
+      wrongAnswer: error is PostVerificationRequiredException && error.wrongAnswer,
+      formPostQuery: lacksForm ? FormPostQuery.unanswered : state.formPostQuery,
+    );
+  }
 
   /// The post was taken: the local draft of [draftKey] goes, the forum's interval between two posts counts from now.
   void _taken(String? draftKey) {
@@ -446,6 +505,11 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
         _markMaybeSent(value, event.draftKey);
       case Left(:final value):
         _markMaybeSent(value, event.draftKey);
+        // Refused for lack of the form of the forms plugin: the plugin is there and this forum requires its form,
+        // whatever the page does now (it may be gone).
+        if (value is PostEditFailedToUploadResult && isFormPostRequiredRefusal(value.errorText)) {
+          _formRepo?.noteRequired(info.fid);
+        }
     }
     if (!_active(emit)) {
       _submitting = false;

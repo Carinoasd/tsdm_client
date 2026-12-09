@@ -46,6 +46,22 @@ enum PostEditStatus {
   scheduled,
 }
 
+/// Where the question for the form of the forms plugin stands, for a new ordinary thread written with the post form
+/// of the forum's app API ([PostEditState.formPost]).
+@MappableEnum()
+enum FormPostQuery {
+  /// Nothing to ask: the form is there, the forum has none for the app, or it was never asked for.
+  settled,
+
+  /// The plugin did not answer ([FormPostUnanswered]), or the forum refused a thread for lack of a form the editor has
+  /// not got: the forum may have a form. The forum's editor is used meanwhile and the form may be asked for again
+  /// ([ThreadPubFormPostRequested]).
+  unanswered,
+
+  /// Asked again, not answered yet: nothing is sent meanwhile.
+  asking,
+}
+
 /// State of mappable.
 @MappableClass()
 final class PostEditState with PostEditStateMappable {
@@ -63,11 +79,20 @@ final class PostEditState with PostEditStateMappable {
     this.maybeSent = false,
     this.notice,
     this.formPost,
+    this.formPostQuery = FormPostQuery.settled,
+    this.formPostRefusal,
   });
 
   /// The form of the forms plugin for this new thread (`formpost`, plugin 2.9.0): its templates, its tags; null when
-  /// the forum has none for the app (the forum's editor alone).
+  /// the forum has none for the app (the forum's editor alone), or did not tell ([formPostQuery]).
   final FormPostDefinition? formPost;
+
+  /// Whether [formPost] is still an open question.
+  final FormPostQuery formPostQuery;
+
+  /// What the forms plugin said when it refused the form asked again ([ThreadPubFormPostRequested]: the session
+  /// ended, the member may not post here), null otherwise.
+  final String? formPostRefusal;
 
   /// What the forum said after it took the new thread ([PostEditStatus.success] without [redirectTid]: a red packet
   /// thread whose packet was not made), null otherwise.

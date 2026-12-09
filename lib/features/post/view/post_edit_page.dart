@@ -467,12 +467,20 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   FormPostController? _formPostOf(PostEditState state) {
     final definition = state.formPost;
     if (_formPost == null && definition != null && widget.editType == PostEditType.newThread) {
+      // The form came after the editor opened without it (asked again, [_askFormPost]). It waits while something may
+      // still go into the forum's editor, which the form may hide: an image going up or being picked, or a dialog, a
+      // menu or a page open over this one. The page is built again once that is over.
+      if (initialized && (_uploading || ModalRoute.of(context)?.isCurrent == false)) {
+        return null;
+      }
       final controller = FormPostController(
         definition,
         fid: int.tryParse(widget.fid) ?? 0,
         en: LocaleSettings.currentLocale == AppLocale.en,
       )..addListener(_drafts.changed);
-      final transfer = _transfer;
+      // Come late, the form takes what the editor holds by now (what it opened with and what was typed since, the
+      // form it keeps for the drafts) as from an editor switched from, so none of it is lost.
+      final transfer = initialized ? _transferOut(_draftUid ?? 0) : _transfer;
       // The form carried from the editor switched from: its values back, told as for a draft restored here
       // ([_restoreDraft]). A form without any template takes the tags alone, its values stay kept ([_keptFormDraft]).
       final restored = switch (transfer?.formPost) {
@@ -1087,7 +1095,8 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         (bloc.state.content?.canSaveDraft ?? false) &&
         bloc.canSubmit &&
         !_uploading &&
-        !(_formPost?.fetching ?? false);
+        !(_formPost?.fetching ?? false) &&
+        !_needsForm(context, bloc.state);
     _leaving = true;
     final LeaveEditChoice choice;
     try {
@@ -1602,6 +1611,11 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     if (_confirming || !bloc.canSubmit || !identical(state.content, bloc.state.content)) return;
     // Shared images still going up: sent now, the post would miss them and the rest would be uploaded for nothing.
     if (_uploading) return;
+    // Sent without the form the forum requires, the thread would be refused again: the form is asked for instead.
+    if (_needsForm(context, state)) {
+      _askFormPost(context);
+      return;
+    }
     if (saveDraft && !state.content!.canSaveDraft) return;
     if (_waitingSeconds > 0) return;
     final issue = _formIssue(context, state.content!);
@@ -1852,6 +1866,55 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     } finally {
       if (mounted) setState(() => _confirming = false);
     }
+  }
+
+  /// Whether the forum refused a thread of this account for lack of the form of its forms plugin
+  /// ([FormPostRepository.requiresForm]) and the editor has not got that form yet ([PostEditState.formPostQuery]):
+  /// the forum's editor sends nothing then, the form is asked for first. Over once the plugin answers, whatever it
+  /// says.
+  bool _needsForm(BuildContext context, PostEditState state) =>
+      state.formPostQuery != FormPostQuery.settled && context.read<FormPostRepository>().requiresForm(widget.fid);
+
+  /// Ask the forms plugin again for the form it did not answer for. Not while a request goes on whose answer goes
+  /// into what the page holds, or the post is confirmed ([_switchBlocked]): the form coming may take the place of the
+  /// forum's editor.
+  void _askFormPost(BuildContext context) {
+    final bloc = context.read<PostEditBloc>();
+    if (bloc.state.formPostQuery != FormPostQuery.unanswered || _switchBlocked || !bloc.canSubmit) return;
+    bloc.add(ThreadPubFormPostRequested(fid: widget.fid));
+  }
+
+  /// The forms plugin answered for the form asked again ([_askFormPost]). The form came: it is on screen
+  /// ([_formPostOf]). No form: told why, in the plugin's words when it refused, else that the forum did not answer
+  /// again or has no form for the app.
+  ///
+  /// The forum's refusal of the thread may still be shown (it stays long for its way to the website). With the form
+  /// here it is done with, and what the form tells of the text it took ([_takeTransfer]) does not wait behind it.
+  /// Without, this message takes its place, with that way to the website.
+  ///
+  /// The way to the website also goes with the message while the editor still sends nothing ([_needsForm]). The forum
+  /// may have refused the thread before this page opened: no refusal here offers that way then, and without it the
+  /// member whose form keeps failing could neither send nor go on elsewhere.
+  void _onFormAsked(BuildContext context, PostEditState state) {
+    if (state.formPost != null) {
+      snackbarKey.currentState?.clearSnackBars();
+      return;
+    }
+    final offersBrowser = state.offersBrowser || _needsForm(context, state);
+    showSnackBar(
+      context: context,
+      message:
+          state.formPostRefusal ??
+          (state.formPostQuery == FormPostQuery.unanswered
+              ? context.t.formPost.requestFailed
+              : context.t.formPost.loadNone),
+      clearPrevious: true,
+      action: offersBrowser
+          ? SnackBarAction(label: context.t.draftBox.openBrowser, onPressed: () async => _openBrowser(context))
+          : null,
+      duration: offersBrowser ? const Duration(seconds: 30) : null,
+      showCloseIcon: offersBrowser,
+    );
   }
 
   /// Check what the app can of the form [form] (the tags; the fields and the price when it is written), the problems
@@ -2612,6 +2675,8 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (state.formPostQuery != FormPostQuery.settled)
+              Padding(padding: horizontal.add(edgeInsetsT12), child: _buildFormNotice(context, state)),
             // The draft kept on this device for this new thread or this edit.
             ValueListenableBuilder<DraftOffer?>(
               valueListenable: _drafts.offer,
@@ -2677,6 +2742,49 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
           ],
         );
       },
+    );
+  }
+
+  /// The forms plugin did not answer for its form ([FormPostQuery.unanswered]): said above the forum's editor, which
+  /// stays usable, with the way to ask again in place ([_askFormPost]). What is typed meanwhile goes on to the form
+  /// when it comes ([_formPostOf]).
+  Widget _buildFormNotice(BuildContext context, PostEditState state) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final foreground = colorScheme.onTertiaryContainer;
+    final asking = state.formPostQuery == FormPostQuery.asking;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: AppInsetBlock(
+        key: const ValueKey('form-post-unanswered'),
+        color: colorScheme.tertiaryContainer,
+        padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+        child: Row(
+          children: [
+            if (asking)
+              SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: foreground))
+            else
+              Icon(Icons.sync_problem_outlined, size: 20, color: foreground),
+            sizedBoxW12H12,
+            Expanded(
+              child: Text(
+                context.t.formPost.loadFailed,
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(color: foreground, fontWeight: FontWeight.bold),
+              ),
+            ),
+            TextButton(
+              key: const ValueKey('form-post-retry'),
+              style: TextButton.styleFrom(foregroundColor: foreground),
+              onPressed: asking || _switchBlocked || !context.read<PostEditBloc>().canSubmit
+                  ? null
+                  : () => _askFormPost(context),
+              child: Text(context.t.general.retry),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -2780,10 +2888,6 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         );
       });
       return;
-    }
-    if (state.status == PostEditStatus.failedToUpload && isFormPostRequiredRefusal(state.errorText)) {
-      // The forum requires the form of its plugin: the plugin is there, though it was not reached before.
-      FormPostRepository.forgetAbsence();
     }
     if (state.status == PostEditStatus.failedToUpload) {
       if (state.maybeSent) {
@@ -3156,8 +3260,21 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
             return bloc;
           },
         ),
+        // The forms plugin answered for the form asked again ([_askFormPost]), the status as it was.
+        BlocListener<PostEditBloc, PostEditState>(
+          listenWhen: (previous, current) =>
+              previous.status == current.status &&
+              previous.formPostQuery == FormPostQuery.asking &&
+              current.formPostQuery != FormPostQuery.asking,
+          listener: _onFormAsked,
+        ),
       ],
       child: BlocConsumer<PostEditBloc, PostEditState>(
+        // Not when only the question for the form of the forms plugin moved (asked again, answered: [_onFormAsked]).
+        // The status stays then, and what follows a status (the refusal told, the post sent again with the answers of
+        // a check, the read permission and the price set from the form) must not happen a second time.
+        listenWhen: (previous, current) =>
+            previous.status != current.status || previous.formPostQuery == current.formPostQuery,
         listener: (context, state) async => _onListen(context, state),
         builder: (context, state) {
           _below = context;
@@ -3173,6 +3290,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
           final formPost = state.status == PostEditStatus.editing || state.status == PostEditStatus.failedToUpload
               ? _formPostOf(state)
               : null;
+          final needsForm = _needsForm(context, state);
           // Below the bloc: leaving asks what to do with content not sent yet, and may save it as a draft.
           return PopScope(
             canPop: false,
@@ -3244,7 +3362,10 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                       ),
                     if (widget.editType.isEditingDraft && (state.content?.canSaveDraft ?? false)) ...[
                       IconButton(
-                        onPressed: !canPublish() ? null : () async => _onFinish(context, state, saveDraft: true),
+                        // Not without the form the forum requires: it refuses a draft the same way.
+                        onPressed: !canPublish() || needsForm
+                            ? null
+                            : () async => _onFinish(context, state, saveDraft: true),
                         icon: state.status == PostEditStatus.uploading && uploadMethod == _UploadMethod.saveDraft
                             ? sizedCircularProgressIndicator
                             : Icon(MdiIcons.contentSaveEditOutline, color: Theme.of(context).colorScheme.secondary),
@@ -3253,15 +3374,18 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                     ],
                     IconButton(
                       key: const ValueKey('post-edit-publish'),
-                      // Refused as too soon after the previous post: the seconds the forum still waits.
+                      // Refused as too soon after the previous post: the seconds the forum still waits. Refused for
+                      // lack of the form: the button asks for the form first ([_onFinish]).
                       tooltip: _waitingSeconds > 0
                           ? context.t.replyBar.floodWait(seconds: _waitingSeconds)
+                          : needsForm
+                          ? context.t.formPost.loadFirst
                           : context.t.postEditPage.publish,
                       icon: state.status == PostEditStatus.uploading && uploadMethod == _UploadMethod.publish
                           ? sizedCircularProgressIndicator
                           : _waitingSeconds > 0
                           ? Text('${_waitingSeconds}s', key: const ValueKey('post-edit-countdown'))
-                          : const Icon(Icons.send),
+                          : Icon(needsForm ? Icons.dynamic_form_outlined : Icons.send),
                       onPressed: canPublish() ? () async => _onFinish(context, state) : null,
                     ),
                   ],
