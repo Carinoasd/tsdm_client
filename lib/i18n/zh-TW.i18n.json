@@ -3067,6 +3067,7 @@
       "title": "有新版可用",
       "version": "版本：${version: String}",
       "versionUpgrade": "${oldVersion: String} -> ${newVersion: String}",
+      "skipVersion": "略過此版本",
       "changelog": "更新日誌"
     },
     "alreadyLatest": "已是最新版本",

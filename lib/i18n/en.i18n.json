@@ -3067,6 +3067,7 @@
       "title": "New version available",
       "version": "Version: ${version: String}",
       "versionUpgrade": "${oldVersion: String} -> ${newVersion: String}",
+      "skipVersion": "Skip this version",
       "changelog": "Changelog"
     },
     "alreadyLatest": "Already up to date",
