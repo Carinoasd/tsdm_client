@@ -7,10 +7,21 @@ import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/utils/bbcode/spoiler_normalizer.dart';
 
+/// The head of an image with a height only as the editor's writer puts it: the `=` is missing (`[img0,300]`, while an
+/// image with a width has `[img=400,0]` or `[img=400,300]`).
+final _heightOnlyImageHead = RegExp(r'\[img0,(\d+)\]');
+
 /// What leaves the editor for the forum, a template or the clipboard.
 extension BBCodeEditorControllerForum on BBCodeEditorController {
-  /// [toBBCode] with the nesting around block markers repaired, see [normalizeBlockMarkerNesting].
-  String toForumBBCode() => normalizeBlockMarkerNesting(toBBCode());
+  /// [toBBCode] as the forum reads it: the nesting around block markers repaired, see [normalizeBlockMarkerNesting],
+  /// and an image with a height only (its width left to the forum, "auto" in the image dialog) given the `=` the
+  /// writer leaves out.
+  ///
+  /// `[img0,300]` is no tag of the forum, which shows the code as text while the editor shows the image;
+  /// `[img=0,300]` is an image 300 high, a side of 0 being one the forum leaves out of the tag. The head is looked for
+  /// in the whole text, so one typed by hand (no image for the forum either) gets its `=` too.
+  String toForumBBCode() =>
+      normalizeBlockMarkerNesting(toBBCode()).replaceAllMapped(_heightOnlyImageHead, (m) => '[img=0,${m[1]}]');
 
   /// Insert a mention of [username] at the cursor (replacing the selection) and put the cursor after it.
   ///

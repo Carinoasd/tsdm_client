@@ -20,6 +20,10 @@ import 'package:tsdm_client/widgets/custom_alert_dialog.dart';
 import 'package:tsdm_client/widgets/section_switch_list_tile.dart';
 import 'package:tsdm_client/widgets/tips.dart';
 
+/// The longest side a size read from an image is filled in with: the forum reads the size of an image (`[img=W,H]`)
+/// with 1 to 4 digits a side, and shows the code of one with more as text.
+const _maxImageSide = 9999;
+
 /// Show a picture dialog to add picture into editor.
 Future<BBCodeImageInfo?> showImagePicker(BuildContext context, {String? url, int? width, int? height}) async =>
     showDialog<BBCodeImageInfo>(
@@ -91,29 +95,64 @@ class _ImageDialogState extends State<_ImageDialog> with LoggerMixin, SingleTick
   /// This can not be true when [autoScaleWidth] is true.
   bool autoScaleHeight = false;
 
-  /// Flag indicating in auto-fill-size progress.
-  bool fillingSize = false;
+  /// The link whose image is being measured for the size fields (auto-fill-size in progress), null when none is.
+  ///
+  /// Only the answer for this link fills the fields: the member may change the link while its image is read, and a
+  /// slow host answering after the next one would put the size of another image in them.
+  String? fillingUrl;
+
+  /// The size this dialog read and filled in (width, height, as they stand in the fields), null when it filled none
+  /// or the link changed since.
+  ///
+  /// It is the size of the image it was read from. When the link changes while the fields still hold it they are
+  /// emptied: the size of the next image comes when it is measured, and until then, or when it can not be measured,
+  /// the image would go in with the size of the one before. An image opened without a size is measured from the
+  /// cache before the member can type, so changing its link meets this. A size the member typed is never taken away.
+  (String, String)? filledSize;
 
   /// Current tab index.
   int index = 0;
 
-  Future<void> _fillImageSize(String url) async {
+  /// Whether no size is given at all: both fields empty and neither side left to the forum.
+  ///
+  /// Such an image goes in without a size (`[img]url[/img]`) and the forum shows it as large as it is, so no number
+  /// is asked for: the size can not always be read (a host that refuses the download) and the member would have to
+  /// make one up. A size on one side still needs the other, or its "auto".
+  bool get _noSize =>
+      !autoScaleWidth &&
+      !autoScaleHeight &&
+      widthController.text.trim().isEmpty &&
+      heightController.text.trim().isEmpty;
+
+  /// Fill the size fields with the size of the image at [url], while [url] is the link being measured
+  /// ([fillingUrl], set by the caller): an answer for a link that is no longer the one in the field is dropped.
+  ///
+  /// A size with a side over [_maxImageSide] (a long picture) is not filled in: written, it would turn the image into
+  /// code the forum shows as text. The fields stay as they are; left empty, the image goes in without a size and the
+  /// forum shows it as large as it is.
+  ///
+  /// The image is downloaded again when [force], else the cache answers when it has it.
+  Future<void> _fillImageSize(String url, {bool force = true}) async {
     try {
       final imageData = (await getIt.get<ImageCacheProvider>().getOrMakeCache(
         ImageCacheGeneralRequest(url),
-        force: true,
+        force: force,
       )).getOrElse(() => Uint8List(0));
       if (imageData.isEmpty) {
         return;
       }
       // Read from its header, not decoded whole.
       final size = await encodedImageSize(imageData);
-      if (size == null || !mounted) {
+      if (size == null || !mounted || fillingUrl != url) {
+        return;
+      }
+      if (size.width > _maxImageSide || size.height > _maxImageSide) {
         return;
       }
       setState(() {
         widthController.text = '${size.width}';
         heightController.text = '${size.height}';
+        filledSize = (widthController.text, heightController.text);
       });
       // Intend to catch all exceptions only be aware of a manual required
       // state.
@@ -122,6 +161,13 @@ class _ImageDialogState extends State<_ImageDialog> with LoggerMixin, SingleTick
       // Directly cache Future.error.
       error('failed to fill image size: invalid image: $e');
       return;
+    } finally {
+      // Measured or not to be had: nothing is awaited for this link any more. What is read for another link goes on.
+      if (mounted && fillingUrl == url) {
+        setState(() {
+          fillingUrl = null;
+        });
+      }
     }
   }
 
@@ -134,6 +180,19 @@ class _ImageDialogState extends State<_ImageDialog> with LoggerMixin, SingleTick
       decoration: InputDecoration(prefixIcon: const Icon(Icons.image_outlined), labelText: tr.link),
       validator: (v) => v!.trim().isNotEmpty ? null : tr.errorEmpty,
       onChanged: (v) async {
+        // What is still being read is for the link before this change: not awaited any more, and dropped when it comes.
+        // The size read for that link goes with it as well, unless the member changed it ([filledSize]).
+        final filled = filledSize;
+        if (fillingUrl != null || filled != null) {
+          setState(() {
+            fillingUrl = null;
+            filledSize = null;
+            if (filled == (widthController.text, heightController.text)) {
+              widthController.clear();
+              heightController.clear();
+            }
+          });
+        }
         // Try fill image size from image file.
         if (!autoFillSize) {
           return;
@@ -144,15 +203,9 @@ class _ImageDialogState extends State<_ImageDialog> with LoggerMixin, SingleTick
         }
         // Try get image size when image url changes.
         setState(() {
-          fillingSize = true;
+          fillingUrl = v;
         });
         await _fillImageSize(v);
-        if (!mounted) {
-          return;
-        }
-        setState(() {
-          fillingSize = false;
-        });
       },
     );
   }
@@ -160,11 +213,25 @@ class _ImageDialogState extends State<_ImageDialog> with LoggerMixin, SingleTick
   @override
   void initState() {
     super.initState();
+    // What the image being edited has; nothing when the dialog is opened to insert one.
+    final url = widget.url ?? '';
+    final width = widget.width ?? 0;
+    final height = widget.height ?? 0;
     urlController = TextEditingController(text: widget.url);
-    widthController = TextEditingController(text: '${widget.width ?? ""}');
-    heightController = TextEditingController(text: '${widget.height ?? ""}');
+    // A side of 0 is one left to the forum, not a number: its "auto" is on and its field empty (OK refuses a `0` typed
+    // there as an invalid number). A side missing beside a given one is written as 0, so it shows the same way.
+    widthController = TextEditingController(text: width > 0 ? '$width' : '');
+    heightController = TextEditingController(text: height > 0 ? '$height' : '');
+    autoScaleWidth = width <= 0 && height > 0;
+    autoScaleHeight = height <= 0 && width > 0;
     pathController = TextEditingController();
     tabController = TabController(vsync: this, length: 2);
+    if (autoFillSize && url.trim().isNotEmpty && width <= 0 && height <= 0) {
+      // An image without a size (`[img]url[/img]`) is measured here, once: the link field only measures when its
+      // text changes. Not downloaded again when the cache has it, the editor has just shown this image.
+      fillingUrl = url;
+      unawaited(_fillImageSize(url, force: false));
+    }
   }
 
   @override
@@ -223,7 +290,8 @@ class _ImageDialogState extends State<_ImageDialog> with LoggerMixin, SingleTick
                 // _buildSmmsField(context),
               ],
             ),
-            // Size: each dimension can be left to the forum ("auto"), only one at a time.
+            // Size: each dimension can be left to the forum ("auto"), only one at a time; both left empty is an image
+            // without a size.
             AppInsetBlock(
               padding: edgeInsetsL12T12R12B12,
               child: Column(
@@ -247,7 +315,7 @@ class _ImageDialogState extends State<_ImageDialog> with LoggerMixin, SingleTick
                               return null;
                             }
                             if (v == null || v.trim().isEmpty) {
-                              return tr.errorEmpty;
+                              return _noSize ? null : tr.errorEmpty;
                             }
                             final vv = double.tryParse(v);
                             if (vv == null || vv <= 0) {
@@ -287,7 +355,7 @@ class _ImageDialogState extends State<_ImageDialog> with LoggerMixin, SingleTick
                               return null;
                             }
                             if (v == null || v.trim().isEmpty) {
-                              return tr.errorEmpty;
+                              return _noSize ? null : tr.errorEmpty;
                             }
                             final vv = double.tryParse(v);
                             if (vv == null || vv <= 0) {
@@ -332,7 +400,7 @@ class _ImageDialogState extends State<_ImageDialog> with LoggerMixin, SingleTick
         ),
       ),
       actions: [
-        if (fillingSize) sizedCircularProgressIndicator,
+        if (fillingUrl != null) sizedCircularProgressIndicator,
         TextButton(child: Text(context.t.general.cancel), onPressed: () => context.pop()),
         FilledButton(
           child: Text(context.t.general.ok),
