@@ -19,6 +19,7 @@ import 'package:tsdm_client/features/image/models/gallery_image.dart';
 import 'package:tsdm_client/features/image/widgets/post_image.dart';
 import 'package:tsdm_client/features/netdisk/models/netdisk_link.dart';
 import 'package:tsdm_client/features/netdisk/utils/netdisk_parser.dart';
+import 'package:tsdm_client/features/netdisk/utils/open_netdisk_link.dart';
 import 'package:tsdm_client/features/netdisk/widgets/netdisk_row.dart';
 import 'package:tsdm_client/features/red_packet/utils/parse_red_packet.dart';
 import 'package:tsdm_client/features/red_packet/widgets/red_packet_card.dart';
@@ -2142,6 +2143,12 @@ final class _Muncher with LoggerMixin {
     if (isAttachmentDownloadUrl(url)) {
       final link = _attachmentLinks[url];
       await downloadAttachment(context, url, filename: link?.filename, sizeText: link?.sizeText);
+      return;
+    }
+    // A share whose extract code the post gives opens with it, the way the open chip of its row does.
+    final share = netdiskLinkWithCodeOf(_netdisk, url);
+    if (share != null) {
+      await openNetdiskLink(context, share);
       return;
     }
     await context.dispatchAsUrl(url);

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/netdisk/models/netdisk_link.dart';
+import 'package:tsdm_client/features/netdisk/utils/open_netdisk_link.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/utils/clipboard.dart';
@@ -43,16 +43,7 @@ class NetdiskRow extends StatelessWidget {
             context,
             icon: Icons.open_in_new,
             label: context.t.netdisk.open,
-            onPressed: () async {
-              // The code goes along in the url where the service takes it, otherwise it is copied for the page to ask.
-              if (link.needsCopyBeforeOpen) {
-                await copyToClipboard(context, link.extractCode!);
-                if (!context.mounted) {
-                  return;
-                }
-              }
-              await context.dispatchAsUrl(link.openUrl, external: true);
-            },
+            onPressed: () async => openNetdiskLink(context, link),
           ),
         ],
       ),
