@@ -339,9 +339,10 @@ final class PostEditRepository with LoggerMixin {
   /// going to it (the packet was not made; the plugin's own words, no language key, the forum's app API reports it
   /// as `ok`): [ThreadPostedWithNoticeException], the thread is published.
   ///
-  /// [acceptsResent]: a new thread of a forum of the forms plugin (`formpost`, 2.5.1 and later), which refuses the
-  /// same thread sent again within minutes (the app's earlier attempt went through though its answer was lost) with a
-  /// note going to that thread (`ok`, `info`, no language key, a thread url): the thread of that url, published.
+  /// [acceptsResent]: a new thread, in a forum of the forms plugin (`formpost`, 2.5.1 and later) maybe, which refuses
+  /// the same thread sent again within minutes (the app's earlier attempt went through though its answer was lost)
+  /// with a note going to that thread (`ok`, `info`, no language key, a thread url; on the web page, its link): the
+  /// thread of that url, published.
   AsyncEither<String> _submit(
     String url,
     Map<String, String> body, {
@@ -416,6 +417,16 @@ final class PostEditRepository with LoggerMixin {
             wrongAnswer: verification != null,
           ),
         );
+      }
+      // The forms plugin's note on the same thread sent again, as the web page shows it (a note, `alert_info`): the
+      // thread of its link. An answer of the app API was decided above, by what it tells beside the words (`ok`, the
+      // note's kind, no language key): the same words refused, by the forum or another plugin, are no thread.
+      if (acceptsResent &&
+          (apiResult == null || apiResult.kind == TsdmAppWriteKind.page) &&
+          message.classes.contains('alert_info') &&
+          isFormPostResentNote(text)) {
+        final href = message.querySelector('p.alert_btnleft a[href]')?.attributes['href'];
+        if (submittedThreadUrl(href, expectedTid: expectedTid) case final thread?) return right(thread);
       }
       return left(PostEditFailedToUploadResult(text));
     }
@@ -506,6 +517,7 @@ final class PostEditRepository with LoggerMixin {
       {...info.toPostPayload(), ...?verification?.fields},
       verification: verification,
       told: told,
+      acceptsResent: true,
     );
   }
 }

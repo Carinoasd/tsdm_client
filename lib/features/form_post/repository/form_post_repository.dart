@@ -54,7 +54,8 @@ final class FormPostRequestFailed implements Exception {
   /// What the forum said, empty when nothing.
   final String message;
 
-  /// The plugin's code (`rate`, `arg`…), empty when none.
+  /// The plugin's code (`rate`, `arg`…), [FormPostRepository.timedOutCode] when its answer did not come in time,
+  /// empty when none.
   final String code;
 
   @override
@@ -81,25 +82,47 @@ final class FormPostRepository {
 
   /// The requests of [client]: every status an answer (the plugin's 404 page tells the plugin is missing, the
   /// forum's 503 page a stale form hash), a write sent once and without the app API's write mode, which would change
-  /// the forum's answer.
+  /// the forum's answer. A product read waits [fetchTimeout]; a write whose answer did not come in time throws
+  /// [FormPostRequestFailed] with [timedOutCode].
   factory FormPostRepository.network(NetClientProvider client, {required int? Function() currentUid}) {
     FormPostHttp? answer(Either<AppException, Response<dynamic>> result) => switch (result) {
       Right(:final value) => (status: value.statusCode ?? 0, data: value.data),
       Left(value: HttpRequestFailedException(:final statusCode?)) => (status: statusCode, data: null),
       Left() => null,
     };
+    final fetchUrl = endpointUrl('fetch');
     return FormPostRepository(
       currentUid: currentUid,
       get: (url) async => answer(await client.get(url, options: Options(validateStatus: (_) => true)).run()),
-      post: (url, body) async => answer(
-        await client
-            .postForm(url, data: body, tsdmAppJson: false, singleAttempt: true, acceptStatus: _errorStatuses)
-            .run(),
-      ),
+      post: (url, body) async {
+        final result = await client
+            .postForm(
+              url,
+              data: body,
+              tsdmAppJson: false,
+              singleAttempt: true,
+              acceptStatus: _errorStatuses,
+              receiveTimeout: url == fetchUrl ? fetchTimeout : null,
+            )
+            .run();
+        if (result case Left(value: HttpHandshakeFailedException(timedOut: true))) {
+          throw const FormPostRequestFailed('', code: timedOutCode);
+        }
+        return answer(result);
+      },
     );
   }
 
   static final Set<int> _errorStatuses = {for (var s = 400; s < 600; s++) s};
+
+  /// How long a product read ([fetch]) is waited for. The plugin answers it only once it is done: its reads of the
+  /// store's pages within 50 s, then the cover, all within the 90 s it gives itself; its own page waits 75 s. The
+  /// Android client gives the same url this time on its own (`HttpClient.kt`).
+  static const fetchTimeout = Duration(seconds: 95);
+
+  /// The [FormPostRequestFailed.code] of a write whose answer did not come in time; a product read may still be going
+  /// on at the forum, which keeps what it read (a read of the same page again is quick).
+  static const timedOutCode = 'timeout';
 
   final int? Function() _currentUid;
   final int? _ownerUid;
@@ -153,7 +176,8 @@ final class FormPostRepository {
   /// The answer [data] as a JSON object, null when it is none.
   static Map<String, dynamic>? _json(Object? data) => tsdmAppAnswerJson(data);
 
-  /// Ask the forum for the form of a new thread in forum [fid].
+  /// Ask the forum for the form of a new thread in forum [fid]; [en] for the plugin's words (a refusal) in English. The
+  /// form is the same either way: the plugin's English (`en_out`) is of its messages only.
   ///
   /// The plugin is taken to be missing ([FormPostAbsent]) when the forum says so (its "plugin not found" page,
   /// [pluginMissingTexts]; the 404 of the plugin's file), or the plugin says it is off (`code: off`); then it is not
@@ -162,7 +186,7 @@ final class FormPostRepository {
   /// that cannot be read) is [FormPostAbsent] this time only.
   ///
   /// Throws [IdentityChangedException] when the account changed meanwhile, or the form was served to another one.
-  Future<FormPostProbe> probe(String fid) async {
+  Future<FormPostProbe> probe(String fid, {bool en = false}) async {
     final absent = _absent;
     if (absent != null && absent.uid == _ownerUid && now().isBefore(absent.until)) {
       return const FormPostAbsent();
@@ -170,7 +194,9 @@ final class FormPostRepository {
     if (!_isCurrent) {
       throw IdentityChangedException();
     }
-    final answer = await _get('${endpointUrl('app')}&op=form&fid=${Uri.encodeQueryComponent(fid)}');
+    final answer = await _get(
+      '${endpointUrl('app')}&op=form&fid=${Uri.encodeQueryComponent(fid)}${en ? '&fp_lang=en' : ''}',
+    );
     if (!_isCurrent) {
       throw IdentityChangedException();
     }
@@ -192,7 +218,9 @@ final class FormPostRepository {
       if (code == 'off') {
         _markAbsent();
       }
-      return code.isEmpty || code == 'off' ? const FormPostAbsent() : FormPostRefused(code, formPostText(json['error']));
+      return code.isEmpty || code == 'off'
+          ? const FormPostAbsent()
+          : FormPostRefused(code, formPostText(json['error']));
     }
     final definition = FormPostDefinition.fromJson(json);
     if (definition == null) {
@@ -208,11 +236,13 @@ final class FormPostRepository {
 
   void _markAbsent() => _absent = (uid: _ownerUid, until: now().add(absentFor));
 
-  /// Post [body] (the form hash added) to [url] once; a stale form hash (the forum's HTTP 503 page, an answer that is
-  /// no JSON, `code: stale`) asks the form again for a new one and posts once more. The answer as a JSON object.
+  /// Post [body] (the form hash added) to [url] once; a stale form hash (the HTTP 503 page of the forum's own check,
+  /// `_xss_check`, which answers before the plugin; the plugin's `code: stale`) asks the form again for a new one and
+  /// posts once more. Another page (a 200 that is no JSON: a sign-in page of a Wi-Fi, a maintenance page) is no
+  /// answer of the plugin, and no stale form hash.
   ///
-  /// Throws [FormPostRequestFailed] when no answer came or none could be read, [IdentityChangedException] when the
-  /// account changed.
+  /// Throws [FormPostRequestFailed] when no answer came or none could be read, or the form asked again was refused
+  /// (the session ended: the plugin's words and code, `login`); [IdentityChangedException] when the account changed.
   Future<Map<String, dynamic>> _write(String url, Map<String, String> body) async {
     for (var attempt = 0; ; attempt++) {
       if (!_isCurrent) {
@@ -226,10 +256,16 @@ final class FormPostRepository {
         throw const FormPostRequestFailed('');
       }
       final json = answer.status == 200 ? _json(answer.data) : null;
-      final stale = json == null ? answer.status == 503 || answer.status == 200 : json['code'] == 'stale';
+      final stale = json == null ? answer.status == 503 : json['code'] == 'stale';
       if (stale && attempt == 0 && _fid.isNotEmpty) {
-        // Not carried out: the form hash is asked again.
-        if (await probe(_fid) is! FormPostAvailable) {
+        // Not carried out: the form hash is asked again, in the language of the write. Refused then, the form hash
+        // went stale with the session (the account logged out or its session ended): the plugin's refusal told, not a
+        // failure without words.
+        final again = await probe(_fid, en: body['fp_lang'] == 'en');
+        if (again is FormPostRefused) {
+          throw FormPostRequestFailed(again.message, code: again.code);
+        }
+        if (again is! FormPostAvailable) {
           throw FormPostRequestFailed(json == null ? '' : formPostText(json['error']), code: 'stale');
         }
         continue;

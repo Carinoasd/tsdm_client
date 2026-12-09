@@ -164,16 +164,11 @@ final class ThreadPubPostThread extends PostEditEvent with ThreadPubPostThreadMa
     this.debate,
     this.cronPublish,
     this.extraFields = const {},
-    this.formPost = false,
   });
 
   /// Fields of the forms plugin posted with the thread ([PostFormEdits.extra]): the form's values, the choice of the
   /// forum's editor, the tags.
   final Map<String, String> extraFields;
-
-  /// The thread is written in a forum of the forms plugin: its refusal of the same thread sent again is the thread
-  /// published before ([PostEditRepository.submitForm] `acceptsResent`).
-  final bool formPost;
 
   /// When the thread is published ([PostFormEdits.cronPublish]), null for now.
   final DateTime? cronPublish;

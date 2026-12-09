@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
 import 'package:tsdm_client/features/form_post/models/form_post.dart';
 import 'package:tsdm_client/features/form_post/utils/form_post_rules.dart';
@@ -94,6 +96,26 @@ final class FormPostController extends ChangeNotifier {
   /// Whether the form is written (a template and not [bypass]).
   bool get usesForm => _template != null && !_bypass;
 
+  bool _fetching = false;
+
+  /// Whether a product page is being read (`FormPostView`): its answer changes the form, so nothing is sent meanwhile
+  /// (the thread would not be the one the preview showed) and no other template is chosen (the answer would be lost).
+  bool get fetching => _fetching;
+
+  set fetching(bool value) {
+    if (value == _fetching || _disposed) {
+      return;
+    }
+    _fetching = value;
+    notifyListeners();
+  }
+
+  bool _disposed = false;
+
+  /// What the form sends besides its post ([submitFields]): the forum makes the thread of these (its title, its post,
+  /// its price), so a thread sent after its preview is the one previewed only while this stays the same.
+  String get sending => jsonEncode(submitFields(message: ''));
+
   /// Whether the app shows English.
   bool get appEnglish => _appEn;
 
@@ -103,14 +125,16 @@ final class FormPostController extends ChangeNotifier {
   /// Whether the member sets the price, and may (the group sells).
   bool get asksPrice => _template?.priceMode == FormPostPriceMode.member && definition.price.max > 0;
 
-  /// The controller of the text of [field] (text, textarea, url, number).
+  /// The controller of the text of [field] (text, textarea, url, number): its value, the template's default in a new
+  /// form, as the website fills its fields in (the forum takes what is sent, an empty field is no default to it).
   TextEditingController textController(FormPostField field) => _texts.putIfAbsent(field.key, () {
-    final c = TextEditingController(text: _values[field.key] is String ? _values[field.key]! as String : '');
+    final c = TextEditingController(text: formPostValueStr(valueOf(field)));
     c.addListener(() {
       // A controller of a template no longer chosen ([_select]) is still on screen until the next frame: its text is no
       // value of the form now.
       if (!identical(_texts[field.key], c)) return;
-      if (_values[field.key] != c.text) {
+      // The caret moved alone (a tap into the field): the value as it was, the default of a field not written in.
+      if (formPostValueStr(valueOf(field)) != c.text) {
         _values[field.key] = c.text;
         _edited(field.key);
       }
@@ -141,10 +165,45 @@ final class FormPostController extends ChangeNotifier {
       if (f.isInput) f.key: _values[f.key] ?? f.initialValue(),
   };
 
-  /// The fields the conditions hide now.
+  /// The fields the form hides now, and does not send ([previewFields]): the conditions computed on the values as the
+  /// forum rewrites them ([formPostNormalized]: a share text pasted into a link chooses that link's drive, the
+  /// production notes give the author, a file format is written the plugin's way), but each link with its own first
+  /// address alone. The forum gives the further ones to the links after it, which it reads empty (sent empty, or
+  /// hidden here and not sent), and may then show fields hidden here: [issues] tells a problem of one as the form's.
+  /// Left out here as the member's typing would undo it: a link shown empty because the forum would fill it would take
+  /// no address once typed into, and go with the fields its drive showed.
+  ///
+  /// A field hidden is not sent, so the forum loses what its value gives the others: production notes hidden name no
+  /// author, and a field shown only while the author is empty shows there. So the fields hidden with every value are
+  /// computed again with the hidden ones left out, and those shown then are shown here too, again until none is. The
+  /// set only shrinks, so this ends, and ends with no field hidden here that the conditions show for what is sent; a
+  /// plain fixed point could go back and forth (notes shown only while the author is empty hide themselves by naming
+  /// one, and show again once not sent). The price: a field may stay shown that the forum hides for what is sent (one
+  /// shown only while the notes name the author); the forum drops its value, and [issues], which checks what the forum
+  /// shows, never requires it. A form whose hidden fields give the others nothing takes one computation more.
   Set<String> get hidden {
     final t = _template;
-    return t == null ? const {} : formPostHidden(t.fields, values, fid: fid);
+    if (t == null) {
+      return const {};
+    }
+    final all = values;
+    Set<String> without(Set<String> left) => formPostHidden(
+      t.fields,
+      formPostNormalized(t, definition.drives, {
+        for (final MapEntry(:key, :value) in all.entries)
+          if (!left.contains(key)) key: value,
+      }, later: false),
+      fid: fid,
+    );
+    var out = without(const {});
+    while (out.isNotEmpty) {
+      final kept = out.intersection(without(out));
+      if (kept.length == out.length) {
+        break;
+      }
+      out = kept;
+    }
+    return out;
   }
 
   /// Whether anything differs from a new form: a value other than the default, a price, tags, a product read.
@@ -202,12 +261,18 @@ final class FormPostController extends ChangeNotifier {
   }
 
   /// Show the forum's [errors] (`errors` of the preview) on their fields; one of a field the form does not show is the
-  /// form's. [also]: the app's own, by key ([tagIssues]).
+  /// form's: of no field of the template, or of one hidden here ([hidden]: the forum may show a field the form hides,
+  /// as when it gives a later link an address), which no widget would show. [also]: the app's own, by key
+  /// ([tagIssues]).
   void showErrors(List<FormPostError> errors, {Map<String, String> also = const {}}) {
     _errors
       ..clear()
       ..addAll(also);
-    final shown = {...?_template?.fields.where((f) => f.isInput).map((f) => f.key), if (asksPrice) '_price'};
+    final hiddenNow = hidden;
+    final shown = {
+      ...?_template?.fields.where((f) => f.isInput && !hiddenNow.contains(f.key)).map((f) => f.key),
+      if (asksPrice) '_price',
+    };
     for (final e in errors) {
       final key = shown.contains(e.key) ? e.key : '';
       _errors[key] = _errors.containsKey(key) ? '${_errors[key]}\n${e.message}' : e.message;
@@ -245,6 +310,14 @@ final class FormPostController extends ChangeNotifier {
   /// The texts the member must fix before anything is sent, by key: the required tags, the fields ([formPostIssues],
   /// [describe] turning each into words), the price out of range ([priceIssue]).
   ///
+  /// The fields are checked as the forum checks what it is sent ([previewFields]: the values as typed, the [hidden]
+  /// ones left out): filled in as it fills them ([formPostNormalized]), its conditions computed again on that. A field
+  /// left out reads as empty there, so one the form hides may be one the forum shows (a link left out takes another's
+  /// address, which shows a required field after it): its problem is the form's own (key empty), having no field shown.
+  /// With an answer that does not say how the forum fills the links of drives (no `share` or no `drives`), or a store
+  /// or a version that is none of the choices of its select (a draft kept before they changed, which the forum may map
+  /// onto one), what the forum may fill or show by them is not checked ([formPostUndecided]): its preview tells.
+  ///
   /// The tags are checked as the forum checks them before it takes the thread: not for a draft ([tags] false); where
   /// the forum fills an empty tag from the title ([FormPostBookTag.fromTitle]), only with the [subject] it will get
   /// (null when not known yet: the title of the form is made by the preview, [tagIssues] checks them then).
@@ -258,8 +331,19 @@ final class FormPostController extends ChangeNotifier {
     final out = <String, String>{if (tags) ...tagIssues(required: required, subject: subject)};
     final t = _template;
     if (t != null && usesForm) {
-      for (final issue in formPostIssues(t, values, hidden)) {
-        out.putIfAbsent(issue.key, () => describe(issue, t.field(issue.key)?.labelIn(en: en) ?? issue.key));
+      final hiddenNow = hidden;
+      final sent = {
+        for (final MapEntry(:key, :value) in values.entries)
+          if (!hiddenNow.contains(key)) key: value,
+      };
+      final checked = formPostNormalized(t, definition.drives, sent);
+      final undecided = formPostUndecided(t, definition.drives, sent);
+      for (final issue in formPostIssues(t, checked, formPostHidden(t.fields, checked, fid: fid))) {
+        if (undecided.contains(issue.key)) continue;
+        out.putIfAbsent(
+          hiddenNow.contains(issue.key) ? '' : issue.key,
+          () => describe(issue, t.field(issue.key)?.labelIn(en: en) ?? issue.key),
+        );
       }
       if (asksPrice) {
         final text = price.text.trim();
@@ -271,16 +355,21 @@ final class FormPostController extends ChangeNotifier {
     return out;
   }
 
-  /// The required tags left empty ([issues]): with [FormPostBookTag.fromTitle] what the title [subject] gives counts as
-  /// filled, and nothing is checked without the subject.
+  /// The required tags the forum would find empty ([issues], [formPostTagEmpty]: white space, punctuation and symbols
+  /// alone are none): with [FormPostBookTag.fromTitle] a tag sent empty ([bookTagFields]) is what the title [subject]
+  /// gives, and nothing is checked without the subject.
   Map<String, String> tagIssues({required String Function(String label) required, String? subject}) {
     final tag = definition.bookTag;
     if (tag == null || (tag.fromTitle && subject == null)) {
       return const {};
     }
     final (fromBook, fromAuthor) = tag.fromTitle ? formPostTitleTags(subject!) : ('', '');
-    bool empty(TextEditingController c, String fromTitle) =>
-        formPostClean(c.text, multiline: false).isEmpty && fromTitle.isEmpty;
+    // The forum takes the tag from the title only when the one sent is empty as PHP trims it, then checks it.
+    bool empty(TextEditingController c, String fromTitle) {
+      final sent = c.text.trim();
+      return formPostTagEmpty(tag.fromTitle && phpTrim(sent).isEmpty ? fromTitle : sent);
+    }
+
     return {
       if (tag.required1 && empty(bookTag1, fromBook))
         tag.name1: required(_appEn && tag.label1En.isNotEmpty ? tag.label1En : tag.label1),
@@ -347,9 +436,7 @@ final class FormPostController extends ChangeNotifier {
       setValue(f, f.isList ? (value is List ? value : [value]) : formPostValueStr(value));
       filled++;
     }
-    if (result.coverAid case final aid?) {
-      coverAids.add(aid);
-    }
+    keepCover(result);
     final titleKey = t.titleKey;
     final titleField = titleKey.isEmpty ? null : t.field(titleKey);
     final adopt = titleField != null && result.fills.containsKey(titleKey)
@@ -361,6 +448,14 @@ final class FormPostController extends ChangeNotifier {
     }
     notifyListeners();
     return filled;
+  }
+
+  /// Keep the cover [result] saved as the member's attachment, whether its fields are taken or not: a read of the same
+  /// page again takes it instead of saving another (`cover_aids`), and the thread posts it once a field holds it.
+  void keepCover(FormPostFetchResult result) {
+    if (result.coverAid case final aid?) {
+      coverAids.add(aid);
+    }
   }
 
   /// The labels of the fields [result] would change: filled now with something else.
@@ -396,8 +491,7 @@ final class FormPostController extends ChangeNotifier {
     'tpl': _template?.id,
     // In the order of the template: the same values are the same draft.
     'values': {
-      for (final f in _template?.fields ?? const <FormPostField>[])
-        f.key: ?_values[f.key],
+      for (final f in _template?.fields ?? const <FormPostField>[]) f.key: ?_values[f.key],
     },
     if (asksPrice) 'price': price.text,
     if (definition.bookTag != null) 'tags': [bookTag1.text, bookTag2.text],
@@ -409,9 +503,19 @@ final class FormPostController extends ChangeNotifier {
 
   /// Put the form kept in a local draft ([toDraft]) back: its template when the forum still offers it (else the values
   /// of the fields the template chosen now has), its values, price, tags and product data.
-  void restoreDraft(Map<String, dynamic> draft) {
+  ///
+  /// `sameTemplate` is false when the forum no longer offers the draft's template: its values went into the fields of
+  /// the same keys in the template chosen now, without what the product reader signed and the covers it kept, which
+  /// were read for the other one (as choosing another template drops them). `leftOut`: something written in the draft
+  /// went nowhere, a value of a key the template put back lacks (another template's field, or one the forum removed or
+  /// renamed since) or tags where the forum asks for none now; nothing here holds it, the caller keeps the draft as it
+  /// was. In a form without any template (the tags alone) only the tags are put back, and `sameTemplate` is false for
+  /// a draft of a template: none of its values went anywhere, the caller keeps them all (`leftOut` stays false).
+  ({bool sameTemplate, bool leftOut}) restoreDraft(Map<String, dynamic> draft) {
     final id = draft['tpl'];
-    final t = definition.templates.where((e) => e.id == id).firstOrNull ?? _template;
+    final same = definition.templates.where((e) => e.id == id).firstOrNull;
+    final t = same ?? _template;
+    var leftOut = false;
     if (t != null) {
       _select(t);
       final values = draft['values'];
@@ -422,20 +526,29 @@ final class FormPostController extends ChangeNotifier {
           _values[f.key] = f.isList ? [if (v is List) ...v.map((e) => '$e')] : '$v';
           _texts[f.key]?.text = _values[f.key]! is String ? _values[f.key]! as String : '';
         }
+        // A value left empty is nothing lost.
+        leftOut = values.entries.any((e) => t.field('${e.key}') == null && formPostValueStr(e.value).trim().isNotEmpty);
       }
       if (draft['price'] case final String p when asksPrice) {
         price.text = p;
       }
-      if (draft['src'] case final String s) srcToken = s;
-      if (draft['meta'] case final String m) metaToken = m;
-      if (draft['covers'] case final List<dynamic> c) coverAids.addAll(c.whereType<int>());
+      if (same != null) {
+        if (draft['src'] case final String s) srcToken = s;
+        if (draft['meta'] case final String m) metaToken = m;
+        if (draft['covers'] case final List<dynamic> c) coverAids.addAll(c.whereType<int>());
+      }
       _bypass = draft['bypass'] == true && canBypass;
     }
-    if (draft['tags'] case [final String a, final String b] when definition.bookTag != null) {
-      bookTag1.text = a;
-      bookTag2.text = b;
+    if (draft['tags'] case [final String a, final String b]) {
+      if (definition.bookTag != null) {
+        bookTag1.text = a;
+        bookTag2.text = b;
+      } else if (a.trim().isNotEmpty || b.trim().isNotEmpty) {
+        leftOut = true;
+      }
     }
     notifyListeners();
+    return (sameTemplate: id == null || same != null, leftOut: leftOut);
   }
 
   /// The textarea the member worked in last, null for none: where an uploaded image goes ([uploadTarget]).
@@ -452,8 +565,10 @@ final class FormPostController extends ChangeNotifier {
     return t.fields.where((f) => shown(f.key)).firstOrNull?.key;
   }
 
-  /// Insert [text] at the cursor of the textarea [key] (at its end without a cursor).
-  void insertInto(String key, String text) {
+  /// Insert [text] at the cursor of the textarea [key] (at its end without a cursor). With [ownLine] it starts a line
+  /// of its own: after a line break when the field holds text before the cursor that does not end with one (a title
+  /// and a post put after the values, not stuck onto the last of them).
+  void insertInto(String key, String text, {bool ownLine = false}) {
     final t = _template;
     final f = t?.field(key);
     if (f == null) return;
@@ -461,14 +576,16 @@ final class FormPostController extends ChangeNotifier {
     final sel = c.selection;
     final at = sel.isValid ? sel.start.clamp(0, c.text.length) : c.text.length;
     final end = sel.isValid ? sel.end.clamp(at, c.text.length) : at;
+    final inserted = ownLine && at > 0 && c.text[at - 1] != '\n' ? '\n$text' : text;
     c.value = TextEditingValue(
-      text: c.text.replaceRange(at, end, text),
-      selection: TextSelection.collapsed(offset: at + text.length),
+      text: c.text.replaceRange(at, end, inserted),
+      selection: TextSelection.collapsed(offset: at + inserted.length),
     );
   }
 
   @override
   void dispose() {
+    _disposed = true;
     for (final c in [..._texts.values, ..._retired]) {
       c.dispose();
     }

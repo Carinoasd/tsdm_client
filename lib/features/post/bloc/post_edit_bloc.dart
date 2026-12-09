@@ -20,6 +20,7 @@ import 'package:tsdm_client/features/post/repository/sec_check_repository.dart';
 import 'package:tsdm_client/features/post/utils/edit_attachments.dart';
 import 'package:tsdm_client/features/post/utils/flood_control.dart';
 import 'package:tsdm_client/features/post/utils/verification.dart';
+import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
@@ -340,11 +341,11 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
     _onFormLoaded(answer, emit, action: 'newthread', formPost: probe);
   }
 
-  /// What the forms plugin says of forum [fid]; null when the account changed meanwhile, [FormPostAbsent] when the
-  /// question failed.
+  /// What the forms plugin says of forum [fid], its words in English when the app is; null when the account changed
+  /// meanwhile, [FormPostAbsent] when the question failed.
   Future<FormPostProbe?> _probeFormPost(FormPostRepository repo, String fid) async {
     try {
-      return await repo.probe(fid);
+      return await repo.probe(fid, en: LocaleSettings.currentLocale == AppLocale.en);
     } on IdentityChangedException {
       return null;
     } on Object catch (e, st) {
@@ -423,7 +424,10 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
                 ),
                 verification: event.verification,
                 told: told,
-                acceptsResent: event.formPost,
+                // The forms plugin (`formpost` 2.5.1 and later) refuses the same new thread sent again in any forum
+                // with templates, whatever the app knows of its form (none before 2.9.0, not answered this time, the
+                // forum's editor chosen); a thread of another kind is posted before it looks and never gets its note.
+                acceptsResent: true,
               )
               .run()
         : await _repo.postThread(info, verification: event.verification, told: told).run();

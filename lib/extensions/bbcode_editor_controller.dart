@@ -75,6 +75,11 @@ extension BBCodeEditorControllerForum on BBCodeEditorController {
   /// Put a kept draft back: the editor's own document [delta] (Quill delta JSON) when it loads, which keeps what BBCode
   /// does not carry, else [body] parsed into rich text ([parse], the editor's BBCode parser setting) or as raw text;
   /// the cursor goes to the end.
+  ///
+  /// [body] has its block markers' nesting repaired first either way ([normalizeBlockMarkerNesting]), as any post loaded
+  /// into the editor has: the parser drops a spoiler's head that a style wraps, and the post would be sent broken. A
+  /// draft comes without that document when it was written in the form of the forms plugin, or typed as a reply in a
+  /// notification.
   void loadDraft(String body, {required bool parse, String? delta}) {
     var loaded = false;
     if (delta != null) {
@@ -89,10 +94,11 @@ extension BBCodeEditorControllerForum on BBCodeEditorController {
       }
     }
     if (!loaded) {
+      final text = normalizeBlockMarkerNesting(body);
       if (parse) {
-        setDocumentFromDelta(parseBBCodeTextToDelta(body));
+        setDocumentFromDelta(parseBBCodeTextToDelta(text));
       } else {
-        setDocumentFromRawText(normalizeBlockMarkerNesting(body));
+        setDocumentFromRawText(text);
       }
     }
     moveCursorToEnd();

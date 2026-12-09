@@ -258,6 +258,8 @@ class _PollCreatePageState extends State<PollCreatePage> {
               fid: widget.fid,
               subject: _subject.text,
               body: _body.text,
+              // The uploads of the thread editor, bound there to the post or the form showing them: none posted here.
+              attachNew: _carried?.attachNew ?? const [],
               // The settings of the other kinds the member came with, for when they are back there.
               rewardPrice: _carried?.rewardPrice,
               hongbao: _carried?.hongbao,
@@ -266,6 +268,13 @@ class _PollCreatePageState extends State<PollCreatePage> {
               typeId: switch (_appliedForm) {
                 final form? when _positiveTypes(form).isNotEmpty => _threadType?.typeID,
                 _ => _carried?.typeId,
+              },
+              // The form of the forms plugin carried along: written here once the title or the post changed.
+              formPost: switch (_carried) {
+                ThreadModeTransfer(formPost: final form?, :final subject, :final body)
+                    when _subject.text != subject || _body.text != body =>
+                  {...form, 'bypass': true},
+                final carried => carried?.formPost,
               },
             ),
     );

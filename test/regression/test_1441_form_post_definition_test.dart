@@ -5,7 +5,8 @@
 /// lenient: keys missing, numbers as text, an unknown field type, the checkbox default in either shape. A forum
 /// without the plugin's API (no plugin, an older one, the plugin off) is not asked again for an hour; a refusal
 /// (`login`, `perm`) is told; an answer for another account is an identity change. A write refused for a stale form
-/// hash (the forum's HTTP 503 page) asks the form again and is sent once more.
+/// hash (the forum's HTTP 503 page) asks the form again and is sent once more; the form then refused (the session
+/// ended) is told with the plugin's words. A page that is not the plugin's is no stale form hash.
 library;
 
 import 'dart:convert';
@@ -108,6 +109,26 @@ void main() {
       expect(d.userTemplateMax, 30);
       expect(d.userTemplateMaxLength, 10000);
       expect(d.isUsed, isTrue);
+      // What the forum fills in from a share text before it checks (test_1447): the drives it knows the addresses of,
+      // the links of the template with their codes and drives.
+      expect(d.drives.map((e) => e.id), ['baidu', 'quark', 'aliyun', 'mega', 'gdrive', 'onedrive']);
+      expect(d.drives.first.hosts, ['pan.baidu.com', 'yun.baidu.com']);
+      expect(d.drives.first.suffixes, isEmpty);
+      expect(d.drives.last.suffixes, ['.sharepoint.com']);
+      expect(t.share!.map((g) => (g.n, g.link, g.code, g.drive)), [
+        (1, 'link', 'code', 'drive'),
+        (2, 'link2', 'code2', 'drive2'),
+        (3, 'link3', 'code3', 'drive3'),
+      ]);
+      for (final g in t.share!) {
+        expect(g.options, {
+          'baidu': '百度网盘',
+          'mega': 'MEGA',
+          'gdrive': 'Google Drive',
+          'onedrive': 'OneDrive',
+          '_other': '其他',
+        });
+      }
     });
 
     test('a forum without templates nor tags has nothing to draw; one with tags alone draws them', () {
@@ -201,6 +222,110 @@ void main() {
       expect(t.field('d')!.initialValue(), ['x', 'y']);
       expect(t.field('e')!.initialValue(), '', reason: 'a default that is no choice');
       expect(t.priceMode, FormPostPriceMode.none);
+      expect(t.share, isNull, reason: 'no share: the links are paired by their keys');
+      expect(d.drives, isEmpty, reason: 'no drives: no address is a drive one');
+    });
+
+    test('lenient: share groups and drives of a shape the plugin never answers are left out, nothing thrown', () {
+      final d = FormPostDefinition.fromJson({
+        'ok': 1,
+        'api': 1,
+        'drives': [
+          {
+            'id': 'baidu',
+            'hosts': [
+              'pan.baidu.com',
+              7,
+              null,
+              ['x'],
+            ],
+            'sfx': '.baidu.com',
+          },
+          {
+            'hosts': ['mega.nz'],
+          },
+          'mega',
+        ],
+        'templates': [
+          {
+            'id': 1,
+            'fields': [
+              {'key': 'link', 'type': 'url'},
+            ],
+            'share': [
+              {
+                'n': '2',
+                'link': 'link2',
+                'code': 'code2',
+                'drive': 'drive2',
+                'opts': {
+                  'baidu': '百度网盘',
+                  'mega': ['MEGA'],
+                  'gdrive': null,
+                  '_other': 3,
+                },
+              },
+              {'n': 1, 'code': 'code'},
+              'link',
+              // A group without a drive: the plugin's empty array for its choices.
+              {'n': 1, 'link': 'link', 'drive': <Object?>[], 'opts': <Object?>[]},
+            ],
+          },
+          {
+            'id': 2,
+            'fields': [
+              {'key': 'link', 'type': 'url'},
+            ],
+            'share': 'link',
+          },
+          {
+            'id': 3,
+            'fields': [
+              {'key': 'link', 'type': 'url'},
+            ],
+            'share': null,
+          },
+          {
+            'id': 4,
+            'fields': [
+              {'key': 'a', 'type': 'text'},
+            ],
+            'share': <Object?>[],
+          },
+        ],
+      })!;
+      expect(d.drives.map((e) => e.id), ['baidu'], reason: 'no id: left out');
+      expect(d.drives.single.hosts, ['pan.baidu.com', '7']);
+      expect(d.drives.single.suffixes, isEmpty);
+      final share = d.templates.first.share!;
+      expect(share.map((g) => (g.n, g.link, g.code, g.drive)), [
+        (2, 'link2', 'code2', 'drive2'),
+        (1, 'link', '', ''),
+      ], reason: 'no link: left out');
+      expect(share.first.options, {'baidu': '百度网盘', '_other': '3'});
+      expect(share.last.options, isEmpty);
+      // Not a list (a text, null): read as none, the links then paired by their keys (`formPostUndecided`, test_1447).
+      expect(d.templates[1].share, isNull, reason: 'share a text');
+      expect(d.templates[2].share, isNull, reason: 'share null');
+      expect(d.templates[3].share, isEmpty, reason: 'a template without links of drives: an empty list');
+    });
+
+    test('a number no answer of the plugin holds (NaN, an infinity): 0, nothing thrown', () {
+      for (final v in <Object>['NaN', 'Infinity', '-Infinity', '1e400', double.nan, double.infinity]) {
+        expect(formPostInt(v), 0, reason: '$v');
+        expect(formPostDouble(v), 0, reason: '$v');
+        expect(formPostFlag(v), isFalse, reason: '$v');
+      }
+      expect(formPostText(double.infinity), 'Infinity');
+      expect((formPostInt('12'), formPostInt(' 1.9 '), formPostInt('0x10'), formPostInt(true)), (12, 1, 16, 1));
+      expect((formPostDouble('0.2'), formPostDouble(3)), (0.2, 3.0));
+      expect(
+        FormPostDefinition.fromJson({
+          ..._json('form_new_music'),
+          'price': {'max': 'Infinity', 'min': 'NaN', 'tax': '1e400', 'unit': '天使币'},
+        })?.price,
+        isNotNull,
+      );
     });
 
     test('not a form: no api, ok 0', () {
@@ -323,6 +448,72 @@ void main() {
         throwsA(isA<FormPostRequestFailed>()),
       );
       expect(forum.posts, hasLength(2));
+    });
+
+    test(
+      'the session ended meanwhile: the 503 page, then the form refused to the guest; told why, not sent again',
+      () async {
+        var forms = 0;
+        final forum = _Forum({
+          'op=form': (_, _) => forms++ == 0 ? _ok(_json('form_new_music')) : _ok(_json('form_login')),
+          'formpost:preview': (_, _) => (status: 503, data: '<html>503</html>'),
+        });
+        final repo = forum.repo();
+        await repo.probe('11');
+        await expectLater(
+          repo.preview(fid: '11', template: 1, fields: const []),
+          throwsA(
+            isA<FormPostRequestFailed>()
+                .having((e) => e.message, 'message', _json('form_login')['error'])
+                .having((e) => e.code, 'code', 'login'),
+          ),
+        );
+        expect(forms, 2);
+        expect(forum.posts, hasLength(1));
+        expect(forum.gets.last, endsWith('op=form&fid=11'));
+      },
+    );
+
+    test(
+      'the session ended meanwhile, a write in English: the form asked again in English, its refusal told so',
+      () async {
+        var forms = 0;
+        final forum = _Forum({
+          // The plugin's English (`en_out`) only when the request asks for it.
+          'op=form': (url, _) => forms++ == 0
+              ? _ok(_json('form_new_music'))
+              : _ok({..._json('form_login'), if (url.endsWith('&fp_lang=en')) 'error': 'Please log in first'}),
+          'formpost:preview': (_, _) => (status: 503, data: '<html>503</html>'),
+        });
+        final repo = forum.repo();
+        await repo.probe('11');
+        await expectLater(
+          repo.preview(fid: '11', template: 1, fields: const [], en: true),
+          throwsA(
+            isA<FormPostRequestFailed>()
+                .having((e) => e.message, 'message', 'Please log in first')
+                .having((e) => e.code, 'code', 'login'),
+          ),
+        );
+        expect(forum.gets, [endsWith('op=form&fid=11'), endsWith('op=form&fid=11&fp_lang=en')]);
+        expect(forum.posts.single.$2['fp_lang'], 'en');
+      },
+    );
+
+    test("a page that is not the plugin's (200, no JSON): no stale form hash, failed, never sent again", () async {
+      var forms = 0;
+      final forum = _Forum({
+        'op=form': (_, _) {
+          forms++;
+          return _ok(_json('form_new_music'));
+        },
+        'formpost:app&op=tpl_save': (_, _) => (status: 200, data: '<html>Wi-Fi</html>'),
+      });
+      final repo = forum.repo();
+      await repo.probe('11');
+      await expectLater(repo.saveUserTemplate(name: 'n', content: 'c'), throwsA(isA<FormPostRequestFailed>()));
+      expect(forms, 1);
+      expect(forum.posts, hasLength(1));
     });
 
     test('no answer to a write: failed, never sent again', () async {

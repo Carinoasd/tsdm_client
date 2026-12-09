@@ -189,6 +189,43 @@ void main() {
       c.dispose();
     });
 
+    test('empty as the forum finds a tag empty: white space (a full-width one), punctuation, symbols, invisible', () {
+      final json = _json('form_new_music');
+      final c = FormPostController(
+        FormPostDefinition.fromJson({
+          ...json,
+          'booktag': {...json['booktag'] as Map<String, dynamic>, 'fromtitle': 0},
+        })!,
+        fid: 11,
+        en: false,
+      )..bookTag2.text = '作者';
+      for (final empty in ['\u3000', '《》', '……', '\u200b', ' 「」 ', '\u00a0']) {
+        c.bookTag1.text = empty;
+        expect(c.tagIssues(required: _required), {'fpbt_book': _required('书名')}, reason: empty);
+      }
+      for (final filled in ['某书', '《某书》', 'a', '1']) {
+        c.bookTag1.text = filled;
+        expect(c.tagIssues(required: _required), isEmpty, reason: filled);
+      }
+      c.dispose();
+    });
+
+    test('from the title where the forum does it: a tag sent empty (a full-width space is sent as nothing) only', () {
+      final c = FormPostController(_music(), fid: 11, en: false)
+        ..bookTag1.text = '\u3000'
+        ..bookTag2.text = '作者';
+      expect(c.bookTagFields()['fpbt_book'], '');
+      expect(c.tagIssues(required: _required, subject: '《某书》[某作者]'), isEmpty);
+      expect(c.tagIssues(required: _required, subject: '《 》'), {'fpbt_book': _required('书名')});
+      c.bookTag1.text = '《》';
+      expect(
+        c.tagIssues(required: _required, subject: '《某书》[某作者]'),
+        {'fpbt_book': _required('书名')},
+        reason: 'not sent empty: not taken from the title',
+      );
+      c.dispose();
+    });
+
     test('the title read as the forum reads it', () {
       expect(formPostTitleTags('《 某书 》 【某作者】[1]'), ('某书', '某作者'));
       expect(formPostTitleTags('前《某书》后'), ('某书', ''));
@@ -211,7 +248,9 @@ void main() {
         name: 't',
         fields: [FormPostField(key: 'u', type: FormPostFieldType.url, label: 'u')],
       );
-      List<FormPostIssueKind> kinds(String v) => [for (final i in formPostIssues(t, {'u': v}, const {})) i.kind];
+      List<FormPostIssueKind> kinds(String v) => [
+        for (final i in formPostIssues(t, {'u': v}, const {})) i.kind,
+      ];
       expect(kinds('https://a.com/x　y'), isEmpty);
       expect(kinds('https://a.com/x y'), isEmpty);
       expect(kinds('https://a.com/x\ty'), [FormPostIssueKind.url]);
@@ -232,8 +271,11 @@ void main() {
   });
 
   group('G. no form', () {
-    Future<FormPostProbe> probe(FormPostHttp? answer, {int uid = 1001}) =>
-        FormPostRepository(currentUid: () => uid, get: (url) async => answer, post: (url, body) async => null).probe('11');
+    Future<FormPostProbe> probe(FormPostHttp? answer, {int uid = 1001}) => FormPostRepository(
+      currentUid: () => uid,
+      get: (url) async => answer,
+      post: (url, body) async => null,
+    ).probe('11');
 
     var asked = 0;
     Future<FormPostProbe> probeCounting(FormPostHttp? answer, {int uid = 1001}) => FormPostRepository(
@@ -300,7 +342,9 @@ void main() {
       get: (url) async {
         if (url.contains('op=form')) return _jsonAnswer();
         lists++;
-        return fail ? (status: 200, data: {'ok': 0, 'code': 'rate', 'error': '太频繁'}) : (status: 200, data: _json('tpl_list'));
+        return fail
+            ? (status: 200, data: {'ok': 0, 'code': 'rate', 'error': '太频繁'})
+            : (status: 200, data: _json('tpl_list'));
       },
       post: (url, body) async => null,
     );
@@ -319,35 +363,38 @@ void main() {
     expect(() => fresh.userTemplates(refresh: true), throwsA(isA<FormPostRequestFailed>()));
   });
 
-  test('I. a refusal of the plugin: an ended session told; another one (perm, arg, rate) leaves the forum to decide', () async {
-    for (final (answer, status, error) in <(Map<String, dynamic>, PostEditStatus, String?)>[
-      (_json('form_login'), PostEditStatus.failedToLoad, _json('form_login')['error'] as String?),
-      (_json('form_perm'), PostEditStatus.editing, null),
-      ({'ok': 0, 'code': 'arg', 'error': 'x'}, PostEditStatus.editing, null),
-      ({'ok': 0, 'code': 'rate', 'error': 'x'}, PostEditStatus.editing, null),
-    ]) {
-      FormPostRepository.resetAbsence();
-      final bloc = PostEditBloc(
-        postEditRepository: PostEditRepository.withTransport(
-          currentUid: () => 1001,
-          getPage: (url) async => right(_response({..._tsdmapp('post_v16_newthread'), 'uid': 1001})),
-          sendForm: (url, body) async => right(_response(null)),
-        ),
-        formPostRepository: FormPostRepository(
-          currentUid: () => 1001,
-          get: (url) async => (status: 200, data: answer),
-          post: (url, body) async => null,
-        ),
-      );
-      final state = await (bloc..add(const ThreadPubFetchInfoRequested(fid: '11'))).stream.firstWhere(
-        (s) => s.status != PostEditStatus.loading,
-      );
-      expect(state.status, status, reason: '${answer['code']}');
-      expect(state.formPost, isNull);
-      expect(state.errorText, error);
-      await bloc.close();
-    }
-  });
+  test(
+    'I. a refusal of the plugin: an ended session told; another one (perm, arg, rate) leaves the forum to decide',
+    () async {
+      for (final (answer, status, error) in <(Map<String, dynamic>, PostEditStatus, String?)>[
+        (_json('form_login'), PostEditStatus.failedToLoad, _json('form_login')['error'] as String?),
+        (_json('form_perm'), PostEditStatus.editing, null),
+        ({'ok': 0, 'code': 'arg', 'error': 'x'}, PostEditStatus.editing, null),
+        ({'ok': 0, 'code': 'rate', 'error': 'x'}, PostEditStatus.editing, null),
+      ]) {
+        FormPostRepository.resetAbsence();
+        final bloc = PostEditBloc(
+          postEditRepository: PostEditRepository.withTransport(
+            currentUid: () => 1001,
+            getPage: (url) async => right(_response({..._tsdmapp('post_v16_newthread'), 'uid': 1001})),
+            sendForm: (url, body) async => right(_response(null)),
+          ),
+          formPostRepository: FormPostRepository(
+            currentUid: () => 1001,
+            get: (url) async => (status: 200, data: answer),
+            post: (url, body) async => null,
+          ),
+        );
+        final state = await (bloc..add(const ThreadPubFetchInfoRequested(fid: '11'))).stream.firstWhere(
+          (s) => s.status != PostEditStatus.loading,
+        );
+        expect(state.status, status, reason: '${answer['code']}');
+        expect(state.formPost, isNull);
+        expect(state.errorText, error);
+        await bloc.close();
+      }
+    },
+  );
 
   group('J. the note of a thread sent again', () {
     final form = PostForm.fromJson(_json('post_v16_newthread_formpost'))!.withHookValues(const []);

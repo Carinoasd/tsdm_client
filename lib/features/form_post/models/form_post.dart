@@ -11,25 +11,32 @@ import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 String formPostText(Object? value) => switch (value) {
   final String s => s,
   final int n => '$n',
-  final double n => n == n.truncateToDouble() ? '${n.toInt()}' : '$n',
+  final double n => n.isFinite && n == n.truncateToDouble() ? '${n.toInt()}' : '$n',
   final bool b => b ? '1' : '',
   _ => '',
 };
 
-/// A number of an answer [value]: a number, or a text holding one; 0 otherwise.
-int formPostInt(Object? value) => switch (value) {
-  final num n => n.toInt(),
-  final String s => int.tryParse(s.trim()) ?? double.tryParse(s.trim())?.toInt() ?? 0,
-  final bool b => b ? 1 : 0,
-  _ => 0,
-};
+/// A number of an answer [value]: a number, or a text holding one; 0 otherwise, and for `NaN` or an infinity, which no
+/// int holds (the plugin never answers one, its `json_encode` fails on it: only an answer changed on the way would).
+int formPostInt(Object? value) {
+  final n = switch (value) {
+    final num n => n,
+    final String s => num.tryParse(s.trim()),
+    final bool b => b ? 1 : 0,
+    _ => null,
+  };
+  return n != null && n.isFinite ? n.toInt() : 0;
+}
 
-/// A fraction of an answer [value] (the credit tax), 0 when there is none.
-double formPostDouble(Object? value) => switch (value) {
-  final num n => n.toDouble(),
-  final String s => double.tryParse(s.trim()) ?? 0,
-  _ => 0,
-};
+/// A fraction of an answer [value] (the credit tax), 0 when there is none (or `NaN`, an infinity: see [formPostInt]).
+double formPostDouble(Object? value) {
+  final n = switch (value) {
+    final num n => n.toDouble(),
+    final String s => double.tryParse(s.trim()),
+    _ => null,
+  };
+  return n != null && n.isFinite ? n : 0;
+}
 
 /// A flag of an answer [value]: a non-zero number, `true`, or a text holding a non-zero number.
 bool formPostFlag(Object? value) => value == true || formPostInt(value) != 0;
@@ -250,6 +257,79 @@ final class FormPostField {
   String placeholderIn({required bool en}) => en && placeholderEn.isNotEmpty ? placeholderEn : placeholder;
 }
 
+/// A drive the forms plugin knows by the host of an address (`drives` of the form, the plugin's `DRIVES`): the drive
+/// the forum takes a link pasted into a form for ([FormPostShareGroup.options]).
+final class FormPostDrive {
+  /// Constructor.
+  const FormPostDrive({required this.id, this.hosts = const [], this.suffixes = const []});
+
+  /// The drive of the answer [json], null without an id.
+  static FormPostDrive? fromJson(Object? json) {
+    final map = tsdmAppMap(json);
+    final id = formPostText(map['id']);
+    return id.isEmpty
+        ? null
+        : FormPostDrive(id: id, hosts: formPostTextList(map['hosts']), suffixes: formPostTextList(map['sfx']));
+  }
+
+  /// The plugin's name of the drive (`baidu`, `mega`…).
+  final String id;
+
+  /// The hosts of its addresses, in lower case.
+  final List<String> hosts;
+
+  /// The ends of the hosts of its addresses after a name of the member's own (`.sharepoint.com`).
+  final List<String> suffixes;
+}
+
+/// A link of a drive in a template with the code and the drive that go with it (`share` of a template, the plugin's
+/// `share_groups()`): what the forum fills in from a share text pasted into the link before it checks the form.
+final class FormPostShareGroup {
+  /// Constructor.
+  const FormPostShareGroup({
+    required this.n,
+    required this.link,
+    this.code = '',
+    this.drive = '',
+    this.options = const {},
+  });
+
+  /// The group of the answer [json], null without a link.
+  static FormPostShareGroup? fromJson(Object? json) {
+    final map = tsdmAppMap(json);
+    final link = formPostText(map['link']);
+    if (link.isEmpty) {
+      return null;
+    }
+    return FormPostShareGroup(
+      n: formPostInt(map['n']),
+      link: link,
+      code: formPostText(map['code']),
+      drive: formPostText(map['drive']),
+      // A group without a drive has `[]` here: the plugin's empty array.
+      options: {
+        for (final MapEntry(:key, :value) in tsdmAppMap(map['opts']).entries)
+          if (value is String || value is num) key: formPostText(value),
+      },
+    );
+  }
+
+  /// The number of the link: 1 for `link`, 2 for `link2`…
+  final int n;
+
+  /// The key of the link (a web address).
+  final String link;
+
+  /// The key of its code (a text), empty for none.
+  final String code;
+
+  /// The key of its drive (a choice), empty for none.
+  final String drive;
+
+  /// The choices of its drive by the drive they name ([FormPostDrive.id]; `_other`: the choice for any other drive).
+  final Map<String, String> options;
+}
+
 /// How the price of a thread written in a template is set.
 enum FormPostPriceMode {
   /// No price.
@@ -278,6 +358,7 @@ final class FormPostTemplate {
     this.allowEditor = false,
     this.fetch = 0,
     this.titleKey = '',
+    this.share,
   });
 
   /// The template of the answer [json], null without an id.
@@ -313,6 +394,11 @@ final class FormPostTemplate {
       fetch: formPostInt(map['fetch']),
       titleKey: formPostText(map['titleKey']),
       fields: fields,
+      share: map['share'] is List
+          ? [
+              for (final g in map['share'] as List) ?FormPostShareGroup.fromJson(g),
+            ]
+          : null,
     );
   }
 
@@ -352,6 +438,13 @@ final class FormPostTemplate {
 
   /// The fields, in order.
   final List<FormPostField> fields;
+
+  /// The links of drives with their codes and drives (`share`), in the order the forum fills them; empty for a
+  /// template without any. Null when the answer has none, or not a list (`null`, a text…), which no answer of the
+  /// plugin's API holds (a list is there since 2.9.0): the fields are then paired by their keys as the plugin pairs
+  /// them, without the choices of their drives, and what the forum may fill from them is left to it
+  /// (`formPostUndecided`).
+  final List<FormPostShareGroup>? share;
 
   /// Whether the app offers to read a page for this template ([fetch] 1 or 2; an EPUB is not read by the app).
   bool get readsPage => fetch == 1 || fetch == 2;
@@ -510,6 +603,7 @@ final class FormPostDefinition {
     this.bookTag,
     this.userTemplateMax = 30,
     this.userTemplateMaxLength = 0,
+    this.drives = const [],
   });
 
   /// The form of the answer [json] (`ok` 1 with `api` and `templates`), null for anything else.
@@ -537,6 +631,9 @@ final class FormPostDefinition {
       bookTag: FormPostBookTag.fromJson(json['booktag']),
       userTemplateMax: usertpl.containsKey('max') ? formPostInt(usertpl['max']) : 30,
       userTemplateMaxLength: formPostInt(usertpl['maxlen']),
+      drives: [
+        for (final d in json['drives'] is List ? json['drives'] as List : const <Object?>[]) ?FormPostDrive.fromJson(d),
+      ],
     );
   }
 
@@ -570,22 +667,12 @@ final class FormPostDefinition {
   /// The most characters of one of the member's own templates, 0 for no limit.
   final int userTemplateMaxLength;
 
+  /// The drives the forum knows the addresses of (`drives`), in the order it looks for one; empty when the answer has
+  /// none: no address is then a drive's.
+  final List<FormPostDrive> drives;
+
   /// Whether there is anything for the app to draw.
   bool get isUsed => templates.isNotEmpty || bookTag != null;
-
-  /// This definition with another [formHash] (asked again after the session's changed).
-  FormPostDefinition withFormHash(String formHash) => FormPostDefinition(
-    uid: uid,
-    formHash: formHash,
-    fid: fid,
-    templates: templates,
-    guard: guard,
-    modBypass: modBypass,
-    price: price,
-    bookTag: bookTag,
-    userTemplateMax: userTemplateMax,
-    userTemplateMaxLength: userTemplateMaxLength,
-  );
 }
 
 /// An error the forum found in a form (`errors` of the preview): [key] the field, `_price` the price, empty for the
@@ -663,6 +750,8 @@ final class FormPostFetchResult {
     this.store = '',
     this.title = '',
     this.artist = '',
+    this.coverNote = '',
+    this.coverAttach = false,
   });
 
   /// The result of the answer [json] (`ok` 1), null for anything else.
@@ -689,6 +778,8 @@ final class FormPostFetchResult {
       store: formPostText(album['store']),
       title: formPostText(album['title']),
       artist: formPostText(album['artist']),
+      coverNote: formPostText(cover['note']).trim(),
+      coverAttach: formPostText(cover['mode']) == 'attach',
     );
   }
 
@@ -715,6 +806,14 @@ final class FormPostFetchResult {
 
   /// See [store].
   final String artist;
+
+  /// What the reader says of the cover it chose, in the forum's words: a public cover of the same album used instead
+  /// of the store's, or none found and the store's kept as an attachment or a link (plugin 1.6.2 for OTOTOY, 2.9.2 for
+  /// every store). Empty when it says nothing: an older plugin, or the store's cover used as planned.
+  final String coverNote;
+
+  /// The cover was saved as an attachment (`mode` `attach`).
+  final bool coverAttach;
 }
 
 /// One of the member's own templates of a multi-line field (`op=tpl_list`).

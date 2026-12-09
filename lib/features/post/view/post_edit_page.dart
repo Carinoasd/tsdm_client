@@ -7,6 +7,7 @@ import 'package:collection/collection.dart';
 import 'package:dart_bbcode_parser/dart_bbcode_parser.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -405,12 +406,57 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// The preview of the form is being asked.
   bool _previewing = false;
 
-  /// The form of a draft restored where the forum gave no form this time ([_formPost] null): kept with the drafts
-  /// written after, so its values come back once the form is there again.
+  /// The form of a draft restored, or carried from the editor switched from ([ThreadModeTransfer.formPost]), where the
+  /// forum gives no form ([_formPost] null) or one without a template (the tags alone, which keep none of its values):
+  /// kept with the drafts written after, so its values come back once the form is there again ([_keepsForm]).
   Map<String, dynamic>? _keptFormDraft;
+
+  /// The title and the post in the forum's editor when [_keptFormDraft] was kept (the form's summary): once they change,
+  /// what is written there is the draft ([_keptForm]).
+  (String, String)? _keptBaseline;
+
+  /// Whether the drafts and the editor switched to get the form kept ([_keptFormDraft]) instead of the form's own: there
+  /// is no form here, or one without a template.
+  bool get _keepsForm => _keptFormDraft != null && _formPost?.template == null;
+
+  /// Whether the form kept ([_keepsForm]) holds something written that the forum's editor does not: a value not blank
+  /// (a default of its template too, which cannot be told from one typed without the template), or tags where no form
+  /// shows them (a form without a template shows the tags, [FormPostController.hasContent] counts them). The editor
+  /// emptied, these are still the draft and asked about when leaving. A kept form without such a value (written with
+  /// the forum's editor, `bypass`) is no content: emptying the editor still deletes its draft. Nor is its price: a form
+  /// of a template asking one always keeps it, and without the template the price a new form sets cannot be told from
+  /// one typed.
+  bool get _keptHasContent {
+    final kept = _keptFormDraft;
+    if (kept == null || !_keepsForm) return false;
+    bool written(Object? value) => formPostValueStr(value).trim().isNotEmpty;
+    return (kept['values'] is Map && (kept['values'] as Map).values.any(written)) ||
+        (_formPost == null && written(kept['tags']));
+  }
 
   /// Whether the thread is written in the form of the forms plugin (not the forum's editor).
   bool get _formMode => _formPost?.usesForm ?? false;
+
+  /// What the bar's buttons show of the form as last built: a product page being read, the forum's editor allowed, the
+  /// form written.
+  (bool, bool, bool)? _formBar;
+
+  /// The form changed: the page is built again when what the bar's buttons show of it changed (a product read began or
+  /// ended, another template chosen), not at each letter typed.
+  void _formChanged() {
+    final form = _formPost;
+    if (form == null || !mounted) return;
+    final bar = (form.fetching, form.canBypass, form.usesForm);
+    if (bar == _formBar) return;
+    _formBar = bar;
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
+  }
 
   /// The form of [state], made once it is loaded.
   FormPostController? _formPostOf(PostEditState state) {
@@ -421,14 +467,171 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         fid: int.tryParse(widget.fid) ?? 0,
         en: LocaleSettings.currentLocale == AppLocale.en,
       )..addListener(_drafts.changed);
-      // Switched in with a title and a post: kept in the forum's editor where the forum allows it.
       final transfer = _transfer;
-      if (transfer != null && (transfer.subject.trim().isNotEmpty || transfer.body.trim().isNotEmpty)) {
+      // The form carried from the editor switched from: its values back, told as for a draft restored here
+      // ([_restoreDraft]). A form without any template takes the tags alone, its values stay kept ([_keptFormDraft]).
+      var fromSummary = false;
+      var leftOut = false;
+      var templateGone = false;
+      if (transfer?.formPost case final carried?) {
+        final restored = controller.restoreDraft(carried);
+        leftOut = restored.leftOut;
+        templateGone = !restored.sameTemplate && controller.template != null;
+        // The post carried was made of the summary of the values now back.
+        fromSummary = restored.sameTemplate && carried['tpl'] != null;
+      }
+      // Switched in with a title and a post written there: kept in the forum's editor where the forum allows it, else
+      // put into the form (the forum's editor is not shown).
+      final written = transfer != null && _transferWritten(transfer);
+      if (written) {
         controller.bypass = true;
       }
-      _formPost = controller;
+      if (transfer != null && (leftOut || templateGone || (written && controller.usesForm))) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _takeTransfer(
+            controller,
+            transfer,
+            leftOut: leftOut,
+            templateGone: templateGone,
+            place: written,
+            fromSummary: fromSummary,
+          ),
+        );
+      }
+      _formBar = (controller.fetching, controller.canBypass, controller.usesForm);
+      _formPost = controller..addListener(_formChanged);
     }
     return _formPost;
+  }
+
+  /// Whether the title and the post kept with the form [formPost] of a draft or a transfer were written in the forum's
+  /// editor, not made of the form's values: no form was kept, the member wrote with the forum's editor (`bypass`), or
+  /// the form had no template (the tags alone, beside the forum's editor).
+  static bool _writtenWith(Map<String, dynamic>? formPost) =>
+      formPost == null || formPost['bypass'] == true || formPost['tpl'] == null;
+
+  /// Whether [transfer] holds a title or a post written in the editor switched from, not only the summary of the form it
+  /// carries ([_writtenWith]).
+  static bool _transferWritten(ThreadModeTransfer transfer) =>
+      (transfer.subject.trim().isNotEmpty || transfer.body.trim().isNotEmpty) && _writtenWith(transfer.formPost);
+
+  /// Take what [transfer] brought into [form] once it is on screen. Something of the form carried fits no field of
+  /// [form] ([leftOut], [FormPostController.restoreDraft]): the whole of [transfer] kept aside in the local drafts, told
+  /// so; its template no longer offered ([templateGone]): told. With [place], the title and the post written in the
+  /// editor switched from go into [form] where the forum requires it: into its first multi-line field, else kept
+  /// aside. [fromSummary]: see [_placeInForm].
+  void _takeTransfer(
+    FormPostController form,
+    ThreadModeTransfer transfer, {
+    required bool leftOut,
+    required bool templateGone,
+    required bool place,
+    required bool fromSummary,
+  }) {
+    if (!mounted || _formPost != form) return;
+    final key = _draftKey;
+    // The transfer as it came, its form too: opened from the list, all of it comes back.
+    final aside = key == null
+        ? null
+        : LocalDraft(
+            key: key,
+            subject: transfer.subject,
+            body: transfer.body,
+            delta: transfer.delta,
+            updatedAt: DateTime.now(),
+            fid: widget.fid,
+            title: _draftTitle,
+            typeId: transfer.typeId,
+            threadKind: widget.threadKind.name,
+            rewardPrice: transfer.rewardPrice,
+            hongbao: transfer.hongbao?.toJson(),
+            formPost: transfer.formPost,
+          );
+    if (leftOut) {
+      if (aside != null) _keepAside(aside);
+      showSnackBar(context: context, message: context.t.formPost.draftValuesKeptAside);
+    } else if (templateGone) {
+      showSnackBar(context: context, message: context.t.formPost.draftTemplateGone);
+    }
+    if (!place || !form.usesForm || _placeInForm(form, transfer.subject, transfer.body, fromSummary: fromSummary)) {
+      return;
+    }
+    // Kept aside already when something was left out.
+    if (!leftOut && aside != null) _keepAside(aside);
+    showSnackBar(context: context, message: context.t.formPost.draftNotPlaced);
+  }
+
+  /// Put [subject] and [body], written in the forum's editor, into the first multi-line field of [form], on a line of
+  /// their own after what it holds; false when there is something to put and the form shows no such field.
+  ///
+  /// [fromSummary]: [body] was made of the summary of the values [form] just took back (the post an editor without the
+  /// form was given, and its draft): only what was written there besides goes in ([_addedToSummary]), the values hold
+  /// the rest.
+  bool _placeInForm(FormPostController form, String subject, String body, {required bool fromSummary}) {
+    final title = subject.trim();
+    final post = fromSummary ? _addedToSummary(body, form) : body;
+    final text = [if (title.isNotEmpty) title, if (post.trim().isNotEmpty) post].join('\n');
+    if (text.isEmpty) return true;
+    final area = form.uploadTarget;
+    if (area == null) return false;
+    form.insertInto(area, text, ownLine: true);
+    return true;
+  }
+
+  /// What [body] adds to the summary of the values of [form] ([FormPostController.summary]) it was made of: nothing
+  /// while it is that summary, the lines after it when lines were only added after it, else all of it (the summary
+  /// was changed there: the values do not hold what was written). Compared without the white space around, and also
+  /// as the forum's editor writes the summary back ([_throughEditor]).
+  String _addedToSummary(String body, FormPostController form) {
+    final post = body.trim();
+    final summary = form.summary();
+    for (final made in {summary.trim(), _throughEditor(summary).trim()}) {
+      if (!post.startsWith(made)) continue;
+      final rest = post.substring(made.length);
+      if (rest.isEmpty) return '';
+      // Only from a line of its own: a line of the summary written on is a change of the value it shows. White space
+      // ending its last line is still that line (a value ending in a space, which the trimmed summary lost).
+      if (RegExp(r'^[^\S\n]*\n').hasMatch(rest)) return rest.replaceFirst(RegExp(r'^\s*\n'), '');
+    }
+    return body;
+  }
+
+  /// [text] put into the forum's editor as a post without the editor's own document is (a draft of the form restored,
+  /// [BBCodeEditorControllerForum.loadDraft], and a transfer of the form, [_buildBody]: its block markers' nesting
+  /// repaired first), and written back from it: its parser writes some BBCode its own way (the name of a color, the
+  /// line breaks around a quote, a style around a block marker), the last line break goes.
+  String _throughEditor(String text) {
+    final editor = buildBBCodeEditorController();
+    try {
+      editor.loadDraft(text, parse: context.read<SettingsBloc>().state.settingsMap.enableEditorBBCodeParser);
+      return editor.toForumBBCode();
+    } finally {
+      editor.dispose();
+    }
+  }
+
+  /// Keep [draft] aside in the local drafts ([LocalDraftKey.backupAt], stamped as [DraftAutosaver] does): it could not
+  /// be put into the form, and what is written here next goes over its key (a draft offered from aside was deleted
+  /// when taken).
+  void _keepAside(LocalDraft draft) {
+    final uid = _draftUid;
+    if (uid == null || _draftStopped) return;
+    LocalDraftStore.app?.save(
+      uid,
+      draft.key.isBackup ? draft : draft.withKey(draft.key.backupAt(draft.updatedAt.millisecondsSinceEpoch)),
+    );
+  }
+
+  /// [_keptFormDraft] as the draft keeps it with [title] and [body] in the forum's editor: written there (`bypass`) once
+  /// they changed from the form's summary they were put in with ([_keptBaseline]), so that they come back with the
+  /// form, not only its values; with the tags as typed now in a form without a template, which shows them.
+  Map<String, dynamic>? _keptForm(String title, String body) {
+    final kept = _keptFormDraft;
+    if (kept == null) return null;
+    final baseline = _keptBaseline;
+    final written = kept['bypass'] != true && baseline != null && baseline != (title, body);
+    final tags = _formPost?.toDraft()['tags'];
+    return {...kept, if (written) 'bypass': true, 'tags': ?tags};
   }
 
   /// What the editor holds as its local draft, nothing while the form is not loaded or nothing changed.
@@ -444,15 +647,17 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     // The form: its values, and as text for the list of drafts (and the forum's editor, should the form go).
     final form = _formPost;
     final inForm = form != null && form.usesForm;
+    final body = inForm ? form.summary() : bbcodeController.toForumBBCode();
     return (
       uid: uid,
       key: key,
       draft: LocalDraft(
         key: key,
-        body: inForm ? form.summary() : bbcodeController.toForumBBCode(),
+        body: body,
         delta: inForm ? null : bbcodeController.toQuillDelta(),
         subject: inForm ? null : threadTitleController.text,
-        formPost: form?.toDraft() ?? _keptFormDraft,
+        // The form kept where there is none to write it, or one without a template, with the tags typed here.
+        formPost: _keepsForm ? _keptForm(threadTitleController.text, body) : form?.toDraft(),
         updatedAt: DateTime.now(),
         fid: widget.fid,
         tid: widget.tid,
@@ -475,12 +680,38 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       return;
     }
     _draftLooked = true;
-    // The editor opened with the draft restored in the editor of another kind: it is this one's.
-    if (_transfer?.restoredDraft ?? false) {
+    // The editor opened with the draft restored in the editor of another kind, or with the form the editor switched
+    // from handed over: the draft stored for the target is what that editor wrote last, and this one holds it.
+    final transfer = _transfer;
+    if ((transfer?.restoredDraft ?? false) || transfer?.formPost != null) {
       return;
+    }
+    // A title and a post written in the editor switched from go into the form here ([_formPostOf]). The draft that
+    // editor wrote last holds them, and so does the form now, though not as that editor wrote them: the look below
+    // would offer them as another draft. Only that draft is passed over: one stored with another title or post (an
+    // older draft, when a share opened this editor) is offered as ever, else the form's next draft would go over it. A
+    // transfer the forum's editor takes is looked for all the same: the draft found holds the same, which marks it as
+    // this editor's, deleted once the member empties the editor ([DraftAutosaver.offerStored]).
+    if (transfer != null && _transferWritten(transfer) && (_formPost?.usesForm ?? false)) {
+      final stored = await LocalDraftStore.app?.load(uid, key);
+      if (!mounted || (stored != null && (stored.subject ?? '') == transfer.subject && stored.body == transfer.body)) {
+        return;
+      }
     }
     await _drafts.offerStored(uid, (k) => k == key);
   }
+
+  /// A request of this page going on whose answer goes into what the page holds, or that sends it (a preview, the
+  /// switch to the forum's editor, a product read, an upload, the post confirmed and sent): no draft is restored
+  /// meanwhile, the answer would be lost or land on the draft (the offer's restore is off).
+  bool get _restoreBlocked => _previewing || _confirming || _uploading || (_formPost?.fetching ?? false);
+
+  /// The page is not left for the editor of another kind or the poll editor ([_switchKind], [_switchToPoll]) while a
+  /// request goes on whose answer goes into what it holds (a product read, an image or custom emoji going up), or the
+  /// post is confirmed: the answer would come to a page no longer there and be lost (an image uploaded in neither
+  /// post, a cover the forum saved in no form). Their buttons are off then, and the switches check it again: a kind
+  /// menu opened before the request began still answers the kind chosen in it.
+  bool get _switchBlocked => _confirming || _uploading || (_formPost?.fetching ?? false);
 
   /// Put the offered draft into the editor: its title, its post and its thread type.
   ///
@@ -488,7 +719,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// may have been edited on the forum since).
   Future<void> _restoreDraft(BuildContext context, PostEditState state) async {
     final offered = _drafts.offer.value?.draft;
-    if (offered == null) {
+    if (offered == null || _restoreBlocked) {
       return;
     }
     if (offered.key.kind == LocalDraftKind.edit) {
@@ -528,6 +759,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
             rewardPrice: draft.rewardPrice ?? rewardPrice,
             hongbao: HongbaoEdits.fromJson(draft.hongbao) ?? hongbao,
             restoredDraft: true,
+            formPost: draft.formPost,
           ),
         )) {
       _draftStopped = true;
@@ -536,29 +768,43 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     // The form's own draft goes back into the form; a draft of the forum's editor goes there (the form switched to the
     // editor where the forum allows it, else into the form's first multi-line field).
     final form = _formPost;
-    if (form == null) {
-      // No form this time: the form's values are kept for the drafts written after.
+    if (form == null || form.template == null) {
+      // No form this time, or one without a template (the tags alone): the form's values are kept for the drafts
+      // written after, the tags go into the form there is.
       _keptFormDraft = draft.formPost;
+      if (draft.formPost case final kept? when form != null) {
+        form.restoreDraft(kept);
+      }
     } else {
       final kept = draft.formPost;
-      if (kept != null) form.restoreDraft(kept);
-      // Written with the forum's editor (no form then, or switched to it): there again where the forum allows it.
-      final written = kept == null || kept['bypass'] == true;
+      final restored = kept == null ? null : form.restoreDraft(kept);
+      final leftOut = restored?.leftOut ?? false;
+      if (leftOut) {
+        // Something of the draft fits no field of this form: the draft as it was is kept aside (taken from the offer,
+        // and what is written here next goes over its key).
+        _keepAside(draft);
+        showSnackBar(context: context, message: context.t.formPost.draftValuesKeptAside);
+      } else if (restored != null && !restored.sameTemplate) {
+        showSnackBar(context: context, message: context.t.formPost.draftTemplateGone);
+      }
+      // Written with the forum's editor (no form then, one without a template, or switched to it): there again where
+      // the forum allows it.
+      final written = _writtenWith(kept);
       if (written && form.usesForm && form.canBypass) {
         form.bypass = true;
       }
       if (form.usesForm) {
         setState(() => _restoreThreadType(state, draft.typeId));
         if (written && ((draft.subject?.trim().isNotEmpty ?? false) || draft.body.trim().isNotEmpty)) {
-          // The forum requires the form now: the title and the post go into its first multi-line field; without one
-          // the draft stays as it is, kept until something is written here.
-          final area = form.uploadTarget;
-          if (area == null) {
+          // The forum requires the form now: the title and the post go into its first multi-line field (of a post made
+          // of the summary of the values just put back, what was added to it); without one the draft is kept aside.
+          final fromSummary = (restored?.sameTemplate ?? false) && kept?['tpl'] != null;
+          if (!_placeInForm(form, draft.subject ?? '', draft.body, fromSummary: fromSummary)) {
+            // Kept aside already when something was left out.
+            if (!leftOut) _keepAside(draft);
             showSnackBar(context: context, message: context.t.formPost.draftNotPlaced);
             return;
           }
-          final subject = draft.subject?.trim() ?? '';
-          form.insertInto(area, [if (subject.isNotEmpty) subject, draft.body].join('\n'));
         }
         _drafts.flush();
         return;
@@ -591,6 +837,8 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       delta: draft.delta,
       parse: context.read<SettingsBloc>().state.settingsMap.enableEditorBBCodeParser,
     );
+    // The form's values kept: the editor holds their summary, written there once it changes.
+    _keptBaseline = _keepsForm ? (threadTitleController.text, bbcodeController.toForumBBCode()) : null;
     _drafts.flush();
   }
 
@@ -666,7 +914,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       if (form != null && form.usesForm) {
         return form.hasContent;
       }
-      return title.trim().isNotEmpty || body.trim().isNotEmpty || (form?.hasContent ?? false);
+      return title.trim().isNotEmpty || body.trim().isNotEmpty || (form?.hasContent ?? false) || _keptHasContent;
     }
     // Still loading: nothing typed yet.
     if (_loadedTitle == null || _loadedBody == null) {
@@ -712,9 +960,14 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       context.pop();
       return;
     }
-    // Not offered while shared images are still going up: saving would be refused without a word (see _onFinish).
+    // Not offered while shared images are still going up, nor while a product read of the form goes on: saving would
+    // be refused (see _onFinish), the page staying when the member chose to leave.
     final canSaveDraft =
-        widget.editType.isEditingDraft && (bloc.state.content?.canSaveDraft ?? false) && bloc.canSubmit && !_uploading;
+        widget.editType.isEditingDraft &&
+        (bloc.state.content?.canSaveDraft ?? false) &&
+        bloc.canSubmit &&
+        !_uploading &&
+        !(_formPost?.fetching ?? false);
     _leaving = true;
     final LeaveEditChoice choice;
     try {
@@ -1207,13 +1460,25 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     // with the forum's editor instead: the tags the forum asks for.
     final formPost = widget.editType == PostEditType.newThread ? _formPost : null;
     FormPostPreview? preview;
+    // What the form sent to its preview: the forum makes the thread of the form's fields, not of the preview's title
+    // and post, so the form must be the same when the thread is sent.
+    String? previewed;
     if (formPost != null) {
+      // The answer of a product read going on would change the form after its preview.
+      if (formPost.fetching) {
+        showSnackBar(context: context, message: context.t.formPost.fetchPending);
+        return;
+      }
       // A draft kept on the forum is not checked for its tags, as the forum does not.
       if (formPost.usesForm) {
         if (_previewing) return;
+        previewed = formPost.sending;
         preview = await _previewForm(context, formPost, tags: !saveDraft);
         if (preview == null || !context.mounted) return;
-        threadTitleController.text = preview.subject;
+        if (formPost.sending != previewed) {
+          showSnackBar(context: context, message: context.t.formPost.formChanged);
+          return;
+        }
       } else if (!_checkForm(context, formPost, tags: !saveDraft, subject: threadTitleController.text)) {
         return;
       }
@@ -1308,8 +1573,9 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                     text: state.forumName ?? '#${widget.fid}',
                     style: TextStyle(color: Theme.of(context).colorScheme.primary),
                   ),
+                  // The title the forum makes of the form: not put into the forum's editor, which the form hides.
                   threadTitle: TextSpan(
-                    text: threadTitleController.text,
+                    text: preview?.subject ?? threadTitleController.text,
                     style: TextStyle(color: Theme.of(context).colorScheme.primary),
                   ),
                   threadType: TextSpan(
@@ -1348,6 +1614,11 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         if (verification == null || !context.mounted || !bloc.canSubmit) {
           return;
         }
+      }
+
+      if (previewed != null && formPost?.sending != previewed) {
+        showSnackBar(context: context, message: context.t.formPost.formChanged);
+        return;
       }
 
       final event = switch (widget.editType) {
@@ -1405,7 +1676,6 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                 uploaded: _attachNew,
               ) ??
               const {},
-          formPost: formPost != null,
           rewardPrice: state.content!.form?.reward == null ? null : rewardPrice,
           hongbao: state.content!.form?.hongbao == null ? null : hongbao,
           activity: state.content!.form?.activity == null ? null : activity,
@@ -1504,7 +1774,10 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     }
     if (!context.mounted || form.template?.id != template.id) return null;
     final missingTags = check && tags && (form.definition.bookTag?.fromTitle ?? false)
-        ? form.tagIssues(required: (label) => tr.required(label: label), subject: preview.subject)
+        ? form.tagIssues(
+            required: (label) => tr.required(label: label),
+            subject: preview.subject,
+          )
         : const <String, String>{};
     if (check && (preview.errors.isNotEmpty || missingTags.isNotEmpty)) {
       form.showErrors(preview.errors, also: missingTags);
@@ -1539,6 +1812,8 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// Switch between the form and the forum's editor. To the editor: the title and the post the forum makes of the
   /// form so far go into it when it is empty. Back to the form: asked first when the editor holds something.
   Future<void> _toggleFormEditor(BuildContext context, FormPostController form) async {
+    // Not while a product page is read (its answer is for the form); to the editor only where the forum allows it.
+    if (form.fetching || (!form.bypass && !form.canBypass)) return;
     if (form.bypass) {
       if (threadTitleController.text.trim().isNotEmpty || bbcodeController.toForumBBCode().trim().isNotEmpty) {
         final tr = context.t.formPost;
@@ -2129,8 +2404,15 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     }
 
     if (!initialized) {
-      final data = _transfer?.body ?? state.content?.data;
-      if (_transfer case ThreadModeTransfer(:final body, :final String delta)) {
+      // The form carried from the editor switched from takes its values back ([_formPostOf]): their summary that came
+      // as the post does not go into the forum's editor while the form is written.
+      final inForm = _formPostOf(state)?.usesForm ?? false;
+      final transfer = switch (_transfer) {
+        final t? when inForm && t.formPost != null && !_transferWritten(t) => null,
+        final t => t,
+      };
+      final data = transfer?.body ?? state.content?.data;
+      if (transfer case ThreadModeTransfer(:final body, :final String delta)) {
         // The thread editor's own document: what BBCode does not carry comes back as well.
         bbcodeController.loadDraft(
           body,
@@ -2146,6 +2428,11 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         }
       }
       _loadedBody = bbcodeController.toForumBBCode();
+      // The form carried where the forum gives none, or one without a template: the editor holds its summary, written
+      // there once it changes.
+      if (_keepsForm) {
+        _keptBaseline = (_transfer?.subject ?? threadTitleController.text, _loadedBody!);
+      }
       initialized = true;
       final shared = widget.sharedImages;
       if (!_sharedImagesTaken && shared != null && shared.isNotEmpty && widget.editType == PostEditType.newThread) {
@@ -2176,7 +2463,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                       padding: horizontal.add(edgeInsetsT12),
                       child: DraftOfferBanner(
                         draft: offer.draft,
-                        onRestore: () async => _restoreDraft(context, state),
+                        onRestore: _restoreBlocked ? null : () async => _restoreDraft(context, state),
                         onDiscard: _drafts.discardOffer,
                       ),
                     ),
@@ -2253,7 +2540,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                     padding: horizontal.add(edgeInsetsT12),
                     child: DraftOfferBanner(
                       draft: offer.draft,
-                      onRestore: () async => _restoreDraft(context, state),
+                      onRestore: _restoreBlocked ? null : () async => _restoreDraft(context, state),
                       onDiscard: _drafts.discardOffer,
                     ),
                   ),
@@ -2300,9 +2587,12 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       // What was written stays the draft of the account it was written for; nothing goes to the next one.
       _stopDraft(delete: false);
       _transfer = null;
-      final gone = _formPost?..removeListener(_drafts.changed);
+      final gone = _formPost
+        ?..removeListener(_drafts.changed)
+        ..removeListener(_formChanged);
       _formPost = null;
       _keptFormDraft = null;
+      _keptBaseline = null;
       // Its fields are on screen until the next frame.
       if (gone != null) WidgetsBinding.instance.addPostFrameCallback((_) => gone.dispose());
       _attachNew.clear();
@@ -2540,29 +2830,49 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       // The settings of the kinds the member set, posted only on the form of their kind (PostForm.bodyWith).
       rewardPrice = transfer.rewardPrice;
       hongbao = transfer.hongbao;
+      // The form of the forms plugin carried along: taken back by the form ([_formPostOf]), kept where there is none.
+      _keptFormDraft = transfer.formPost;
     }
   }
 
   /// Intentional mode switch: subject and body go to the poll page, which fetches its own form; nothing is posted.
   void _switchToPoll(BuildContext context) {
-    if (!mounted || ModalRoute.of(context)?.isActive == false || !context.read<PostEditRepository>().isCurrent) {
+    if (_switchBlocked ||
+        !mounted ||
+        ModalRoute.of(context)?.isActive == false ||
+        !context.read<PostEditRepository>().isCurrent) {
       return;
     }
     final uid = context.read<AuthenticationRepository>().effectiveCurrentUid;
     context.pushReplacementNamed(
       ScreenPaths.createPoll,
       pathParameters: {'fid': widget.fid},
-      extra: uid == null || !initialized
-          ? null
-          : ThreadModeTransfer(
-              uid: uid,
-              fid: widget.fid,
-              subject: threadTitleController.text,
-              body: bbcodeController.toForumBBCode(),
-              rewardPrice: rewardPrice,
-              hongbao: hongbao,
-              typeId: threadType?.typeID,
-            ),
+      extra: uid == null || !initialized ? null : _transferOut(uid, poll: true),
+    );
+  }
+
+  /// What this editor holds, for the editor switched to (the poll editor when [poll]: no document of this editor; the
+  /// uploads go along all the same, the poll editor posts none and hands them back). In the form: the summary of its
+  /// values as the post, with the form itself ([ThreadModeTransfer.formPost]), which the form there takes back and the
+  /// editors without one carry along; a form not written in yet is nothing, not the summary of its defaults.
+  ThreadModeTransfer _transferOut(int uid, {bool poll = false}) {
+    final form = _formPost;
+    final inForm = form != null && form.usesForm;
+    final subject = inForm ? '' : threadTitleController.text;
+    final body = inForm ? (form.hasContent ? form.summary() : '') : bbcodeController.toForumBBCode();
+    return ThreadModeTransfer(
+      uid: uid,
+      fid: widget.fid,
+      subject: subject,
+      body: body,
+      attachNew: List.of(_attachNew),
+      rewardPrice: rewardPrice,
+      hongbao: hongbao,
+      delta: poll || inForm ? null : bbcodeController.toQuillDelta(),
+      typeId: threadType?.typeID,
+      // A new form goes as nothing: the draft stored for the target is then still offered there ([_offerDraft]). The
+      // form kept where there is none to write it, or one without a template, goes on with the tags typed here.
+      formPost: _keepsForm ? _keptForm(subject, body) : (form != null && form.hasContent ? form.toDraft() : null),
     );
   }
 
@@ -2611,6 +2921,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// Whether the editor of [kind] was opened.
   bool _switchKind(BuildContext context, ThreadKind kind, {ThreadModeTransfer? transfer}) {
     if (kind == widget.threadKind ||
+        _switchBlocked ||
         !mounted ||
         ModalRoute.of(context)?.isActive == false ||
         !context.read<PostEditRepository>().isCurrent) {
@@ -2622,20 +2933,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       ScreenPaths.editPost,
       pathParameters: {'editType': '${PostEditType.newThread.index}', 'fid': widget.fid},
       queryParameters: {if (widget.pollOffered) 'poll': '1', 'kind': ?kind.query},
-      extra: uid == null || !initialized
-          ? null
-          : transfer ??
-                ThreadModeTransfer(
-                  uid: uid,
-                  fid: widget.fid,
-                  subject: threadTitleController.text,
-                  body: bbcodeController.toForumBBCode(),
-                  attachNew: List.of(_attachNew),
-                  rewardPrice: rewardPrice,
-                  hongbao: hongbao,
-                  delta: bbcodeController.toQuillDelta(),
-                  typeId: threadType?.typeID,
-                ),
+      extra: uid == null || !initialized ? null : transfer ?? _transferOut(uid),
     );
     return true;
   }
@@ -2702,11 +3000,13 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         listener: (context, state) async => _onListen(context, state),
         builder: (context, state) {
           _below = context;
+          // Not while a product page is read for the form: its answer would change the form after its preview.
           bool canPublish() =>
               !(_confirming ||
                   _uploading ||
                   _previewing ||
                   _waitingSeconds > 0 ||
+                  (_formPost?.fetching ?? false) ||
                   !context.read<PostEditBloc>().canSubmit);
           // Made here, before the page's body: the bar's buttons of the form are there from the first frame.
           final formPost = state.status == PostEditStatus.editing || state.status == PostEditStatus.failedToUpload
@@ -2742,7 +3042,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                       PopupMenuButton<ThreadKind>(
                         tooltip: context.t.postEditPage.threadKind.tooltip,
                         icon: Icon(_kindIcon(widget.threadKind)),
-                        enabled: !_confirming,
+                        enabled: !_switchBlocked,
                         onSelected: (kind) => _switchKind(context, kind),
                         itemBuilder: (context) => [
                           for (final kind in _kindsOffered(state))
@@ -2764,7 +3064,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                       IconButton(
                         tooltip: context.t.pollCreate.switchToPoll,
                         icon: const Icon(Icons.poll_outlined),
-                        onPressed: _confirming ? null : () => _switchToPoll(context),
+                        onPressed: _switchBlocked ? null : () => _switchToPoll(context),
                       ),
                     // The forum's preview of the form, and the switch between the form and the forum's editor.
                     if (formPost != null && formPost.usesForm)
@@ -2783,14 +3083,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                       ),
                     if (widget.editType.isEditingDraft && (state.content?.canSaveDraft ?? false)) ...[
                       IconButton(
-                        onPressed:
-                            _confirming ||
-                                _uploading ||
-                                _previewing ||
-                                _waitingSeconds > 0 ||
-                                !context.read<PostEditBloc>().canSubmit
-                            ? null
-                            : () async => _onFinish(context, state, saveDraft: true),
+                        onPressed: !canPublish() ? null : () async => _onFinish(context, state, saveDraft: true),
                         icon: state.status == PostEditStatus.uploading && uploadMethod == _UploadMethod.saveDraft
                             ? sizedCircularProgressIndicator
                             : Icon(MdiIcons.contentSaveEditOutline, color: Theme.of(context).colorScheme.secondary),

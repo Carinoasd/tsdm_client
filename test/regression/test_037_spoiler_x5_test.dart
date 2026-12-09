@@ -76,6 +76,11 @@ void main() {
       return controller.toBBCode();
     }
 
+    test('a draft loaded without its document is repaired on the way in, the parser on or off', () {
+      expect((buildBBCodeEditorController()..loadDraft(_wrapped, parse: true)).toBBCode(), roundTrip(_bare));
+      expect((buildBBCodeEditorController()..loadDraft(_wrapped, parse: false)).toBBCode(), _bare);
+    });
+
     test("a head wrapped in a style tag comes back as a second tail: the corruption in the tester's post", () {
       final out = roundTrip(_wrapped);
       expect(out, isNot(contains('[spoiler=')), reason: out);

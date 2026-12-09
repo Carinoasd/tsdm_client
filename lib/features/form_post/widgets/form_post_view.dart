@@ -167,7 +167,6 @@ class FormPostView extends StatefulWidget {
 
 class _FormPostViewState extends State<FormPostView> {
   final _fetchUrl = TextEditingController();
-  bool _fetching = false;
 
   /// Changes when a choice of template was cancelled: the picker is made again and shows the template still chosen.
   int _pickerSerial = 0;
@@ -203,12 +202,13 @@ class _FormPostViewState extends State<FormPostView> {
     final template = _c.template;
     final tr = context.t.formPost;
     final url = _fetchUrl.text.trim();
-    if (template == null || _fetching) return;
+    if (template == null || _c.fetching) return;
     if (url.isEmpty) {
       showSnackBar(context: context, message: tr.fetchEmpty);
       return;
     }
-    setState(() => _fetching = true);
+    // The form of this read, whatever is shown when it ends: told the read is over even when the view is gone.
+    final form = _c..fetching = true;
     FormPostFetchResult result;
     try {
       result = await widget.repository.fetch(
@@ -219,15 +219,20 @@ class _FormPostViewState extends State<FormPostView> {
         en: _c.en,
       );
     } on FormPostRequestFailed catch (e) {
-      if (mounted) showSnackBar(context: context, message: e.message.isEmpty ? tr.requestFailed : e.message);
+      if (mounted) {
+        // A read that took too long may still be going on at the forum, which keeps what it read: told to try again.
+        final message = e.code == FormPostRepository.timedOutCode ? tr.fetchTimedOut : e.message;
+        showSnackBar(context: context, message: message.isEmpty ? tr.requestFailed : message);
+      }
       return;
     } on Object {
       if (mounted) showSnackBar(context: context, message: tr.requestFailed);
       return;
     } finally {
-      if (mounted) setState(() => _fetching = false);
+      form.fetching = false;
     }
-    if (!mounted || _c.template?.id != template.id) return;
+    if (!mounted || !identical(form, _c) || _c.template?.id != template.id) return;
+    _c.keepCover(result);
     var onlyEmpty = false;
     final conflicts = _c.fetchConflicts(result);
     if (conflicts.isNotEmpty) {
@@ -243,7 +248,10 @@ class _FormPostViewState extends State<FormPostView> {
     }
     final filled = _c.applyFetch(result, onlyEmpty: onlyEmpty);
     final what = [result.store, result.title, result.artist].where((e) => e.isNotEmpty).join(' / ');
-    final done = tr.fetchDone(what: what, count: filled);
+    // The cover as the website tells it: what the reader says of it, else that it was saved as an attachment.
+    final cover = result.coverNote.isNotEmpty ? result.coverNote : (result.coverAttach ? tr.fetchCoverAttached : '');
+    final read = tr.fetchDone(what: what, count: filled);
+    final done = cover.isEmpty ? read : tr.fetchCover(text: read, cover: cover);
     showSnackBar(
       context: context,
       message: result.warnings.isEmpty
@@ -283,7 +291,8 @@ class _FormPostViewState extends State<FormPostView> {
                         child: Text(t.nameIn(en: _c.appEnglish), overflow: TextOverflow.ellipsis),
                       ),
                   ],
-                  onChanged: widget.enabled ? (id) => unawaited(_chooseTemplate(id)) : null,
+                  // Not while a product page is read: its answer is for the template chosen.
+                  onChanged: widget.enabled && !_c.fetching ? (id) => unawaited(_chooseTemplate(id)) : null,
                 ),
                 sizedBoxW12H12,
               ],
@@ -309,7 +318,7 @@ class _FormPostViewState extends State<FormPostView> {
                       child: TextField(
                         key: const ValueKey('form-post-fetch-url'),
                         controller: _fetchUrl,
-                        enabled: widget.enabled && !_fetching,
+                        enabled: widget.enabled && !_c.fetching,
                         keyboardType: TextInputType.url,
                         decoration: InputDecoration(labelText: tr.fetchUrl),
                         onSubmitted: (_) => unawaited(_fetch()),
@@ -320,8 +329,8 @@ class _FormPostViewState extends State<FormPostView> {
                       padding: edgeInsetsT8,
                       child: FilledButton.tonal(
                         key: const ValueKey('form-post-fetch'),
-                        onPressed: widget.enabled && !_fetching ? () => unawaited(_fetch()) : null,
-                        child: _fetching
+                        onPressed: widget.enabled && !_c.fetching ? () => unawaited(_fetch()) : null,
+                        child: _c.fetching
                             ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                             : Text(tr.fetchButton),
                       ),
@@ -753,8 +762,10 @@ class _UserTemplatesSheetState extends State<_UserTemplatesSheet> {
     _items = await widget.repository.userTemplates(en: _en);
   }
 
-  /// Save [content] as [name] ([id] 0 for a new one); a name taken asks to save over that one.
-  Future<void> _save({required String name, required String content, int id = 0}) async {
+  /// Save [content] as [name] ([id] 0 for a new one); a name taken asks to save over that one. [fieldKey]: the field
+  /// the template belongs to (`fkey`, by which the website lists it first there), this one unless given: the plugin
+  /// writes it again with the template, and a template renamed keeps its own, as the website does.
+  Future<void> _save({required String name, required String content, int id = 0, String? fieldKey}) async {
     final tr = (
       saved: context.t.formPost.userTemplates.saved,
       failed: context.t.formPost.requestFailed,
@@ -764,7 +775,7 @@ class _UserTemplatesSheetState extends State<_UserTemplatesSheet> {
       name: name,
       content: content,
       id: id,
-      fieldKey: widget.field.key,
+      fieldKey: fieldKey ?? widget.field.key,
       en: _en,
     );
     if (saved case FormPostTemplateNameTaken(id: final taken, name: final takenName) when id == 0) {
@@ -849,7 +860,9 @@ class _UserTemplatesSheetState extends State<_UserTemplatesSheet> {
                             if (action == 1) {
                               final name = await _askName(context, title: tr.rename, initial: item.name);
                               if (name == null || name == item.name || !mounted) return;
-                              await _run(() => _save(name: name, content: item.content, id: item.id));
+                              await _run(
+                                () => _save(name: name, content: item.content, id: item.id, fieldKey: item.fieldKey),
+                              );
                             } else {
                               final ok = await showQuestionDialog(
                                 context: context,
