@@ -410,6 +410,7 @@ final class _Renderer {
     }
     if (el.id == 'hb_mask' ||
         el.id.startsWith('ratelog_') ||
+        (tag == 'h3' && classes.contains('psth') && _isRateLog(el.nextElementSibling)) ||
         classes.contains('pstatus') ||
         classes.contains('hb-entry')) {
       return;
@@ -493,6 +494,10 @@ final class _Renderer {
         }
     }
   }
+
+  /// Whether [el] is the rate log of a floor, `dl#ratelog_PID`. The page heads it with `<h3 class="psth xs1">评分</h3>`,
+  /// which is left out with it, as the post card leaves out both; a heading of that class before anything else stays.
+  static bool _isRateLog(uh.Element? el) => el != null && el.localName == 'dl' && el.id.startsWith('ratelog_');
 
   static String _withoutCopyLabel(uh.Element el, String code) {
     final label = el.querySelector('em')?.text?.trim();

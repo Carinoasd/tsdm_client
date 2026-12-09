@@ -73,7 +73,6 @@ import 'package:tsdm_client/widgets/card/rate_card.dart';
 import 'package:tsdm_client/widgets/copy_content_dialog.dart';
 import 'package:tsdm_client/widgets/heroes.dart';
 import 'package:tsdm_client/widgets/munched_html.dart';
-import 'package:universal_html/html.dart' as uh;
 import 'package:universal_html/parsing.dart';
 
 part 'post_card_menu.dart';
@@ -614,25 +613,13 @@ class _PostCardState extends State<PostCard> with LoggerMixin {
       case _PostCardActions.openInBrowser:
         await launchExternalUrl(Uri.parse(widget.post.shareLink!));
       case _PostCardActions.openAndCopy:
-        final data =
-            parseHtmlDocument(widget.post.data).body?.childNodes
-                .map(
-                  (e) => switch (e.nodeType) {
-                    uh.Node.TEXT_NODE => e.text!.trim(),
-                    uh.Node.ELEMENT_NODE => () {
-                      final x = e as uh.Element;
-                      if (x.tagName.toLowerCase() == 'script') {
-                        return null;
-                      }
-                      return x.innerText.trim();
-                    }(),
-                    _ => null,
-                  },
-                )
-                .whereType<String>()
-                .join() ??
-            '';
-        await showCopySelectContentDialog(context: context, data: data);
+        // The text "copy as plain text" writes: the floor's content without what the page hides (the jammer text, the
+        // tips, the scripts) or what the card shows on its own (the last edit line, the rates). Opened with an empty
+        // text too, so the tap never seems to do nothing.
+        await showCopySelectContentDialog(
+          context: context,
+          data: postHtmlToText(widget.post.data, format: PostExportFormat.plainText, labels: exportLabelsOf(context)),
+        );
       case _PostCardActions.copyAsPlainText:
         await copyPostAsText(context, widget.post, PostExportFormat.plainText);
       case _PostCardActions.copyAsMarkdown:
