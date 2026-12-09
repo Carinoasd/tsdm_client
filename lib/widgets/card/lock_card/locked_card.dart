@@ -18,6 +18,7 @@ import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/show_dialog.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
+import 'package:tsdm_client/widgets/card/lock_card/reply_to_thread_scope.dart';
 import 'package:tsdm_client/widgets/text_widget_span.dart';
 
 // TODO: Separate purchase widget.
@@ -33,7 +34,9 @@ class LockedCard extends StatefulWidget {
   final double? elevation;
 
   /// Open the reply to the thread: what an exchange that needs a reply first ([Locked.needsReply]) offers instead of
-  /// the exchange. Null where the account cannot reply now (the button is not shown then).
+  /// the exchange, and a part hidden until the account replies ([Locked.lockedWithReply]). Null where the account
+  /// cannot reply now (the button is not shown then); for a part hidden until replied, null takes the reply of the
+  /// floor showing the card ([ReplyToThreadScope]): that card is munched with the floor's content and kept.
   final VoidCallback? onReplyToThread;
 
   @override
@@ -240,8 +243,20 @@ class _LockedCardState extends State<LockedCard> with LoggerMixin {
       ]);
     } else if (widget.locked.lockedWithReply) {
       title = tr.reply.title;
+      // The forum's notice links its word to the reply window; the button does what the link does there.
+      final onReplyToThread = widget.onReplyToThread ?? ReplyToThreadScope.maybeOf(context);
       widgets.addAll([
         Text.rich(tr.reply.detail(reply: _buildUnderlineText(context, tr.reply.detailReply)), style: secondaryStyle),
+        // Read back from an offline copy of the thread: no reply without network.
+        if (onReplyToThread != null && !isOfflineFloor(context)) ...[
+          sizedBoxW4H4,
+          OutlinedButton.icon(
+            key: const ValueKey('locked-reply'),
+            icon: const Icon(Icons.reply_outlined),
+            label: Text(tr.reply.detailReply),
+            onPressed: onReplyToThread,
+          ),
+        ],
       ]);
     } else if (widget.locked.lockedWithAuthor) {
       title = tr.author.title;
