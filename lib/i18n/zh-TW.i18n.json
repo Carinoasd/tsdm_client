@@ -2045,6 +2045,7 @@
     "actionCopyUrl": "複製連結",
     "actionOpenInBrowser": "在瀏覽器中開啟",
     "actionBackToTop": "回到頂部",
+    "actionToBottom": "到底部",
     "actionForwardOrder": "正序瀏覽",
     "actionReverseOrder": "倒序瀏覽"
   },

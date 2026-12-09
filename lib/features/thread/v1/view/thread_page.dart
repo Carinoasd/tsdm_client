@@ -2605,7 +2605,11 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                 // lands on the last floor.
                 if (_landOnLastPost && state.postList.isNotEmpty) {
                   _landOnLastPost = false;
-                  if (!state.newestFirst) {
+                  if (state.canLoadMore && !state.isOffline) {
+                    // Not the last page asked for: a load that took its place while it came (back to top, a refresh)
+                    // shows its page as asked. Read back offline, the last page saved may have pages after it.
+                    debug('another load took the place of the one landing on the last floor');
+                  } else if (!state.newestFirst) {
                     // Read by the post list built for this state, see [_scrollToPidOnReload].
                     _scrollToPidOnReload = state.postList.lastOrNull?.postID;
                   } else if (state.currentPage != 1) {

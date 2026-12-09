@@ -2045,6 +2045,7 @@
     "actionCopyUrl": "Copy URL",
     "actionOpenInBrowser": "Open in browser",
     "actionBackToTop": "Back to top",
+    "actionToBottom": "Go to bottom",
     "actionForwardOrder": "Forward order",
     "actionReverseOrder": "Reverse order"
   },
