@@ -79,6 +79,39 @@ class HttpClientTest {
         }
     }
 
+    // The product read of the forms plugin answers once it is done (the plugin's own page waits 75 s for it): it gets the
+    // time, and is still sent once; every other form keeps the 10 s it always had. The url is read as one, not searched.
+    @Test fun theProductReadOfTheFormsPluginWaitsAsLongAsThePluginMayTake() {
+        val read = HttpClient.postFormClient("https://www.forum.test/plugin.php?id=formpost:fetch", singleAttempt = true)
+        assertTrue(read.readTimeoutMillis >= 75_000)
+        assertFalse(read.retryOnConnectionFailure)
+        assertFalse(read.followRedirects)
+        assertTrue(HttpClient.isFormPostRead("https://www.forum.test/plugin.php?id=formpost%3Afetch"))
+        for (url in listOf(
+            "https://www.forum.test/plugin.php?id=formpost:preview",
+            "https://www.forum.test/plugin.php?id=formpost:app&op=form&fid=7",
+            "https://www.forum.test/forum.php?mod=post&action=newthread&fid=7&url=id%3Dformpost%3Afetch",
+        )) {
+            assertFalse(url, HttpClient.isFormPostRead(url))
+            assertEquals(url, 10_000, HttpClient.postFormClient(url, singleAttempt = true).readTimeoutMillis)
+        }
+        assertEquals(10_000, HttpClient.postFormClient("https://www.forum.test/forum.php", singleAttempt = false).readTimeoutMillis)
+    }
+
+    // Through the app's transport: a product read answered after the 10 s every other form waits still comes back, and
+    // is sent once.
+    @Test fun theProductReadOfTheFormsPluginIsAnsweredAfterTheTimeOfOtherForms() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse.Builder().headersDelay(11, TimeUnit.SECONDS).body("{\"ok\":1}").build())
+            server.start()
+            val read = hashMapOf("url" to "https://www.example.com/product/1000")
+            HttpClient.postForm(server.url("/plugin.php?id=formpost:fetch").toString(), hashMapOf(), read, singleAttempt = true).use {
+                assertEquals(200, it.code)
+            }
+            assertEquals(1, server.requestCount)
+        }
+    }
+
     @Test fun unreachableHostsAreToldApartFromOtherFailures() = runBlocking {
         fun codeOf(block: suspend () -> Unit): String {
             val error = runCatching { runBlocking { block() } }.exceptionOrNull()

@@ -75,6 +75,11 @@ extension BBCodeEditorControllerForum on BBCodeEditorController {
   /// Put a kept draft back: the editor's own document [delta] (Quill delta JSON) when it loads, which keeps what BBCode
   /// does not carry, else [body] parsed into rich text ([parse], the editor's BBCode parser setting) or as raw text;
   /// the cursor goes to the end.
+  ///
+  /// [body] has its block markers' nesting repaired first either way ([normalizeBlockMarkerNesting]), as any post loaded
+  /// into the editor has: the parser drops a spoiler's head that a style wraps, and the post would be sent broken. A
+  /// draft comes without that document when it was written in the form of the forms plugin, or typed as a reply in a
+  /// notification.
   void loadDraft(String body, {required bool parse, String? delta}) {
     var loaded = false;
     if (delta != null) {
@@ -89,12 +94,29 @@ extension BBCodeEditorControllerForum on BBCodeEditorController {
       }
     }
     if (!loaded) {
-      if (parse) {
-        setDocumentFromDelta(parseBBCodeTextToDelta(body));
-      } else {
-        setDocumentFromRawText(normalizeBlockMarkerNesting(body));
-      }
+      loadText(normalizeBlockMarkerNesting(body), parse: parse);
     }
     moveCursorToEnd();
+  }
+
+  /// Put the BBCode [text] into the editor: parsed into rich text when [parse] (the editor's BBCode parser setting),
+  /// else as raw text.
+  ///
+  /// A text the parser reads into what the editor cannot write back goes in as raw text instead: an image left open
+  /// after a block (`[free][img]`, `[spoiler=x][img]`) becomes an image without a link, which the editor's writer
+  /// refuses (it throws), so the page could neither show it nor send it. The text is the member's own (the post being
+  /// edited, a draft without the editor's document, a post carried from another editor, the values of a form): kept
+  /// as it was written.
+  void loadText(String text, {required bool parse}) {
+    if (parse) {
+      setDocumentFromDelta(parseBBCodeTextToDelta(text));
+      try {
+        toBBCode();
+        return;
+      } on Object catch (e) {
+        talker.warning('editor: the parsed text cannot be written back, loaded as raw text: $e');
+      }
+    }
+    setDocumentFromRawText(text);
   }
 }

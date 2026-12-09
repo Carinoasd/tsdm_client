@@ -1,0 +1,47 @@
+{
+ "ok": 1,
+ "mode": "url",
+ "source": "ototoy",
+ "cached": 0,
+ "epub": null,
+ "album": {
+  "store": "OTOTOY",
+  "title": "テストアルバム",
+  "artist": "テストアーティスト",
+  "tracks": 10,
+  "bonus": 0,
+  "url": "https://ototoy.jp/_/default/p/1000",
+  "hires": 1,
+  "bgm": null
+ },
+ "fills": {
+  "title": "[261101] テストアーティスト - テストアルバム",
+  "store": "OTOTOY",
+  "format": "FLAC 48.0kHz/24bit",
+  "size": "512.0MB",
+  "intro": "购买原地址 Original Site：[url]https://ototoy.jp/_/default/p/1000[/url]\n[attachimg]2001[/attachimg]\n[hr]\nアルバム情報\nタイトル：テストアルバム\nアーティスト：テストアーティスト\n曲数：10"
+ },
+ "cover": {
+  "mode": "attach",
+  "aid": 2001,
+  "attached": 0,
+  "note": "Apple Music 找不到同一张专辑，OTOTOY 封面存成附件",
+  "bb": "[attachimg]2001[/attachimg]",
+  "thumb": "https://example.com/cover/1000.200.jpg"
+ },
+ "warnings": [],
+ "src": {
+  "key": "ototoy:1000",
+  "token": "ototoy:1000|2001|1796693665|00000000000000000000000000000000"
+ },
+ "meta": {
+  "token": "m1.e30.1796693665.00000000000000000000000000000000"
+ },
+ "dup": [],
+ "dupMore": 0,
+ "cover2": {
+  "artist": "テストアーティスト",
+  "title": "テストアルバム",
+  "tok": "cv1.W10.1796693665.00000000000000000000000000000000"
+ }
+}

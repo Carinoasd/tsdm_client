@@ -6,6 +6,7 @@ import okhttp3.ConnectionPool
 import okhttp3.FormBody
 import okhttp3.Headers
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -83,6 +84,30 @@ object HttpClient {
         .retryOnConnectionFailure(false)
         .connectionPool(freshConnections)
         .build()
+
+    // The product read of the forms plugin (`plugin.php?id=formpost:fetch`) answers only once it is done: up to 50 s of
+    // reads of the store's pages, then the cover, all within the 90 s the plugin gives itself; its own page waits 75 s
+    // for it. The 10 s of [client] gave up on every read of a slow store. Sent once, as every write of the plugin is.
+    private val formPostReadClient by lazy {
+        noReplay(
+            client.newBuilder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(95, TimeUnit.SECONDS)
+                .writeTimeout(60, TimeUnit.SECONDS)
+                .build(),
+        )
+    }
+
+    // Whether [url] is the product read of the forms plugin.
+    internal fun isFormPostRead(url: String): Boolean = url.toHttpUrlOrNull()?.queryParameter("id") == "formpost:fetch"
+
+    // The client of a form post to [url]: the product read of the forms plugin waits longer, and like a single attempt
+    // is never sent twice; a single attempt is never replayed.
+    internal fun postFormClient(url: String, singleAttempt: Boolean): OkHttpClient = when {
+        isFormPostRead(url) -> formPostReadClient
+        singleAttempt -> singleAttemptClient
+        else -> client
+    }
 
     // A read that answers a redirect as it is, for the caller to follow hop by hop (an audio attachment): it shares the
     // connections and, unlike a single attempt, is sent again on a new one when a kept connection turns out closed.
@@ -211,7 +236,7 @@ object HttpClient {
 
         return withContext(Dispatchers.IO) {
             try {
-                (if (singleAttempt) singleAttemptClient else client).newCall(request).execute()
+                postFormClient(url, singleAttempt).newCall(request).execute()
             } catch (e: Exception) {
                 throw e
             }

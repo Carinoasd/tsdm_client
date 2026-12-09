@@ -993,7 +993,20 @@ final class ThreadModeTransfer {
     this.restoredDraft = false,
     this.delta,
     this.typeId,
+    this.formPost,
+    this.untitled = false,
   });
+
+  /// The local draft restored ([restoredDraft]) had no title at all (`LocalDraft.subject` null; [subject] is empty):
+  /// the form's own draft, written in the form, its [body] the summary of the values of [formPost] as made then.
+  /// Nothing was written beside the form, whatever the summary made now holds (a label renamed, a default given or the
+  /// app's language changed since).
+  final bool untitled;
+
+  /// The form of the forms plugin as a local draft keeps it (`LocalDraft.formPost`; `bypass` once the title and the post
+  /// were written in an editor), null without one: the form of the editor switched to takes its values back, the
+  /// editors without a form carry it along. [subject] and [body] are then only its summary, unless written.
+  final Map<String, dynamic>? formPost;
 
   /// The thread editor's own document of [body] (Quill delta JSON, `LocalDraft.delta`), null when only the body is
   /// known (from the poll editor): it brings back what BBCode does not carry.
@@ -1014,7 +1027,7 @@ final class ThreadModeTransfer {
   final HongbaoEdits? hongbao;
 
   /// The attachments uploaded in the editor switched from, by `aid` ([PostFormEdits.attachNew]); the thread editor
-  /// keeps them bound to the post, the poll editor has none.
+  /// keeps them bound to the post, the poll editor posts none and hands them back.
   final List<int> attachNew;
 
   /// Account that typed the content.

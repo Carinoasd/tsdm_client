@@ -211,7 +211,9 @@ FastRateTemplateModel? rateTemplateFromItem(Object? item) {
   );
 }
 
-/// The fields of a draft item this version reads; others are kept as they are.
+/// The fields of a draft item this version reads; others are kept as they are. A field read here and missing from a
+/// draft of this device is no longer the draft's (a draft written on in the forum's editor has no form): the forum's
+/// older value of it must not come back.
 const syncDraftFields = {
   'updated',
   'deleted',
@@ -226,6 +228,10 @@ const syncDraftFields = {
   'title',
   'typeId',
   'maybeSent',
+  'threadKind',
+  'rewardPrice',
+  'hongbao',
+  'formPost',
 };
 
 /// The document item of [draft]: its fields as the draft file has them, the time as `updated`.

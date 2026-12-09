@@ -62,7 +62,12 @@ final class PostEditState with PostEditStateMappable {
     this.wrongAnswer = false,
     this.maybeSent = false,
     this.notice,
+    this.formPost,
   });
+
+  /// The form of the forms plugin for this new thread (`formpost`, plugin 2.9.0): its templates, its tags; null when
+  /// the forum has none for the app (the forum's editor alone).
+  final FormPostDefinition? formPost;
 
   /// What the forum said after it took the new thread ([PostEditStatus.success] without [redirectTid]: a red packet
   /// thread whose packet was not made), null otherwise.
@@ -107,12 +112,13 @@ final class PostEditState with PostEditStateMappable {
 
   /// Whether the refusal is better answered on the website ([PostEditStatus.failedToUpload]): a captcha the app cannot
   /// show ([needsBrowser]), or the forum's reason while the form carries fields of other plugins the editor does not
-  /// show and posts as served — a forum's required tag left empty on a new thread ("本版发帖要填写分类标签…"); not
-  /// the forum's interval between two posts, which the editor counts down itself.
+  /// show and posts as served — a forum's required tag left empty on a new thread ("本版发帖要填写分类标签…"), or a
+  /// forum whose forms plugin requires its form, which the app cannot write in (a plugin before 2.9.0,
+  /// [isFormPostRequiredRefusal]); not the forum's interval between two posts, which the editor counts down itself.
   bool get offersBrowser =>
       needsBrowser ||
       (status == PostEditStatus.failedToUpload &&
           (errorText?.isNotEmpty ?? false) &&
           floodControlSeconds(errorText) == null &&
-          (content?.form?.hookFields.isNotEmpty ?? false));
+          ((content?.form?.hookFields.isNotEmpty ?? false) || isFormPostRequiredRefusal(errorText)));
 }

@@ -92,6 +92,167 @@ void main() {
         '{formhash: <redacted>, alertid: 3, hhalert_repair: 1, url: <redacted>, note: <redacted>}',
       );
       expect(redactSensitive('GET /x?url=https%3A%2F%2Fexample.com'), 'GET /x?url=https%3A%2F%2Fexample.com');
+      // The form of the forms plugin (formpost): every value of the form, its other fields and the tags.
+      expect(
+        redactSensitive(
+          'fid=11&fp_tpl=1&fp%5Bintro%5D=%E4%BB%8B%E7%BB%8D&fp[link]=https://pan.example.com/s/1&fp[extras][0]=CUE'
+          '&fp_src=mora%3A1%7C0&fp_meta=m1.abc&fpbt_book=Book&fp_price=5',
+        ),
+        'fid=11&fp_tpl=<redacted>&fp%5Bintro%5D=<redacted>&fp[link]=<redacted>&fp[extras][0]=<redacted>'
+        '&fp_src=<redacted>&fp_meta=<redacted>&fpbt_book=<redacted>&fp_price=<redacted>',
+      );
+      expect(
+        redactSensitive('{fp[intro]: [b]Intro[/b] text, fp[link]: https://x.example/s/1, fpbt_author: Who, fid: 11}'),
+        '{fp[intro]: <redacted>, fp[link]: <redacted>, fpbt_author: <redacted>, fid: 11}',
+      );
+      expect(
+        redactSensitive('{"fp[code]":"ab12","fp_meta":"m1.x","tid":0}'),
+        '{"fp[code]":<redacted>,"fp_meta":<redacted>,"tid":0}',
+      );
+    });
+
+    test('form values of several lines are redacted whole', () {
+      // A form as a request dump prints it (`data=${options.data}`): the addresses of a field of the forms plugin
+      // 2.9.5, one a line, and a description with a blank line; the value is taken up to the next key or the end of
+      // the map, what follows the map stays.
+      const dump =
+          'request POST https://example.com/plugin.php?id=formpost:preview data={formhash: XXXXXXXX, fp_tpl: 2, '
+          'fp[cover]: https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg, '
+          'fp[intro]: Intro one\nIntro two\n\nIntro four, fp[link]: https://example.com/s/1, fid: 11}\nnext line: kept';
+      final once = redactSensitive(dump);
+      expect(
+        once,
+        'request POST https://example.com/plugin.php?id=formpost:preview data={formhash: <redacted>, '
+        'fp_tpl: <redacted>, fp[cover]: <redacted>, fp[intro]: <redacted>, fp[link]: <redacted>, fid: 11}\n'
+        'next line: kept',
+      );
+      expect(redactSensitive(once), once);
+      expect(redactLogText(dump), once);
+      // The last field of the map, two lines then the end of the map; Windows line breaks.
+      expect(
+        redactSensitive('data={fid: 11, fp[cover]: https://example.com/a.jpg\nhttps://example.com/b.jpg}\nnext: kept'),
+        'data={fid: 11, fp[cover]: <redacted>}\nnext: kept',
+      );
+      expect(redactSensitive('{fp[intro]: one\r\ntwo\r\nthree, fid: 11}'), '{fp[intro]: <redacted>, fid: 11}');
+      // A form body and JSON carry the line breaks encoded: one value already.
+      expect(
+        redactSensitive('fid=11&fp%5Bcover%5D=https%3A%2F%2Fexample.com%2Fa.jpg%0Ahttps%3A%2F%2Fexample.com%2Fb.jpg'),
+        'fid=11&fp%5Bcover%5D=<redacted>',
+      );
+      expect(
+        redactSensitive(r'{"fp[cover]":"https://example.com/a.jpg\nhttps://example.com/b.jpg","fid":11}'),
+        '{"fp[cover]":<redacted>,"fid":11}',
+      );
+      // Outside a map (a key at the start of a line), the value is the rest of its line: the lines after it are not.
+      expect(redactSensitive('fp_tpl: 2\nnext line: {kept}'), 'fp_tpl: <redacted>\nnext line: {kept}');
+    });
+
+    test('form values of several lines: each shape a printed map gives them', () {
+      for (final (dump, redacted) in [
+        // A line break first or last.
+        ('{fp[intro]: \nIntro-1\nIntro-2, fid: 11}', '{fp[intro]: \n<redacted>, fid: 11}'),
+        ('{fp[intro]: Intro-1\nIntro-2\n, fid: 11}', '{fp[intro]: <redacted>, fid: 11}'),
+        // Braces the value closes itself (a smiley, last on its line), one it does not (the next key ends it).
+        ('{fp[intro]: Intro-1{:10_123:}\nIntro-2}', '{fp[intro]: <redacted>}'),
+        ('{fp[intro]: Intro-1\nIntro {2}\nIntro-3, fid: 11}', '{fp[intro]: <redacted>, fid: 11}'),
+        ('{fp[intro]: Intro-1 :-{\nIntro-2, fid: 11}', '{fp[intro]: <redacted>, fid: 11}'),
+        // A quoted word first is not the whole value; text like a field of a map in a line is part of it.
+        ('{fp[intro]: "Intro-1" said\nIntro-2, fid: 11}', '{fp[intro]: <redacted>, fid: 11}'),
+        ('{fp[intro]: Intro-1\n{fp[x]: Intro-2}\nIntro-3, fid: 11}', '{fp[intro]: <redacted>, fid: 11}'),
+        // An object of JSON, a comma inside.
+        ('{"fp_meta": {"a": "Meta-1", "b": "Meta-2"}, "fid": 11}', '{"fp_meta": <redacted>, "fid": 11}'),
+        // What follows the map stays.
+        (
+          'failed POST https://example.com/plugin.php?id=formpost:preview data={fp[cover]: https://example.com/a.jpg\n'
+              'https://example.com/b.jpg, fid: 11} status=500',
+          'failed POST https://example.com/plugin.php?id=formpost:preview data={fp[cover]: <redacted>, fid: 11} '
+              'status=500',
+        ),
+        // A map cut short: the rest of the entry.
+        ('data={fp[cover]: https://example.com/a.jpg\nhttps://example.com/b.jpg', 'data={fp[cover]: <redacted>'),
+        // The content of one of the member's templates (forms plugin), a key on the line after a name of two lines;
+        // `name` and `url` of other requests stay.
+        (
+          'POST https://example.com/plugin.php?id=formpost:app&op=tpl_save\n'
+              '{utid: 0, name: Mine, content: [b]Line-1[/b]\nLine-2\n\nLine-3, fkey: intro}',
+          'POST https://example.com/plugin.php?id=formpost:app&op=tpl_save\n'
+              '{utid: 0, name: <redacted>, content: <redacted>, fkey: intro}',
+        ),
+        (
+          '{name: Alice, url: https://example.com/x}\n{utid: 0, name: Name-1\nName-2, content: Line-1\nLine-2, fkey: a}',
+          '{name: Alice, url: https://example.com/x}\n{utid: 0, name: <redacted>, content: <redacted>, fkey: a}',
+        ),
+        // Lines starting with BBCode (a textarea's): a tag is no head of a log entry.
+        (
+          '{fp[intro]: Intro-1\n[b]Intro-2[/b]\n[img]https://example.com/x.jpg[/img], fid: 11}',
+          '{fp[intro]: <redacted>, fid: 11}',
+        ),
+        // A quoted value of JSON holding what looks like a next key.
+        ('{"fp[intro]":"Intro-1, said: Intro-2","fid":11}', '{"fp[intro]":<redacted>,"fid":11}'),
+      ]) {
+        expect(redactSensitive(dump), redacted, reason: dump);
+        expect(redactSensitive(redacted), redacted, reason: dump);
+      }
+      // A log file: a map cut short ends before the next entry.
+      expect(
+        redactLogText(
+          '[debug] | 12:00:00 000ms | data={fp[cover]: https://example.com/a.jpg\nhttps://example.com/b.jpg\n'
+          '[info] | 12:00:01 000ms | next: {tid: 5}, kept',
+        ),
+        '[debug] | 12:00:00 000ms | data={fp[cover]: <redacted>\n[info] | 12:00:01 000ms | next: {tid: 5}, kept',
+      );
+    });
+
+    test('a value of several lines whose first line is quoted: redacted whole in one pass', () {
+      for (final (dump, redacted) in [
+        ("data={fp[intro]: 'Line-1a'\nSecret-2b\nSecret-3c, fid: 11}", 'data={fp[intro]: <redacted>, fid: 11}'),
+        ('data={fp[intro]: "Line-1a"\r\nSecret-2b, fid: 11}', 'data={fp[intro]: <redacted>, fid: 11}'),
+        ("data={fp_src: 'S35'\rS36\rS37}", 'data={fp_src: <redacted>}'),
+        (
+          "POST /plugin.php?id=formpost:app&op=tpl_save data={utid: 0, content: 'Line-1a'\nSecret-2b, fkey: intro}",
+          'POST /plugin.php?id=formpost:app&op=tpl_save data={utid: 0, content: <redacted>, fkey: intro}',
+        ),
+        // A next key's shape inside the quotes is the member's text.
+        ("data={fp[intro]: 'Hello, said: Secret-2b'\nSecret-3c, fid: 11}", 'data={fp[intro]: <redacted>, fid: 11}'),
+        ('data={fp[intro]: "Note, see: Secret-2b"\nSecret-3c, fid: 11}', 'data={fp[intro]: <redacted>, fid: 11}'),
+        ("data={fp[intro]: 'Hello, said: Secret-2b'\nSecret-3c}", 'data={fp[intro]: <redacted>}'),
+        ("data={fp[intro]: 'Hello; x= Secret-2b'\r\nSecret-3c, fid: 11}", 'data={fp[intro]: <redacted>, fid: 11}'),
+        // A comma or semicolon after the quoted start, then more of the member's text.
+        ('data={fp[intro]: "Hello", she said\nSecret-2b, fid: 11}', 'data={fp[intro]: <redacted>, fid: 11}'),
+        ("data={fp[intro]: 'Hello'; Secret-2b\nSecret-3c, fid: 11}", 'data={fp[intro]: <redacted>, fid: 11}'),
+        (
+          "POST /plugin.php?id=formpost:app&op=tpl_save data={utid: 0, content: 'Line-1a', Secret-2b\nSecret-3c}",
+          'POST /plugin.php?id=formpost:app&op=tpl_save data={utid: 0, content: <redacted>}',
+        ),
+        // Still a whole value: a quoted value alone, before the next key, the end of the map or of the text.
+        ("data={fp[intro]: 'Hello, said: Intro-2', fid: 11}", 'data={fp[intro]: <redacted>, fid: 11}'),
+        ("data={fp[intro]: 'Intro-1'}", 'data={fp[intro]: <redacted>}'),
+        ('{"fp[intro]":"Intro-1, said: Intro-2","fid":11}', '{"fp[intro]":<redacted>,"fid":11}'),
+      ]) {
+        final once = redactSensitive(dump);
+        expect(once, redacted, reason: dump);
+        expect(redactSensitive(once), once, reason: dump);
+      }
+    });
+
+    test('a smiley before a brace the value never closes, or in a map cut short: the text after it redacted too', () {
+      for (final (dump, redacted) in [
+        ('data={fp[intro]: Hi {:1_2:} and {Intro-2, fid: 11}', 'data={fp[intro]: <redacted>, fid: 11}'),
+        (
+          'data={fid: 11, fp[intro]: Intro-1 {:1_2:} Intro-2 {Intro-3\nIntro-4, fp[link]: https://example.com/s/1}',
+          'data={fid: 11, fp[intro]: <redacted>, fp[link]: <redacted>',
+        ),
+        ('fp[intro]: Hi {:1_2:} and {Intro-2\nnext: kept', 'fp[intro]: <redacted>\nnext: kept'),
+        (
+          '[debug] | 12:00:00 000ms | data={fp[intro]: L1 {:10_123:} S2\nS3\n[info] | 12:00:01 000ms | next {tid: 5}',
+          '[debug] | 12:00:00 000ms | data={fp[intro]: <redacted>\n[info] | 12:00:01 000ms | next {tid: 5}',
+        ),
+        ('data={fp[intro]: L1 {:10_123:} S2\nS3', 'data={fp[intro]: <redacted>'),
+      ]) {
+        final once = redactSensitive(dump);
+        expect(once, redacted, reason: dump);
+        expect(redactSensitive(once), once, reason: dump);
+      }
     });
 
     test('prose and harmless values are left alone', () {

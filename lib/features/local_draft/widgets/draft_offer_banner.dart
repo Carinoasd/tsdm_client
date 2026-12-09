@@ -15,8 +15,9 @@ class DraftOfferBanner extends StatelessWidget {
   /// The draft offered.
   final LocalDraft draft;
 
-  /// Put the draft into the editor.
-  final VoidCallback onRestore;
+  /// Put the draft into the editor; null while the editor may not take it (a request of the editor going on): the
+  /// button is off.
+  final VoidCallback? onRestore;
 
   /// Delete the draft.
   final VoidCallback onDiscard;

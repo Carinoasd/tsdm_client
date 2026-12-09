@@ -209,7 +209,13 @@ final class PostFormEdits {
     this.debate,
     this.poll,
     this.cronPublish,
+    this.extra = const {},
   });
+
+  /// Fields another plugin of the forum reads, put over everything else (the forms plugin's `fp_submit`, `fp[…]`,
+  /// `fp_tpl`, `fpbt_*`…, see `formPostSubmitFields`): each set once, replacing a served field of the same name (the
+  /// tags another plugin printed into the page, [PostForm.hookValues]).
+  final Map<String, String> extra;
 
   /// The poll settings of the first post of a poll edited ([PostForm.pollEdit]), null to post them as served.
   final PollEdits? poll;
@@ -842,6 +848,9 @@ final class PostForm {
     }
     for (final aid in edits.attachNew) {
       body.set('attachnew[$aid][description]', '');
+    }
+    for (final MapEntry(:key, :value) in edits.extra.entries) {
+      body.set(key, value);
     }
     return body;
   }

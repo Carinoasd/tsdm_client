@@ -101,6 +101,7 @@ extension _WithFormExt<T> on Dio {
     bool singleAttempt = false,
     Set<int> acceptStatus = const {},
     Map<String, String> headers = const {},
+    Duration? receiveTimeout,
   }) => AsyncEither.tryCatch(
     () async => post(
       path,
@@ -112,6 +113,7 @@ extension _WithFormExt<T> on Dio {
           headers: {HttpHeaders.contentTypeHeader: 'application/x-www-form-urlencoded', ...headers},
           followRedirects: singleAttempt ? false : null,
           extra: singleAttempt ? {singleAttemptHttpRequestKey: true} : null,
+          receiveTimeout: receiveTimeout,
           // An error status the caller reads the body of (the app API's 409 and 413 of `sync`) is a response, not an
           // exception; the others stay exceptions as by default.
           validateStatus: acceptStatus.isEmpty
@@ -339,6 +341,9 @@ final class NetClientProvider with LoggerMixin {
   /// form the plugin leaves alone (the login, the plugin's own API) or whose answer is another plugin's JSON (the
   /// red packet, the `@` search) is posted as it is with [tsdmAppJson] false. The readers of every form posted with
   /// the parameter take the JSON result first. [headers] are added to the request's.
+  ///
+  /// [receiveTimeout] replaces the client's for a form whose answer comes only once the server is done with a slow
+  /// job. The Android client does not take it: its timeouts are chosen there by the url (`HttpClient.kt`).
   AsyncEither<Response<dynamic>> postForm(
     String path, {
     Object? data,
@@ -347,6 +352,7 @@ final class NetClientProvider with LoggerMixin {
     bool tsdmAppJson = true,
     Set<int> acceptStatus = const {},
     Map<String, String> headers = const {},
+    Duration? receiveTimeout,
   }) => AsyncEither(
     () => _dio
         .postWithForm(
@@ -356,6 +362,7 @@ final class NetClientProvider with LoggerMixin {
           singleAttempt: singleAttempt,
           acceptStatus: acceptStatus,
           headers: headers,
+          receiveTimeout: receiveTimeout,
         )
         .run(),
   );

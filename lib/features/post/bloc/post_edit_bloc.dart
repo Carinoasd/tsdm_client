@@ -7,6 +7,9 @@ import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/extensions/fp.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
+import 'package:tsdm_client/features/form_post/models/form_post.dart';
+import 'package:tsdm_client/features/form_post/repository/form_post_repository.dart';
+import 'package:tsdm_client/features/form_post/utils/form_post_rules.dart';
 import 'package:tsdm_client/features/local_draft/models/local_draft.dart';
 import 'package:tsdm_client/features/local_draft/repository/local_draft_store.dart';
 import 'package:tsdm_client/features/post/models/models.dart';
@@ -17,6 +20,7 @@ import 'package:tsdm_client/features/post/repository/sec_check_repository.dart';
 import 'package:tsdm_client/features/post/utils/edit_attachments.dart';
 import 'package:tsdm_client/features/post/utils/flood_control.dart';
 import 'package:tsdm_client/features/post/utils/verification.dart';
+import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
@@ -32,9 +36,16 @@ typedef _Emit = Emitter<PostEditState>;
 /// Bloc of editing a post.
 final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerMixin {
   /// Constructor.
-  PostEditBloc({required PostEditRepository postEditRepository, Stream<AuthStatus>? authenticationChanges})
-    : _repo = postEditRepository,
-      super(const PostEditState()) {
+  ///
+  /// [formPostRepository] asks the forum for the form of its forms plugin when a new ordinary thread is written; none
+  /// leaves every new thread to the forum's editor.
+  PostEditBloc({
+    required PostEditRepository postEditRepository,
+    Stream<AuthStatus>? authenticationChanges,
+    FormPostRepository? formPostRepository,
+  }) : _repo = postEditRepository,
+       _formRepo = formPostRepository,
+       super(const PostEditState()) {
     on<PostEditLoadDataRequested>(_onPostEditLoadDataRequested);
     on<PostEditCompleteEditRequested>(_sending(_onPostEditCompleteEditRequested));
     on<ThreadPubFetchInfoRequested>((event, emit) => _onFetchNewThreadInfo(event.fid, emit, kind: event.kind));
@@ -52,6 +63,7 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
   static final _tidRe = RegExp(r'tid=(?<tid>\d+)');
 
   final PostEditRepository _repo;
+  final FormPostRepository? _formRepo;
   StreamSubscription<AuthStatus>? _authenticationSubscription;
   bool _submitting = false;
 
@@ -108,7 +120,25 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
   /// a form asking for a captcha or a security question is edited here when it tells their ids
   /// ([PostEditContent.secCheck]: the page asks the user before sending), else it goes to the website before anything
   /// is typed ([PostEditStatus.verificationRequired]).
-  void _onFormLoaded(Either<AppException, PostEditFormAnswer> answer, _Emit emit, {required String action}) {
+  ///
+  /// [formPost] is what the forms plugin said of the forum of a new ordinary thread: its form goes with the post form
+  /// of the app API ([PostEditState.formPost]) when the editor takes that one. Its refusal for a session that ended
+  /// (`login`) is a failed load with its words; any other refusal is no form: the forum's own form decides (`perm` is the
+  /// plugin's own reading of the permission to post, which the forum's form answers itself).
+  void _onFormLoaded(
+    Either<AppException, PostEditFormAnswer> answer,
+    _Emit emit, {
+    required String action,
+    FormPostProbe? formPost,
+  }) {
+    if (formPost case FormPostRefused(code: 'login', :final message) when answer.isRight()) {
+      emit(state.copyWith(status: PostEditStatus.failedToLoad, errorText: message.isEmpty ? null : message));
+      return;
+    }
+    final definition = switch (formPost) {
+      FormPostAvailable(:final definition) when definition.isUsed => definition,
+      _ => null,
+    };
     switch (answer) {
       case Left():
         emit(state.copyWith(status: PostEditStatus.failedToLoad, errorText: null));
@@ -147,7 +177,14 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
                 ?.text,
           ),
         );
-      case Right(value: PostEditFormApi(:final form)):
+      case Right(value: PostEditFormApi(form: final served)):
+        var form = served;
+        // The tags of the forms plugin are fields of the web page too (hook_fields): when the page did not give them,
+        // the form of the plugin draws them and posts them itself.
+        if (definition?.bookTag case final tag?
+            when form.hookValues == null && form.hookFields.isNotEmpty && form.hookFields.every(tag.names.contains)) {
+          form = form.withHookValues(const []);
+        }
         switch (form.editorSupport(action)) {
           case PostFormSupport.verification:
             emit(const PostEditState(status: PostEditStatus.verificationRequired));
@@ -163,7 +200,15 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
           emit(state.copyWith(status: PostEditStatus.failedToLoad));
           return;
         }
-        emit(state.copyWith(status: PostEditStatus.editing, content: content, forumName: form.forumName));
+        emit(
+          state.copyWith(
+            status: PostEditStatus.editing,
+            content: content,
+            forumName: form.forumName,
+            // Only for an ordinary thread: a special thread has its own fields.
+            formPost: form.special == 0 && !form.isHongbao ? definition : null,
+          ),
+        );
     }
   }
 
@@ -282,9 +327,31 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
   Future<void> _onFetchNewThreadInfo(String fid, _Emit emit, {ThreadKind kind = ThreadKind.normal}) async {
     if (!_active(emit) || _submitting) return;
     emit(state.copyWith(status: PostEditStatus.loading, notice: null));
+    // The form of the forms plugin, asked beside the forum's: only for an ordinary thread.
+    final formRepo = _formRepo;
+    final formPost = kind == ThreadKind.normal && formRepo != null ? _probeFormPost(formRepo, fid) : null;
     final answer = await _repo.prepareForm(fid, kind: kind).run();
+    final probe = await formPost;
     if (!_active(emit)) return;
-    _onFormLoaded(answer, emit, action: 'newthread');
+    if (probe == null && formPost != null) {
+      // Asked for another account.
+      emit(const PostEditState(status: PostEditStatus.identityChanged));
+      return;
+    }
+    _onFormLoaded(answer, emit, action: 'newthread', formPost: probe);
+  }
+
+  /// What the forms plugin says of forum [fid], its words in English when the app is; null when the account changed
+  /// meanwhile, [FormPostAbsent] when the question failed.
+  Future<FormPostProbe?> _probeFormPost(FormPostRepository repo, String fid) async {
+    try {
+      return await repo.probe(fid, en: LocaleSettings.currentLocale == AppLocale.en);
+    } on IdentityChangedException {
+      return null;
+    } on Object catch (e, st) {
+      handleRaw(e, st);
+      return const FormPostAbsent();
+    }
   }
 
   /// The failed upload of [error]: the forum's reason, or what it asks before taking the post ([SecCheck]: the page asks
@@ -353,9 +420,14 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
                   activity: event.activity,
                   debate: event.debate,
                   cronPublish: event.cronPublish,
+                  extra: event.extraFields,
                 ),
                 verification: event.verification,
                 told: told,
+                // The forms plugin (`formpost` 2.5.1 and later) refuses the same new thread sent again in any forum
+                // with templates, whatever the app knows of its form (none before 2.9.0, not answered this time, the
+                // forum's editor chosen); a thread of another kind is posted before it looks and never gets its note.
+                acceptsResent: true,
               )
               .run()
         : await _repo.postThread(info, verification: event.verification, told: told).run();

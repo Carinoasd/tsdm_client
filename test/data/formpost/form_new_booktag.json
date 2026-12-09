@@ -1,0 +1,116 @@
+{
+ "ok": 1,
+ "api": 1,
+ "v": "2.9.0",
+ "uid": 1001,
+ "formhash": "XXXXXXXX",
+ "fid": 2,
+ "mode": "new",
+ "guard": 0,
+ "modbypass": 0,
+ "templates": [],
+ "price": {
+  "max": 0,
+  "unit": "天使币",
+  "min": 2,
+  "tax": 0.2,
+  "value": null
+ },
+ "minpost": 10,
+ "maxsubject": 255,
+ "booktag": {
+  "label1": "专辑",
+  "label2": "歌手",
+  "label1_en": "Album",
+  "label2_en": "Artist",
+  "req1": 1,
+  "req2": 0,
+  "hint1": "填专辑名，不用写卷数",
+  "hint2": "",
+  "fromtitle": 1,
+  "strip": 1,
+  "name1": "fpbt_book",
+  "name2": "fpbt_author",
+  "max1": 80,
+  "max2": 40,
+  "value1": "",
+  "value2": ""
+ },
+ "drives": [
+  {
+   "id": "baidu",
+   "name": "百度网盘",
+   "hosts": [
+    "pan.baidu.com",
+    "yun.baidu.com"
+   ],
+   "sfx": [],
+   "code": "^[A-Za-z0-9]{4}$",
+   "codetip": "4 位英文或数字"
+  },
+  {
+   "id": "quark",
+   "name": "夸克网盘",
+   "hosts": [
+    "pan.quark.cn"
+   ],
+   "sfx": [],
+   "code": "",
+   "codetip": ""
+  },
+  {
+   "id": "aliyun",
+   "name": "阿里云盘",
+   "hosts": [
+    "aliyundrive.com",
+    "www.aliyundrive.com",
+    "alipan.com",
+    "www.alipan.com"
+   ],
+   "sfx": [],
+   "code": "",
+   "codetip": ""
+  },
+  {
+   "id": "mega",
+   "name": "MEGA",
+   "hosts": [
+    "mega.nz",
+    "www.mega.nz",
+    "mega.co.nz",
+    "www.mega.co.nz"
+   ],
+   "sfx": [],
+   "code": "",
+   "codetip": ""
+  },
+  {
+   "id": "gdrive",
+   "name": "Google Drive",
+   "hosts": [
+    "drive.google.com"
+   ],
+   "sfx": [],
+   "code": "",
+   "codetip": ""
+  },
+  {
+   "id": "onedrive",
+   "name": "OneDrive",
+   "hosts": [
+    "1drv.ms",
+    "onedrive.live.com"
+   ],
+   "sfx": [
+    ".sharepoint.com"
+   ],
+   "code": "",
+   "codetip": ""
+  }
+ ],
+ "usertpl": {
+  "max": 30,
+  "maxlen": 10000
+ },
+ "edit": null
+}

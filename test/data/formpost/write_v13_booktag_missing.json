@@ -1,0 +1,17 @@
+{
+ "ok": 0,
+ "api": 1,
+ "time": 1796693647,
+ "uid": 1001,
+ "formhash": "XXXXXXXX",
+ "type": "result",
+ "schema": 13,
+ "kind": "message",
+ "message": "本版发帖要填写分类标签「书名」、「小说作者」（在发帖页最上方）。",
+ "message_key": "",
+ "url": "",
+ "handlekey": "",
+ "values": {},
+ "login": 0,
+ "alert": "error"
+}

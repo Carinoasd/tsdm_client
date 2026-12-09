@@ -1,0 +1,3788 @@
+{
+ "_about": "Plugin formpost 2.9.5 formpost_core::validate_fields() (lib/core.php, PHP 8.3) run on a template of one url field (key cover, label 封面图片网址, no English label) for each case's in (the raw fp[cover] value; absent: not sent; a JSON object stands for a PHP array with keys) and each variant in fields (the field as op=form gives it: app_field() of normalize_fields() of it, maxpost 10000): value is what validate_fields() keeps, errors what it returns (Chinese). multi10: multi 10; single: multi 0. max0: no maxlength set (field_maxlen() makes it 255); max30: maxlength 30. req1: required. Inputs only, no share_normalize() (form_values() runs it before, on link fields only). Made with multi_cases.php; not recorded from a forum; every address is example.com or a drive's public host.",
+ "plugin": "2.9.5",
+ "fields": {
+  "multi10_max0_req0": {
+   "key": "cover",
+   "type": "url",
+   "label": "封面图片网址",
+   "required": 0,
+   "placeholder": "",
+   "help": "",
+   "default": "",
+   "default_list": [],
+   "options": [],
+   "maxlength": 255,
+   "showif": "",
+   "width": "full",
+   "bbbar": 0,
+   "bbview": 0,
+   "multi": 10,
+   "more": 0,
+   "fill": 0,
+   "label_en": "",
+   "help_en": "",
+   "placeholder_en": ""
+  },
+  "multi10_max0_req1": {
+   "key": "cover",
+   "type": "url",
+   "label": "封面图片网址",
+   "required": 1,
+   "placeholder": "",
+   "help": "",
+   "default": "",
+   "default_list": [],
+   "options": [],
+   "maxlength": 255,
+   "showif": "",
+   "width": "full",
+   "bbbar": 0,
+   "bbview": 0,
+   "multi": 10,
+   "more": 0,
+   "fill": 0,
+   "label_en": "",
+   "help_en": "",
+   "placeholder_en": ""
+  },
+  "multi10_max30_req0": {
+   "key": "cover",
+   "type": "url",
+   "label": "封面图片网址",
+   "required": 0,
+   "placeholder": "",
+   "help": "",
+   "default": "",
+   "default_list": [],
+   "options": [],
+   "maxlength": 30,
+   "showif": "",
+   "width": "full",
+   "bbbar": 0,
+   "bbview": 0,
+   "multi": 10,
+   "more": 0,
+   "fill": 0,
+   "label_en": "",
+   "help_en": "",
+   "placeholder_en": ""
+  },
+  "multi10_max30_req1": {
+   "key": "cover",
+   "type": "url",
+   "label": "封面图片网址",
+   "required": 1,
+   "placeholder": "",
+   "help": "",
+   "default": "",
+   "default_list": [],
+   "options": [],
+   "maxlength": 30,
+   "showif": "",
+   "width": "full",
+   "bbbar": 0,
+   "bbview": 0,
+   "multi": 10,
+   "more": 0,
+   "fill": 0,
+   "label_en": "",
+   "help_en": "",
+   "placeholder_en": ""
+  },
+  "single_max0_req0": {
+   "key": "cover",
+   "type": "url",
+   "label": "封面图片网址",
+   "required": 0,
+   "placeholder": "",
+   "help": "",
+   "default": "",
+   "default_list": [],
+   "options": [],
+   "maxlength": 255,
+   "showif": "",
+   "width": "full",
+   "bbbar": 0,
+   "bbview": 0,
+   "multi": 0,
+   "more": 0,
+   "fill": 0,
+   "label_en": "",
+   "help_en": "",
+   "placeholder_en": ""
+  },
+  "single_max0_req1": {
+   "key": "cover",
+   "type": "url",
+   "label": "封面图片网址",
+   "required": 1,
+   "placeholder": "",
+   "help": "",
+   "default": "",
+   "default_list": [],
+   "options": [],
+   "maxlength": 255,
+   "showif": "",
+   "width": "full",
+   "bbbar": 0,
+   "bbview": 0,
+   "multi": 0,
+   "more": 0,
+   "fill": 0,
+   "label_en": "",
+   "help_en": "",
+   "placeholder_en": ""
+  },
+  "single_max30_req0": {
+   "key": "cover",
+   "type": "url",
+   "label": "封面图片网址",
+   "required": 0,
+   "placeholder": "",
+   "help": "",
+   "default": "",
+   "default_list": [],
+   "options": [],
+   "maxlength": 30,
+   "showif": "",
+   "width": "full",
+   "bbbar": 0,
+   "bbview": 0,
+   "multi": 0,
+   "more": 0,
+   "fill": 0,
+   "label_en": "",
+   "help_en": "",
+   "placeholder_en": ""
+  },
+  "single_max30_req1": {
+   "key": "cover",
+   "type": "url",
+   "label": "封面图片网址",
+   "required": 1,
+   "placeholder": "",
+   "help": "",
+   "default": "",
+   "default_list": [],
+   "options": [],
+   "maxlength": 30,
+   "showif": "",
+   "width": "full",
+   "bbbar": 0,
+   "bbview": 0,
+   "multi": 0,
+   "more": 0,
+   "fill": 0,
+   "label_en": "",
+   "help_en": "",
+   "placeholder_en": ""
+  }
+ },
+ "cases": [
+  {
+   "name": "one_url",
+   "about": "one url",
+   "absent": false,
+   "in": "https://example.com/a.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg",
+     "errors": []
+    }
+   }
+  },
+  {
+   "name": "two_lines",
+   "about": "two urls on two lines",
+   "absent": false,
+   "in": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 51 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 51 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "crlf",
+   "about": "CRLF line ends",
+   "absent": false,
+   "in": "https://example.com/a.jpg\r\nhttps://example.com/b.jpg\r\n",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 51 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 51 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "cr_only",
+   "about": "CR alone ends a line too",
+   "absent": false,
+   "in": "https://example.com/a.jpg\rhttps://example.com/b.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 51 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 51 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "mixed_line_ends",
+   "about": "CR, CRLF and LF runs",
+   "absent": false,
+   "in": "https://example.com/a.jpg\r\r\n\nhttps://example.com/b.jpg\n\rhttps://example.com/c.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg   https://example.com/b.jpg  https://example.com/c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg   https://example.com/b.jpg  https://example.com/c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg   https://example.com/b.jpg  https://example.com/c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 80 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg   https://example.com/b.jpg  https://example.com/c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 80 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "blank_lines",
+   "about": "blank and whitespace-only lines are dropped",
+   "absent": false,
+   "in": "\n\nhttps://example.com/a.jpg\n\n\n \n\t\nhttps://example.com/b.jpg\n\n",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg     \t https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg     \t https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg     \t https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 57 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg     \t https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 57 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "spaces_around",
+   "about": "spaces and tabs around each line are trimmed",
+   "absent": false,
+   "in": "  https://example.com/a.jpg  \n\t https://example.com/b.jpg \t",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg   \t https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg   \t https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg   \t https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 55 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg   \t https://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 55 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "ten_lines",
+   "about": "exactly multi lines",
+   "absent": false,
+   "in": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg https://example.com/c.jpg https://example.com/d.jpg https://example.com/e.jpg https://example.com/f.jpg https://example.com/g.jpg https://example.com/h.jpg https://example.com/i.jpg https://example.com/j.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 259 个）"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg https://example.com/c.jpg https://example.com/d.jpg https://example.com/e.jpg https://example.com/f.jpg https://example.com/g.jpg https://example.com/h.jpg https://example.com/i.jpg https://example.com/j.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 259 个）"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg https://example.com/c.jpg https://example.com/d.jpg https://example.com/e.jpg https://example.com/f.jpg https://example.com/g.jpg https://example.com/h.jpg https://example.com/i.jpg https://example.com/j.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 259 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg https://example.com/c.jpg https://example.com/d.jpg https://example.com/e.jpg https://example.com/f.jpg https://example.com/g.jpg https://example.com/h.jpg https://example.com/i.jpg https://example.com/j.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 259 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "eleven_lines",
+   "about": "one line more than multi: the 11th is dropped",
+   "absent": false,
+   "in": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg\nhttps://example.com/k.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg https://example.com/c.jpg https://example.com/d.jpg https://example.com/e.jpg https://example.com/f.jpg https://example.com/g.jpg https://example.com/h.jpg https://example.com/i.jpg https://example.com/j.jpg https://example.com/k.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 285 个）"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg https://example.com/c.jpg https://example.com/d.jpg https://example.com/e.jpg https://example.com/f.jpg https://example.com/g.jpg https://example.com/h.jpg https://example.com/i.jpg https://example.com/j.jpg https://example.com/k.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 285 个）"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg https://example.com/c.jpg https://example.com/d.jpg https://example.com/e.jpg https://example.com/f.jpg https://example.com/g.jpg https://example.com/h.jpg https://example.com/i.jpg https://example.com/j.jpg https://example.com/k.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 285 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg https://example.com/c.jpg https://example.com/d.jpg https://example.com/e.jpg https://example.com/f.jpg https://example.com/g.jpg https://example.com/h.jpg https://example.com/i.jpg https://example.com/j.jpg https://example.com/k.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 285 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "bad_after_ten",
+   "about": "lines past multi are dropped before the check",
+   "absent": false,
+   "in": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg\nnot a url\nftp://example.com/x",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg https://example.com/c.jpg https://example.com/d.jpg https://example.com/e.jpg https://example.com/f.jpg https://example.com/g.jpg https://example.com/h.jpg https://example.com/i.jpg https://example.com/j.jpg not a url ftp://example.com/x",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 289 个）"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg https://example.com/c.jpg https://example.com/d.jpg https://example.com/e.jpg https://example.com/f.jpg https://example.com/g.jpg https://example.com/h.jpg https://example.com/i.jpg https://example.com/j.jpg not a url ftp://example.com/x",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 289 个）"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg https://example.com/c.jpg https://example.com/d.jpg https://example.com/e.jpg https://example.com/f.jpg https://example.com/g.jpg https://example.com/h.jpg https://example.com/i.jpg https://example.com/j.jpg not a url ftp://example.com/x",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 289 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b.jpg https://example.com/c.jpg https://example.com/d.jpg https://example.com/e.jpg https://example.com/f.jpg https://example.com/g.jpg https://example.com/h.jpg https://example.com/i.jpg https://example.com/j.jpg not a url ftp://example.com/x",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 289 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "blank_lines_do_not_count",
+   "about": "blank lines do not use up the 10",
+   "absent": false,
+   "in": "\n\nhttps://example.com/a.jpg\n\nhttps://example.com/b.jpg\n\nhttps://example.com/c.jpg\n\nhttps://example.com/d.jpg\n\nhttps://example.com/e.jpg\n\nhttps://example.com/f.jpg\n\nhttps://example.com/g.jpg\n\nhttps://example.com/h.jpg\n\nhttps://example.com/i.jpg\n\nhttps://example.com/j.jpg\n\nhttps://example.com/k.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg\nhttps://example.com/d.jpg\nhttps://example.com/e.jpg\nhttps://example.com/f.jpg\nhttps://example.com/g.jpg\nhttps://example.com/h.jpg\nhttps://example.com/i.jpg\nhttps://example.com/j.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg  https://example.com/b.jpg  https://example.com/c.jpg  https://example.com/d.jpg  https://example.com/e.jpg  https://example.com/f.jpg  https://example.com/g.jpg  https://example.com/h.jpg  https://example.com/i.jpg  https://example.com/j.jpg  https://example.com/k.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 295 个）"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg  https://example.com/b.jpg  https://example.com/c.jpg  https://example.com/d.jpg  https://example.com/e.jpg  https://example.com/f.jpg  https://example.com/g.jpg  https://example.com/h.jpg  https://example.com/i.jpg  https://example.com/j.jpg  https://example.com/k.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 295 个）"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg  https://example.com/b.jpg  https://example.com/c.jpg  https://example.com/d.jpg  https://example.com/e.jpg  https://example.com/f.jpg  https://example.com/g.jpg  https://example.com/h.jpg  https://example.com/i.jpg  https://example.com/j.jpg  https://example.com/k.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 295 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg  https://example.com/b.jpg  https://example.com/c.jpg  https://example.com/d.jpg  https://example.com/e.jpg  https://example.com/f.jpg  https://example.com/g.jpg  https://example.com/h.jpg  https://example.com/i.jpg  https://example.com/j.jpg  https://example.com/k.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 295 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "duplicate_lines",
+   "about": "the same url twice is kept twice",
+   "absent": false,
+   "in": "https://example.com/a.jpg\nhttps://example.com/a.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/a.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/a.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/a.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/a.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg https://example.com/a.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg https://example.com/a.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg https://example.com/a.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 51 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg https://example.com/a.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 51 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "array_two",
+   "about": "an array (fp[cover][]=...)",
+   "absent": false,
+   "in": [
+    "https://example.com/a.jpg",
+    "https://example.com/b.jpg"
+   ],
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "array_mixed",
+   "about": "array: non-scalars dropped, scalars joined with newlines and split again",
+   "absent": false,
+   "in": [
+    "",
+    "  https://example.com/a.jpg ",
+    [
+     "https://example.com/nested.jpg"
+    ],
+    null,
+    5,
+    true,
+    false,
+    "https://example.com/b.jpg\nhttps://example.com/c.jpg"
+   ],
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\n5\n1\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\n5\n1\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\n5\n1\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\n5\n1\nhttps://example.com/b.jpg\nhttps://example.com/c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "array_keyed",
+   "about": "array with keys: the keys are ignored",
+   "absent": false,
+   "in": {
+    "x": "https://example.com/a.jpg",
+    "y": "https://example.com/b.jpg"
+   },
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "array_empty",
+   "about": "empty array",
+   "absent": false,
+   "in": [],
+   "results": {
+    "multi10_max0_req0": {
+     "value": "",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "bracket_url",
+   "about": "url with [ ]: a multi line refuses it, a single url takes it",
+   "absent": false,
+   "in": "https://example.com/a[1].jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a[1].jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a[1].jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a[1].jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a[1].jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a[1].jpg",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a[1].jpg",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a[1].jpg",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a[1].jpg",
+     "errors": []
+    }
+   }
+  },
+  {
+   "name": "bracket_second_line",
+   "about": "second line with ]",
+   "absent": false,
+   "in": "https://example.com/a.jpg\nhttps://example.com/b]c.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b]c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b]c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b]c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://example.com/b]c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b]c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b]c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg https://example.com/b]c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 53 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg https://example.com/b]c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 53 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "percent_brackets",
+   "about": "brackets percent-encoded",
+   "absent": false,
+   "in": "https://example.com/a%5B1%5D.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a%5B1%5D.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a%5B1%5D.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a%5B1%5D.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 32 个）"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a%5B1%5D.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 32 个）"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a%5B1%5D.jpg",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a%5B1%5D.jpg",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a%5B1%5D.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 32 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a%5B1%5D.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 32 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "long_300",
+   "about": "one line of 300 characters",
+   "absent": false,
+   "in": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 300 个）"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 300 个）"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 300 个）"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 300 个）"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 300 个）"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 300 个）"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 300 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 300 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "len_255",
+   "about": "exactly 255",
+   "absent": false,
+   "in": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 255 个）"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 255 个）"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 255 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 255 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "len_256",
+   "about": "256",
+   "absent": false,
+   "in": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 256 个）"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 256 个）"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 256 个）"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 256 个）"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 256 个）"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 256 个）"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 256 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 256 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "len_30",
+   "about": "exactly 30",
+   "absent": false,
+   "in": "https://example.com/aaaaaaaaaa",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    }
+   }
+  },
+  {
+   "name": "len_31",
+   "about": "31",
+   "absent": false,
+   "in": "https://example.com/aaaaaaaaaaa",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 31 个）"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 31 个）"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaaa",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaaa",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 31 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 31 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "len_30_padded",
+   "about": "30 plus spaces around",
+   "absent": false,
+   "in": "   https://example.com/aaaaaaaaaa   ",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaa",
+     "errors": []
+    }
+   }
+  },
+  {
+   "name": "cjk_35",
+   "about": "35 characters, CJK after the host: counted in characters, not bytes",
+   "absent": false,
+   "in": "https://example.com/图图图图图图图图图图图图图图图",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/图图图图图图图图图图图图图图图",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/图图图图图图图图图图图图图图图",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/图图图图图图图图图图图图图图图",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 35 个）"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/图图图图图图图图图图图图图图图",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 35 个）"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/图图图图图图图图图图图图图图图",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/图图图图图图图图图图图图图图图",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/图图图图图图图图图图图图图图图",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 35 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/图图图图图图图图图图图图图图图",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 35 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "lines_40_50",
+   "about": "two over-long lines, the shorter first (the message names one length)",
+   "absent": false,
+   "in": "https://example.com/aaaaaaaaaaaaaaaaaaaa\nhttps://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaa\nhttps://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaa\nhttps://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaa\nhttps://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 40 个）"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaa\nhttps://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 40 个）"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaa https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaa https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaa https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 91 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaa https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 91 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "lines_50_40",
+   "about": "two over-long lines, the longer first",
+   "absent": false,
+   "in": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nhttps://example.com/aaaaaaaaaaaaaaaaaaaa",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nhttps://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nhttps://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nhttps://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 50 个）"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nhttps://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 50 个）"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa https://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa https://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa https://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 91 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa https://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 91 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "lines_20_40",
+   "about": "only the second line too long",
+   "absent": false,
+   "in": "https://example.com/\nhttps://example.com/aaaaaaaaaaaaaaaaaaaa",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/\nhttps://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/\nhttps://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/\nhttps://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 40 个）"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/\nhttps://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 40 个）"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/ https://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/ https://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/ https://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 61 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/ https://example.com/aaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 61 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "long_and_bad",
+   "about": "wrong scheme and too long: two errors",
+   "absent": false,
+   "in": "ftp://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "ftp://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 308 个）"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "ftp://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 308 个）"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "ftp://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 308 个）"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "ftp://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 308 个）"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "ftp://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 308 个）"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "ftp://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 308 个）"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "ftp://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 308 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "ftp://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 308 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "bad_line_and_long_line",
+   "about": "one bad line, another too long",
+   "absent": false,
+   "in": "ftp://example.com/a\nhttps://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "ftp://example.com/a\nhttps://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 300 个）"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "ftp://example.com/a\nhttps://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 300 个）"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "ftp://example.com/a\nhttps://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 300 个）"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "ftp://example.com/a\nhttps://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 300 个）"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "ftp://example.com/a https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 320 个）"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "ftp://example.com/a https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 255 个字（目前 320 个）"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "ftp://example.com/a https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 320 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "ftp://example.com/a https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 320 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "banned_quark",
+   "about": "a banned drive's link",
+   "absent": false,
+   "in": "https://pan.quark.cn/s/abcd1234",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://pan.quark.cn/s/abcd1234",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://pan.quark.cn/s/abcd1234",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://pan.quark.cn/s/abcd1234",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 31 个）"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://pan.quark.cn/s/abcd1234",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 31 个）"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://pan.quark.cn/s/abcd1234",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」不能用夸克网盘（本站不允许使用夸克网盘、阿里云盘）"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://pan.quark.cn/s/abcd1234",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」不能用夸克网盘（本站不允许使用夸克网盘、阿里云盘）"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://pan.quark.cn/s/abcd1234",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」不能用夸克网盘（本站不允许使用夸克网盘、阿里云盘）"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 31 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://pan.quark.cn/s/abcd1234",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」不能用夸克网盘（本站不允许使用夸克网盘、阿里云盘）"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 31 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "banned_alipan_second_line",
+   "about": "a banned drive's link on the second line",
+   "absent": false,
+   "in": "https://example.com/a.jpg\nhttps://www.alipan.com/s/abcd1234",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nhttps://www.alipan.com/s/abcd1234",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nhttps://www.alipan.com/s/abcd1234",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nhttps://www.alipan.com/s/abcd1234",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 33 个）"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nhttps://www.alipan.com/s/abcd1234",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 33 个）"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg https://www.alipan.com/s/abcd1234",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg https://www.alipan.com/s/abcd1234",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg https://www.alipan.com/s/abcd1234",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 59 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg https://www.alipan.com/s/abcd1234",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 59 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "ftp_second_line",
+   "about": "one bad line among good ones",
+   "absent": false,
+   "in": "https://example.com/a.jpg\nftp://example.com/b.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg\nftp://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg\nftp://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg\nftp://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg\nftp://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg ftp://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg ftp://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg ftp://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 49 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg ftp://example.com/b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 49 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "two_bad_lines",
+   "about": "two bad lines: one error",
+   "absent": false,
+   "in": "ftp://example.com/a\nnot a url",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "ftp://example.com/a\nnot a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "ftp://example.com/a\nnot a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "ftp://example.com/a\nnot a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "ftp://example.com/a\nnot a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "ftp://example.com/a not a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "ftp://example.com/a not a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "ftp://example.com/a not a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "ftp://example.com/a not a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "scheme_only",
+   "about": "nothing after the scheme",
+   "absent": false,
+   "in": "https://",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "https://",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "https://",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "upper_scheme",
+   "about": "scheme in capitals",
+   "absent": false,
+   "in": "HTTPS://EXAMPLE.COM/A.JPG",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "HTTPS://EXAMPLE.COM/A.JPG",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "HTTPS://EXAMPLE.COM/A.JPG",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "HTTPS://EXAMPLE.COM/A.JPG",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "HTTPS://EXAMPLE.COM/A.JPG",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "HTTPS://EXAMPLE.COM/A.JPG",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "HTTPS://EXAMPLE.COM/A.JPG",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "HTTPS://EXAMPLE.COM/A.JPG",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "HTTPS://EXAMPLE.COM/A.JPG",
+     "errors": []
+    }
+   }
+  },
+  {
+   "name": "quote",
+   "about": "double quote",
+   "absent": false,
+   "in": "https://example.com/a\"b.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a\"b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a\"b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a\"b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a\"b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a\"b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a\"b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a\"b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a\"b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "apostrophe",
+   "about": "apostrophe",
+   "absent": false,
+   "in": "https://example.com/a'b.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a'b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a'b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a'b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a'b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a'b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a'b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a'b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a'b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "angle",
+   "about": "angle brackets",
+   "absent": false,
+   "in": "https://example.com/<b>.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/<b>.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/<b>.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/<b>.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/<b>.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/<b>.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/<b>.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/<b>.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/<b>.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "space_inside",
+   "about": "space inside a line",
+   "absent": false,
+   "in": "https://example.com/a b.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a b.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "tab_inside",
+   "about": "tab inside a line",
+   "absent": false,
+   "in": "https://example.com/a\tb.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a\tb.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a\tb.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a\tb.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a\tb.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a\tb.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a\tb.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a\tb.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a\tb.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "control_chars",
+   "about": "NUL, VT, FF are removed by clean_str()",
+   "absent": false,
+   "in": "https://example.com/a\u0000b.jpg\u000b\n\fhttps://example.com/c.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/ab.jpg\nhttps://example.com/c.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/ab.jpg\nhttps://example.com/c.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/ab.jpg\nhttps://example.com/c.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/ab.jpg\nhttps://example.com/c.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/ab.jpg https://example.com/c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/ab.jpg https://example.com/c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/ab.jpg https://example.com/c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 52 个）"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/ab.jpg https://example.com/c.jpg",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      },
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」最多 30 个字（目前 52 个）"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "ideographic_space_around",
+   "about": "U+3000 around: PHP trim() keeps it",
+   "absent": false,
+   "in": "　https://example.com/a.jpg　",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "　https://example.com/a.jpg　",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "　https://example.com/a.jpg　",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "　https://example.com/a.jpg　",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "　https://example.com/a.jpg　",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "　https://example.com/a.jpg　",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "　https://example.com/a.jpg　",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "　https://example.com/a.jpg　",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "　https://example.com/a.jpg　",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "ideographic_space_after",
+   "about": "U+3000 after the url",
+   "absent": false,
+   "in": "https://example.com/a.jpg　",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg　",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg　",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg　",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg　",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg　",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg　",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg　",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg　",
+     "errors": []
+    }
+   }
+  },
+  {
+   "name": "ideographic_space_inside",
+   "about": "U+3000 inside the url",
+   "absent": false,
+   "in": "https://example.com/a　b.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a　b.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a　b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a　b.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a　b.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a　b.jpg",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a　b.jpg",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a　b.jpg",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a　b.jpg",
+     "errors": []
+    }
+   }
+  },
+  {
+   "name": "nbsp_after",
+   "about": "U+00A0 after the url",
+   "absent": false,
+   "in": "https://example.com/a.jpg ",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg ",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg ",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg ",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg ",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg ",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg ",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg ",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg ",
+     "errors": []
+    }
+   }
+  },
+  {
+   "name": "zero_width_space_after",
+   "about": "U+200B after the url",
+   "absent": false,
+   "in": "https://example.com/a.jpg​",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/a.jpg​",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/a.jpg​",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/a.jpg​",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/a.jpg​",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/a.jpg​",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/a.jpg​",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/a.jpg​",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/a.jpg​",
+     "errors": []
+    }
+   }
+  },
+  {
+   "name": "iri",
+   "about": "non-ASCII path",
+   "absent": false,
+   "in": "https://example.com/路径/封面.jpg",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "https://example.com/路径/封面.jpg",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "https://example.com/路径/封面.jpg",
+     "errors": []
+    },
+    "multi10_max30_req0": {
+     "value": "https://example.com/路径/封面.jpg",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "https://example.com/路径/封面.jpg",
+     "errors": []
+    },
+    "single_max0_req0": {
+     "value": "https://example.com/路径/封面.jpg",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "https://example.com/路径/封面.jpg",
+     "errors": []
+    },
+    "single_max30_req0": {
+     "value": "https://example.com/路径/封面.jpg",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "https://example.com/路径/封面.jpg",
+     "errors": []
+    }
+   }
+  },
+  {
+   "name": "empty",
+   "about": "empty",
+   "absent": false,
+   "in": "",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "whitespace_only",
+   "about": "only whitespace and line ends",
+   "absent": false,
+   "in": "  \n \r\n\t ",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "absent",
+   "about": "the key is not sent at all",
+   "absent": true,
+   "results": {
+    "multi10_max0_req0": {
+     "value": "",
+     "errors": []
+    },
+    "multi10_max0_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "",
+     "errors": []
+    },
+    "multi10_max30_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max0_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "",
+     "errors": []
+    },
+    "single_max30_req1": {
+     "value": "",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」为必填"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "only_bad",
+   "about": "a value that is no url",
+   "absent": false,
+   "in": "not a url",
+   "results": {
+    "multi10_max0_req0": {
+     "value": "not a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max0_req1": {
+     "value": "not a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req0": {
+     "value": "not a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "multi10_max30_req1": {
+     "value": "not a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req0": {
+     "value": "not a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max0_req1": {
+     "value": "not a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req0": {
+     "value": "not a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    },
+    "single_max30_req1": {
+     "value": "not a url",
+     "errors": [
+      {
+       "key": "cover",
+       "msg": "「封面图片网址」必须是 http:// 或 https:// 开头的网址"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

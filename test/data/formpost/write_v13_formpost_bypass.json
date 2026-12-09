@@ -1,0 +1,17 @@
+{
+ "ok": 1,
+ "api": 1,
+ "time": 1796693647,
+ "uid": 1000,
+ "formhash": "XXXXXXXX",
+ "type": "result",
+ "schema": 13,
+ "kind": "redirect",
+ "message": "",
+ "message_key": "post_newthread_succeed",
+ "url": "forum.php?mod=viewthread&tid=9203975&extra=",
+ "handlekey": "",
+ "values": {},
+ "login": 0,
+ "alert": ""
+}

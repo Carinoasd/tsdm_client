@@ -6,6 +6,7 @@ import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/authentication/utils/logged_user_parser.dart';
 import 'package:tsdm_client/features/editor/utils/mention.dart';
+import 'package:tsdm_client/features/form_post/utils/form_post_rules.dart';
 import 'package:tsdm_client/features/post/models/models.dart';
 import 'package:tsdm_client/features/post/models/post_form.dart';
 import 'package:tsdm_client/features/post/models/special_thread_form.dart';
@@ -274,6 +275,7 @@ final class PostEditRepository with LoggerMixin {
     String? expectedTid,
     SecCheckAnswer? verification,
     SecCheck? told,
+    bool acceptsResent = false,
   }) => AsyncEither(() async {
     final url = form.submitUrl;
     final edited = form.bodyWith(
@@ -293,6 +295,7 @@ final class PostEditRepository with LoggerMixin {
         poll: edits.poll,
         // A draft saved is no publication: never scheduled (a time passed meanwhile would leave a plain draft).
         cronPublish: edits.save == '1' ? null : edits.cronPublish,
+        extra: edits.extra,
       ),
     );
     if (told != null && (verification == null || !verification.covers(told))) {
@@ -313,6 +316,7 @@ final class PostEditRepository with LoggerMixin {
       verification: verification,
       told: told,
       acceptsNotice: form.isHongbao && edits.hongbao != null,
+      acceptsResent: acceptsResent,
     ).run();
   });
 
@@ -334,6 +338,11 @@ final class PostEditRepository with LoggerMixin {
   /// [acceptsNotice]: a red packet thread: the forum took the thread and the plugin then showed a notice instead of
   /// going to it (the packet was not made; the plugin's own words, no language key, the forum's app API reports it
   /// as `ok`): [ThreadPostedWithNoticeException], the thread is published.
+  ///
+  /// [acceptsResent]: a new thread, in a forum of the forms plugin (`formpost`, 2.5.1 and later) maybe, which refuses
+  /// the same thread sent again within minutes (the app's earlier attempt went through though its answer was lost)
+  /// with a note going to that thread (`ok`, `info`, no language key, a thread url; on the web page, its link): the
+  /// thread of that url, published.
   AsyncEither<String> _submit(
     String url,
     Map<String, String> body, {
@@ -341,6 +350,7 @@ final class PostEditRepository with LoggerMixin {
     SecCheckAnswer? verification,
     SecCheck? told,
     bool acceptsNotice = false,
+    bool acceptsResent = false,
   }) => AsyncEither(() async {
     if (!isCurrent) return left(IdentityChangedException());
     final result = await _post(url, body);
@@ -370,6 +380,18 @@ final class PostEditRepository with LoggerMixin {
     final target = parseSubmissionResult(response, expectedTid: expectedTid);
     if (target != null) return right(target);
     final apiResult = tsdmAppWriteResultOf(response.data);
+    if (acceptsResent &&
+        apiResult != null &&
+        apiResult.kind == TsdmAppWriteKind.message &&
+        apiResult.succeeded &&
+        apiResult.alert == 'info' &&
+        apiResult.messageKey.isEmpty &&
+        isFormPostResentNote(apiResult.message)) {
+      // The forms plugin's refusal without its form points back to the form page: no thread url, not taken here.
+      if (submittedThreadUrl(apiResult.url, expectedTid: expectedTid) case final thread?) {
+        return right(thread);
+      }
+    }
     // The plugin's note after the thread (`showmessage($error, '', [], [], 1)`: a plain text shown as a note, no
     // language key); a refusal before the thread, the forum's or another plugin's, is an error.
     if (acceptsNotice &&
@@ -395,6 +417,16 @@ final class PostEditRepository with LoggerMixin {
             wrongAnswer: verification != null,
           ),
         );
+      }
+      // The forms plugin's note on the same thread sent again, as the web page shows it (a note, `alert_info`): the
+      // thread of its link. An answer of the app API was decided above, by what it tells beside the words (`ok`, the
+      // note's kind, no language key): the same words refused, by the forum or another plugin, are no thread.
+      if (acceptsResent &&
+          (apiResult == null || apiResult.kind == TsdmAppWriteKind.page) &&
+          message.classes.contains('alert_info') &&
+          isFormPostResentNote(text)) {
+        final href = message.querySelector('p.alert_btnleft a[href]')?.attributes['href'];
+        if (submittedThreadUrl(href, expectedTid: expectedTid) case final thread?) return right(thread);
       }
       return left(PostEditFailedToUploadResult(text));
     }
@@ -485,6 +517,7 @@ final class PostEditRepository with LoggerMixin {
       {...info.toPostPayload(), ...?verification?.fields},
       verification: verification,
       told: told,
+      acceptsResent: true,
     );
   }
 }

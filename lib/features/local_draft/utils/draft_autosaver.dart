@@ -186,6 +186,7 @@ final class DraftAutosaver implements DraftFlusher {
       threadKind: draft.threadKind,
       rewardPrice: draft.rewardPrice,
       hongbao: draft.hongbao,
+      formPost: draft.formPost,
     );
     final signature = _signature(saved);
     if (_written[id] == signature || _sent[id] == signature) {
@@ -337,6 +338,7 @@ final class DraftAutosaver implements DraftFlusher {
             threadKind: current.threadKind,
             rewardPrice: current.rewardPrice,
             hongbao: current.hongbao,
+            formPost: current.formPost,
           ),
         );
       }
@@ -383,6 +385,7 @@ final class DraftAutosaver implements DraftFlusher {
           threadKind: current.threadKind,
           rewardPrice: current.rewardPrice,
           hongbao: current.hongbao,
+          formPost: current.formPost,
         ),
       );
     }

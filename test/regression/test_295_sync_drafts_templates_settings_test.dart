@@ -401,6 +401,74 @@ void main() {
         expect(store.draftsSeenByUid[_uid], {'reply:1', 'reply:2'});
       });
 
+      test("a draft of the form from the forum written on here without the form, the kind's settings: written without "
+          'them, a field this version does not read still carried', () async {
+        api.remote({
+          'drafts': {
+            'thread:11': {
+              ..._draftItem(100, body: 'the form there'),
+              'threadKind': 'reward',
+              'rewardPrice': 50,
+              'hongbao': {'amount': 10, 'count': 2},
+              'formPost': {
+                'tpl': 1,
+                'values': {'intro': 'there'},
+              },
+              'future': 1,
+            },
+          },
+        });
+        await repo().pull(_uid);
+        expect(store.draftsByUid[_uid]!['thread:11']!.formPost, isNotNull);
+        // Written on here in the forum's editor of an ordinary thread: no form, no reward, no hongbao.
+        store.draftsByUid[_uid]!['thread:11'] = LocalDraft(
+          key: LocalDraftKey.newThread('11'),
+          body: 'written in the editor here',
+          updatedAt: DateTime.fromMillisecondsSinceEpoch(200),
+        );
+        expect(await repo().pull(_uid), SyncOutcome.pushed);
+        expect((api.lastPushed['drafts'] as Map)['thread:11'], {
+          ..._draftItem(200, body: 'written in the editor here'),
+          'future': 1,
+        });
+        await repo().pull(_uid);
+        expect(store.draftsByUid[_uid]!['thread:11']!.formPost, isNull);
+        expect(store.draftsByUid[_uid]!['thread:11']!.rewardPrice, isNull);
+      });
+
+      test(
+        'a draft of the form from the forum: what its form holds that this version does not read comes back',
+        () async {
+          const formPost = {
+            'tpl': 1,
+            'values': {'intro': 'there'},
+            'later': {'kept': true},
+          };
+          api.remote({
+            'drafts': {
+              'thread:11': {..._draftItem(100, body: 'the form there'), 'formPost': formPost, 'threadKind': 'normal'},
+            },
+          });
+          await repo().pull(_uid);
+          final taken = store.draftsByUid[_uid]!['thread:11']!;
+          expect(taken.formPost, formPost);
+          // Written on here: the form as it came, with the rest.
+          store.draftsByUid[_uid]!['thread:11'] = LocalDraft(
+            key: taken.key,
+            body: 'written on here',
+            updatedAt: DateTime.fromMillisecondsSinceEpoch(300),
+            threadKind: taken.threadKind,
+            formPost: taken.formPost,
+          );
+          await repo().pull(_uid);
+          expect((api.lastPushed['drafts'] as Map)['thread:11'], {
+            ..._draftItem(300, body: 'written on here'),
+            'threadKind': 'normal',
+            'formPost': formPost,
+          });
+        },
+      );
+
       test('a draft deleted here is deleted on the others, a later one there stays', () async {
         store.draftsByUid[_uid] = {'reply:1': _draft('1', 100), 'reply:2': _draft('2', 100)};
         await repo().pull(_uid);

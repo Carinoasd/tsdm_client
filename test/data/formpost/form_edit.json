@@ -1,0 +1,1050 @@
+{
+ "ok": 1,
+ "api": 1,
+ "v": "2.9.0",
+ "uid": 1001,
+ "formhash": "XXXXXXXX",
+ "fid": 11,
+ "mode": "edit",
+ "guard": 0,
+ "modbypass": 0,
+ "templates": [
+  {
+   "id": 1,
+   "name": "資源分享（網盤）",
+   "intro": "照栏位填写，发表时会自动排成本版规定的格式。设了售价时，「网盘部分」只有购买的人看得到。",
+   "fields": [
+    {
+     "key": "h_basic",
+     "type": "heading",
+     "label": "基本资料",
+     "required": 0,
+     "placeholder": "",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 0,
+     "showif": "",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Basic info",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "title",
+     "type": "text",
+     "label": "标题",
+     "required": 1,
+     "placeholder": "",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 80,
+     "showif": "",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 1,
+     "label_en": "Title",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "tiein",
+     "type": "text",
+     "label": "作品名称",
+     "required": 0,
+     "placeholder": "选填，如：XXX OP / ED",
+     "help": "动画、游戏等的主题曲可以填作品名称，会加在标题后面",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 80,
+     "showif": "",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Tie-in work",
+     "help_en": "For an anime or game theme song, enter the work here; it is added after the title",
+     "placeholder_en": "Optional, e.g. XXX OP / ED"
+    },
+    {
+     "key": "drive",
+     "type": "select",
+     "label": "网盘",
+     "required": 1,
+     "placeholder": "",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [
+      {
+       "value": "百度网盘",
+       "label": "百度网盘",
+       "label_en": "Baidu Netdisk"
+      },
+      {
+       "value": "MEGA",
+       "label": "MEGA",
+       "label_en": ""
+      },
+      {
+       "value": "Google Drive",
+       "label": "Google Drive",
+       "label_en": ""
+      },
+      {
+       "value": "OneDrive",
+       "label": "OneDrive",
+       "label_en": ""
+      },
+      {
+       "value": "其他",
+       "label": "其他",
+       "label_en": "Other"
+      }
+     ],
+     "maxlength": 0,
+     "showif": "",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Cloud drive",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "selfbuy",
+     "type": "radio",
+     "label": "是否自购",
+     "required": 1,
+     "placeholder": "",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [
+      {
+       "value": "是",
+       "label": "是",
+       "label_en": "Yes"
+      },
+      {
+       "value": "否",
+       "label": "否",
+       "label_en": "No"
+      }
+     ],
+     "maxlength": 0,
+     "showif": "",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Bought it yourself?",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "store",
+     "type": "select",
+     "label": "购买商店",
+     "required": 0,
+     "placeholder": "请选择（读取商品资料会自动选好）",
+     "help": "买 CD 自己抓的选「CD（自抓）」，标题会写 [自购自抓]",
+     "default": "",
+     "default_list": [],
+     "options": [
+      {
+       "value": "mora",
+       "label": "mora",
+       "label_en": ""
+      },
+      {
+       "value": "OTOTOY",
+       "label": "OTOTOY",
+       "label_en": ""
+      },
+      {
+       "value": "Amazon",
+       "label": "Amazon",
+       "label_en": ""
+      },
+      {
+       "value": "Apple Music",
+       "label": "Apple Music",
+       "label_en": ""
+      },
+      {
+       "value": "Bandcamp",
+       "label": "Bandcamp",
+       "label_en": ""
+      },
+      {
+       "value": "Qobuz",
+       "label": "Qobuz",
+       "label_en": ""
+      },
+      {
+       "value": "BOOTH",
+       "label": "BOOTH",
+       "label_en": ""
+      },
+      {
+       "value": "CD（自抓）",
+       "label": "CD（自抓）",
+       "label_en": "CD (self-rip)"
+      },
+      {
+       "value": "其他",
+       "label": "其他",
+       "label_en": "Other"
+      }
+     ],
+     "maxlength": 0,
+     "showif": "",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 1,
+     "label_en": "Store",
+     "help_en": "Ripped it from a CD you bought? Choose “CD (self-rip)” and the title says [自购自抓]",
+     "placeholder_en": "Choose (set automatically when you read the product page)"
+    },
+    {
+     "key": "store_other",
+     "type": "text",
+     "label": "其他商店",
+     "required": 0,
+     "placeholder": "例：e-onkyo、HMV、DLsite",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 40,
+     "showif": "store=其他",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Other store",
+     "help_en": "",
+     "placeholder_en": "e.g. e-onkyo, HMV, DLsite"
+    },
+    {
+     "key": "cddate",
+     "type": "text",
+     "label": "CD 发售日",
+     "required": 0,
+     "placeholder": "例：2026-10-16",
+     "help": "实体 CD 发售日跟数位版不同时填，标题的日期码会改用这个",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 20,
+     "showif": "store=CD（自抓）",
+     "width": "half",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "CD release date",
+     "help_en": "Fill in when the CD came out on a different day from the digital release; the title's date code uses this date",
+     "placeholder_en": "e.g. 2026-10-16"
+    },
+    {
+     "key": "format",
+     "type": "text",
+     "label": "文件格式",
+     "required": 0,
+     "placeholder": "FLAC / MP3 320K / MKV…",
+     "help": "只有一种格式填这一格就好；同时分享多种格式（如 FLAC＋MP3）才填第 2、3 格，填了相同的格式会自动合并",
+     "default": "",
+     "default_list": [],
+     "options": [
+      {
+       "value": "FLAC",
+       "label": "FLAC",
+       "label_en": ""
+      },
+      {
+       "value": "WAV",
+       "label": "WAV",
+       "label_en": ""
+      },
+      {
+       "value": "ALAC",
+       "label": "ALAC",
+       "label_en": ""
+      },
+      {
+       "value": "MP3 320K",
+       "label": "MP3 320K",
+       "label_en": ""
+      },
+      {
+       "value": "AAC",
+       "label": "AAC",
+       "label_en": ""
+      },
+      {
+       "value": "DSD",
+       "label": "DSD",
+       "label_en": ""
+      }
+     ],
+     "maxlength": 255,
+     "showif": "",
+     "width": "half",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 1,
+     "label_en": "Format",
+     "help_en": "One format: fill in this box only. Sharing several formats (e.g. FLAC + MP3): also fill in boxes 2 and 3. Identical formats are merged",
+     "placeholder_en": ""
+    },
+    {
+     "key": "size",
+     "type": "text",
+     "label": "文件大小",
+     "required": 0,
+     "placeholder": "350MB",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 255,
+     "showif": "",
+     "width": "half",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 1,
+     "label_en": "File size",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "format2",
+     "type": "text",
+     "label": "文件格式 2",
+     "required": 0,
+     "placeholder": "例：MP3 320K（只有一种格式就留空）",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [
+      {
+       "value": "FLAC",
+       "label": "FLAC",
+       "label_en": ""
+      },
+      {
+       "value": "WAV",
+       "label": "WAV",
+       "label_en": ""
+      },
+      {
+       "value": "ALAC",
+       "label": "ALAC",
+       "label_en": ""
+      },
+      {
+       "value": "MP3 320K",
+       "label": "MP3 320K",
+       "label_en": ""
+      },
+      {
+       "value": "AAC",
+       "label": "AAC",
+       "label_en": ""
+      },
+      {
+       "value": "DSD",
+       "label": "DSD",
+       "label_en": ""
+      }
+     ],
+     "maxlength": 255,
+     "showif": "format",
+     "width": "half",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Format 2",
+     "help_en": "",
+     "placeholder_en": "e.g. MP3 320K (leave empty for a single format)"
+    },
+    {
+     "key": "size2",
+     "type": "text",
+     "label": "文件大小 2",
+     "required": 0,
+     "placeholder": "",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 255,
+     "showif": "format2",
+     "width": "half",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "File size 2",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "format3",
+     "type": "text",
+     "label": "文件格式 3",
+     "required": 0,
+     "placeholder": "没有就留空",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [
+      {
+       "value": "FLAC",
+       "label": "FLAC",
+       "label_en": ""
+      },
+      {
+       "value": "WAV",
+       "label": "WAV",
+       "label_en": ""
+      },
+      {
+       "value": "ALAC",
+       "label": "ALAC",
+       "label_en": ""
+      },
+      {
+       "value": "MP3 320K",
+       "label": "MP3 320K",
+       "label_en": ""
+      },
+      {
+       "value": "AAC",
+       "label": "AAC",
+       "label_en": ""
+      },
+      {
+       "value": "DSD",
+       "label": "DSD",
+       "label_en": ""
+      }
+     ],
+     "maxlength": 255,
+     "showif": "format2",
+     "width": "half",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Format 3",
+     "help_en": "",
+     "placeholder_en": "Leave empty if none"
+    },
+    {
+     "key": "size3",
+     "type": "text",
+     "label": "文件大小 3",
+     "required": 0,
+     "placeholder": "",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 255,
+     "showif": "format3",
+     "width": "half",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "File size 3",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "extras",
+     "type": "checkbox",
+     "label": "附带文件",
+     "required": 0,
+     "placeholder": "",
+     "help": "选填；CD 自抓常见 WAV+CUE+BK：CUE＝分轨表、LOG＝抓轨记录、BK＝歌词本／封套扫图。勾了会接在标题的格式后面",
+     "default": "",
+     "default_list": [],
+     "options": [
+      {
+       "value": "CUE",
+       "label": "CUE",
+       "label_en": ""
+      },
+      {
+       "value": "LOG",
+       "label": "LOG",
+       "label_en": ""
+      },
+      {
+       "value": "BK",
+       "label": "BK",
+       "label_en": ""
+      }
+     ],
+     "maxlength": 0,
+     "showif": "",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Extra files",
+     "help_en": "Optional. CD rips often come as WAV+CUE+BK: CUE = cue sheet, LOG = rip log, BK = booklet / cover scans. Ticked items are added after the format in the title",
+     "placeholder_en": ""
+    },
+    {
+     "key": "h_free",
+     "type": "heading",
+     "label": "内容部分（免费内容）",
+     "required": 0,
+     "placeholder": "",
+     "help": "这一段所有人都看得到",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 0,
+     "showif": "",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Content (free)",
+     "help_en": "Everyone can see this part",
+     "placeholder_en": ""
+    },
+    {
+     "key": "intro",
+     "type": "textarea",
+     "label": "介绍",
+     "required": 1,
+     "placeholder": "",
+     "help": "可以用 BBCode，例如 [img] 封面、[url] 原地址",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 10000,
+     "showif": "",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 1,
+     "label_en": "Intro",
+     "help_en": "BBCode works here, e.g. [img] for the cover, [url] for the original page",
+     "placeholder_en": ""
+    },
+    {
+     "key": "h_paid",
+     "type": "heading",
+     "label": "网盘部分（收费内容）",
+     "required": 0,
+     "placeholder": "",
+     "help": "设了售价时，只有购买的人看得到这一段",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 0,
+     "showif": "",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Drive section (paid)",
+     "help_en": "When a price is set, only buyers can see this part",
+     "placeholder_en": ""
+    },
+    {
+     "key": "link",
+     "type": "url",
+     "label": "网盘链接",
+     "required": 1,
+     "placeholder": "",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 255,
+     "showif": "",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Drive link",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "code",
+     "type": "text",
+     "label": "提取码",
+     "required": 0,
+     "placeholder": "",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 255,
+     "showif": "",
+     "width": "half",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Extraction code",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "drive2",
+     "type": "select",
+     "label": "网盘 2",
+     "required": 0,
+     "placeholder": "（没有第二个网盘）",
+     "help": "还有别的网盘就选一个，会出现它的链接栏",
+     "default": "",
+     "default_list": [],
+     "options": [
+      {
+       "value": "百度网盘",
+       "label": "百度网盘",
+       "label_en": "Baidu Netdisk"
+      },
+      {
+       "value": "MEGA",
+       "label": "MEGA",
+       "label_en": ""
+      },
+      {
+       "value": "Google Drive",
+       "label": "Google Drive",
+       "label_en": ""
+      },
+      {
+       "value": "OneDrive",
+       "label": "OneDrive",
+       "label_en": ""
+      },
+      {
+       "value": "其他",
+       "label": "其他",
+       "label_en": "Other"
+      }
+     ],
+     "maxlength": 0,
+     "showif": "",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Cloud drive 2",
+     "help_en": "Using another drive? Choose it and its link box appears",
+     "placeholder_en": "(no second drive)"
+    },
+    {
+     "key": "link2",
+     "type": "url",
+     "label": "网盘 2 链接",
+     "required": 1,
+     "placeholder": "",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 255,
+     "showif": "drive2",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Drive 2 link",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "code2",
+     "type": "text",
+     "label": "网盘 2 提取码",
+     "required": 0,
+     "placeholder": "",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 255,
+     "showif": "drive2",
+     "width": "half",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Drive 2 extraction code",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "drive3",
+     "type": "select",
+     "label": "网盘 3",
+     "required": 0,
+     "placeholder": "（没有第三个网盘）",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [
+      {
+       "value": "百度网盘",
+       "label": "百度网盘",
+       "label_en": "Baidu Netdisk"
+      },
+      {
+       "value": "MEGA",
+       "label": "MEGA",
+       "label_en": ""
+      },
+      {
+       "value": "Google Drive",
+       "label": "Google Drive",
+       "label_en": ""
+      },
+      {
+       "value": "OneDrive",
+       "label": "OneDrive",
+       "label_en": ""
+      },
+      {
+       "value": "其他",
+       "label": "其他",
+       "label_en": "Other"
+      }
+     ],
+     "maxlength": 0,
+     "showif": "drive2",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Cloud drive 3",
+     "help_en": "",
+     "placeholder_en": "(no third drive)"
+    },
+    {
+     "key": "link3",
+     "type": "url",
+     "label": "网盘 3 链接",
+     "required": 1,
+     "placeholder": "",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 255,
+     "showif": "drive3",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Drive 3 link",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "code3",
+     "type": "text",
+     "label": "网盘 3 提取码",
+     "required": 0,
+     "placeholder": "",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 255,
+     "showif": "drive3",
+     "width": "half",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Drive 3 extraction code",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "unzip",
+     "type": "text",
+     "label": "解压密码",
+     "required": 0,
+     "placeholder": "",
+     "help": "",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 255,
+     "showif": "",
+     "width": "half",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Archive password",
+     "help_en": "",
+     "placeholder_en": ""
+    },
+    {
+     "key": "coverurl",
+     "type": "url",
+     "label": "自订封面外链",
+     "required": 0,
+     "placeholder": "https://….jpg",
+     "help": "没有你要的封面？这里可以贴图片网址（外链），会换掉介绍里的封面",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 500,
+     "showif": "",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Custom cover link",
+     "help_en": "Not the cover you want? Paste an image URL (external link) here to replace the cover in the intro",
+     "placeholder_en": ""
+    },
+    {
+     "key": "proof",
+     "type": "textarea",
+     "label": "自购证明",
+     "required": 0,
+     "placeholder": "",
+     "help": "贴订单截图 [img] 或连结；用积分代码锁住，只有版主看得到",
+     "default": "",
+     "default_list": [],
+     "options": [],
+     "maxlength": 10000,
+     "showif": "selfbuy=是",
+     "width": "full",
+     "bbbar": 0,
+     "bbview": 0,
+     "fill": 0,
+     "label_en": "Proof of purchase",
+     "help_en": "Paste an order screenshot [img] or a link. It is locked so only moderators can see it",
+     "placeholder_en": ""
+    }
+   ],
+   "price_mode": "member",
+   "price_default": 0,
+   "allow_editor": 0,
+   "fetch": 1,
+   "share": [
+    {
+     "n": 1,
+     "link": "link",
+     "code": "code",
+     "drive": "drive",
+     "opts": {
+      "baidu": "百度网盘",
+      "mega": "MEGA",
+      "gdrive": "Google Drive",
+      "onedrive": "OneDrive",
+      "_other": "其他"
+     }
+    },
+    {
+     "n": 2,
+     "link": "link2",
+     "code": "code2",
+     "drive": "drive2",
+     "opts": {
+      "baidu": "百度网盘",
+      "mega": "MEGA",
+      "gdrive": "Google Drive",
+      "onedrive": "OneDrive",
+      "_other": "其他"
+     }
+    },
+    {
+     "n": 3,
+     "link": "link3",
+     "code": "code3",
+     "drive": "drive3",
+     "opts": {
+      "baidu": "百度网盘",
+      "mega": "MEGA",
+      "gdrive": "Google Drive",
+      "onedrive": "OneDrive",
+      "_other": "其他"
+     }
+    }
+   ],
+   "dup": 1,
+   "titleKey": "title",
+   "driveKeys": [
+    "drive",
+    "link",
+    "code",
+    "drive2",
+    "link2",
+    "code2",
+    "drive3",
+    "link3",
+    "code3",
+    "unzip"
+   ],
+   "coverKey": "intro",
+   "coverSwap": 1,
+   "coverAttach": 1,
+   "coverLink": 1,
+   "coverHost": "",
+   "driveRead": "",
+   "en": 1,
+   "name_en": "Music Share (Cloud Drive)",
+   "intro_en": "Fill in the fields and the post is laid out in this forum's format when you submit. When a price is set, only buyers can see the drive section."
+  }
+ ],
+ "price": {
+  "max": 0,
+  "unit": "天使币",
+  "min": 2,
+  "tax": 0.2,
+  "value": 0
+ },
+ "minpost": 10,
+ "maxsubject": 255,
+ "booktag": {
+  "label1": "书名",
+  "label2": "小说作者",
+  "label1_en": "Title",
+  "label2_en": "Author",
+  "req1": 1,
+  "req2": 1,
+  "hint1": "",
+  "hint2": "",
+  "fromtitle": 1,
+  "strip": 1,
+  "name1": "fpbt_book",
+  "name2": "fpbt_author",
+  "max1": 80,
+  "max2": 40,
+  "value1": "AP290書",
+  "value2": "AP290作者"
+ },
+ "drives": [
+  {
+   "id": "baidu",
+   "name": "百度网盘",
+   "hosts": [
+    "pan.baidu.com",
+    "yun.baidu.com"
+   ],
+   "sfx": [],
+   "code": "^[A-Za-z0-9]{4}$",
+   "codetip": "4 位英文或数字"
+  },
+  {
+   "id": "quark",
+   "name": "夸克网盘",
+   "hosts": [
+    "pan.quark.cn"
+   ],
+   "sfx": [],
+   "code": "",
+   "codetip": ""
+  },
+  {
+   "id": "aliyun",
+   "name": "阿里云盘",
+   "hosts": [
+    "aliyundrive.com",
+    "www.aliyundrive.com",
+    "alipan.com",
+    "www.alipan.com"
+   ],
+   "sfx": [],
+   "code": "",
+   "codetip": ""
+  },
+  {
+   "id": "mega",
+   "name": "MEGA",
+   "hosts": [
+    "mega.nz",
+    "www.mega.nz",
+    "mega.co.nz",
+    "www.mega.co.nz"
+   ],
+   "sfx": [],
+   "code": "",
+   "codetip": ""
+  },
+  {
+   "id": "gdrive",
+   "name": "Google Drive",
+   "hosts": [
+    "drive.google.com"
+   ],
+   "sfx": [],
+   "code": "",
+   "codetip": ""
+  },
+  {
+   "id": "onedrive",
+   "name": "OneDrive",
+   "hosts": [
+    "1drv.ms",
+    "onedrive.live.com"
+   ],
+   "sfx": [
+    ".sharepoint.com"
+   ],
+   "code": "",
+   "codetip": ""
+  }
+ ],
+ "usertpl": {
+  "max": 30,
+  "maxlen": 10000
+ },
+ "edit": {
+  "tid": 9203977,
+  "pid": 24934,
+  "templateid": 1,
+  "values": {
+   "title": "AP290 LOW639831",
+   "tiein": "",
+   "drive": "百度网盘",
+   "selfbuy": "否",
+   "store": "mora",
+   "store_other": "",
+   "cddate": "",
+   "format": "FLAC",
+   "size": "300MB",
+   "format2": "",
+   "size2": "",
+   "format3": "",
+   "size3": "",
+   "extras": [],
+   "intro": "介绍 LOW639831\n第二行 [b]粗体[/b]",
+   "link": "https://pan.baidu.com/s/1ap290LOW639831",
+   "code": "ab12",
+   "drive2": "",
+   "link2": "",
+   "code2": "",
+   "drive3": "",
+   "link3": "",
+   "code3": "",
+   "unzip": "",
+   "coverurl": "",
+   "proof": ""
+  },
+  "changed": 0,
+  "price": 0
+ }
+}

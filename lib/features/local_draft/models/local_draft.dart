@@ -147,6 +147,7 @@ final class LocalDraft {
     this.threadKind,
     this.rewardPrice,
     this.hongbao,
+    this.formPost,
   });
 
   /// The draft written as [json] under [key], null when it is not one.
@@ -177,6 +178,7 @@ final class LocalDraft {
       threadKind: text('threadKind'),
       rewardPrice: json['rewardPrice'] is int ? json['rewardPrice'] as int : null,
       hongbao: json['hongbao'] is Map<String, dynamic> ? json['hongbao'] as Map<String, dynamic> : null,
+      formPost: json['formPost'] is Map<String, dynamic> ? json['formPost'] as Map<String, dynamic> : null,
     );
   }
 
@@ -226,21 +228,31 @@ final class LocalDraft {
   /// The red packet set for a red packet thread (`HongbaoEdits.toJson`), when one was.
   final Map<String, dynamic>? hongbao;
 
+  /// What the form of the forms plugin of a new thread held (its template, its values, the price, what reading the
+  /// product page gave), when the thread was written in it; [body] then holds the values as text, which the forum's
+  /// editor takes when the form is no longer offered.
+  final Map<String, dynamic>? formPost;
+
   /// Sending it failed after the request left (no answer came): the forum may have taken it, the user should look
   /// before sending it again.
   final bool maybeSent;
 
   /// Whether nothing was written: no title and no post.
-  bool get isEmpty => body.trim().isEmpty && (subject?.trim().isEmpty ?? true);
+  bool get isEmpty => body.trim().isEmpty && (subject?.trim().isEmpty ?? true) && formPost == null;
 
   /// Whether [other] holds the same title and post (whatever its time, its target and the kind of thread: an editor
   /// switched to another kind holds the same draft).
   bool sameContent(LocalDraft? other) =>
-      other != null && other.body == body && (other.subject ?? '') == (subject ?? '') && other.delta == delta;
+      other != null &&
+      other.body == body &&
+      (other.subject ?? '') == (subject ?? '') &&
+      other.delta == delta &&
+      jsonEncode(other.formPost) == jsonEncode(formPost);
 
   /// The kind and the settings of the thread ([threadKind], [rewardPrice], [hongbao]) as one comparable text: a change
   /// of them is written.
-  String get settings => jsonEncode({'kind': threadKind, 'reward': rewardPrice, 'hongbao': hongbao});
+  String get settings =>
+      jsonEncode({'kind': threadKind, 'reward': rewardPrice, 'hongbao': hongbao, 'formPost': ?formPost});
 
   /// This draft under [key].
   LocalDraft withKey(LocalDraftKey key) => copyWith(key: key);
@@ -263,6 +275,7 @@ final class LocalDraft {
     threadKind: threadKind,
     rewardPrice: rewardPrice,
     hongbao: hongbao,
+    formPost: formPost,
   );
 
   /// The draft as written in the file (its key is the name it is written under).
@@ -282,6 +295,7 @@ final class LocalDraft {
     'threadKind': ?threadKind,
     'rewardPrice': ?rewardPrice,
     'hongbao': ?hongbao,
+    'formPost': ?formPost,
   };
 
   @override
