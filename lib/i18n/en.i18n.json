@@ -2774,6 +2774,7 @@
     "openInBrowser": "Open in browser",
     "browserHint": "Links the app cannot open can still be opened in the browser",
     "invalidBrowserLink": "Enter a web link starting with http:// or https://",
+    "noAppLinkCopied": "No app can open this link. The link was copied.",
     "browserLaunchFailed": "Could not open the link in the browser"
   },
   "inAppBrowserPage": {

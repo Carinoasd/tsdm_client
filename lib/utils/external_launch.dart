@@ -80,6 +80,9 @@ String externalLaunchTarget(Uri uri, String? original) {
 /// Hand [uri] to the app that opens it ([LaunchMode.externalApplication]) when [mayLaunchExternally]; otherwise do
 /// nothing (logged) and return false. [original] is the link as written, handed over instead of [uri] where the parsing
 /// changed it ([externalLaunchTarget]).
+///
+/// Also false, never thrown, where no app took the link (none is installed for its scheme, or the system declined it);
+/// a caller tells that apart from a link not handed over with [mayLaunchExternally].
 Future<bool> launchExternalUrl(Uri uri, {bool appSchemes = false, String? original}) async {
   if (!mayLaunchExternally(uri, appSchemes: appSchemes)) {
     talker.warning('not launching a link of scheme "${uri.scheme}"');
@@ -87,7 +90,7 @@ Future<bool> launchExternalUrl(Uri uri, {bool appSchemes = false, String? origin
   }
   final target = externalLaunchTarget(uri, original);
   if (target == '$uri') {
-    return launchUrl(uri, mode: LaunchMode.externalApplication);
+    return _launchParsed(uri);
   }
   try {
     if (await launchUrlString(target, mode: LaunchMode.externalApplication)) {
@@ -98,5 +101,20 @@ Future<bool> launchExternalUrl(Uri uri, {bool appSchemes = false, String? origin
   } on Object catch (e) {
     talker.warning('launching a link as written failed (scheme=${uri.scheme}): $e');
   }
-  return launchUrl(uri, mode: LaunchMode.externalApplication);
+  return _launchParsed(uri);
+}
+
+/// Hand [uri] as parsed to the app that opens it; false where none took it.
+///
+/// iOS, macOS and Windows answer false when nothing opens the scheme (a `magnet:` link with no download app), and throw
+/// on other errors (a link they cannot read); Android and Linux throw for both (`ACTIVITY_NOT_FOUND`, `Launch Error`).
+/// None of it is an error of the app: thrown out of a tap, it would reach the uncaught error handler, and the next
+/// start would ask about an error of the last run. So whatever is thrown answers false, not one code of one platform.
+Future<bool> _launchParsed(Uri uri) async {
+  try {
+    return await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } on Object catch (e) {
+    talker.warning('launching a link failed (scheme=${uri.scheme}): $e');
+    return false;
+  }
 }

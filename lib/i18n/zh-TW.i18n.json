@@ -2774,6 +2774,7 @@
     "openInBrowser": "在瀏覽器中開啟",
     "browserHint": "應用程式內無法開啟的連結，仍可在瀏覽器中開啟",
     "invalidBrowserLink": "請輸入以 http:// 或 https:// 開頭的網頁連結",
+    "noAppLinkCopied": "沒有可以開啟此連結的應用程式，已複製連結",
     "browserLaunchFailed": "無法在瀏覽器中開啟此連結"
   },
   "inAppBrowserPage": {
