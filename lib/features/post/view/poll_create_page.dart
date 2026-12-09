@@ -269,8 +269,14 @@ class _PollCreatePageState extends State<PollCreatePage> {
                 final form? when _positiveTypes(form).isNotEmpty => _threadType?.typeID,
                 _ => _carried?.typeId,
               },
-              // The form of the forms plugin carried along: written here once the title or the post changed.
+              // The form of the forms plugin carried along: written here once the title or the post changed. Both
+              // emptied, nothing is written here (the summary deleted): no `bypass`, one carried dropped, as the thread
+              // editor keeps a form it cannot show. Back where the template allows the forum's editor, the form shows
+              // its values then, not that editor empty with the values behind its switch.
               formPost: switch (_carried) {
+                ThreadModeTransfer(formPost: final form?)
+                    when _subject.text.trim().isEmpty && _body.text.trim().isEmpty =>
+                  {...form}..remove('bypass'),
                 ThreadModeTransfer(formPost: final form?, :final subject, :final body)
                     when _subject.text != subject || _body.text != body =>
                   {...form, 'bypass': true},

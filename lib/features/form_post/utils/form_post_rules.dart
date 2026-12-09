@@ -198,6 +198,65 @@ final _numberRe = RegExp(r'^-?\d+(\.\d+)?$');
 // parts are the same.
 const _shareMax = 5;
 final _shareUrlRe = RegExp(r'https?://[A-Za-z0-9\-._~:/?#@!$&*+,;=%]+', caseSensitive: false);
+
+// An address in a text, wider than the plugin's (`SHARE_URL_RE` wants `http://` or `https://` and an ASCII host): a
+// scheme of the web with any host after it, written with a full-width colon or slashes too; a link of a download
+// (magnet, ed2k, thunder, flashget, qqdl, ftp); a host with a path and no scheme (`pan.example.com/s/…`, also the
+// address of a `[url=…]`), not one part of a longer name or of an email address. Such a host also with full-width or
+// ideographic full stops between its labels and a full-width slash after it (`pan。example。com/s/…`), as written to
+// get past a filter of links; a full stop ending a sentence before a host does not hide it, so those dots are not
+// among what may not come before one.
+final _linkRe = RegExp(
+  r'https?[ \t　]*[:：][ \t　]*[/／]{2}|\b(?:magnet|ed2k|thunder|flashget|qqdl|ftp)[ \t　]*[:：]|'
+  r'(?<![A-Za-z0-9.@\-])(?:[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?[.。．｡])+[A-Za-z]{2,}(?::\d+)?[/／]',
+  caseSensitive: false,
+);
+
+/// Whether [text] holds an address that may be the link of a drive or of a download ([_linkRe]): a form keeps such a
+/// link in its link fields, a part only buyers see where the thread has a price, so a text holding one goes into no
+/// field everyone sees. Also an address the plugin does not read in a share text ([formPostShareKeepsAll]): the forum
+/// does not make a link of it, but it is the link all the same.
+bool formPostHasLink(String text) => _linkRe.hasMatch(text);
+
+// Words naming an address, its drive or the share in a share text: they say nothing the link does not.
+final _shareLabelRe = RegExp('链接|鏈接|連結|链结|鏈結|连接|連接|网址|網址|地址|网盘|網盤|分享|link|url', caseSensitive: false);
+
+/// Whether the forum keeps all of the share text [text] put into an empty link of a drive (`share_normalize()`,
+/// [formPostNormalized]): one address the plugin reads (`http://` or `https://`, the whole of [text] when it is that
+/// address alone) and the code it reads with it, which only an empty code field of that link takes ([code]: there is
+/// one, shown and empty); the rest no more than words naming them ([_shareLabelRe]), punctuation, symbols and white
+/// space. The forum makes the link that address and the code that code: anything else (the password of an archive, a
+/// note, the name of a file, a second address or code, a code no field takes) would be lost from the thread.
+bool formPostShareKeepsAll(String text, {required bool code}) {
+  final v = phpTrim(text).replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  if (_shareSplit(v, const []) case [final item] when item.url == v) {
+    return true;
+  }
+  final found = _shareUrlRe.allMatches(v).toList();
+  if (found.length != 1) {
+    return false;
+  }
+  final start = found.single.start;
+  final url = _trimEnd(found.single[0]!, '.,;:!?');
+  if (!_shareHostRe.hasMatch(url)) {
+    return false;
+  }
+  var before = v.substring(0, start);
+  var after = v.substring(start + url.length);
+  // The code read with it (`share_parse()`): the first named after it, else its `pwd=`, else the first named before.
+  if (_shareCodeMatch(after) case final m?) {
+    if (!code) return false;
+    after = after.replaceRange(m.start, m.end, ' ');
+  } else if (_sharePwd(url).isEmpty) {
+    if (_shareCodeMatch(before) case final m?) {
+      if (!code) return false;
+      before = before.replaceRange(m.start, m.end, ' ');
+    }
+  }
+  // The rest white space, punctuation and symbols alone: what a tag empty to the forum holds.
+  return formPostTagEmpty('$before $after'.replaceAll(_shareLabelRe, ''));
+}
+
 final _shareCleanRe = RegExp(r'^https?://[A-Za-z0-9\-._~:/?#@!$&*+,;=%]+$', caseSensitive: false);
 final _shareHostRe = RegExp('^https?://[^/?#]', caseSensitive: false);
 final _shareAuthorityRe = RegExp('^https?://([^/?#]*)', caseSensitive: false);
@@ -268,13 +327,16 @@ String _driveOf(String url, List<FormPostDrive> drives) {
 /// The forum may then miss a code the app reads there, or take the address's own `pwd=` instead. Not copied: where PHP
 /// gives up depends on the server's PCRE (its version, JIT, `pcre.backtrack_limit`), and the forum's preview tells a
 /// code it lacks.
-String _shareCodeIn(String text) {
+String _shareCodeIn(String text) => _shareCodeMatch(text)?[2] ?? '';
+
+/// Where [_shareCodeIn] finds its code in [text]: the keyword with it, null for none.
+RegExpMatch? _shareCodeMatch(String text) {
   for (final m in _shareCodeRe.allMatches(text)) {
     if (m[1] == null) {
-      return m[2]!;
+      return m;
     }
   }
-  return '';
+  return null;
 }
 
 /// The code of the address [url] itself (`share_pwd()`: `?pwd=`, `&pwd=`), empty for none.
@@ -336,7 +398,7 @@ List<_ShareItem> _shareSplit(String value, List<FormPostDrive> drives) {
 /// choices of the drives, which the plugin reads by their names: the app chooses no drive and gives no address to
 /// another link then, and leaves the fields the forum may fill so to it ([formPostUndecided]: which links come after
 /// one and which have a drive decides those).
-List<FormPostShareGroup> _shareGroups(FormPostTemplate template) {
+List<FormPostShareGroup> formPostShareGroups(FormPostTemplate template) {
   if (template.share case final share?) {
     return share;
   }
@@ -421,7 +483,7 @@ Map<String, Object?> formPostNormalized(
     }
   }
 
-  final groups = _shareGroups(template);
+  final groups = formPostShareGroups(template);
   for (final (i, group) in groups.indexed) {
     final items = _shareSplit(text(group.link), drives);
     if (items.isEmpty) {
@@ -490,7 +552,7 @@ Set<String> formPostUndecided(FormPostTemplate template, List<FormPostDrive> dri
   final out = <String>{};
   if (template.share == null || drives.isEmpty) {
     var several = false;
-    for (final g in _shareGroups(template)) {
+    for (final g in formPostShareGroups(template)) {
       final link = text(g.link);
       if (link.isEmpty) {
         // Given an address of a link before it, its drive chosen and its code filled where they are empty.

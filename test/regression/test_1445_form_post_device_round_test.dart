@@ -270,6 +270,24 @@ void main() {
     zh.dispose();
   });
 
+  test('F. the list of fields as the app in the other language makes it (a draft of another device): its labels and '
+      'colons', () {
+    for (final (en, template, inEnglish, inChinese) in [
+      (false, const <String, dynamic>{}, 'Title: T\nIntro: \nI', '标题：T\n介绍：\nI'),
+      (true, const <String, dynamic>{}, 'Title: T\nIntro: \nI', '标题：T\n介绍：\nI'),
+      // A template without English texts: its labels as they are, the colons the app's.
+      (false, const <String, dynamic>{'en': 0}, '标题: T\n介绍: \nI', '标题：T\n介绍：\nI'),
+    ]) {
+      final c = FormPostController(_music(template: template), fid: 11, en: en);
+      c
+        ..setValue(c.template!.field('title')!, 'T')
+        ..setValue(c.template!.field('intro')!, 'I');
+      expect((c.summary(appEn: true), c.summary(appEn: false)), (inEnglish, inChinese), reason: '$en $template');
+      expect(c.summary(), en ? inEnglish : inChinese);
+      c.dispose();
+    }
+  });
+
   group('G. no form', () {
     Future<FormPostProbe> probe(FormPostHttp? answer, {int uid = 1001}) => FormPostRepository(
       currentUid: () => uid,

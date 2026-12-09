@@ -819,5 +819,93 @@ void main() {
       expect(author['author'], 'Ca${' ' * n}rol');
       expect(format['format'], 'FLAC 320K');
     });
+
+    test('a text with a link: a web address as the plugin finds one in a share text, or one it does not read, '
+        'anywhere in it', () {
+      for (final text in [
+        'https://pan.example.com/s/1FakeLink',
+        '链接：https://pan.example.com/s/1FakeLink 提取码：abcd',
+        'first line\nHTTP://example.com',
+        '見 http://example.com/a?pwd=abcd。',
+        // Not read by the plugin, the link of a drive or a download all the same.
+        'https://',
+        'https://網盤.example/s/1',
+        '链接：https：//pan.example.com/s/1FakeLink 提取码：abcd',
+        'http:／／pan.example.com/s/1FakeLink',
+        'http：//網盤.example/s/1',
+        '链接：pan.example.com/s/1FakeLink 提取码：abcd',
+        '[url=pan.example.com/s/1FakeLink]网盘[/url] 提取码：abcd',
+        'www.example.com:8080/a',
+        'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567',
+        'ed2k://|file|a.flac|1|0123456789ABCDEF0123456789ABCDEF|/',
+        'thunder://QUFodHRwOi8vZXhhbXBsZS5jb20vYS5mbGFjWlo=',
+        'ftp://example.com/a',
+        // Written to get past a filter of links: full-width or ideographic full stops, a full-width slash.
+        'pan。example。com/s/1',
+        'pan．example．com/s/1',
+        'pan｡example｡com/s/1',
+        'pan.example.com／s／1',
+        '我分享了。pan。example。com/s/1',
+      ]) {
+        expect(formPostHasLink(text), isTrue, reason: text);
+      }
+      for (final text in [
+        '',
+        '提取码：abcd',
+        'http:/x',
+        '第 1.5/2 卷，Vol.1/2，AC/DC',
+        'e.g. 這樣, i.e. 那樣',
+        'alice@example.com',
+        'example.com',
+        // A sentence ended before Latin words, no slash after them; addresses of mail between full-width slashes.
+        '這張專輯很好聽。Highly recommended.',
+        '聯絡：alice@example.com／bob@mail.example.com',
+      ]) {
+        expect(formPostHasLink(text), isFalse, reason: text);
+      }
+    });
+
+    test('a share text the forum keeps all of in a link: its address, its code where a code field takes it, words '
+        'naming them', () {
+      for (final text in [
+        'https://pan.example.com/s/1FakeLink',
+        'https://pan.example.com/s/1FakeLink?pwd=abcd',
+        '链接：https://pan.example.com/s/1FakeLink 提取码：abcd',
+        '链接: https://pan.example.com/s/1FakeLink 密码: abcd。',
+        '提取码：abcd 链接：https://pan.example.com/s/1FakeLink',
+        '网盘：https://pan.example.com/s/1FakeLink（提取碼 abcd）',
+        'Link: https://pan.example.com/s/1FakeLink Code: abcd',
+        // One value of an IRI: the link as it is.
+        'https://example.com/路徑',
+        // One value of the characters of an address alone (`share_split()`): the link as it is, even without a host.
+        'https:///s/1FakeLink',
+      ]) {
+        expect(formPostShareKeepsAll(text, code: true), isTrue, reason: text);
+      }
+      for (final text in [
+        // The password of an archive, a note, a name: dropped by the forum.
+        '链接：https://pan.example.com/s/1FakeLink 提取码：abcd 解压密码：xyz',
+        'https://pan.example.com/s/1FakeLink 提取码：abcd 备注：内含 flac 与 cue',
+        '通过网盘分享的文件：专辑.zip 链接：https://pan.example.com/s/1FakeLink 提取码：abcd',
+        '链接：https://pan.example.com/s/1FakeLink 提取码：abcd 复制这段内容后打开网盘 App',
+        // A second code, a second address: the first alone kept.
+        '链接：https://pan.example.com/s/1FakeLink 提取码：abcd 密码：efgh',
+        '链接：https://pan.example.com/s/1FakeLink 第二卷另见 https://pan.example.com/s/2Other',
+        'https://pan.example.com/s/1FakeLink https://pan.example.com/s/1FakeLink',
+        // A code before an address with its own: not read.
+        '提取码：abcd https://pan.example.com/s/1FakeLink?pwd=efgh',
+        // No address the plugin reads.
+        '链接：https：//pan.example.com/s/1FakeLink 提取码：abcd',
+        '提取码：abcd',
+        // An address without a host in a text: not one it reads there (a value of it alone is kept whole, above).
+        '链接：https:///s/1FakeLink 提取码：abcd',
+      ]) {
+        expect(formPostShareKeepsAll(text, code: true), isFalse, reason: text);
+      }
+      // A code where no code field takes it: dropped; an address with its own code needs none.
+      expect(formPostShareKeepsAll('链接：https://pan.example.com/s/1FakeLink 提取码：abcd', code: false), isFalse);
+      expect(formPostShareKeepsAll('提取码：abcd https://pan.example.com/s/1FakeLink', code: false), isFalse);
+      expect(formPostShareKeepsAll('链接：https://pan.example.com/s/1FakeLink?pwd=abcd', code: false), isTrue);
+    });
   });
 }

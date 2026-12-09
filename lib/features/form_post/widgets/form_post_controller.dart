@@ -471,18 +471,22 @@ final class FormPostController extends ChangeNotifier {
     ];
   }
 
-  /// The values as text, a line per field (`label：value`), for the list of local drafts and the forum's editor.
-  String summary() {
+  /// The values as text, a line per field (`label：value`), for the list of local drafts and the forum's editor: as the
+  /// app in its language writes them, or with [appEn] as the app in English (true) or in Chinese (false) does (a draft
+  /// written on another device, or before the language was changed).
+  String summary({bool? appEn}) {
     final t = _template;
     if (t == null) return '';
+    final english = appEn ?? _appEn;
+    final labelsEn = english && t.en;
     final hiddenNow = hidden;
-    final sep = _appEn ? ': ' : '：';
+    final sep = english ? ': ' : '：';
     return [
       for (final f in t.fields)
         if (f.isInput && !hiddenNow.contains(f.key) && formPostValueStr(valueOf(f)).trim().isNotEmpty)
           f.isMultiline
-              ? '${f.labelIn(en: en)}$sep\n${formPostValueStr(valueOf(f))}'
-              : '${f.labelIn(en: en)}$sep${formPostValueStr(valueOf(f))}',
+              ? '${f.labelIn(en: labelsEn)}$sep\n${formPostValueStr(valueOf(f))}'
+              : '${f.labelIn(en: labelsEn)}$sep${formPostValueStr(valueOf(f))}',
     ].join('\n');
   }
 

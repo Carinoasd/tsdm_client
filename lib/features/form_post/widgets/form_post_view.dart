@@ -122,7 +122,7 @@ class _HalfPair extends StatelessWidget {
 /// product reader, the tags, the fields of the template (the hidden ones left out) and the price.
 ///
 /// [leading] comes first (the thread type). [onPickImages] uploads images into a textarea (its key, where the images
-/// go); none offers no upload.
+/// go); none offers no upload. While [uploading], no other template is chosen.
 class FormPostView extends StatefulWidget {
   /// Constructor.
   const FormPostView({
@@ -133,6 +133,7 @@ class FormPostView extends StatefulWidget {
     this.onPickImages,
     this.editsImagesByDefault = false,
     this.enabled = true,
+    this.uploading = false,
     this.padding = EdgeInsets.zero,
     super.key,
   });
@@ -157,6 +158,9 @@ class FormPostView extends StatefulWidget {
 
   /// Whether the form takes input.
   final bool enabled;
+
+  /// Whether images are going up: each goes into a field of the template chosen, whose values another template drops.
+  final bool uploading;
 
   /// The padding around the form.
   final EdgeInsetsGeometry padding;
@@ -193,6 +197,12 @@ class _FormPostViewState extends State<FormPostView> {
         setState(() => _pickerSerial++);
         return;
       }
+    }
+    // Not while an image goes up ([FormPostView.uploading]): the picker takes no choice then, but its question may
+    // have been open when the image began. The image goes into a field of this template, which another one drops.
+    if (widget.uploading) {
+      setState(() => _pickerSerial++);
+      return;
     }
     _c.selectTemplate(id);
     _fetchUrl.clear();
@@ -291,8 +301,11 @@ class _FormPostViewState extends State<FormPostView> {
                         child: Text(t.nameIn(en: _c.appEnglish), overflow: TextOverflow.ellipsis),
                       ),
                   ],
-                  // Not while a product page is read: its answer is for the template chosen.
-                  onChanged: widget.enabled && !_c.fetching ? (id) => unawaited(_chooseTemplate(id)) : null,
+                  // Not while a product page is read (its answer is for the template chosen), nor while an image goes up
+                  // (into a field of this template).
+                  onChanged: widget.enabled && !_c.fetching && !widget.uploading
+                      ? (id) => unawaited(_chooseTemplate(id))
+                      : null,
                 ),
                 sizedBoxW12H12,
               ],
@@ -438,9 +451,18 @@ class _FormPostFieldView extends StatelessWidget {
     final error = controller.errors[field.key];
     switch (field.type) {
       case FormPostFieldType.heading:
+        // Its help under it, as the website prints it: often who sees the part it heads (everyone, or buyers alone).
+        final help = _help;
         return Padding(
           padding: edgeInsetsT8,
-          child: Text(field.labelIn(en: en), style: theme.textTheme.titleSmall),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(field.labelIn(en: en), style: theme.textTheme.titleSmall),
+              if (help != null)
+                Text(help, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            ],
+          ),
         );
       case FormPostFieldType.select:
         final value = controller.valueOf(field) as String;

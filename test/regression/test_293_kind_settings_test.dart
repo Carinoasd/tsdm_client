@@ -402,8 +402,12 @@ void main() {
     };
     const summary = '标题：AP290';
 
-    /// What the poll editor, switched to from the form, hands back to the thread editor after [edit].
-    Future<ThreadModeTransfer> switchBack(WidgetTester tester, {Future<void> Function()? edit}) async {
+    /// What the poll editor, switched to from the form ([handed] to it), hands back to the thread editor after [edit].
+    Future<ThreadModeTransfer> switchBack(
+      WidgetTester tester, {
+      Future<void> Function()? edit,
+      Map<String, dynamic> handed = form,
+    }) async {
       tester.view
         ..physicalSize = const Size(1000, 2000)
         ..devicePixelRatio = 1;
@@ -420,7 +424,7 @@ void main() {
             path: '/poll',
             builder: (_, _) => PollCreatePage(
               fid: '4',
-              transfer: const ThreadModeTransfer(uid: 1000, fid: '4', subject: '', body: summary, formPost: form),
+              transfer: ThreadModeTransfer(uid: 1000, fid: '4', subject: '', body: summary, formPost: handed),
               repositoryBuilder: (currentUid) => PollCreateRepository.withTransport(
                 currentUid: currentUid,
                 getPage: (_) async => right(pollResponse(pollForm())),
@@ -473,6 +477,41 @@ void main() {
         expect([back.subject, back.body], contains(text));
       });
     }
+
+    // The summary deleted, nothing written instead: back where the template allows the forum's editor, the form shows
+    // its values, not that editor empty with the values behind its switch.
+    for (final (what, handed) in <(String, Map<String, dynamic>)>[
+      ('', form),
+      (', the form handed to it as written in the editor', {...form, 'bypass': true}),
+    ]) {
+      testWidgets('the post emptied here$what: the form handed back as written in the form', (tester) async {
+        final back = await switchBack(
+          tester,
+          handed: handed,
+          edit: () async {
+            await tester.enterText(find.widgetWithText(TextField, 'Body (optional)'), ' ');
+            await tester.pump();
+          },
+        );
+        expect(back.formPost, form);
+        expect((back.subject, back.body), ('', ' '));
+      });
+    }
+
+    testWidgets('a title written here, the post emptied: the form handed back as written in the editor', (
+      tester,
+    ) async {
+      final back = await switchBack(
+        tester,
+        edit: () async {
+          await tester.enterText(find.widgetWithText(TextField, 'Subject'), '投票頁寫的標題');
+          await tester.enterText(find.widgetWithText(TextField, 'Body (optional)'), '');
+          await tester.pump();
+        },
+      );
+      expect(back.formPost, {...form, 'bypass': true});
+      expect((back.subject, back.body), ('投票頁寫的標題', ''));
+    });
   });
 
   group('the editor', () {
@@ -778,6 +817,132 @@ void main() {
       await _unpump(tester);
     });
 
+    /// The music form whose template allows the forum's editor.
+    Map<String, dynamic> editorAllowed() {
+      final json = _musicForm();
+      ((json['templates'] as List).single as Map<String, dynamic>)['allow_editor'] = 1;
+      return json;
+    }
+
+    /// The music form written in, switched to the reward editor (no form there: the form kept with the draft), all of
+    /// that editor's post replaced by [post], and its draft written.
+    Future<void> keptThenWritten(WidgetTester tester, String post) async {
+      FormPostRepository.resetAbsence();
+      forum.form = editorAllowed();
+      await pump(tester, kind: 'normal');
+      await tester.enterText(_formField('标题'), '留著的標題');
+      await tester.enterText(_formField('介绍'), '留著的介紹');
+      await tester.pump();
+      await switchKind(tester, '懸賞');
+      final written = editor(tester);
+      written.replaceText(0, written.document.length - 1, post, TextSelection.collapsed(offset: post.length));
+      await tester.pump(const Duration(seconds: 3));
+      await _io(tester);
+    }
+
+    testWidgets('the form kept in the editor of another kind, that editor emptied, back where the template allows the '
+        "forum's editor: the form with its values, not that editor empty", (tester) async {
+      await keptThenWritten(tester, '');
+      final stored = await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7')));
+      expect(stored?.formPost?['values'], {'title': '留著的標題', 'intro': '留著的介紹'});
+      expect(stored?.formPost?['bypass'], isNull, reason: 'nothing written in the editor emptied');
+      await switchKind(tester, '普通帖子');
+      expect(page(tester).threadKind, ThreadKind.normal);
+      expect(find.byKey(const ValueKey('form-post-view')), findsOneWidget);
+      expect(formText(tester, '标题'), '留著的標題');
+      expect(formText(tester, '介绍'), '留著的介紹');
+      await _unpump(tester);
+    });
+
+    testWidgets('a draft of a kept form written with that editor emptied (marked written by an older version), '
+        "restored, back where the template allows the forum's editor: the form with its values", (tester) async {
+      FormPostRepository.resetAbsence();
+      forum.form = editorAllowed();
+      drafts.save(
+        31,
+        LocalDraft(
+          key: LocalDraftKey.newThread('7'),
+          subject: '',
+          body: '',
+          updatedAt: DateTime(2026, 11, 7),
+          threadKind: 'reward',
+          formPost: const {
+            'tpl': 1,
+            'values': {'title': '留著的標題', 'intro': '留著的介紹'},
+            'bypass': true,
+          },
+        ),
+      );
+      await _wait(tester, drafts.pendingWrites);
+      await pump(tester, kind: 'reward');
+      await tester.tap(find.byKey(const ValueKey('draft-offer-restore')));
+      await _settle(tester);
+      expect(page(tester).threadKind, ThreadKind.reward);
+      await switchKind(tester, '普通帖子');
+      expect(page(tester).threadKind, ThreadKind.normal);
+      expect(find.byKey(const ValueKey('form-post-view')), findsOneWidget);
+      expect(formText(tester, '标题'), '留著的標題');
+      expect(formText(tester, '介绍'), '留著的介紹');
+      await _unpump(tester);
+    });
+
+    testWidgets('the form kept in the editor of another kind, a post written there, back where the template allows the '
+        "forum's editor: in that editor, with what was written", (tester) async {
+      await keptThenWritten(tester, '懸賞頁寫的內文');
+      final stored = await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7')));
+      expect(stored?.formPost?['bypass'], isTrue);
+      await switchKind(tester, '普通帖子');
+      expect(page(tester).threadKind, ThreadKind.normal);
+      expect(find.byKey(const ValueKey('form-post-view')), findsNothing);
+      expect(editor(tester).toForumBBCode(), '懸賞頁寫的內文');
+      await _unpump(tester);
+    });
+
+    testWidgets('the form kept in the editor of another kind, its post emptied and a title written there, back where '
+        "the template allows the forum's editor: in that editor, with the title", (tester) async {
+      await keptThenWritten(tester, '');
+      await tester.enterText(_titleField, '懸賞頁寫的標題');
+      await tester.pump(const Duration(seconds: 3));
+      await _io(tester);
+      final stored = await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7')));
+      expect((stored?.subject, stored?.body, stored?.formPost?['bypass']), ('懸賞頁寫的標題', '', true));
+      await switchKind(tester, '普通帖子');
+      expect(page(tester).threadKind, ThreadKind.normal);
+      expect(find.byKey(const ValueKey('form-post-view')), findsNothing);
+      expect(tester.widget<TextField>(_titleField).controller!.text, '懸賞頁寫的標題');
+      expect(editor(tester).toForumBBCode(), '');
+      await _unpump(tester);
+    });
+
+    testWidgets("to the poll editor and back with its post emptied there, where the template allows the forum's "
+        'editor: the form with its values, not that editor empty', (tester) async {
+      FormPostRepository.resetAbsence();
+      forum.form = editorAllowed();
+      await pump(tester, kind: 'normal', pollEditor: true);
+      await tester.enterText(_formField('标题'), '投票前的標題');
+      await tester.enterText(_formField('介绍'), '投票前的介紹');
+      await tester.pump();
+      await tester.tap(find.byTooltip('改為發起投票'));
+      await _settle(tester);
+      expect(find.byType(PollCreatePage), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.widgetWithText(TextField, '內文（選填）')).controller!.text,
+        '标题：投票前的標題\n介绍：\n投票前的介紹',
+      );
+      await tester.enterText(find.widgetWithText(TextField, '內文（選填）'), '');
+      await tester.pump();
+      await tester.tap(find.byTooltip('改為一般主題'));
+      await _settle(tester);
+      await _io(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(PostEditPage), findsOneWidget);
+      expect(find.byKey(const ValueKey('form-post-view')), findsOneWidget);
+      expect(find.byType(RichEditor), findsNothing);
+      expect(formText(tester, '标题'), '投票前的標題');
+      expect(formText(tester, '介绍'), '投票前的介紹');
+      await _unpump(tester);
+    });
+
     // A value typed and cleared again is kept as blank: no more written than none.
     for (final (what, values) in [
       ('without values', <String, Object>{}),
@@ -995,25 +1160,47 @@ void main() {
       await _unpump(tester);
     });
 
-    testWidgets('the summary changed in the editor of another kind: the whole post goes into the form', (tester) async {
-      FormPostRepository.resetAbsence();
-      forum.form = _musicForm();
-      await pump(tester, kind: 'normal');
-      await tester.enterText(_formField('标题'), '帶過去的標題');
-      await tester.enterText(_formField('介绍'), '帶過去的介紹');
-      await tester.pump();
-      await switchKind(tester, '懸賞');
-      final written = editor(tester);
-      written.replaceText(written.document.toPlainText().indexOf('帶過去的介紹'), 6, '懸賞頁改的介紹', null);
-      await tester.pump();
-      await switchKind(tester, '普通帖子');
-      expect(formText(tester, '标题'), '帶過去的標題');
-      expect(formText(tester, '介绍'), '帶過去的介紹\n标题：帶過去的標題\n介绍：\n懸賞頁改的介紹');
-      await _unpump(tester);
-    });
+    /// The drafts kept aside (a copy that could not be put into the form): their titles and posts.
+    Future<List<(String?, String)>> keptAside(WidgetTester tester) async => [
+      for (final e in await _wait(tester, drafts.list(31)))
+        if (e.key.isBackup) (e.subject, e.body),
+    ];
 
-    testWidgets('the last line of the summary written on in the editor of another kind: the whole post goes into the '
-        'form', (tester) async {
+    // The summary changed there: what is new in it cannot be told, and it holds the values of the parts only
+    // moderators or buyers see. None of it goes into the free intro: the values back, the post kept aside, told.
+    testWidgets(
+      'the summary changed in the editor of another kind, a proof only moderators see in it: the values back, '
+      'the post kept aside, none of it in the form',
+      (tester) async {
+        FormPostRepository.resetAbsence();
+        forum.form = _musicForm();
+        await pump(tester, kind: 'normal');
+        await tester.enterText(_formField('标题'), '帶過去的標題');
+        await tester.enterText(_formField('介绍'), '帶過去的介紹');
+        await tester.ensureVisible(find.widgetWithText(ChoiceChip, '是'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ChoiceChip, '是'));
+        await tester.pumpAndSettle();
+        await tester.enterText(_formField('自购证明'), '[attachimg]2001[/attachimg]');
+        await tester.pump();
+        await switchKind(tester, '懸賞');
+        final written = editor(tester);
+        written.replaceText(written.document.toPlainText().indexOf('帶過去的介紹'), 6, '懸賞頁改的介紹', null);
+        await tester.pump();
+        final post = written.toForumBBCode();
+        expect(post, contains('[attachimg]2001[/attachimg]'));
+        await switchKind(tester, '普通帖子');
+        expect(formText(tester, '标题'), '帶過去的標題');
+        expect(formText(tester, '介绍'), '帶過去的介紹');
+        expect(formText(tester, '自购证明'), '[attachimg]2001[/attachimg]');
+        expect(find.text(tester.element(find.byType(PostEditPage)).t.formPost.draftNotPlaced), findsOneWidget);
+        expect(await keptAside(tester), [('', post)]);
+        await _unpump(tester);
+      },
+    );
+
+    testWidgets('the last line of the summary written on in the editor of another kind (the password of an archive, '
+        'for buyers alone): the values back, the post kept aside, none of it in the form', (tester) async {
       FormPostRepository.resetAbsence();
       forum.form = _musicForm();
       await pump(tester, kind: 'normal');
@@ -1028,7 +1215,27 @@ void main() {
       await tester.pump();
       await switchKind(tester, '普通帖子');
       expect(formText(tester, '解压密码'), 'abc');
-      expect(formText(tester, '介绍'), '帶過去的介紹\n介绍：\n帶過去的介紹\n解压密码：abcd');
+      expect(formText(tester, '介绍'), '帶過去的介紹');
+      expect(await keptAside(tester), [('', '介绍：\n帶過去的介紹\n解压密码：abcd')]);
+      await _unpump(tester);
+    });
+
+    testWidgets('the summary emptied in the editor of another kind, a title written there: the title alone goes into '
+        'the form', (tester) async {
+      FormPostRepository.resetAbsence();
+      forum.form = _musicForm();
+      await pump(tester, kind: 'normal');
+      await tester.enterText(_formField('介绍'), '帶過去的介紹');
+      await tester.pump();
+      await switchKind(tester, '懸賞');
+      await tester.enterText(_titleField, '懸賞頁寫的標題');
+      final written = editor(tester);
+      written.replaceText(0, written.document.length - 1, '', const TextSelection.collapsed(offset: 0));
+      await tester.pump();
+      await switchKind(tester, '普通帖子');
+      expect(formText(tester, '介绍'), '帶過去的介紹\n懸賞頁寫的標題');
+      expect(find.text(tester.element(find.byType(PostEditPage)).t.formPost.draftNotPlaced), findsNothing);
+      expect(await keptAside(tester), isEmpty);
       await _unpump(tester);
     });
 
@@ -1139,6 +1346,51 @@ void main() {
       expect(formText(tester, '介绍'), '[color=red]紅字[/color]\n投票頁寫的標題');
       await _unpump(tester);
     });
+
+    testWidgets('to the poll editor and back with a title written there, a value the editor cannot write back (an '
+        'image left open after a block): the title alone goes into the form', (tester) async {
+      FormPostRepository.resetAbsence();
+      forum.form = _musicForm();
+      await pump(tester, kind: 'normal', pollEditor: true);
+      await tester.enterText(_formField('标题'), '投票前的標題');
+      await tester.enterText(_formField('介绍'), '[free][img]');
+      await tester.pump();
+      await tester.tap(find.byTooltip('改為發起投票'));
+      await _settle(tester);
+      expect(find.byType(PollCreatePage), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, '主題'), '投票頁寫的標題');
+      await tester.pump();
+      await tester.tap(find.byTooltip('改為一般主題'));
+      await _settle(tester);
+      await _io(tester);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(formText(tester, '标题'), '投票前的標題');
+      expect(formText(tester, '介绍'), '[free][img]\n投票頁寫的標題');
+      await _unpump(tester);
+    });
+
+    for (final value in ['[free][img]', '[spoiler=x][img]']) {
+      testWidgets('a value "$value" the parser of the editor of another kind cannot write back: the summary there as '
+          'typed, the values back after', (tester) async {
+        FormPostRepository.resetAbsence();
+        forum.form = _musicForm();
+        await pump(tester, kind: 'normal');
+        await tester.enterText(_formField('标题'), 'T');
+        await tester.enterText(_formField('介绍'), value);
+        await tester.pump();
+        await switchKind(tester, '懸賞');
+        expect(tester.takeException(), isNull);
+        expect(page(tester).threadKind, ThreadKind.reward);
+        expect(editor(tester).toForumBBCode(), '标题：T\n介绍：\n$value');
+        await switchKind(tester, '普通帖子');
+        expect(tester.takeException(), isNull);
+        expect(page(tester).threadKind, ThreadKind.normal);
+        expect(formText(tester, '标题'), 'T');
+        expect(formText(tester, '介绍'), value);
+        await _unpump(tester);
+      });
+    }
 
     testWidgets('to the poll editor from the form: its summary as the post, the form along', (tester) async {
       FormPostRepository.resetAbsence();
@@ -1386,6 +1638,49 @@ void main() {
       expect(kept?.body, '從文件來的內文');
       expect(kept?.typeId, '5');
     });
+
+    // Restored in the editor of another kind (the form is the ordinary thread's), through the switch to its kind as in
+    // place: the form's own draft (no title, its summary made with a label renamed since) brings its values alone; a
+    // copy written on in the forum's editor with its older form (the editor's empty title kept) has its post kept
+    // aside, told.
+    for (final (what, subject, body, aside) in [
+      ("the form's own, a label of its template renamed since", null, '标题：留著的標題\n簡介：\n留著的介紹', false),
+      ("written on in the forum's editor with its older form", '', '在編輯器寫的內文', true),
+    ]) {
+      testWidgets('a draft of the form, $what, restored in the reward editor: the form of an ordinary thread with its '
+          'values', (tester) async {
+        FormPostRepository.resetAbsence();
+        forum.form = _musicForm();
+        drafts.save(
+          31,
+          LocalDraft(
+            key: LocalDraftKey.newThread('7'),
+            subject: subject,
+            body: body,
+            updatedAt: DateTime(2026, 11, 7),
+            threadKind: 'normal',
+            formPost: const {
+              'tpl': 1,
+              'values': {'title': '留著的標題', 'intro': '留著的介紹'},
+            },
+          ),
+        );
+        await _wait(tester, drafts.pendingWrites);
+        await pump(tester, kind: 'reward');
+        await tester.tap(find.byKey(const ValueKey('draft-offer-restore')));
+        await _settle(tester);
+        await _io(tester);
+        await tester.pumpAndSettle();
+        expect(page(tester).threadKind, ThreadKind.normal);
+        expect([formText(tester, '标题'), formText(tester, '介绍')], ['留著的標題', '留著的介紹']);
+        expect(
+          find.text(tester.element(find.byType(PostEditPage)).t.formPost.draftNotPlaced),
+          aside ? findsOneWidget : findsNothing,
+        );
+        expect(await keptAside(tester), [if (aside) (subject, body)]);
+        await _unpump(tester);
+      });
+    }
   });
 }
 

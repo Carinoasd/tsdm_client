@@ -94,13 +94,29 @@ extension BBCodeEditorControllerForum on BBCodeEditorController {
       }
     }
     if (!loaded) {
-      final text = normalizeBlockMarkerNesting(body);
-      if (parse) {
-        setDocumentFromDelta(parseBBCodeTextToDelta(text));
-      } else {
-        setDocumentFromRawText(text);
-      }
+      loadText(normalizeBlockMarkerNesting(body), parse: parse);
     }
     moveCursorToEnd();
+  }
+
+  /// Put the BBCode [text] into the editor: parsed into rich text when [parse] (the editor's BBCode parser setting),
+  /// else as raw text.
+  ///
+  /// A text the parser reads into what the editor cannot write back goes in as raw text instead: an image left open
+  /// after a block (`[free][img]`, `[spoiler=x][img]`) becomes an image without a link, which the editor's writer
+  /// refuses (it throws), so the page could neither show it nor send it. The text is the member's own (the post being
+  /// edited, a draft without the editor's document, a post carried from another editor, the values of a form): kept
+  /// as it was written.
+  void loadText(String text, {required bool parse}) {
+    if (parse) {
+      setDocumentFromDelta(parseBBCodeTextToDelta(text));
+      try {
+        toBBCode();
+        return;
+      } on Object catch (e) {
+        talker.warning('editor: the parsed text cannot be written back, loaded as raw text: $e');
+      }
+    }
+    setDocumentFromRawText(text);
   }
 }

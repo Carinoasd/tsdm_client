@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:chat_bottom_container/chat_bottom_container.dart';
 import 'package:collection/collection.dart';
-import 'package:dart_bbcode_parser/dart_bbcode_parser.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -101,6 +100,10 @@ import 'package:universal_html/parsing.dart';
 /// Actually this value should be provided by the server. Only use this value
 /// if not found.
 const _defaultThreadTitleMaxlength = 210;
+
+/// The multi-line field of the form images were asked for from its button: its `key` in the template whose id
+/// `template` was chosen then (another template may have a field of the same key, seen by others).
+typedef _ImageField = ({int? template, String key});
 
 /// Enum indicating the way to save data, or call it post data to server.
 ///
@@ -330,11 +333,15 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// Custom emojis going up as attachments.
   int _uploadingCustomEmoji = 0;
 
+  /// Images being picked to upload ([_pickImages]): the gallery, the camera or the clipboard asked, not answered yet.
+  int _picking = 0;
+
   /// The custom emojis already attachments of this post, by SHA-256 of the image ([sendCustomEmojiAttachment]).
   final _customEmojiAids = <String, int>{};
 
-  /// An image (shared or a custom emoji) is on its way to the forum.
-  bool get _uploading => _uploadingImages || _uploadingCustomEmoji > 0;
+  /// An image (shared or a custom emoji) is on its way to the forum, or being picked for it: a file dialog of the
+  /// desktop may leave the page usable while it is open, and what is picked goes where it was asked for.
+  bool get _uploading => _uploadingImages || _uploadingCustomEmoji > 0 || _picking > 0;
 
   /// Content switched in from the poll editor by the same account, dropped on any identity change.
   ThreadModeTransfer? _transfer;
@@ -429,9 +436,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   bool get _keptHasContent {
     final kept = _keptFormDraft;
     if (kept == null || !_keepsForm) return false;
-    bool written(Object? value) => formPostValueStr(value).trim().isNotEmpty;
-    return (kept['values'] is Map && (kept['values'] as Map).values.any(written)) ||
-        (_formPost == null && written(kept['tags']));
+    return _hasValues(kept) || (_formPost == null && formPostValueStr(kept['tags']).trim().isNotEmpty);
   }
 
   /// Whether the thread is written in the form of the forms plugin (not the forum's editor).
@@ -470,32 +475,27 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       final transfer = _transfer;
       // The form carried from the editor switched from: its values back, told as for a draft restored here
       // ([_restoreDraft]). A form without any template takes the tags alone, its values stay kept ([_keptFormDraft]).
-      var fromSummary = false;
-      var leftOut = false;
-      var templateGone = false;
-      if (transfer?.formPost case final carried?) {
-        final restored = controller.restoreDraft(carried);
-        leftOut = restored.leftOut;
-        templateGone = !restored.sameTemplate && controller.template != null;
-        // The post carried was made of the summary of the values now back.
-        fromSummary = restored.sameTemplate && carried['tpl'] != null;
-      }
+      final restored = switch (transfer?.formPost) {
+        final carried? => controller.restoreDraft(carried),
+        null => null,
+      };
       // Switched in with a title and a post written there: kept in the forum's editor where the forum allows it, else
       // put into the form (the forum's editor is not shown).
       final written = transfer != null && _transferWritten(transfer);
       if (written) {
         controller.bypass = true;
       }
-      if (transfer != null && (leftOut || templateGone || (written && controller.usesForm))) {
+      // A form written in the form carried with a title or a post: what they hold besides it is looked at once the
+      // form is on screen ([_writtenBeside]).
+      final beside =
+          transfer != null && !written && (transfer.subject.trim().isNotEmpty || transfer.body.trim().isNotEmpty);
+      if (transfer != null &&
+          ((restored?.leftOut ?? false) ||
+              _templateGone(controller, restored) ||
+              beside ||
+              (written && controller.usesForm))) {
         WidgetsBinding.instance.addPostFrameCallback(
-          (_) => _takeTransfer(
-            controller,
-            transfer,
-            leftOut: leftOut,
-            templateGone: templateGone,
-            place: written,
-            fromSummary: fromSummary,
-          ),
+          (_) => _takeTransfer(controller, transfer, restored: restored, place: written),
         );
       }
       _formBar = (controller.fetching, controller.canBypass, controller.usesForm);
@@ -515,20 +515,39 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   static bool _transferWritten(ThreadModeTransfer transfer) =>
       (transfer.subject.trim().isNotEmpty || transfer.body.trim().isNotEmpty) && _writtenWith(transfer.formPost);
 
-  /// Take what [transfer] brought into [form] once it is on screen. Something of the form carried fits no field of
-  /// [form] ([leftOut], [FormPostController.restoreDraft]): the whole of [transfer] kept aside in the local drafts, told
-  /// so; its template no longer offered ([templateGone]): told. With [place], the title and the post written in the
-  /// editor switched from go into [form] where the forum requires it: into its first multi-line field, else kept
-  /// aside. [fromSummary]: see [_placeInForm].
+  /// Whether the form [restored] put back into [form] ([FormPostController.restoreDraft], null for none) was of a
+  /// template the forum no longer offers: its values went into the template chosen now.
+  static bool _templateGone(FormPostController form, ({bool sameTemplate, bool leftOut})? restored) =>
+      restored != null && !restored.sameTemplate && form.template != null;
+
+  /// Whether the post of a draft or a transfer was made of a summary of its form [kept], one of a template (the form's
+  /// own draft, the post an editor without the form was given): compared with the summary of the values as they are
+  /// now, in their own template or in the one they went into, only what was written besides it is new
+  /// ([_addedToSummary], [_placeInForm]).
+  static bool _fromSummary(Map<String, dynamic>? kept) => kept?['tpl'] != null;
+
+  /// Whether the form [kept] of a draft or a transfer holds a value not blank (a default of its template too).
+  static bool _hasValues(Map<String, dynamic>? kept) => switch (kept?['values']) {
+    final Map<dynamic, dynamic> values => values.values.any((v) => formPostValueStr(v).trim().isNotEmpty),
+    _ => false,
+  };
+
+  /// Take what [transfer] brought into [form] once it is on screen, its form [restored] there already
+  /// ([FormPostController.restoreDraft], null for none). Something of the form carried fits no field of [form]
+  /// (`leftOut`): the whole of [transfer] kept aside in the local drafts, told so; its template no longer offered: told.
+  ///
+  /// With [place], the title and the post written in the editor switched from go into [form] where the forum requires
+  /// it, as [_placeInForm] places them, else the whole of [transfer] is kept aside and the member told. Without, the
+  /// form was written in the form: a title or a post carried beside it ([_writtenBeside]) goes into no field, the
+  /// whole of [transfer] kept aside and the member told.
   void _takeTransfer(
     FormPostController form,
     ThreadModeTransfer transfer, {
-    required bool leftOut,
-    required bool templateGone,
+    required ({bool sameTemplate, bool leftOut})? restored,
     required bool place,
-    required bool fromSummary,
   }) {
     if (!mounted || _formPost != form) return;
+    final leftOut = restored?.leftOut ?? false;
     final key = _draftKey;
     // The transfer as it came, its form too: opened from the list, all of it comes back.
     final aside = key == null
@@ -550,10 +569,19 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     if (leftOut) {
       if (aside != null) _keepAside(aside);
       showSnackBar(context: context, message: context.t.formPost.draftValuesKeptAside);
-    } else if (templateGone) {
+    } else if (_templateGone(form, restored)) {
       showSnackBar(context: context, message: context.t.formPost.draftTemplateGone);
     }
-    if (!place || !form.usesForm || _placeInForm(form, transfer.subject, transfer.body, fromSummary: fromSummary)) {
+    if (!place) {
+      // The form's own draft restored in another kind's editor has no title, as when restored here.
+      final subject = transfer.untitled ? null : transfer.subject;
+      if (form.usesForm && _writtenBeside(transfer.formPost, form, restored, subject, transfer.body)) {
+        if (!leftOut && aside != null) _keepAside(aside);
+        showSnackBar(context: context, message: context.t.formPost.draftNotPlaced);
+      }
+      return;
+    }
+    if (!form.usesForm || _placeInForm(form, transfer.subject, transfer.body, kept: transfer.formPost)) {
       return;
     }
     // Kept aside already when something was left out.
@@ -561,17 +589,59 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     showSnackBar(context: context, message: context.t.formPost.draftNotPlaced);
   }
 
-  /// Put [subject] and [body], written in the forum's editor, into the first multi-line field of [form], on a line of
-  /// their own after what it holds; false when there is something to put and the form shows no such field.
+  /// Put [subject] and [body], written in the forum's editor, into the multi-line field of [form] an uploaded image
+  /// would go into ([FormPostController.uploadTarget]: the one worked in last, else the first one shown), on a line of
+  /// their own after what it holds; false when there is something to put and the form shows no such field, or [body]
+  /// is not what its form [kept] lets go in (below), kept aside by the caller.
   ///
-  /// [fromSummary]: [body] was made of the summary of the values [form] just took back (the post an editor without the
-  /// form was given, and its draft): only what was written there besides goes in ([_addedToSummary]), the values hold
-  /// the rest.
-  bool _placeInForm(FormPostController form, String subject, String body, {required bool fromSummary}) {
+  /// A text with an address ([formPostHasLink]) never goes there: it may be the link of a drive, which the form keeps
+  /// where only buyers see it once the thread has a price, while that field is normally the free intro everyone sees
+  /// (a share of a drive is often shared or written as a post). A share text alone goes into the first link of a
+  /// drive ([formPostShareGroups]) while that link is shown and empty, its lines as one: no title, four lines at most,
+  /// and nothing in it the forum drops when it reads the link and the code out of it ([formPostShareKeepsAll]; its
+  /// code where the code field of that link is shown and empty). Any other text with an address is false, kept aside
+  /// by the caller.
+  ///
+  /// [kept], the form kept with [body] (null for none), of a template: [body] was made of a summary of its values
+  /// ([_fromSummary]), which [form] just took back. Only what was written there besides goes in, the values hold the
+  /// rest: nothing more while [body] is the summary of the values as they are now, the lines after it when lines were
+  /// only added after it ([_addedToSummary]). Anything else (that summary changed there, one made with other labels or
+  /// values, as a template no longer offered made it, or values left out) holds what is new where it cannot be told,
+  /// and the values of every field shown then: of the parts only moderators or buyers see too (a proof of purchase,
+  /// the password of an archive), which must not land in the free intro. Their values are back, the post goes into no
+  /// field. A form of a template without any value gave no summary: all of [body] was written there.
+  bool _placeInForm(FormPostController form, String subject, String body, {required Map<String, dynamic>? kept}) {
     final title = subject.trim();
-    final post = fromSummary ? _addedToSummary(body, form) : body;
+    final post = _fromSummary(kept) ? _addedToSummary(body, form, hadValues: _hasValues(kept)) : body;
+    if (post == null) return false;
     final text = [if (title.isNotEmpty) title, if (post.trim().isNotEmpty) post].join('\n');
     if (text.isEmpty) return true;
+    if (formPostHasLink(text)) {
+      final template = form.template;
+      final group = template == null ? null : formPostShareGroups(template).firstOrNull;
+      final hidden = form.hidden;
+      FormPostField? shown(String? key) => switch (key == null || key.isEmpty ? null : template?.field(key)) {
+        final f? when !hidden.contains(f.key) => f,
+        _ => null,
+      };
+      bool empty(FormPostField f) => formPostValueStr(form.valueOf(f)).trim().isEmpty;
+      final link = shown(group?.link);
+      final code = shown(group?.code);
+      final lines = [
+        for (final line in text.split('\n'))
+          if (line.trim().isNotEmpty) line.trim(),
+      ];
+      final share = lines.join(' ');
+      if (title.isNotEmpty ||
+          lines.length > 4 ||
+          link == null ||
+          !empty(link) ||
+          !formPostShareKeepsAll(share, code: code != null && empty(code))) {
+        return false;
+      }
+      form.setValue(link, share);
+      return true;
+    }
     final area = form.uploadTarget;
     if (area == null) return false;
     form.insertInto(area, text, ownLine: true);
@@ -579,32 +649,69 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   }
 
   /// What [body] adds to the summary of the values of [form] ([FormPostController.summary]) it was made of: nothing
-  /// while it is that summary, the lines after it when lines were only added after it, else all of it (the summary
-  /// was changed there: the values do not hold what was written). Compared without the white space around, and also
-  /// as the forum's editor writes the summary back ([_throughEditor]).
-  String _addedToSummary(String body, FormPostController form) {
+  /// while it is that summary (or blank), the lines after it when lines were only added after it; null when it is
+  /// anything else (the summary changed there, or made of other labels or values: the values do not hold what was
+  /// written, [_placeInForm]). The values making no summary now: all of it when its form had no value ([hadValues]
+  /// false: all of it was written there), else null (the values left out, or in fields hidden now, the post may hold
+  /// them). Compared without the white space around, also as the forum's editor writes the summary back
+  /// ([_throughEditor]), and as the app in its other language makes it (a draft of another device, or written before
+  /// the language was changed: its labels and their colons).
+  String? _addedToSummary(String body, FormPostController form, {required bool hadValues}) {
     final post = body.trim();
-    final summary = form.summary();
-    for (final made in {summary.trim(), _throughEditor(summary).trim()}) {
-      if (!post.startsWith(made)) continue;
-      final rest = post.substring(made.length);
-      if (rest.isEmpty) return '';
-      // Only from a line of its own: a line of the summary written on is a change of the value it shows. White space
-      // ending its last line is still that line (a value ending in a space, which the trimmed summary lost).
-      if (RegExp(r'^[^\S\n]*\n').hasMatch(rest)) return rest.replaceFirst(RegExp(r'^\s*\n'), '');
+    if (post.isEmpty) return '';
+    // The same values in either language.
+    if (form.summary().trim().isEmpty) return hadValues ? null : body;
+    for (final summary in {form.summary(), form.summary(appEn: !form.appEnglish)}) {
+      for (final made in {summary.trim(), _throughEditor(summary).trim()}) {
+        if (!post.startsWith(made)) continue;
+        final rest = post.substring(made.length);
+        if (rest.isEmpty) return '';
+        // Only from a line of its own: a line of the summary written on is a change of the value it shows. White
+        // space ending its last line is still that line (a value ending in a space, which the trimmed summary lost).
+        if (RegExp(r'^[^\S\n]*\n').hasMatch(rest)) return rest.replaceFirst(RegExp(r'^\s*\n'), '');
+      }
     }
-    return body;
+    return null;
   }
+
+  /// Whether a draft or a transfer whose form [kept] was written in the form ([_writtenWith] false) also holds a title
+  /// [subject] or a post [body] the form does not: a title (the form makes its own; a draft of the form keeps none), or
+  /// a post other than the summary of the values as [restored] put them back, into their own template or the one
+  /// chosen now ([_addedToSummary]; with values left out, the caller keeps it aside already). Such a copy came with a
+  /// form it was not written in (a draft of another device written on in the forum's editor that kept the older form):
+  /// its title and post go into no field, the caller keeps it aside. A copy of a template no longer offered holding
+  /// only the summary in the labels of that template is kept aside too: a spare copy, nothing lost.
+  ///
+  /// A draft without a title at all ([subject] null; carried so, [ThreadModeTransfer.untitled]) is the form's own
+  /// ([_draftSnapshot]): its post is the summary it was made with, whatever the labels, the defaults or the language of
+  /// the summary made now; not compared.
+  bool _writtenBeside(
+    Map<String, dynamic>? kept,
+    FormPostController form,
+    ({bool sameTemplate, bool leftOut})? restored,
+    String? subject,
+    String body,
+  ) =>
+      kept != null &&
+      !_writtenWith(kept) &&
+      ((subject?.trim().isNotEmpty ?? false) ||
+          (subject != null &&
+              !(restored?.leftOut ?? false) &&
+              (_addedToSummary(body, form, hadValues: _hasValues(kept))?.trim().isNotEmpty ?? true)));
 
   /// [text] put into the forum's editor as a post without the editor's own document is (a draft of the form restored,
   /// [BBCodeEditorControllerForum.loadDraft], and a transfer of the form, [_buildBody]: its block markers' nesting
   /// repaired first), and written back from it: its parser writes some BBCode its own way (the name of a color, the
-  /// line breaks around a quote, a style around a block marker), the last line break goes.
+  /// line breaks around a quote, a style around a block marker), the last line break goes. [text] itself when the
+  /// editor's parser throws on it: compared as it is then.
   String _throughEditor(String text) {
     final editor = buildBBCodeEditorController();
     try {
       editor.loadDraft(text, parse: context.read<SettingsBloc>().state.settingsMap.enableEditorBBCodeParser);
       return editor.toForumBBCode();
+    } on Object catch (e, st) {
+      handleRaw(e, st);
+      return text;
     } finally {
       editor.dispose();
     }
@@ -625,12 +732,19 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// [_keptFormDraft] as the draft keeps it with [title] and [body] in the forum's editor: written there (`bypass`) once
   /// they changed from the form's summary they were put in with ([_keptBaseline]), so that they come back with the
   /// form, not only its values; with the tags as typed now in a form without a template, which shows them.
+  ///
+  /// Both blank, nothing is written there (the summary deleted): no `bypass`, and one carried is dropped. Back where
+  /// the template allows the forum's editor, the form shows its values then, not that editor empty with the values
+  /// behind its switch.
   Map<String, dynamic>? _keptForm(String title, String body) {
     final kept = _keptFormDraft;
     if (kept == null) return null;
+    final tags = _formPost?.toDraft()['tags'];
+    if (title.trim().isEmpty && body.trim().isEmpty) {
+      return {...kept, 'tags': ?tags}..remove('bypass');
+    }
     final baseline = _keptBaseline;
     final written = kept['bypass'] != true && baseline != null && baseline != (title, body);
-    final tags = _formPost?.toDraft()['tags'];
     return {...kept, if (written) 'bypass': true, 'tags': ?tags};
   }
 
@@ -760,13 +874,14 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
             hongbao: HongbaoEdits.fromJson(draft.hongbao) ?? hongbao,
             restoredDraft: true,
             formPost: draft.formPost,
+            untitled: draft.subject == null,
           ),
         )) {
       _draftStopped = true;
       return;
     }
     // The form's own draft goes back into the form; a draft of the forum's editor goes there (the form switched to the
-    // editor where the forum allows it, else into the form's first multi-line field).
+    // editor where the forum allows it, else into the form as [_placeInForm] places it, or kept aside).
     final form = _formPost;
     if (form == null || form.template == null) {
       // No form this time, or one without a template (the tags alone): the form's values are kept for the drafts
@@ -784,7 +899,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         // and what is written here next goes over its key).
         _keepAside(draft);
         showSnackBar(context: context, message: context.t.formPost.draftValuesKeptAside);
-      } else if (restored != null && !restored.sameTemplate) {
+      } else if (_templateGone(form, restored)) {
         showSnackBar(context: context, message: context.t.formPost.draftTemplateGone);
       }
       // Written with the forum's editor (no form then, one without a template, or switched to it): there again where
@@ -796,15 +911,20 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       if (form.usesForm) {
         setState(() => _restoreThreadType(state, draft.typeId));
         if (written && ((draft.subject?.trim().isNotEmpty ?? false) || draft.body.trim().isNotEmpty)) {
-          // The forum requires the form now: the title and the post go into its first multi-line field (of a post made
-          // of the summary of the values just put back, what was added to it); without one the draft is kept aside.
-          final fromSummary = (restored?.sameTemplate ?? false) && kept?['tpl'] != null;
-          if (!_placeInForm(form, draft.subject ?? '', draft.body, fromSummary: fromSummary)) {
+          // The forum requires the form now: the title and the post (of a post made of a summary of the values just
+          // put back, what was added to the summary they make now) go into the form as [_placeInForm] places them,
+          // else the draft is kept aside.
+          if (!_placeInForm(form, draft.subject ?? '', draft.body, kept: kept)) {
             // Kept aside already when something was left out.
             if (!leftOut) _keepAside(draft);
             showSnackBar(context: context, message: context.t.formPost.draftNotPlaced);
             return;
           }
+        } else if (_writtenBeside(kept, form, restored, draft.subject, draft.body)) {
+          // Written in the form, yet with a title or a post besides: its values back, the draft as it was kept aside
+          // before the form's next draft goes over its key; not put into the form, where they may not belong.
+          if (!leftOut) _keepAside(draft);
+          showSnackBar(context: context, message: context.t.formPost.draftNotPlaced);
         }
         _drafts.flush();
         return;
@@ -1027,13 +1147,14 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   }
 
   /// Upload what [images] took from the clipboard: the copied files as [_uploadImageFiles], a picture written to a
-  /// temporary file ([writeUploadImage]); through the image editor when [edit] (null: as the settings say).
-  void _uploadClipboardImages(ClipboardImages images, {bool? edit}) {
+  /// temporary file ([writeUploadImage]); through the image editor when [edit] (null: as the settings say), into the
+  /// multi-line field [field] of the form when given ([_queueImageUpload]).
+  void _uploadClipboardImages(ClipboardImages images, {bool? edit, _ImageField? field}) {
     switch (images) {
       case ClipboardImagePaths(:final paths):
-        _uploadImageFiles(paths, edit: edit);
+        _uploadImageFiles(paths, edit: edit, field: field);
       case ClipboardImageBytes(:final bytes):
-        _queueImageUpload(edit: edit, (upload) async {
+        _queueImageUpload(edit: edit, field: field, (upload) async {
           final stem = 'paste_${DateTime.now().millisecondsSinceEpoch}';
           UploadImageFile? file;
           try {
@@ -1047,26 +1168,40 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     }
   }
 
-  /// Images to upload from [source] (the image button), through the image editor when [edit].
-  Future<void> _pickImages(ImageUploadSource source, {required bool edit}) async {
+  /// Images to upload from [source] (the image button), through the image editor when [edit]; into the multi-line
+  /// field [field] of the form when the button is that field's.
+  ///
+  /// The page waits as for an upload ([_uploading]) until the images are queued or none was picked: the file dialog of
+  /// the desktop need not keep the page from being used meanwhile, and the forum's editor chosen then, another
+  /// template, a draft restored or the post sent would leave the images no place where they were asked for.
+  Future<void> _pickImages(ImageUploadSource source, {required bool edit, _ImageField? field}) async {
+    setState(() => _picking++);
     try {
-      await _pickImagesFrom(source, edit: edit);
+      await _pickImagesFrom(source, edit: edit, field: field);
     } on Object catch (e, st) {
       // A picker refused (no camera permission) or failed: nothing picked.
       handleRaw(e, st);
+    } finally {
+      _picking--;
+      if (mounted) setState(() {});
     }
   }
 
-  Future<void> _pickImagesFrom(ImageUploadSource source, {required bool edit}) async {
+  Future<void> _pickImagesFrom(ImageUploadSource source, {required bool edit, _ImageField? field}) async {
     switch (source) {
       case ImageUploadSource.gallery:
-        final picked = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: true);
+        // A dialog of the window on Windows and Linux too (a sheet of it on macOS, a page of its own on a phone).
+        final picked = await FilePicker.platform.pickFiles(
+          type: FileType.image,
+          allowMultiple: true,
+          lockParentWindow: true,
+        );
         final paths = picked?.files.map((e) => e.path).nonNulls.toList() ?? const <String>[];
-        if (paths.isNotEmpty && mounted) _uploadImageFiles(paths, edit: edit);
+        if (paths.isNotEmpty && mounted) _uploadImageFiles(paths, edit: edit, field: field);
       case ImageUploadSource.camera:
         final photo = await ImagePicker().pickImage(source: ImageSource.camera);
         // The photo is a copy the picker wrote for the app: gone once it went up.
-        if (photo != null && mounted) _uploadImageFiles([photo.path], edit: edit, temporary: true);
+        if (photo != null && mounted) _uploadImageFiles([photo.path], edit: edit, temporary: true, field: field);
       case ImageUploadSource.clipboard:
         // Asked for: text beside the picture does not keep it.
         final images = await _clipboardImages.read(textWins: false);
@@ -1074,16 +1209,17 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         if (images == null) {
           showSnackBar(context: context, message: context.t.imageUpload.noClipboardImage);
         } else {
-          _uploadClipboardImages(images, edit: edit);
+          _uploadClipboardImages(images, edit: edit, field: field);
         }
     }
   }
 
   /// Upload the image files at [paths] (dropped, copied in the file manager, picked), each as it is when the forum
   /// takes its type, else as a PNG copy ([prepareImageFile]); through the image editor when [edit] (null: as the
-  /// settings say). The member's files are kept, [temporary] ones deleted.
-  void _uploadImageFiles(List<String> paths, {bool? edit, bool temporary = false}) =>
-      _queueImageUpload(edit: edit, discard: temporary ? paths : const [], (upload) async {
+  /// settings say), into the multi-line field [field] of the form when given ([_queueImageUpload]). The member's files
+  /// are kept, [temporary] ones deleted.
+  void _uploadImageFiles(List<String> paths, {bool? edit, bool temporary = false, _ImageField? field}) =>
+      _queueImageUpload(edit: edit, field: field, discard: temporary ? paths : const [], (upload) async {
         final dir = await _uploadTempDir();
         final stamp = DateTime.now().millisecondsSinceEpoch;
         final files = <UploadImageFile>[];
@@ -1122,15 +1258,23 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// With [edit] (null: as the settings say, [SettingsMap.editImageBeforeUpload]) each image opens the image editor
   /// first ([ImageUploadEditPage]); leaving it uploads nothing of that image. Otherwise an image larger than the
   /// size set ([SettingsMap.uploadImageMaxSide]) is scaled down ([writeEditedImage]).
+  ///
+  /// The images of a batch asked from the image button of a multi-line field of the form go into that [field] alone
+  /// (a proof of purchase only moderators see must not land in a part everyone sees): even when another field was
+  /// tapped meanwhile, or the field is hidden by then (not sent, back with it); while the forum's editor is chosen
+  /// (not sent either, back with the form); never into another field or the forum's editor, told when the template
+  /// it was asked in is no longer chosen. The others (shared, pasted, dropped) go into
+  /// [FormPostController.uploadTarget] in the form, else at the cursor of the forum's editor.
   void _queueImageUpload(
     Future<({List<UploadImageFile> files, List<String> refused})> Function(AttachmentUpload upload) prepare, {
     List<String> discard = const [],
     bool? edit,
+    _ImageField? field,
   }) {
     setState(() => _imageUploadBatches++);
     _imageUploadQueue = _imageUploadQueue.then((_) async {
       try {
-        await _runImageUpload(prepare, discard, edit: edit);
+        await _runImageUpload(prepare, discard, edit: edit, field: field);
       } on Object catch (e, st) {
         handleRaw(e, st);
         discardSharedFiles(discard);
@@ -1145,6 +1289,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     Future<({List<UploadImageFile> files, List<String> refused})> Function(AttachmentUpload upload) prepare,
     List<String> discard, {
     required bool? edit,
+    required _ImageField? field,
   }) async {
     final below = _below;
     if (!mounted || below == null || !below.mounted) {
@@ -1203,18 +1348,26 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
           },
           (aid) {
             _attachNew.add(aid);
-            // In the form: into the multi-line field the upload was asked from (else the first one shown); never into the
-            // forum's editor, which is not shown then.
             final form = _formPost;
-            if (form != null && form.usesForm) {
+            final image = '${attachmentImageBBCode(aid)}\n';
+            if (field != null) {
+              // Asked from a field's button: into that field of the template it was asked in, whatever is shown now.
+              if (form != null && form.template?.id == field.template && form.template?.field(field.key) != null) {
+                form.insertInto(field.key, image);
+              } else if (mounted) {
+                showSnackBar(context: context, message: context.t.formPost.noImageField);
+              }
+            } else if (form != null && form.usesForm) {
+              // Into the multi-line field worked in last (the first one shown); never into the forum's editor, which is
+              // not shown then.
               final area = form.uploadTarget;
               if (area != null) {
-                form.insertInto(area, '${attachmentImageBBCode(aid)}\n');
+                form.insertInto(area, image);
               } else if (mounted) {
                 showSnackBar(context: context, message: context.t.formPost.noImageField);
               }
             } else {
-              bbcodeController.insertTextAtCursor('${attachmentImageBBCode(aid)}\n');
+              bbcodeController.insertTextAtCursor(image);
             }
           },
         );
@@ -1621,6 +1774,12 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         return;
       }
 
+      // The images the post may bind: this session's uploads, and the account's unused ones the form lists (an upload
+      // of an earlier session the post shows, a draft restored: never bound otherwise, the post would show its code).
+      // Only those the post shows go ([attachmentsInMessage], [formPostAttachmentsIn]); an attachment of another post
+      // is never unused, so never moved out of it.
+      final bindable = {..._attachNew, ...?state.content!.form?.unusedAttachmentImages};
+
       final event = switch (widget.editType) {
         PostEditType.editPost || PostEditType.editDraft => PostEditCompleteEditRequested(
           formHash: state.content!.formHash,
@@ -1641,7 +1800,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
           perm: threadPerm?.perm,
           price: price,
           draftKey: _draftKey?.value,
-          attachNew: attachmentsInMessage(bbcodeController.toForumBBCode(), _attachNew),
+          attachNew: attachmentsInMessage(bbcodeController.toForumBBCode(), bindable),
           rewardPrice: (state.content!.form?.reward?.editable ?? false) ? rewardPrice : null,
           activity: state.content!.form?.activity == null ? null : activity,
           debate: state.content!.form?.debate == null ? null : debate,
@@ -1669,11 +1828,11 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
           // its fields.
           attachNew: preview != null
               ? const []
-              : attachmentsInMessage(bbcodeController.toForumBBCode(), [..._attachNew, ...?formPost?.coverAids]),
+              : attachmentsInMessage(bbcodeController.toForumBBCode(), [...bindable, ...?formPost?.coverAids]),
           extraFields:
               formPost?.submitFields(
                 message: preview?.message ?? bbcodeController.toForumBBCode(),
-                uploaded: _attachNew,
+                uploaded: bindable,
               ) ??
               const {},
           rewardPrice: state.content!.form?.reward == null ? null : rewardPrice,
@@ -2420,12 +2579,11 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
           parse: context.read<SettingsBloc>().state.settingsMap.enableEditorBBCodeParser,
         );
       } else if (data != null) {
-        if (context.read<SettingsBloc>().state.settingsMap.enableEditorBBCodeParser) {
-          final delta = parseBBCodeTextToDelta(normalizeBlockMarkerNesting(data));
-          bbcodeController.setDocumentFromDelta(delta);
-        } else {
-          bbcodeController.setDocumentFromRawText(normalizeBlockMarkerNesting(data));
-        }
+        // Raw where the parser's reading cannot be written back ([BBCodeEditorControllerForum.loadText]).
+        bbcodeController.loadText(
+          normalizeBlockMarkerNesting(data),
+          parse: context.read<SettingsBloc>().state.settingsMap.enableEditorBBCodeParser,
+        );
       }
       _loadedBody = bbcodeController.toForumBBCode();
       // The form carried where the forum gives none, or one without a template: the editor holds its summary, written
@@ -2558,8 +2716,11 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
               leading: _buildTitleRow(context, state, typeOnly: true),
               editsImagesByDefault: context.read<SettingsBloc>().state.settingsMap.editImageBeforeUpload,
               onPickImages: upload
-                  ? (key, source, {required edit}) => unawaited(_pickImages(source, edit: edit))
+                  ? (key, source, {required edit}) => unawaited(
+                      _pickImages(source, edit: edit, field: (template: form.template?.id, key: key)),
+                    )
                   : null,
+              uploading: _uploading,
             ),
           ),
           _buildControlRow(context, state, horizontal),

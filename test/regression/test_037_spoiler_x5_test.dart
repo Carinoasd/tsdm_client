@@ -55,7 +55,9 @@ void main() {
 
     test('covers hide and free pieces', () {
       expect(
-        normalizeBlockMarkerNesting('[color=red][hide][/color]a[color=red][/hide][/color][i][free=1][/i]b[i][/free][/i]'),
+        normalizeBlockMarkerNesting(
+          '[color=red][hide][/color]a[color=red][/hide][/color][i][free=1][/i]b[i][/free][/i]',
+        ),
         '[hide]a[/hide][free=1]b[/free]',
       );
     });
@@ -79,6 +81,14 @@ void main() {
     test('a draft loaded without its document is repaired on the way in, the parser on or off', () {
       expect((buildBBCodeEditorController()..loadDraft(_wrapped, parse: true)).toBBCode(), roundTrip(_bare));
       expect((buildBBCodeEditorController()..loadDraft(_wrapped, parse: false)).toBBCode(), _bare);
+    });
+
+    test('a draft the parser reads into what the editor cannot write back (an image left open after a block): loaded '
+        'as the text it is', () {
+      for (final text in ['标题：T\n介绍：\n[free][img]', '标题：T\n介绍：\n[spoiler=x][img]']) {
+        final controller = buildBBCodeEditorController()..loadDraft(text, parse: true);
+        expect(controller.toForumBBCode(), text, reason: text);
+      }
     });
 
     test("a head wrapped in a style tag comes back as a second tail: the corruption in the tester's post", () {
