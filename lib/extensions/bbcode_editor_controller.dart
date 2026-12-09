@@ -105,18 +105,57 @@ extension BBCodeEditorControllerForum on BBCodeEditorController {
   /// A text the parser reads into what the editor cannot write back goes in as raw text instead: an image left open
   /// after a block (`[free][img]`, `[spoiler=x][img]`) becomes an image without a link, which the editor's writer
   /// refuses (it throws), so the page could neither show it nor send it. The text is the member's own (the post being
-  /// edited, a draft without the editor's document, a post carried from another editor, the values of a form): kept
-  /// as it was written.
+  /// edited, a draft without the editor's document, a post carried from another editor, the values of a form, the
+  /// reply typed in the collapsed reply bar, a signature, a reply template, BBCode pasted or imported with the
+  /// toolbar): kept as it was written.
   void loadText(String text, {required bool parse}) {
     if (parse) {
-      setDocumentFromDelta(parseBBCodeTextToDelta(text));
-      try {
-        toBBCode();
+      final parsed = parseBBCodeTextToDelta(text);
+      if (_writesBack(parsed)) {
+        setDocumentFromDelta(parsed);
         return;
-      } on Object catch (e) {
-        talker.warning('editor: the parsed text cannot be written back, loaded as raw text: $e');
       }
     }
     setDocumentFromRawText(text);
+  }
+
+  /// Insert the BBCode [bbcode] at the cursor, replacing the selection, as the package's [BBCodeExt.insertBBCode] does:
+  /// read into rich text, a carriage return dropped, the cursor left in front of it.
+  ///
+  /// A text the parser reads into what the editor cannot write back (see [loadText]) goes in as the text it is: one
+  /// image without a link in the document and the whole editor can neither be shown nor sent, with everything the
+  /// member wrote in it. Such a text can come from a reply template, the quotes of floors, a reply the page was opened
+  /// with, or the address of a saved image.
+  void insertBBCodeAtCursor(String bbcode) {
+    final code = bbcode.replaceAll('\r', '');
+    if (_writesBack(parseBBCodeTextToDelta(code))) {
+      insertBBCode(code);
+      return;
+    }
+    // A style toggled for what is typed next stays off the text: the controller would put it on the first character
+    // of a Delta, and `[b][[/b]free][img]` is no longer what was written. (Moving the cursor drops the toggle anyway.)
+    toggledStyle = toggledStyle.removeAll(toggledStyle.attributes.values.toSet());
+    // A Delta, not a String: no insert rule reads the text, it goes in letter for letter.
+    final position = selection.baseOffset;
+    replaceText(position, selection.extentOffset - position, Delta()..insert(code), null);
+    moveCursorToPosition(position);
+  }
+}
+
+/// Whether the editor writes [parsed] (what the BBCode parser read from a text) back as BBCode.
+///
+/// Asked of a controller of its own: the editor on screen never holds a document it cannot write, not even for the
+/// time of the check. What listens to it may read its BBCode at every change (the signature editor counts the length)
+/// and would fail on that document.
+bool _writesBack(Delta parsed) {
+  final aside = buildBBCodeEditorController()..setDocumentFromDelta(parsed);
+  try {
+    aside.toBBCode();
+    return true;
+  } on Object catch (e) {
+    talker.warning('editor: the parsed text cannot be written back, kept as raw text: $e');
+    return false;
+  } finally {
+    aside.dispose();
   }
 }

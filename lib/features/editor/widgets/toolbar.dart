@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:dart_bbcode_parser/dart_bbcode_parser.dart';
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -232,8 +231,7 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
               return;
             }
             try {
-              final delta = parseBBCodeTextToDelta(bbcode.replaceAll('\r', ''));
-              controller.setDocumentFromDelta(delta);
+              controller.loadText(bbcode.replaceAll('\r', ''), parse: true);
             } on Exception catch (e, st) {
               error('failed to paste bbcode: exception thrown');
               handleRaw(e, st);
@@ -269,8 +267,7 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
               return;
             }
             try {
-              final delta = parseBBCodeTextToDelta(normalizeBlockMarkerNesting(data.replaceAll('\r', '')));
-              controller.setDocumentFromDelta(delta);
+              controller.loadText(normalizeBlockMarkerNesting(data.replaceAll('\r', '')), parse: true);
             } on Exception catch (e, st) {
               error('failed to import bbcode: exception thrown');
               handleRaw(e, st);
@@ -396,7 +393,7 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
         final picked = await showEmojiPicker(context, sendCustomEmoji: sendCustomEmoji);
         // A saved image sticker (#5) is BBCode, not an emoji code: insert it here and give the package nothing.
         if (isCustomImageBBCode(picked)) {
-          bbcodeController.insertBBCode(picked!);
+          bbcodeController.insertBBCodeAtCursor(picked!);
           return null;
         }
         // A custom emoji is an attachment: its code goes in as text, as the uploads of the editor do.

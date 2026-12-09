@@ -2295,7 +2295,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                 return;
               }
               if (pickResult != null) {
-                bbcodeController.insertBBCode(normalizeBlockMarkerNesting(pickResult.data));
+                bbcodeController.insertBBCodeAtCursor(normalizeBlockMarkerNesting(pickResult.data));
               }
               focusNode.requestFocus();
             },

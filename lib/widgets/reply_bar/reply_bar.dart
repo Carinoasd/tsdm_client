@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:chat_bottom_container/chat_bottom_container.dart';
-import 'package:dart_bbcode_parser/dart_bbcode_parser.dart';
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -99,7 +98,7 @@ BBCodeEditorController _editorControllerFor(String body, {String? delta}) {
   final parserEnabled = getIt.get<SettingsRepository>().currentSettings.enableEditorBBCodeParser;
   // FIXME: CAUTION! This initial delta parsing step may cause ui jank.
   return parserEnabled
-      ? buildBBCodeEditorController(initialDelta: parseBBCodeTextToDelta(body))
+      ? (buildBBCodeEditorController()..loadText(body, parse: true))
       : buildBBCodeEditorController(initialText: normalizeBlockMarkerNesting(body));
 }
 
@@ -1157,7 +1156,7 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
   /// Insert what the emoji panel gave: an emoji, or a saved image as BBCode. The panel stays open.
   void _insertPicked(String code) {
     if (isCustomImageBBCode(code)) {
-      _replyRichController.insertBBCode(code);
+      _replyRichController.insertBBCodeAtCursor(code);
     } else if (isCustomEmojiBBCode(code)) {
       // An attachment: its code goes in as text, as in the post editor.
       _replyRichController.insertTextAtCursor(code);
@@ -1801,7 +1800,7 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
                     return;
                   }
                   if (pickResult != null) {
-                    _replyRichController.insertBBCode(normalizeBlockMarkerNesting(pickResult.data));
+                    _replyRichController.insertBBCodeAtCursor(normalizeBlockMarkerNesting(pickResult.data));
                   }
                   focusNode.requestFocus();
                 },
@@ -2197,7 +2196,7 @@ final class ReplyBarController with LoggerMixin {
   void insertBBCode(String bbcode) {
     final state = _state;
     if (state != null) {
-      state._replyRichController.insertBBCode(bbcode);
+      state._replyRichController.insertBBCodeAtCursor(bbcode);
       return;
     }
     final outer = _outerTextController;
