@@ -102,6 +102,34 @@ void main() {
     });
   });
 
+  // Each of these fails only in a shell that names a proxy (`HTTPS_PROXY=http://127.0.0.1:9 flutter test ...`; never
+  // one that answers): before the guard stopped reading those variables, the target was that proxy.
+  group('the proxy variables of the machine', () {
+    test('a client left to its default connects directly: blocked by the host of its URL', () async {
+      final client = HttpClient();
+      addTearDown(() => client.close(force: true));
+      await expectLater(client.getUrl(Uri.parse(_forum)), throwsA(_blockedTo('www.tsdm39.com:443')));
+      takeBlockedConnections();
+    });
+
+    test('a proxy on loopback named there is no way out for a test that allowed loopback', () async {
+      allowLoopbackNetwork();
+      final client = HttpClient();
+      addTearDown(() => client.close(force: true));
+      await expectLater(client.getUrl(Uri.parse(_forum)), throwsA(_blockedTo('www.tsdm39.com:443')));
+      expect(takeBlockedConnections(), [contains(_forum)]);
+    });
+
+    test('only the variables of the machine are left unread: an environment the caller passes still counts', () {
+      final url = Uri.parse('http://forum.test/forum.php');
+      expect(HttpClient.findProxyFromEnvironment(url), 'DIRECT');
+      expect(
+        HttpClient.findProxyFromEnvironment(url, environment: {'http_proxy': 'proxy.example:8080'}),
+        'PROXY proxy.example:8080',
+      );
+    });
+  });
+
   group('allowed', () {
     test('a loopback server of the test, after allowLoopbackNetwork', () async {
       allowLoopbackNetwork();
