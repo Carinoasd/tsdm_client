@@ -102,8 +102,8 @@ void main() {
     });
   });
 
-  // Each of these fails only in a shell that names a proxy (`HTTPS_PROXY=http://127.0.0.1:9 flutter test ...`; never
-  // one that answers): before the guard stopped reading those variables, the target was that proxy.
+  // Each of these fails only in a shell that names a proxy (say `HTTPS_PROXY` set to port 9 of the loopback address;
+  // never one that answers): before the guard stopped reading those variables, the target was that proxy.
   group('the proxy variables of the machine', () {
     test('a client left to its default connects directly: blocked by the host of its URL', () async {
       final client = HttpClient();
