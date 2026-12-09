@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
+import 'package:tsdm_client/features/blocking/utils/forum_url.dart';
 import 'package:tsdm_client/features/netdisk/models/netdisk_link.dart';
 import 'package:tsdm_client/features/netdisk/utils/netdisk_parser.dart';
 import 'package:tsdm_client/instance.dart';
@@ -55,16 +56,15 @@ NetdiskLink? netdiskLinkWithCodeOf(List<NetdiskLink> links, String href) {
 
 /// Whether the online storage address [url] holds a code where its service reads it ([NetdiskProvider.codeParam]).
 ///
-/// An address whose query cannot be read (an escape that is no UTF-8) counts as one: nothing can be added to it,
-/// [NetdiskLink.openUrl] reads the query the same way.
+/// An address whose query cannot be decoded (an escape that is no UTF-8) counts as one: it may hold a code, which the
+/// one written beside the link would replace. The open chip of its row puts the written code into the address all the
+/// same ([NetdiskLink.openUrl]).
 bool _carriesCode(String url) {
   final param = netdiskProviderOf(url)?.codeParam;
-  if (param == null) {
+  final uri = Uri.tryParse(url);
+  if (param == null || uri == null) {
     return false;
   }
-  try {
-    return Uri.tryParse(url)?.queryParameters[param]?.isNotEmpty ?? false;
-  } on FormatException {
-    return true;
-  }
+  final query = safeQueryParameters(uri);
+  return query == null || (query[param]?.isNotEmpty ?? false);
 }
