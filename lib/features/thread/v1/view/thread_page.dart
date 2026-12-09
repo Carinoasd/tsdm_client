@@ -1191,6 +1191,40 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     return ThreadRefreshRequested();
   }
 
+  /// The reader's own refresh (the page menu, F5 or Ctrl+R, the app bar): the page in view again, with the floor at
+  /// the top of the list back at the top ([_scrollToPidOnReload]), as the reload for another account stays on the page
+  /// being read ([_reloadForAccount]).
+  ///
+  /// [_refreshEvent] alone loads the first page whatever page is read. From a later page that loses the place on
+  /// screen and, a second later, for the next visit too: the start of the thread is then kept as where the reading is
+  /// ([_onTopFloorChanged]). It is still the refresh of the first page, and of a thread not known by its id yet (opened
+  /// at a floor and not loaded: the forum finds the page from the floor). The floors are read on from the start when
+  /// the ones on screen were, as after that refresh.
+  ///
+  /// The page in view is the page of the floor at the top of the list, as the list tells it
+  /// ([PostListState.pageNumber]). The page indicator is not always that page: it starts over at the first page on
+  /// screen when a page arrives after a reload that failed. It is asked only while no list is on screen (the page loads
+  /// again: the key held), and is given the page reloaded for that. Neither counts when it is not among the pages the
+  /// bloc holds ([ThreadState.firstPage] to [ThreadState.currentPage]): a change of order starts those over at the
+  /// first page, and while it loads or after it failed the page read was a page of the other order. The refresh is then
+  /// the first page's.
+  void _refreshInPlace() {
+    final bloc = _threadBloc;
+    if (!mounted || bloc == null || bloc.isClosed) {
+      return;
+    }
+    final state = bloc.state;
+    final page = _postListKey.currentState?.pageNumber ?? _jumpPageCubit?.state.currentPage ?? 1;
+    if (page > 1 && state.tid != null && page >= state.firstPage && page <= state.currentPage) {
+      _readOn.keepFrom(state.generation);
+      _scrollToPidOnReload = _topPid;
+      _jumpPageCubit?.setPageInfo(currentPage: page);
+      bloc.add(ThreadJumpPageRequested(page));
+    } else {
+      bloc.add(_refreshEvent());
+    }
+  }
+
   /// The thread put aside from this page: it stays on the list until the page is opened again.
   int? _readLaterAddedHere;
 
@@ -2766,7 +2800,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                       context.read<JumpPageCubit>().markLoading();
                       context.read<ThreadBloc>().add(ThreadJumpPageRequested(pageNumber));
                     },
-                    onRefresh: () => context.read<ThreadBloc>().add(_refreshEvent()),
+                    onRefresh: _refreshInPlace,
                     onCopyUrl: () async => copyToClipboard(context, shortThreadUrl(threadUrl!)),
                     onOpenInBrowser: () async => context.dispatchAsUrl(threadUrl!, external: true),
                     onBackToTop: () async => _backToTop(context),
@@ -2792,7 +2826,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
             // Back closes the search first. Not a `PopScope`: the page stays one that may be closed on its own
             // (`canCloseQuietly`), and the back swipe still closes it.
             return KeyboardPageActions(
-              onRefresh: () => context.read<ThreadBloc>().add(_refreshEvent()),
+              onRefresh: _refreshInPlace,
               onNextItem: () => _postListKey.currentState?.scrollByFloor(1),
               onPreviousItem: () => _postListKey.currentState?.scrollByFloor(-1),
               onNextPage: () => _swipePage(ThreadSwipe.next),

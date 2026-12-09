@@ -62,7 +62,7 @@ extension _ThreadPageMenu on _ThreadPageState {
         id: 'refresh',
         icon: Icons.refresh_outlined,
         description: t.networkList.actionRefresh,
-        onSelected: () => bloc.add(_refreshEvent()),
+        onSelected: _refreshInPlace,
       ),
     ];
 
