@@ -133,7 +133,7 @@ class _HalfPair extends StatelessWidget {
 /// product reader, the tags, the fields of the template (the hidden ones left out) and the price.
 ///
 /// [leading] comes first (the thread type). [onPickImages] uploads images into a textarea (its key, where the images
-/// go); none offers no upload. While [uploading], no other template is chosen.
+/// go); none offers no upload. While [uploading], no other template is chosen and no group removed.
 class FormPostView extends StatefulWidget {
   /// Constructor.
   const FormPostView({
@@ -170,7 +170,8 @@ class FormPostView extends StatefulWidget {
   /// Whether the form takes input.
   final bool enabled;
 
-  /// Whether images are going up: each goes into a field of the template chosen, whose values another template drops.
+  /// Whether images are going up: each goes into a field of the template chosen, whose values another template drops,
+  /// and a group removed moves up or hides.
   final bool uploading;
 
   /// The padding around the form.
@@ -296,9 +297,16 @@ class _FormPostViewState extends State<FormPostView> {
     if (_c.openMoreGroup() case final key?) _focusFieldAfterFrame(key);
   }
 
+  /// A group was removed since the last frame: the remove buttons on the screen still carry the indices of before.
+  bool _groupRemoved = false;
+
   void _removeGroup(int index) {
     final more = _c.more;
-    if (more == null) return;
+    // A second press before the next frame (a double tap in a slow frame, a key repeated) comes from a button drawn
+    // before the first one: the group at its index now is the next one, moved up, which nobody asked to remove.
+    if (more == null || _groupRemoved) return;
+    _groupRemoved = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _groupRemoved = false);
     // Where the cursor is: in the group removed, or in one after it (a tap on the button leaves it in the field).
     ({int group, int field})? at;
     for (var i = index; i < more.groups.length && at == null; i++) {
@@ -502,7 +510,9 @@ class _FormPostViewState extends State<FormPostView> {
             IconButton(
               tooltip: context.t.formPost.removeGroup,
               icon: const Icon(Icons.remove_circle_outline),
-              onPressed: widget.enabled ? () => _removeGroup(group) : null,
+              // Not while an image goes up ([FormPostView.uploading]): it may be for a field of this group, which
+              // would then hold the next group's text, or be off the screen.
+              onPressed: widget.enabled && !widget.uploading ? () => _removeGroup(group) : null,
             )
           else
             _removeSlot,

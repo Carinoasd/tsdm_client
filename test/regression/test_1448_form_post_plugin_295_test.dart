@@ -105,8 +105,15 @@ const _b = 'https://example.com/b.jpg';
 const _c = 'https://example.com/c.jpg';
 const _read = 'https://example.com/r.jpg';
 
-/// The form of [c] drawn as the post page draws it, on a window tall enough for all of it.
-Future<void> _pump(WidgetTester tester, FormPostController c, {bool enabled = true, TargetPlatform? platform}) async {
+/// The form of [c] drawn as the post page draws it, on a window tall enough for all of it; [uploading]: while an
+/// image goes up.
+Future<void> _pump(
+  WidgetTester tester,
+  FormPostController c, {
+  bool enabled = true,
+  bool uploading = false,
+  TargetPlatform? platform,
+}) async {
   tester.view.physicalSize = const Size(800, 4000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -120,6 +127,7 @@ Future<void> _pump(WidgetTester tester, FormPostController c, {bool enabled = tr
             repository: FormPostRepository(currentUid: () => 1001, get: (_) async => null, post: (_, _) async => null),
             fid: '11',
             enabled: enabled,
+            uploading: uploading,
           ),
         ),
       ),
@@ -790,6 +798,28 @@ void main() {
       expect(c.uploadTarget, 'note2');
       c.dispose();
     });
+
+    test('an image put into a textarea of a group not shown shows the group: nothing is posted unseen', () {
+      final c =
+          FormPostController(
+              _with([
+                {'key': 'note', 'type': 'textarea', 'label': 'N'},
+                {'key': 'note2', 'type': 'textarea', 'label': 'N2', 'more': 1},
+                {'key': 'note3', 'type': 'textarea', 'label': 'N3', 'more': 1},
+              ]),
+              fid: 11,
+              en: false,
+            )
+            ..openMoreGroup()
+            // The group the image was asked for, removed while it went up.
+            ..removeMoreGroup(0);
+      expect(_shown(c), [false, false]);
+      c.insertInto('note2', '[attachimg]5[/attachimg]\n');
+      expect(_shown(c), [true, false]);
+      expect(c.moreHidden, {'note3'});
+      expect(_sent(c)['fp[note2]'], '[attachimg]5[/attachimg]\n');
+      c.dispose();
+    });
   });
 
   group('E. a product read', () {
@@ -1193,6 +1223,59 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(c.lineControllers(cover).map((e) => e.text), [_a, _c]);
       expect(_focused(tester, find.byKey(ObjectKey(c.lineControllers(cover).first))), isTrue);
+      await _done(tester, c);
+    });
+
+    testWidgets('the remove button of a group tapped twice before the next frame: the group after it stays', (
+      tester,
+    ) async {
+      final c = _form();
+      for (final (key, value) in [
+        ('link2', 'https://example.com/s/two'),
+        ('code2', 'aaaa'),
+        ('link3', 'https://example.com/s/three'),
+        ('code3', 'bbbb'),
+        ('link4', 'https://example.com/s/four'),
+        ('code4', 'cccc'),
+      ]) {
+        c.setValue(_f(c, key), value);
+      }
+      await _pump(tester, c);
+      final remove = find.byTooltip(t.formPost.removeGroup).first;
+      await tester.ensureVisible(remove);
+      await tester.pump();
+      final at = tester.getCenter(remove);
+      await tester.tapAt(at);
+      await tester.tapAt(at);
+      await tester.pump();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(
+        [
+          for (final key in ['link2', 'code2', 'link3', 'code3', 'link4', 'code4']) c.valueOf(_f(c, key)),
+        ],
+        ['https://example.com/s/three', 'bbbb', 'https://example.com/s/four', 'cccc', '', ''],
+      );
+      expect(_shown(c), [true, true, false, false]);
+      // The next press, after the frame, removes the group shown there now.
+      await tester.tap(find.byTooltip(t.formPost.removeGroup).first);
+      await tester.pump();
+      await tester.pump();
+      expect(c.valueOf(_f(c, 'link2')), 'https://example.com/s/four');
+      expect(_shown(c), [true, false, false, false]);
+      await _done(tester, c);
+    });
+
+    testWidgets('while an image goes up no group is removed: it may be for a field of one; one is still added', (
+      tester,
+    ) async {
+      final c = _form();
+      c.setValue(_f(c, 'link2'), 'https://example.com/s/two');
+      await _pump(tester, c, uploading: true);
+      expect(_iconButton(tester, t.formPost.removeGroup).onPressed, isNull);
+      expect(tester.widget<TextButton>(find.byKey(_addGroup)).onPressed, isNotNull);
+      await _pump(tester, c);
+      expect(_iconButton(tester, t.formPost.removeGroup).onPressed, isNotNull);
       await _done(tester, c);
     });
 

@@ -810,7 +810,8 @@ final class FormPostController extends ChangeNotifier {
 
   /// Insert [text] at the cursor of the textarea [key] (at its end without a cursor). With [ownLine] it starts a line
   /// of its own: after a line break when the field holds text before the cursor that does not end with one (a title
-  /// and a post put after the values, not stuck onto the last of them).
+  /// and a post put after the values, not stuck onto the last of them). A field of a group not shown has its group
+  /// shown, as a value [setValue] writes.
   void insertInto(String key, String text, {bool ownLine = false}) {
     final t = _template;
     final f = t?.field(key);
@@ -824,6 +825,12 @@ final class FormPostController extends ChangeNotifier {
       text: c.text.replaceRange(at, end, inserted),
       selection: TextSelection.collapsed(offset: at + inserted.length),
     );
+    // An image asked for a field of a group the member removed while it went up: shown where it went, never posted
+    // off the screen.
+    if (moreHidden.contains(key)) {
+      _openMoreWithValues();
+      notifyListeners();
+    }
   }
 
   @override
