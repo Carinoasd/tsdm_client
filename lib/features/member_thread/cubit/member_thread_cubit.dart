@@ -386,11 +386,15 @@ final class MemberThreadCubit extends Cubit<MemberThreadState> with LoggerMixin 
           return;
         }
         final (items, nextPageUrl) = myThreadPageOf(value, url, reply: tab == MemberThreadTab.reply);
+        // A row may show up twice when the list changed between two page loads. A thread is told by its id, a reply
+        // by its link: the reply list has one row per reply, several of them in one thread.
+        String keyOf(MyThread e) => tab == MemberThreadTab.reply ? e.url : e.threadID;
+        final known = {for (final e in current.items) keyOf(e)};
         emit(
           state._with(
             tab,
             current.copyWith(
-              items: [...current.items, ...items],
+              items: [...current.items, ...items.where((e) => !known.contains(keyOf(e)))],
               nextPageUrl: () => nextPageUrl,
               pageNumber: current.pageNumber + 1,
               loadingMore: false,

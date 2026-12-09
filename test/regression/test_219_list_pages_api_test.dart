@@ -850,9 +850,7 @@ void main() {
       'the latest thread page: the guide list from the fields, then the next page; the web page as before',
       () async {
         final forum = _Forum(
-          (o) => _api(
-            o.uri.queryParameters['page'] == '2' ? _with('guide_v7_new.json', {'page': 2}) : _raw('guide_v7_new.json'),
-          ),
+          (o) => _api(_raw(o.uri.queryParameters['page'] == '2' ? 'guide_v7_new_p2.json' : 'guide_v7_new.json')),
         );
         _use(forum);
         final url = guideUrl('new');
