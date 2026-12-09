@@ -102,6 +102,10 @@ List<String> _formsOf(String secret) => {
 
 final String _webdavBasic = base64Encode(utf8.encode('$_webdavUser:$_webdavPassword'));
 
+/// The lines of two values of a form of the forms plugin: the addresses of a field of several lines, a description.
+const _formPostCovers = ['Cover-1a2b', 'Cover-3c4d', 'Cover-5e6f'];
+const _formPostIntro = ['Intro-7a8b', 'Intro-9c0d', 'Intro-1e2f'];
+
 // ---------------------------------------------------------------------------------------------------------------------
 // What the logger wrote.
 
@@ -435,6 +439,67 @@ void main() {
           '413',
           'dav.example.com',
         ]) {
+          expect(output, contains(kept), reason: '$name lost "$kept"');
+        }
+      }
+    });
+
+    test('a form of the forms plugin with values of several lines leaves no line of them in any output', () async {
+      await client
+          .postForm(
+            '$baseUrl/plugin.php?id=formpost:preview',
+            data: {
+              'formhash': _formHash,
+              'fp_tpl': '2',
+              // The addresses of a field of plugin 2.9.5, one a line; a description with a blank line.
+              'fp[cover]': [for (final c in _formPostCovers) 'https://example.com/$c.jpg'].join('\n'),
+              'fp[intro]': '${_formPostIntro[0]} one\n${_formPostIntro[1]} two\n\n${_formPostIntro[2]} four',
+              'fid': '11',
+            },
+          )
+          .run();
+      // Sent with its line breaks: the dump of the request could have carried every line.
+      expect(forum.sent.last.body, allOf(contains(_formPostCovers.last), contains('%0A')));
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (name, output) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final line in [..._formPostCovers, ..._formPostIntro]) {
+          expect(output, isNot(contains(line)), reason: '$name leaked "$line"');
+        }
+        _expectNoSecret(output, kinds: ['formhash'], reason: name);
+        for (final kept in ['formpost:preview', 'fp[cover]: $redactionMask', 'fp[intro]: $redactionMask', 'fid: 11']) {
+          expect(output, contains(kept), reason: '$name lost "$kept"');
+        }
+      }
+    });
+
+    test('a template of the forms plugin with a content of several lines leaves no line of it in any output', () async {
+      await client
+          .postForm(
+            '$baseUrl/plugin.php?id=formpost:app&op=tpl_save',
+            data: {
+              'utid': '0',
+              'name': 'Template-3a4b',
+              // The text a field of several lines starts with: its lines after the first carry no mark of the plugin.
+              'content': '[b]${_formPostIntro[0]}[/b]\n${_formPostIntro[1]}\n\n${_formPostIntro[2]}',
+              'fkey': 'intro',
+            },
+          )
+          .run();
+      expect(forum.sent.last.body, allOf(contains(_formPostIntro.last), contains('%0A')));
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (name, output) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final secret in ['Template-3a4b', ..._formPostIntro]) {
+          expect(output, isNot(contains(secret)), reason: '$name leaked "$secret"');
+        }
+        for (final kept in ['op=tpl_save', 'name: $redactionMask', 'content: $redactionMask', 'fkey: intro']) {
           expect(output, contains(kept), reason: '$name lost "$kept"');
         }
       }
@@ -852,6 +917,129 @@ void main() {
         redactLogText('fp%5Bproof%5D%5B0%5D=Proof-5e6f&fpbt_book=B'),
         'fp%5Bproof%5D%5B0%5D=$redactionMask&fpbt_book=$redactionMask',
       );
+    });
+
+    test('a form value of several lines: every line redacted in a log file and in a log written before', () {
+      final data = {
+        'fp_tpl': '2',
+        'fp[cover]': [for (final c in _formPostCovers) 'https://example.com/$c.jpg'].join('\n'),
+        'fp[intro]': '${_formPostIntro[0]}\n${_formPostIntro[1]}\n\n${_formPostIntro[2]}',
+        'fid': '11',
+      };
+      final line = formatLogLine(TalkerLog('request POST /plugin.php?id=formpost:preview data=$data'));
+      // A log file of an older version, unredacted: the entry, then the next one.
+      const next = '[info] | 12:00:01 000ms | next entry: {tid: 5}, kept';
+      final once = redactLogText(
+        '[debug] | 12:00:00 000ms | request POST /plugin.php?id=formpost:preview data=$data\n$next',
+      );
+      for (final out in [line, once]) {
+        for (final secret in [..._formPostCovers, ..._formPostIntro]) {
+          expect(out, isNot(contains(secret)), reason: secret);
+        }
+        expect(
+          out,
+          contains('data={fp_tpl: $redactionMask, fp[cover]: $redactionMask, fp[intro]: $redactionMask, fid: 11}'),
+        );
+      }
+      expect(once, endsWith('fid: 11}\n$next'));
+      expect(redactLogText(once), once);
+    });
+
+    test('a form value of several lines whose first line is quoted: no line of it in any output', () {
+      talker.debug(
+        "request POST /plugin.php?id=formpost:preview data={fp_tpl: 2, fp[intro]: 'Line-1a'\nSecret-2b\nSecret-3c, "
+        'fid: 11}',
+      );
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (name, output) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final secret in ['Line-1a', 'Secret-2b', 'Secret-3c']) {
+          expect(output, isNot(contains(secret)), reason: '$name leaked "$secret"');
+        }
+        expect(output, contains('fp[intro]: $redactionMask, fid: 11}'), reason: name);
+      }
+    });
+
+    test('a quoted start holding a next key, or followed by a comma and more text: no line of it in any output', () {
+      talker
+        ..debug(
+          "request POST /plugin.php?id=formpost:preview data={fp_tpl: 2, fp[intro]: 'Hello, said: Secret-2b'\n"
+          'Secret-3c, fid: 11}',
+        )
+        ..debug(
+          'request POST /plugin.php?id=formpost:preview data={fp_tpl: 2, fp[intro]: "Hello", she said\nSecret-4d\n'
+          'Secret-5e, fid: 12}',
+        );
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (name, output) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final secret in ['Secret-2b', 'Secret-3c', 'she said', 'Secret-4d', 'Secret-5e']) {
+          expect(output, isNot(contains(secret)), reason: '$name leaked "$secret"');
+        }
+        expect(output, contains('fp[intro]: $redactionMask, fid: 11}'), reason: name);
+        expect(output, contains('fp[intro]: $redactionMask, fid: 12}'), reason: name);
+      }
+    });
+
+    test('a form value with lines starting with BBCode: every line redacted, the next log entry kept', () {
+      const next = '[info] | 12:00:01 000ms | next entry: {tid: 5}, kept';
+      for (final (written, redacted) in [
+        (
+          'data={fp[intro]: Intro-1\n[b]Intro-2[/b]\n[img]https://example.com/x.jpg[/img], fid: 11}',
+          'data={fp[intro]: $redactionMask, fid: 11}',
+        ),
+        // The map cut short: the value ends where the next entry starts.
+        ('data={fp[intro]: Intro-1\n[b]Intro-2[/b]', 'data={fp[intro]: $redactionMask'),
+      ]) {
+        final once = redactLogText('[debug] | 12:00:00 000ms | $written\n$next');
+        expect(once, '[debug] | 12:00:00 000ms | $redacted\n$next');
+        expect(redactLogText(once), once);
+      }
+    });
+
+    test('form values of many lines, or a field on each of many lines, are redacted in linear time', () {
+      final inputs = [
+        // One value of many lines: up to the end of its map, or with no end.
+        '{fp[intro]: a${'\nb' * 100000}}',
+        '{fp[intro]: a${'\nb' * 100000}',
+        // A map with a field on each line, none closed.
+        '{fp[a]: x\n' * 50000,
+        '{fp[a]: x\n, fp[b]: y' * 50000,
+      ];
+      final watch = Stopwatch()..start();
+      inputs.forEach(redactLogText);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
+    test('form field names and values of the shapes a backtracking pattern stalls on are redacted in linear time', () {
+      // Each took seconds with a pattern the redaction once had (an `fp[` never closed was scanned again from every
+      // one before it, an encoded name cut at its `%5D` in every way) or one tried for values of several lines.
+      final inputs = [
+        // Field names never closed, after a brace, a comma, or url-encoded.
+        '{fp[' * 30000,
+        ',fp[' * 30000,
+        '{fp%5B' * 20000,
+        // Encoded names of many brackets.
+        'fp${'%5Ba%5D' * 28}=&',
+        '{fp${'%5Ba%5D' * 2000} x',
+        // A value of several lines after a long run of spaces, with keys of other shapes in its lines, after many maps
+        // on its first line, or with braces it never closes.
+        '{fp[a]:${' ' * 20000}x\n${'y\n' * 20000}',
+        '{fp[a]: x\n${', fp[a.b]: y\n' * 20000}',
+        '{fp[a]: x${'{fp[b]: y' * 3000}\n${'z\n' * 20000}',
+        '{fp[a]: {x}' * 30000,
+        // The content of a template of the forms plugin, a key on each of its lines.
+        'op=tpl_save utid=0 {content: x\n${'y, content: z\n' * 20000}}',
+      ];
+      final watch = Stopwatch()..start();
+      inputs.forEach(redactLogText);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
     });
 
     test('the mirror form of the exchange plugin: link and code redacted, the rest kept', () {

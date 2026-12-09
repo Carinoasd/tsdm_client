@@ -100,8 +100,15 @@ String? _condKey(String expr) {
 }
 
 /// The value of [field] as the plugin reads it from [raw] (`validate_fields`): the cleaned, distinct, non-empty
-/// choices of a checkbox; the cleaned text of any other field.
+/// choices of a checkbox; the addresses of a multi-address field ([FormPostField.isMulti]) a line each, trimmed as PHP
+/// trims, the empty ones left out, at most [FormPostField.multi] (`multi_lines()`; a list taken as its items a line
+/// each, as PHP's `implode()` writes them); the cleaned text of any other field.
 Object formPostCleanValue(FormPostField field, Object? raw) {
+  if (field.isMulti) {
+    final text = raw is List ? raw.map(formPostText).join('\n') : formPostText(raw);
+    final lines = formPostClean(text, multiline: true).split(_lineRunRe).map(phpTrim);
+    return lines.where((l) => l.isNotEmpty).take(field.multi).join('\n');
+  }
   if (field.isList) {
     final items = raw is List ? raw : (raw == null || raw == '' ? const <Object?>[] : [raw]);
     final out = <String>[];
@@ -190,6 +197,13 @@ final class FormPostIssue {
 
 // Without the `u` flag in the plugin: `\s` is ASCII white space alone.
 final _urlRe = RegExp(r'''^https?://[^\t\n\v\f\r <>"']+$''', caseSensitive: false);
+
+// A line of a multi-address field (`validate_fields()` of 2.9.3): no square brackets either, as each goes into an
+// `[img]`. No `u` flag in the plugin: `\s` is ASCII white space alone.
+final _multiUrlRe = RegExp(r'''^https?://[^\t\n\v\f\r <>"'\[\]]+$''', caseSensitive: false);
+
+// The breaks between the lines of a cleaned multi-address value (`multi_lines()`: `/\n+/`).
+final _lineRunRe = RegExp(r'\n+');
 final _numberRe = RegExp(r'^-?\d+(\.\d+)?$');
 
 // The plugin's reading of a share text pasted into a link (lib/core.php: `SHARE_URL_RE`, `share_parse()`,
@@ -614,6 +628,15 @@ List<FormPostIssue> formPostIssues(FormPostTemplate template, Map<String, Object
       }
       continue;
     }
+    if (f.isMulti) {
+      // Line by line, one problem of a kind for the field, the length that of the first line too long
+      // (`validate_fields()`); nothing else is checked of it.
+      final lines = (v as String).split('\n');
+      if (!lines.every(_multiUrlRe.hasMatch)) issues.add(FormPostIssue(f.key, FormPostIssueKind.url));
+      final over = f.maxLength > 0 ? lines.map((l) => l.runes.length).where((n) => n > f.maxLength).firstOrNull : null;
+      if (over != null) issues.add(FormPostIssue(f.key, FormPostIssueKind.tooLong, max: f.maxLength, length: over));
+      continue;
+    }
     final choices = f.options.map((o) => o.value).toSet();
     final kind = switch (f.type) {
       FormPostFieldType.select || FormPostFieldType.radio => choices.contains(v) ? null : FormPostIssueKind.choice,
@@ -634,6 +657,36 @@ List<FormPostIssue> formPostIssues(FormPostTemplate template, Map<String, Object
   }
   return issues;
 }
+
+/// The groups of fields of a template shown one by one ([formPostMoreGroups]): `groups`, the keys of each group in
+/// the order of their digits; `base`, the keys of the fields always shown that the first group repeats.
+typedef FormPostMoreGroups = ({List<String> base, List<List<String>> groups});
+
+/// The groups of fields of [template] shown one by one (`more`, fp.js `moreSetup`): the input fields with
+/// [FormPostField.more] whose keys end in the same digit 2 to 9 (`link2` and `code2`), in the order of their digits,
+/// each in the order of the template; `base`, the fields always shown that the first group repeats (its keys without
+/// the digit, those the template has: `link`, `code`), whose first one the website requires. Null for none.
+FormPostMoreGroups? formPostMoreGroups(FormPostTemplate template) {
+  final byDigit = <String, List<String>>{};
+  for (final f in template.fields) {
+    // A heading flagged so (an answer the admin page would not write) holds no value to move: no group's.
+    if (!f.more || !f.isInput) continue;
+    final m = _moreKeyRe.firstMatch(f.key);
+    if (m != null) (byDigit[m.group(2)!] ??= []).add(f.key);
+  }
+  if (byDigit.isEmpty) return null;
+  final digits = byDigit.keys.toList()..sort();
+  final groups = [for (final d in digits) byDigit[d]!];
+  final base = [
+    for (final k in groups.first)
+      if (template.field(k.substring(0, k.length - 1)) != null) k.substring(0, k.length - 1),
+  ];
+  return base.isEmpty || base.first != groups.first.first.substring(0, groups.first.first.length - 1)
+      ? null
+      : (base: base, groups: groups);
+}
+
+final _moreKeyRe = RegExp(r'^(.*?)([2-9])$');
 
 /// The fields of the values of [template] a form posts (`fp[key]`), the hidden ones ([hidden]) left out: each choice
 /// of a checkbox by its index (`fp[key][0]`, `fp[key][1]`: the list PHP reads from `fp[key][]`, which a form posted as

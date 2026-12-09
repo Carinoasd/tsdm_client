@@ -5059,6 +5059,10 @@
     "backToForm": "改回表單？",
     "backToFormMessage": "編輯器裡的內容不會帶進表單。",
     "suggestions": "建議",
+    "addLine": "新增一格",
+    "removeLine": "刪除這一格",
+    "addGroup": "新增一組",
+    "removeGroup": "刪除這一組",
     "userTemplates": {
       "title": "我的模板",
       "save": "存成模板",

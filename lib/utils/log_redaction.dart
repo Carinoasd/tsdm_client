@@ -178,18 +178,151 @@ final _formContentJsonRe = RegExp(
 /// The fields of the forms plugin (`formpost`): the values of a new thread's form (`fp[key]`, `fp[key][0]`, url-encoded
 /// `fp%5Bkey%5D`), its other fields (`fp_src`, `fp_meta`, `fp_price`, `fp_tpl`…) and the tags of a thread
 /// (`fpbt_book`, `fpbt_author`): what the member writes, and signed product data.
-const _formPostNames = r'(?:fp(?:\[[^\]=&\s\r\n]*\])+|fp(?:%5B[^=&\s]*?%5D)+|fp_\w+|fpbt_\w+)';
+///
+/// A bracketed part holds at most 64 characters (the plugin's keys have 41 at most, a choice its index) and an encoded
+/// one ends at its first `%5D`. Unbounded, an `fp[` never closed had the rest of the text scanned again from each `fp[`
+/// before it, and `fp%5Ba%5D%5Ba%5D…` was tried cut at its `%5D` in every way: seconds on a long log, then far worse.
+const _formPostNames = r'(?:fp(?:\[[^\]=&\s]{0,64}\])+|fp(?:%5B(?:(?!%5D)[^=&\s]){0,64}%5D)+|fp_\w+|fpbt_\w+)';
 
 /// The fields of [_formPostNames] in a form body or a url query: `fp[intro]=…`.
 final _formPostFormRe = RegExp('(?<key>(?<![\\w-])$_formPostNames=)(?<value>[^&\\s]+)', caseSensitive: false);
 
-/// The fields of [_formPostNames] as map / JSON entries (`{fp[intro]: a, fp[link]: https://x}`): the value up to the
-/// next key, which may be bracketed itself, a `]` in a value (BBCode) kept in it.
-final _formPostMapRe = RegExp(
-  '(?<key>$_keyContext["\']?$_formPostNames["\']?\\s*:\\s*)'
-  '(?<value>$_quoted|(?:(?![,;]\\s*["\']?[\\w\\[\\]%-]+["\']?\\s*[:=])[^}\\r\\n])*)',
-  caseSensitive: false,
+/// The keys of the fields of [_formPostNames] as map / JSON entries (`{fp[intro]: a, fp[link]: https://x}`,
+/// `"fp[code]":"ab12"`), whose values [_maskMapValues] finds.
+final _formPostMapKeyRe = RegExp('$_keyContext["\']?$_formPostNames["\']?\\s*:\\s*', caseSensitive: false);
+
+/// A quoted value that is the whole value of its entry ([_quoted]): the next entry, the end of the map, of a list or of
+/// the line follows it. A value of a printed map that only begins with a quoted word (`"Title" and more lines`) is not
+/// one.
+final _quotedValueRe = RegExp('(?:$_quoted)(?=[ \\t]*(?:[,;}\\]\\r\\n]|\$))');
+
+/// [_quotedValueRe] for an entry of a printed map, whose value a line break does not end: only a next key (the shape of
+/// [_nextKeyRe]), the `}` closing the map or the end of the text follows it. A member's text whose first line alone is
+/// quoted (`'Line one'` then more lines), or whose quoted start a comma and more of their text follow (`"Hello", she
+/// said`), is not one: the rest is the value's too.
+final _quotedEntryRe = RegExp(
+  '(?:$_quoted)'
+  r'''(?=[ \t]*(?:[,;]\s*["']?[\w\[\]%-]+["']?\s*[:=]|\}|$))''',
 );
+
+/// A quoted part at the start of a value ([_quoted]), which [_maskMapValues] scans past: a `, word:` inside the quotes
+/// is the member's text, not the next key.
+final _quotedRe = RegExp(_quoted);
+
+/// The next key after a value of a printed map or JSON, which may be bracketed itself: `, fp[link]:`, `; fid=`.
+final _nextKeyRe = RegExp(r"""[,;]\s*["']?[\w\[\]%-]+["']?\s*[:=]""");
+
+/// The head of an entry of a log file (`[debug] | 12:00:00 000ms | `, talker's): a value of several lines ends before
+/// it, as [redactLogText] takes whole files.
+final _logEntryHeadRe = RegExp(r'\[[^\]\r\n]{1,40}\] \| \d');
+
+const _lf = 0x0a;
+const _cr = 0x0d;
+const _comma = 0x2c;
+const _semicolon = 0x3b;
+const _braceOpen = 0x7b;
+const _braceClose = 0x7d;
+
+/// Where the unquoted value of a map / JSON entry from [start] in [text] ends: at the next key ([_nextKeyRe]); with
+/// [balanced] also at the `}` closing the map, past the braces the value opens and closes itself (a smiley
+/// `{:1_2:}`); at the end of its line, or with [lines] (an entry of a printed map, whose values keep their line
+/// breaks) at the end of its log entry ([_logEntryHeadRe]) or of [text].
+///
+/// Without [balanced] (the braces of the value do not balance, or its map was cut short) a `}` ends nothing: it may be
+/// that of a smiley, and the member's text after it would be left in clear. Masking up to the next key, the end of the
+/// line or of the log entry is the safe side.
+///
+/// Not `closed` when [balanced] and a brace was still open at the end of the line, or with [lines] when neither ended
+/// the value (a brace it never closes, a map cut short); `end` is then where the scan stopped.
+({int end, bool closed}) _valueEnd(String text, int start, {required bool lines, required bool balanced}) {
+  var depth = 0;
+  for (var i = start; i < text.length; i++) {
+    switch (text.codeUnitAt(i)) {
+      case _braceOpen when balanced:
+        depth++;
+      case _braceClose when balanced:
+        if (depth == 0) {
+          return (end: i, closed: true);
+        }
+        depth--;
+      case _comma || _semicolon when depth == 0 && _nextKeyRe.matchAsPrefix(text, i) != null:
+        return (end: i, closed: true);
+      case _cr || _lf when !lines:
+        return (end: i, closed: depth == 0);
+      case _cr || _lf when _logEntryHeadRe.matchAsPrefix(text, text.startsWith('\r\n', i) ? i + 2 : i + 1) != null:
+        return (end: i, closed: !balanced);
+    }
+  }
+  return (end: text.length, closed: !balanced || (!lines && depth == 0));
+}
+
+/// The end of the line of [index] in [text]: the index of its line break, the length of [text] on the last line.
+int _lineEnd(String text, int index) {
+  var i = index;
+  while (i < text.length && text.codeUnitAt(i) != _lf && text.codeUnitAt(i) != _cr) {
+    i++;
+  }
+  return i;
+}
+
+/// [text] with the values of the map / JSON entries whose keys [keys] finds replaced with [redactionMask], an empty
+/// one (`''`, `""`) kept: a quoted value ([_quotedValueRe], [_quotedEntryRe]), else the value up to its end
+/// ([_valueEnd]), over its line breaks when the key follows `{` or `,` (an entry of a printed map:
+/// `data={fp[cover]: a\nb, fid: 11}`, the addresses of a field of several, a description); a key at the start of a
+/// line (prose, an indented JSON) takes its line. A key inside a value is part of it. A key after a comma outside a map
+/// (`sent, fp_tpl: 2`) is taken for an entry of one too: its value may run over its line breaks to the end of the log
+/// entry, the safe side.
+///
+/// [accept]: the keys to take, by where they start; also those on the rest of the line where a value of several lines
+/// of one taken ends, as its map goes on there.
+///
+/// Linear in the length of [text]: once a scan for the braces of a value finds them not closed, the values starting
+/// before where it stopped end at the first next key (or the end of their line or log entry), so that no part of
+/// [text] is scanned twice for braces.
+String _maskMapValues(String text, RegExp keys, {bool Function(int index)? accept}) {
+  final out = StringBuffer();
+  var copied = 0;
+  var from = 0;
+  var unbalancedTo = -1;
+  var carriedTo = -1;
+  for (;;) {
+    final m = keys.allMatches(text, from).firstOrNull;
+    if (m == null) {
+      break;
+    }
+    from = m.end;
+    if (accept != null && m.start >= carriedTo && !accept(m.start)) {
+      continue;
+    }
+    final start = m.end;
+    final before = m.start == 0 ? null : text.codeUnitAt(m.start - 1);
+    final lines = before == _braceOpen || before == _comma;
+    var end = (lines ? _quotedEntryRe : _quotedValueRe).matchAsPrefix(text, start)?.end;
+    if (end == null) {
+      // In an entry of a printed map a quoted start is only a part of the value: scanned on from after it, so that
+      // what looks like a next key inside the quotes does not end the value.
+      final scanFrom = lines ? (_quotedRe.matchAsPrefix(text, start)?.end ?? start) : start;
+      var found = scanFrom < unbalancedTo ? null : _valueEnd(text, scanFrom, lines: lines, balanced: true);
+      if (found != null && !found.closed) {
+        unbalancedTo = found.end;
+        found = null;
+      }
+      end = (found ?? _valueEnd(text, scanFrom, lines: lines, balanced: false)).end;
+    }
+    final value = text.substring(start, end);
+    if (value.isEmpty || value == "''" || value == '""') {
+      continue;
+    }
+    out
+      ..write(text.substring(copied, start))
+      ..write(redactionMask);
+    copied = from = end;
+    if (accept != null && (value.contains('\n') || value.contains('\r'))) {
+      carriedTo = _lineEnd(text, end);
+    }
+  }
+  return copied == 0 ? text : (out..write(text.substring(copied))).toString();
+}
 
 /// The form handling a dead-link report of the exchange plugin (`hhalert_repair`) sends the mirror's corrected address
 /// as `url` (its code as `note`, a content name already): a name too common to redact everywhere (every request names
@@ -202,11 +335,14 @@ final _repairUrlRe = RegExp(
   caseSensitive: false,
 );
 
+/// A line, its line break left out: [_redactRepairForm] and [_redactFormPostLines] tell a form by its line.
+final _lineRe = RegExp(r'[^\r\n]+');
+
 /// [text] with the `url` of the lines carrying the repair form of a dead-link report redacted.
 String _redactRepairForm(String text) => !text.contains(_repairFormMark)
     ? text
     : text.splitMapJoin(
-        RegExp(r'[^\r\n]+'),
+        _lineRe,
         onMatch: (m) {
           final line = m[0]!;
           return line.contains(_repairFormMark) ? line.replaceAllMapped(_repairUrlRe, _keepContentForm) : line;
@@ -219,26 +355,44 @@ String _redactRepairForm(String text) => !text.contains(_repairFormMark)
 /// such a request, told by the plugin's endpoint or by the fields only they send (`utid`, `fp_tpl`).
 final _formPostLineMarkRe = RegExp(r'formpost(?::|%3a)|(?<![\w-])(?:utid|fp_tpl)(?![\w-])', caseSensitive: false);
 
-/// The `name`, `content` and `url` fields of the lines of [_formPostLineMarkRe].
-final _formPostLineFieldRe = RegExp(
-  r'(?<key>(?<![\w-])(?:name|content|url)=)(?<value>[^&\s]+)'
-  // A `]` of BBCode kept in a content: the value runs to the next key.
-  '|(?<key2>$_keyContext["\']?(?:name|content|url)["\']?\\s*:\\s*)'
-  '(?<value2>$_quoted|(?:(?![,;]\\s*["\']?[\\w\\[\\]%-]+["\']?\\s*[:=])[^}\\r\\n])*)',
-  caseSensitive: false,
-);
+/// The `name`, `content` and `url` fields of a form body or a url query on the lines of [_formPostLineMarkRe].
+final _formPostLineFormRe = RegExp(r'(?<key>(?<![\w-])(?:name|content|url)=)(?<value>[^&\s]+)', caseSensitive: false);
 
-/// [text] with the fields of [_formPostLineFieldRe] redacted on the lines of the forms plugin's requests.
-String _redactFormPostLines(String text) => !_formPostLineMarkRe.hasMatch(text)
-    ? text
-    : text.splitMapJoin(
-        RegExp(r'[^\r\n]+'),
-        onMatch: (m) {
-          final line = m[0]!;
-          return _formPostLineMarkRe.hasMatch(line) ? line.replaceAllMapped(_formPostLineFieldRe, _keepContentForm) : line;
-        },
-        onNonMatch: (n) => n,
-      );
+/// The keys of the same fields as map / JSON entries, whose values [_maskMapValues] finds: a template's content runs
+/// over its lines to the next key, a `]` of BBCode kept in it.
+final _formPostLineKeyRe = RegExp('$_keyContext["\']?(?:name|content|url)["\']?\\s*:\\s*', caseSensitive: false);
+
+/// [text] with the fields of [_formPostLineFormRe] and [_formPostLineKeyRe] redacted on the lines of the forms plugin's
+/// requests.
+String _redactFormPostLines(String text) {
+  if (!_formPostLineMarkRe.hasMatch(text)) {
+    return text;
+  }
+  final out = text.splitMapJoin(
+    _lineRe,
+    onMatch: (m) {
+      final line = m[0]!;
+      return _formPostLineMarkRe.hasMatch(line) ? line.replaceAllMapped(_formPostLineFormRe, _keepContentForm) : line;
+    },
+    onNonMatch: (n) => n,
+  );
+  // Told again in the text as it now is: a form value redacted moves the lines after it.
+  final marked = [
+    for (final m in _lineRe.allMatches(out))
+      if (_formPostLineMarkRe.hasMatch(m[0]!)) m,
+  ];
+  var at = 0;
+  return _maskMapValues(
+    out,
+    _formPostLineKeyRe,
+    accept: (index) {
+      while (at < marked.length && marked[at].end <= index) {
+        at++;
+      }
+      return at < marked.length && marked[at].start <= index;
+    },
+  );
+}
 
 /// Email addresses, also url-encoded (`a%40b.com`). A file name such as `avatar@2x.png` is not one.
 final _emailRe = RegExp(
@@ -307,7 +461,7 @@ String redactSensitive(String text) {
   }
   var out = _redactCredentials(text, _secretFieldRes);
   out = out.replaceAllMapped(_formPostFormRe, _keepContentForm);
-  out = out.replaceAllMapped(_formPostMapRe, _keepNonEmpty);
+  out = _maskMapValues(out, _formPostMapKeyRe);
   out = out.replaceAllMapped(_contentFormRe, _keepContentForm);
   out = out.replaceAllMapped(_contentMapRe, _keepNonEmpty);
   out = out.replaceAllMapped(_formContentJsonRe, _keepNonEmpty);

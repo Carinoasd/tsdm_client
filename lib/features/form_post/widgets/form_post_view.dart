@@ -96,6 +96,17 @@ class FormPostBookTagFields extends StatelessWidget {
   }
 }
 
+/// The room of a remove button where there is none (the first box of a multi-address field, the first field of the
+/// base of the groups): the same button unseen, as wide as the others on every platform (48 on a phone, 40 on a
+/// desktop), taking neither a tap nor the focus, and not read out (the website's `fp-multi-ph`).
+const _removeSlot = Visibility(
+  visible: false,
+  maintainSize: true,
+  maintainAnimation: true,
+  maintainState: true,
+  child: IconButton(onPressed: null, icon: Icon(Icons.remove_circle_outline)),
+);
+
 /// Two widgets side by side on wide windows, one above the other on phones.
 class _HalfPair extends StatelessWidget {
   const _HalfPair({required this.first, required this.second});
@@ -270,6 +281,66 @@ class _FormPostViewState extends State<FormPostView> {
     );
   }
 
+  /// The focus node of the wrapper around the field [key] (base and group fields, [_field]), null when not on screen.
+  FocusNode? _wrapperOf(String key) {
+    final element = _c.fieldKeys[key]?.currentContext;
+    return element == null ? null : Focus.maybeOf(element, createDependency: false);
+  }
+
+  /// Put the cursor into the first input of the field [key] once it is drawn.
+  void _focusFieldAfterFrame(String key) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _wrapperOf(key)?.traversalDescendants.firstOrNull?.requestFocus();
+  });
+
+  void _addGroup() {
+    if (_c.openMoreGroup() case final key?) _focusFieldAfterFrame(key);
+  }
+
+  void _removeGroup(int index) {
+    final more = _c.more;
+    if (more == null) return;
+    // Where the cursor is: in the group removed, or in one after it (a tap on the button leaves it in the field).
+    ({int group, int field})? at;
+    for (var i = index; i < more.groups.length && at == null; i++) {
+      for (final (k, key) in more.groups[i].indexed) {
+        if (_wrapperOf(key)?.hasFocus ?? false) {
+          at = (group: i, field: k);
+          break;
+        }
+      }
+    }
+    _c.removeMoreGroup(index);
+    if (at == null) return;
+    if (at.group > index) {
+      // Its text moved up a group: the cursor goes with it.
+      final target = more.groups[at.group - 1];
+      _focusFieldAfterFrame(at.field < target.length ? target[at.field] : target.first);
+      return;
+    }
+    if (_c.moreShown(index)) return;
+    // The group went: the cursor goes to the first field of the group shown before it, else to the base.
+    final before = [
+      for (var i = index - 1; i >= 0; i--)
+        if (_c.moreShown(i)) more.groups[i].first,
+    ];
+    _focusFieldAfterFrame(before.firstOrNull ?? more.base.first);
+  }
+
+  /// Where the button that shows another group goes: after `key`, the last field of the base and of the groups shown
+  /// in the order of the template, drawn or hidden by its condition (the button stays: the website's would go with
+  /// it); `canAdd` while a group is not shown. Null for a template without groups.
+  ({String key, bool canAdd})? _moreAdd(FormPostTemplate template) {
+    final more = _c.more;
+    if (more == null) return null;
+    final shown = [
+      for (var i = 0; i < more.groups.length; i++)
+        if (_c.moreShown(i)) i,
+    ];
+    final keys = {...more.base, for (final i in shown) ...more.groups[i]};
+    final key = template.fields.where((f) => keys.contains(f.key)).lastOrNull?.key;
+    return key == null ? null : (key: key, canAdd: shown.length < more.groups.length);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -370,32 +441,81 @@ class _FormPostViewState extends State<FormPostView> {
     builder: (context, constraints) {
       final twoColumns = constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(560);
       final half = twoColumns ? (constraints.maxWidth - 12) / 2 : constraints.maxWidth;
+      // The groups not shown ([FormPostController.moreHidden]) are off the screen, not hidden: still sent.
+      final moreHidden = _c.moreHidden;
+      final add = _moreAdd(template);
       return Wrap(
         spacing: 12,
         runSpacing: 12,
         children: [
-          for (final f in template.fields)
-            if (!hidden.contains(f.key))
+          for (final f in template.fields) ...[
+            if (!hidden.contains(f.key) && !moreHidden.contains(f.key))
               SizedBox(
                 width: f.half && f.type != FormPostFieldType.heading ? half : constraints.maxWidth,
-                child: KeyedSubtree(
-                  key: _c.fieldKeys.putIfAbsent(f.key, GlobalKey.new),
-                  child: _FormPostFieldView(
-                    key: ValueKey('form-post-field-${template.id}-${f.key}'),
-                    controller: _c,
-                    field: f,
-                    en: en,
-                    enabled: widget.enabled,
-                    repository: widget.repository,
-                    onPickImages: widget.onPickImages,
-                    editsImagesByDefault: widget.editsImagesByDefault,
+                child: _field(template, f, hidden, en),
+              ),
+            if (add != null && f.key == add.key)
+              SizedBox(
+                width: constraints.maxWidth,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  // Off once every group is shown, not gone (as the poll editor's choices).
+                  child: TextButton.icon(
+                    key: const ValueKey('form-post-more-add'),
+                    icon: const Icon(Icons.add),
+                    label: Text(context.t.formPost.addGroup),
+                    onPressed: widget.enabled && add.canAdd ? _addGroup : null,
                   ),
                 ),
               ),
+          ],
         ],
       );
     },
   );
+
+  /// The field [f] drawn: a group's first field drawn with the button that removes the group, the base's first field
+  /// with the room of one ([_removeSlot]) so that the fields end at the same place.
+  Widget _field(FormPostTemplate template, FormPostField f, Set<String> hidden, bool en) {
+    Widget view = _FormPostFieldView(
+      key: ValueKey('form-post-field-${template.id}-${f.key}'),
+      controller: _c,
+      field: f,
+      en: en,
+      enabled: widget.enabled,
+      repository: widget.repository,
+      onPickImages: widget.onPickImages,
+      editsImagesByDefault: widget.editsImagesByDefault,
+    );
+    final more = _c.more;
+    if (more == null) {
+      return KeyedSubtree(key: _c.fieldKeys.putIfAbsent(f.key, GlobalKey.new), child: view);
+    }
+    // The first field of its group the conditions do not hide: one hidden takes no button with it.
+    final group = more.groups.indexWhere((keys) => keys.where((k) => !hidden.contains(k)).firstOrNull == f.key);
+    if (group >= 0 || f.key == more.base.first) {
+      view = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: view),
+          if (group >= 0)
+            IconButton(
+              tooltip: context.t.formPost.removeGroup,
+              icon: const Icon(Icons.remove_circle_outline),
+              onPressed: widget.enabled ? () => _removeGroup(group) : null,
+            )
+          else
+            _removeSlot,
+        ],
+      );
+    }
+    view = KeyedSubtree(key: _c.fieldKeys.putIfAbsent(f.key, GlobalKey.new), child: view);
+    // Around the base and the groups: tells whether the cursor is in the field ([_wrapperOf]) and puts it into the
+    // field's first input, itself never focused.
+    return more.base.contains(f.key) || more.groups.any((g) => g.contains(f.key))
+        ? Focus(skipTraversal: true, canRequestFocus: false, child: view)
+        : view;
+  }
 
   Widget _price(BuildContext context) {
     final price = _c.definition.price;
@@ -439,7 +559,12 @@ class _FormPostFieldView extends StatelessWidget {
   final void Function(String key, ImageUploadSource source, {required bool edit})? onPickImages;
   final bool editsImagesByDefault;
 
-  String get _label => field.required ? '${field.labelIn(en: en)} *' : field.labelIn(en: en);
+  /// None for a checkbox without a label (`has_sub`): its choices say it all, as on the website.
+  String? get _label => field.type == FormPostFieldType.checkbox && field.labelIn(en: en).isEmpty
+      ? null
+      : field.required
+      ? '${field.labelIn(en: en)} *'
+      : field.labelIn(en: en);
 
   String? get _help => field.helpIn(en: en).trim().isEmpty ? null : field.helpIn(en: en).trim();
 
@@ -581,6 +706,17 @@ class _FormPostFieldView extends StatelessWidget {
             ],
           ),
         );
+      case FormPostFieldType.url when field.isMulti:
+        return _MultiUrlField(
+          controller: controller,
+          field: field,
+          en: en,
+          enabled: enabled,
+          label: _label,
+          help: _help,
+          placeholder: _placeholder,
+          error: error,
+        );
       case FormPostFieldType.text || FormPostFieldType.url || FormPostFieldType.number:
         final text = controller.textController(field);
         return TextField(
@@ -616,6 +752,165 @@ class _FormPostFieldView extends StatelessWidget {
           ),
         );
     }
+  }
+}
+
+/// The boxes of a multi-address field ([FormPostField.isMulti], fp.js `multiControl`): an address each, under one
+/// label, help and error; a button under them adds a box, one beside each box after the first removes it.
+class _MultiUrlField extends StatefulWidget {
+  const _MultiUrlField({
+    required this.controller,
+    required this.field,
+    required this.en,
+    required this.enabled,
+    required this.label,
+    required this.help,
+    required this.placeholder,
+    required this.error,
+  });
+
+  final FormPostController controller;
+  final FormPostField field;
+  final bool en;
+  final bool enabled;
+  final String? label;
+  final String? help;
+  final String? placeholder;
+  final String? error;
+
+  @override
+  State<_MultiUrlField> createState() => _MultiUrlFieldState();
+}
+
+class _MultiUrlFieldState extends State<_MultiUrlField> {
+  // Per box: its text field and its remove button, to tell whether the focus is in a row removed and to put it into a
+  // box. Owned here, disposed after the frame a box goes (its widgets still hold them until then).
+  final _boxFocus = <TextEditingController, FocusNode>{};
+  final _removeFocus = <TextEditingController, FocusNode>{};
+
+  void _focusAfterFrame(TextEditingController c) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _boxFocus[c]?.requestFocus();
+  });
+
+  void _add() {
+    if (widget.controller.addLine(widget.field) case final c?) _focusAfterFrame(c);
+  }
+
+  /// Remove the box [c]: found by itself when pressed, not by its place at the last build, as the row may be gone
+  /// already (a second press before the next frame: a double tap in a slow frame, a key repeated), and the place of
+  /// the last build would then name the box after it, or none.
+  void _remove(TextEditingController c) {
+    final lines = widget.controller.lineControllers(widget.field);
+    final index = lines.indexOf(c);
+    if (index < 1) return;
+    final hadFocus = (_boxFocus[c]?.hasFocus ?? false) || (_removeFocus[c]?.hasFocus ?? false);
+    final above = lines[index - 1];
+    widget.controller.removeLine(widget.field, index);
+    // Without it the keyboard would close with the row gone.
+    if (hadFocus) _focusAfterFrame(above);
+  }
+
+  /// Let go of the focus nodes of the boxes no longer in [lines], disposed after the frame.
+  void _prune(List<TextEditingController> lines) {
+    final gone = [
+      for (final c in _boxFocus.keys)
+        if (!lines.contains(c)) c,
+    ];
+    if (gone.isEmpty) return;
+    final nodes = [
+      for (final c in gone) ...[?_boxFocus.remove(c), ?_removeFocus.remove(c)],
+    ];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final n in nodes) {
+        n.dispose();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final n in [..._boxFocus.values, ..._removeFocus.values]) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = context.t.formPost;
+    final f = widget.field;
+    final lines = widget.controller.lineControllers(f);
+    _prune(lines);
+    final name = f.nameIn(en: widget.en);
+    return InputDecorator(
+      decoration: InputDecoration(
+        labelText: widget.label,
+        helperText: widget.help,
+        helperMaxLines: 4,
+        errorText: widget.error,
+        errorMaxLines: 3,
+        border: InputBorder.none,
+        contentPadding: EdgeInsets.zero,
+      ),
+      child: Padding(
+        padding: edgeInsetsT4,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, c) in lines.indexed)
+              // Keyed on its outermost widget: a row keeps its state when one above it goes. A gap above the boxes
+              // after the first, as between the other fields: outlined, they would touch.
+              Padding(
+                key: ObjectKey(c),
+                padding: i == 0 ? EdgeInsets.zero : edgeInsetsT8,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      // Each box named as the field, as the website's `aria-label`.
+                      child: Semantics(
+                        label: name,
+                        child: TextField(
+                          controller: c,
+                          focusNode: _boxFocus.putIfAbsent(c, FocusNode.new),
+                          enabled: widget.enabled,
+                          keyboardType: TextInputType.url,
+                          // Not one line: a field of one line drops the line breaks of a paste before anything sees
+                          // them, gluing the addresses into one. A long address wraps.
+                          maxLines: null,
+                          onChanged: (_) {
+                            if (widget.controller.splitLine(f, c) case final last?) _focusAfterFrame(last);
+                          },
+                          decoration: InputDecoration(hintText: i == 0 ? widget.placeholder : null),
+                        ),
+                      ),
+                    ),
+                    if (i == 0)
+                      // As wide as the remove buttons of the boxes after it: the boxes end at the same place.
+                      _removeSlot
+                    else
+                      IconButton(
+                        focusNode: _removeFocus.putIfAbsent(c, FocusNode.new),
+                        tooltip: tr.removeLine,
+                        icon: const Icon(Icons.remove_circle_outline),
+                        onPressed: widget.enabled ? () => _remove(c) : null,
+                      ),
+                  ],
+                ),
+              ),
+            // Off at the limit, not gone (as the poll editor's choices): it tells the member there is one.
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                icon: const Icon(Icons.add),
+                label: Text(tr.addLine),
+                onPressed: widget.enabled && lines.length < f.multi ? _add : null,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

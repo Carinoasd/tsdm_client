@@ -5059,6 +5059,10 @@
     "backToForm": "Back to the form?",
     "backToFormMessage": "The text in the editor is not used by the form.",
     "suggestions": "Suggestions",
+    "addLine": "Add another address",
+    "removeLine": "Remove this address",
+    "addGroup": "Add another group",
+    "removeGroup": "Remove this group",
     "userTemplates": {
       "title": "My templates",
       "save": "Save as template",

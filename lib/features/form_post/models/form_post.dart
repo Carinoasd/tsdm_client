@@ -130,6 +130,8 @@ final class FormPostField {
     this.showif = '',
     this.half = false,
     this.fill = false,
+    this.multi = 0,
+    this.more = false,
     this.labelEn = '',
     this.helpEn = '',
     this.placeholderEn = '',
@@ -172,6 +174,9 @@ final class FormPostField {
       showif: formPostText(map['showif']),
       half: formPostText(map['width']) == 'half',
       fill: formPostFlag(map['fill']),
+      // The answers of plugins before 2.9.5 have neither: a field of one box, shown with the others.
+      multi: formPostInt(map['multi']),
+      more: formPostFlag(map['more']),
       labelEn: formPostText(map['label_en']),
       helpEn: formPostText(map['help_en']),
       placeholderEn: formPostText(map['placeholder_en']),
@@ -217,6 +222,14 @@ final class FormPostField {
   /// Reading the product page fills the field.
   final bool fill;
 
+  /// The most addresses a web address field takes, one per box, posted one per line (`multi`); 0 for one
+  /// ([isMulti]).
+  final int multi;
+
+  /// The field is shown only once the member asks for its group or it holds a value (`more`): the fields whose keys
+  /// end in the same digit 2 to 9 are a group (`formPostMoreGroups()`).
+  final bool more;
+
   /// English texts, empty for the Chinese ones.
   final String labelEn;
 
@@ -235,6 +248,25 @@ final class FormPostField {
   /// Whether the field holds several lines.
   bool get isMultiline => type == FormPostFieldType.textarea;
 
+  /// Whether the field takes several web addresses, a box each ([multi]): the website's test (fp.js `+f.multi > 0`);
+  /// the forum gives `multi` only to a web address field, 0 or 2 to 20.
+  bool get isMulti => type == FormPostFieldType.url && multi > 0;
+
+  /// The addresses of [value] as the website's boxes take them (fp.js `multiControl`, `fpSet`): a line each, trimmed,
+  /// the empty ones left out. Trimmed as JavaScript trims (a full-width space too), unlike the forum (PHP's `trim()`):
+  /// the website sends what its boxes hold trimmed so.
+  static List<String> linesOf(String value) => [
+    for (final line in value.split(lineBreaks))
+      if (line.trim().isNotEmpty) line.trim(),
+  ];
+
+  /// The line breaks of a value, a run of them as one: `\n`, `\r\n` and a lone `\r` alike, as the forum reads them
+  /// (`multi_lines()`).
+  static final lineBreaks = RegExp('[\r\n]+');
+
+  /// What the boxes of this field show of [value]: its lines ([linesOf]), at most [multi].
+  List<String> boxesOf(String value) => linesOf(value).take(multi).toList();
+
   /// The value of a new form: the default, a select's or a radio's only when it is one of the choices.
   Object initialValue() => switch (type) {
     FormPostFieldType.checkbox => [
@@ -244,11 +276,16 @@ final class FormPostField {
     FormPostFieldType.select ||
     FormPostFieldType.radio => options.any((o) => o.value == defaultText) ? defaultText : '',
     FormPostFieldType.heading => '',
+    _ when isMulti => boxesOf(defaultText).join('\n'),
     _ => defaultText,
   };
 
   /// The texts to show, in English when [en] and the template has them.
   String labelIn({required bool en}) => en && labelEn.isNotEmpty ? labelEn : label;
+
+  /// The name of the field in a message: its label ([labelIn]), its key without one, as the forum names it
+  /// (`field_label()`) and the website (fp.js `fLabel`).
+  String nameIn({required bool en}) => labelIn(en: en).isEmpty ? key : labelIn(en: en);
 
   /// See [labelIn].
   String helpIn({required bool en}) => en && helpEn.isNotEmpty ? helpEn : help;

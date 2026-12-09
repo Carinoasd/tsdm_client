@@ -8,7 +8,8 @@ import 'package:tsdm_client/features/form_post/utils/form_post_rules.dart';
 /// values of its fields, the price, the tags of the thread, what reading a product page gave; and whether the member
 /// writes with the forum's editor instead ([bypass]).
 ///
-/// Values are a [String] per field, a `List<String>` for a checkbox. A field's text is in its [textController].
+/// Values are a [String] per field (a multi-address field: its addresses a line each, which its boxes show:
+/// [lineControllers]), a `List<String>` for a checkbox. A field's text is in its [textController].
 final class FormPostController extends ChangeNotifier {
   /// Constructor: the first template chosen; [en] when the app shows English (the template's English texts, and the
   /// forum answers in English).
@@ -48,6 +49,7 @@ final class FormPostController extends ChangeNotifier {
 
   final _values = <String, Object>{};
   final _texts = <String, TextEditingController>{};
+  final _lines = <String, List<TextEditingController>>{};
   final _retired = <TextEditingController>[];
 
   /// The keys of the widgets of the fields, to scroll to one with an error: a field key, `_price`, the names of the
@@ -145,9 +147,40 @@ final class FormPostController extends ChangeNotifier {
   /// The value of [field].
   Object valueOf(FormPostField field) => _values[field.key] ?? field.initialValue();
 
-  /// Set the value of [field] (a choice, the choices of a checkbox, a text).
+  /// Set the value of [field] (a choice, the choices of a checkbox, a text; the addresses of a multi-address field a
+  /// line each, at most as many as it has boxes, which then show them: [lineControllers]).
   void setValue(FormPostField field, Object value) {
-    final v = field.isList ? [if (value is List) ...value.map((e) => '$e')] : (value is String ? value : '$value');
+    final Object v;
+    if (field.isMulti) {
+      final want = field.boxesOf(formPostValueStr(value));
+      v = want.join('\n');
+      // Taken out while they change: their listeners write nothing midway ([_lineController]).
+      if (_lines.remove(field.key) case final boxes?) {
+        if (_joined(boxes) != v) {
+          // In place, box by box: a box the member is in stays the same box.
+          for (final (i, text) in want.indexed) {
+            if (i >= boxes.length) {
+              boxes.add(_lineController(field, text));
+            } else if (boxes[i].text.trim() != text) {
+              boxes[i].text = text;
+            }
+          }
+          for (var i = boxes.length - 1; i >= want.length; i--) {
+            // An empty box the member added stays; the first box is emptied, never removed.
+            if (boxes[i].text.trim().isEmpty) continue;
+            if (i == 0) {
+              boxes[i].clear();
+            } else {
+              // On screen until the next frame.
+              _retired.add(boxes.removeAt(i));
+            }
+          }
+        }
+        _lines[field.key] = boxes;
+      }
+    } else {
+      v = field.isList ? [if (value is List) ...value.map((e) => '$e')] : (value is String ? value : '$value');
+    }
     _values[field.key] = v;
     if (!field.isList && field.type != FormPostFieldType.select && field.type != FormPostFieldType.radio) {
       final c = _texts[field.key];
@@ -156,6 +189,163 @@ final class FormPostController extends ChangeNotifier {
       }
     }
     _errors.remove(field.key);
+    _openMoreWithValues();
+    notifyListeners();
+  }
+
+  /// The boxes of the multi-address field [field] ([FormPostField.isMulti]), a controller each, as the website's (fp.js
+  /// `multiControl`): made from its value the first time (its lines, one empty box for none), then kept while the
+  /// member adds, fills and removes boxes, an empty one too; [setValue] writes a value given from elsewhere (a product
+  /// read, a group moved up) into them box by box.
+  List<TextEditingController> lineControllers(FormPostField field) => _lines.putIfAbsent(field.key, () {
+    final boxes = field.boxesOf(formPostValueStr(valueOf(field)));
+    return [
+      for (final text in boxes.isEmpty ? const [''] : boxes) _lineController(field, text),
+    ];
+  });
+
+  TextEditingController _lineController(FormPostField field, String text) {
+    final c = TextEditingController(text: text);
+    c.addListener(() {
+      final lines = _lines[field.key];
+      // A box removed, or one of a template no longer chosen, is on screen until the next frame; the boxes [setValue]
+      // or [splitLine] change are out of [_lines] meanwhile.
+      if (lines != null && lines.contains(c)) _writeLines(field, lines);
+    });
+    return c;
+  }
+
+  /// What the boxes [lines] hold as the website's hidden field holds it: trimmed, a line each, the empty ones left out.
+  /// Split at line breaks too: a box holds those of a paste until [splitLine] gives the lines boxes of their own.
+  static String _joined(List<TextEditingController> lines) =>
+      FormPostField.linesOf(lines.map((c) => c.text).join('\n')).join('\n');
+
+  /// Write what the boxes [lines] of [field] hold as its value when it differs from the value as the boxes show it
+  /// ([FormPostField.boxesOf]: a draft's value stays as it was until a box changes), false when it does not: the caret
+  /// moving, or an empty box added or removed, changes no value and leaves the error shown.
+  bool _writeLines(FormPostField field, List<TextEditingController> lines) {
+    final joined = _joined(lines);
+    if (joined == field.boxesOf(formPostValueStr(valueOf(field))).join('\n')) return false;
+    _values[field.key] = joined;
+    _edited(field.key);
+    return true;
+  }
+
+  /// Add an empty box to the multi-address field [field] (the website's add button) and return it; null when the
+  /// field has its [FormPostField.multi] boxes already.
+  TextEditingController? addLine(FormPostField field) {
+    final lines = lineControllers(field);
+    if (lines.length >= field.multi) return null;
+    final c = _lineController(field, '');
+    lines.add(c);
+    notifyListeners();
+    return c;
+  }
+
+  /// Remove box [index] of [field] (the website's remove button; the first box has none): the boxes after it move up.
+  void removeLine(FormPostField field, int index) {
+    final lines = lineControllers(field);
+    if (index < 1 || index >= lines.length) return;
+    // On screen until the next frame.
+    _retired.add(lines.removeAt(index));
+    if (!_writeLines(field, lines)) notifyListeners();
+  }
+
+  /// Give each line of the box [box] of [field] a box of its own (several addresses pasted at once): the first stays,
+  /// the others go into new boxes after it while the field takes more; those left stay in the last one, a space
+  /// between, where the check reports them (none dropped unseen). The last box written, null when [box] has no line
+  /// break.
+  TextEditingController? splitLine(FormPostField field, TextEditingController box) {
+    final lines = _lines[field.key];
+    if (lines == null || !lines.contains(box) || !(box.text.contains('\n') || box.text.contains('\r'))) return null;
+    final parts = FormPostField.linesOf(box.text);
+    final own = parts.take(1 + field.multi - lines.length).toList();
+    if (parts.length > own.length) own[own.length - 1] = parts.skip(own.length - 1).join(' ');
+    // Taken out while they change: their listeners write nothing midway ([_lineController]).
+    _lines.remove(field.key);
+    box.text = own.firstOrNull ?? '';
+    var at = lines.indexOf(box);
+    var last = box;
+    for (final text in own.skip(1)) {
+      last = _lineController(field, text);
+      lines.insert(++at, last);
+    }
+    _lines[field.key] = lines;
+    if (!_writeLines(field, lines)) notifyListeners();
+    return last;
+  }
+
+  FormPostMoreGroups? _more;
+  final _moreOpen = <int>{};
+
+  /// The groups of fields of the template shown one by one ([formPostMoreGroups]), null for none.
+  FormPostMoreGroups? get more => _more;
+
+  /// Whether group [index] of [more] is shown: the member asked for it, or it held a value (a default, a draft, a
+  /// product read, a group moved up) or an error. It stays shown once emptied, unlike the website's, which takes a
+  /// field away from under the member's typing; until it is removed ([removeMoreGroup]) or another template chosen.
+  bool moreShown(int index) => _moreOpen.contains(index);
+
+  /// The fields of the groups not shown ([moreShown]): off the screen only, still posted (empty) and checked as the
+  /// website's, unlike [hidden].
+  Set<String> get moreHidden => {
+    for (final (i, group) in (_more?.groups ?? const <List<String>>[]).indexed)
+      if (!_moreOpen.contains(i)) ...group,
+  };
+
+  void _openMoreWithValues() {
+    final t = _template;
+    for (final (i, group) in (_more?.groups ?? const <List<String>>[]).indexed) {
+      if (group.any((k) => formPostValueStr(_values[k] ?? t?.field(k)?.initialValue()).trim().isNotEmpty)) {
+        _moreOpen.add(i);
+      }
+    }
+  }
+
+  void _openMoreWithErrors() {
+    for (final (i, group) in (_more?.groups ?? const <List<String>>[]).indexed) {
+      if (group.any(_errors.containsKey)) _moreOpen.add(i);
+    }
+  }
+
+  /// Show the first group not shown (the website's add button under the groups); the key of its first field, to put
+  /// the cursor in, null when every group is shown.
+  String? openMoreGroup() {
+    for (final (i, group) in (_more?.groups ?? const <List<String>>[]).indexed) {
+      if (_moreOpen.add(i)) {
+        notifyListeners();
+        return group.first;
+      }
+    }
+    return null;
+  }
+
+  /// Remove group [index] (the website's remove button beside its first field, fp.js `moreRemove`): each group after
+  /// it takes the values of the next one, field by field in the order of the group, and is shown when that one was;
+  /// the last one is emptied and hidden. The numbers of the links stay without a gap.
+  void removeMoreGroup(int index) {
+    final t = _template;
+    final groups = _more?.groups;
+    if (t == null || groups == null || index < 0 || index >= groups.length) return;
+    final open = {
+      for (final i in _moreOpen)
+        if (i < index) i,
+    };
+    for (var j = index; j < groups.length; j++) {
+      final next = j + 1 < groups.length ? groups[j + 1] : const <String>[];
+      for (final (k, key) in groups[j].indexed) {
+        final f = t.field(key);
+        if (f == null) continue;
+        final from = k < next.length ? t.field(next[k]) : null;
+        // As the website reads a field (`readRaw`): the choices of a checkbox, any other value trimmed.
+        final moved = from == null ? null : valueOf(from);
+        setValue(f, f.isList ? (moved ?? const <String>[]) : formPostValueStr(moved).trim());
+      }
+      if (_moreOpen.contains(j + 1)) open.add(j);
+    }
+    _moreOpen
+      ..clear()
+      ..addAll(open);
     notifyListeners();
   }
 
@@ -229,8 +419,14 @@ final class FormPostController extends ChangeNotifier {
     _template = template;
     _values.clear();
     // Still held by the fields on screen until the next frame: disposed with this controller.
-    _retired.addAll(_texts.values);
+    _retired
+      ..addAll(_texts.values)
+      ..addAll(_lines.values.expand((e) => e));
     _texts.clear();
+    _lines.clear();
+    _more = formPostMoreGroups(template);
+    _moreOpen.clear();
+    _openMoreWithValues();
     _errors.clear();
     srcToken = '';
     metaToken = '';
@@ -262,8 +458,8 @@ final class FormPostController extends ChangeNotifier {
 
   /// Show the forum's [errors] (`errors` of the preview) on their fields; one of a field the form does not show is the
   /// form's: of no field of the template, or of one hidden here ([hidden]: the forum may show a field the form hides,
-  /// as when it gives a later link an address), which no widget would show. [also]: the app's own, by key
-  /// ([tagIssues]).
+  /// as when it gives a later link an address), which no widget would show. An error of a field of a group not shown
+  /// ([moreHidden]) shows the group. [also]: the app's own, by key ([tagIssues]).
   void showErrors(List<FormPostError> errors, {Map<String, String> also = const {}}) {
     _errors
       ..clear()
@@ -277,14 +473,17 @@ final class FormPostController extends ChangeNotifier {
       final key = shown.contains(e.key) ? e.key : '';
       _errors[key] = _errors.containsKey(key) ? '${_errors[key]}\n${e.message}' : e.message;
     }
+    _openMoreWithErrors();
     notifyListeners();
   }
 
-  /// Show the app's own [issues] ([formPostIssues], the price and the tags) on their fields.
+  /// Show the app's own [issues] ([formPostIssues], the price and the tags) on their fields, the groups of fields not
+  /// shown that have one too ([moreShown]).
   void showIssues(Map<String, String> issues) {
     _errors
       ..clear()
       ..addAll(issues);
+    _openMoreWithErrors();
     notifyListeners();
   }
 
@@ -342,7 +541,7 @@ final class FormPostController extends ChangeNotifier {
         if (undecided.contains(issue.key)) continue;
         out.putIfAbsent(
           hiddenNow.contains(issue.key) ? '' : issue.key,
-          () => describe(issue, t.field(issue.key)?.labelIn(en: en) ?? issue.key),
+          () => describe(issue, t.field(issue.key)?.nameIn(en: en) ?? issue.key),
         );
       }
       if (asksPrice) {
@@ -432,6 +631,16 @@ final class FormPostController extends ChangeNotifier {
     for (final MapEntry(:key, :value) in result.fills.entries) {
       final f = t.field(key);
       if (f == null) continue;
+      if (f.isMulti) {
+        // As the website (fp.js `applyFills`): the address read takes the place of the first one, the others stay;
+        // nothing read leaves the field as it is.
+        final read = formPostValueStr(value).trim();
+        final lines = f.boxesOf(formPostValueStr(valueOf(f)));
+        if (read.isEmpty || (onlyEmpty && lines.isNotEmpty)) continue;
+        setValue(f, [read, ...lines.skip(1)].join('\n'));
+        filled++;
+        continue;
+      }
       if (onlyEmpty && formPostValueStr(valueOf(f)).trim().isNotEmpty) continue;
       setValue(f, f.isList ? (value is List ? value : [value]) : formPostValueStr(value));
       filled++;
@@ -458,17 +667,23 @@ final class FormPostController extends ChangeNotifier {
     }
   }
 
-  /// The labels of the fields [result] would change: filled now with something else.
+  /// The names of the fields [result] would change ([FormPostField.nameIn]): filled now with something else.
   List<String> fetchConflicts(FormPostFetchResult result) {
     final t = _template;
     if (t == null) return const [];
-    return [
-      for (final MapEntry(:key, :value) in result.fills.entries)
-        if (t.field(key) case final f?
-            when formPostValueStr(valueOf(f)).trim().isNotEmpty &&
-                formPostValueStr(valueOf(f)).trim() != formPostValueStr(value).trim())
-          f.labelIn(en: en),
-    ];
+    final out = <String>[];
+    for (final MapEntry(:key, :value) in result.fills.entries) {
+      final f = t.field(key);
+      if (f == null) continue;
+      final read = formPostValueStr(value).trim();
+      // A multi-address field: its first address, which the one read replaces ([applyFetch]); nothing read replaces
+      // nothing.
+      final now = f.isMulti
+          ? f.boxesOf(formPostValueStr(valueOf(f))).firstOrNull ?? ''
+          : formPostValueStr(valueOf(f)).trim();
+      if (now.isNotEmpty && now != read && !(f.isMulti && read.isEmpty)) out.add(f.nameIn(en: en));
+    }
+    return out;
   }
 
   /// The values as text, a line per field (`label：value`), for the list of local drafts and the forum's editor: as the
@@ -484,9 +699,13 @@ final class FormPostController extends ChangeNotifier {
     return [
       for (final f in t.fields)
         if (f.isInput && !hiddenNow.contains(f.key) && formPostValueStr(valueOf(f)).trim().isNotEmpty)
-          f.isMultiline
-              ? '${f.labelIn(en: labelsEn)}$sep\n${formPostValueStr(valueOf(f))}'
-              : '${f.labelIn(en: labelsEn)}$sep${formPostValueStr(valueOf(f))}',
+          switch (formPostValueStr(valueOf(f))) {
+            // A checkbox without a label (`has_sub`): its choice says it all, as the website shows no label for it.
+            final v when f.isList && f.labelIn(en: labelsEn).isEmpty => v,
+            // Several addresses: a line each under the name, as a textarea's lines.
+            final v when f.isMultiline || (f.isMulti && v.contains('\n')) => '${f.nameIn(en: labelsEn)}$sep\n$v',
+            final v => '${f.nameIn(en: labelsEn)}$sep$v',
+          },
     ].join('\n');
   }
 
@@ -528,10 +747,30 @@ final class FormPostController extends ChangeNotifier {
           final v = values[f.key];
           if (!f.isInput || v == null) continue;
           _values[f.key] = f.isList ? [if (v is List) ...v.map((e) => '$e')] : '$v';
+          if (f.isMulti) {
+            // The value stays as written only while the forum keeps of it exactly what the boxes show; else it is
+            // what they show, as the website's boxes send it. A no-break or full-width space around an address is
+            // trimmed in a box but kept by the forum: sent, it would go into the `[img]`, or fail the check under a
+            // box that looks right. More addresses than the field has boxes: the draft is kept aside whole by the
+            // caller (`leftOut`), and the draft written next holds no address the form does not show.
+            final shown = f.boxesOf('$v').join('\n');
+            final over = FormPostField.linesOf('$v').length > f.multi;
+            if (over) leftOut = true;
+            if (over || formPostCleanValue(f, '$v') != shown) _values[f.key] = shown;
+          } else if (!f.isList && !f.isMultiline && '$v'.contains(FormPostField.lineBreaks)) {
+            // Lines in a field of one line (several addresses where the forum takes one now): a space between, as the
+            // forum reads them; the field would drop the breaks at the first key and glue the addresses into one. Only
+            // a value of more than one line holding text has something the field does not hold as written.
+            _values[f.key] = '$v'.replaceAll(FormPostField.lineBreaks, ' ');
+            if (FormPostField.linesOf('$v').length > 1) leftOut = true;
+          }
           _texts[f.key]?.text = _values[f.key]! is String ? _values[f.key]! as String : '';
         }
         // A value left empty is nothing lost.
-        leftOut = values.entries.any((e) => t.field('${e.key}') == null && formPostValueStr(e.value).trim().isNotEmpty);
+        leftOut =
+            leftOut ||
+            values.entries.any((e) => t.field('${e.key}') == null && formPostValueStr(e.value).trim().isNotEmpty);
+        _openMoreWithValues();
       }
       if (draft['price'] case final String p when asksPrice) {
         price.text = p;
@@ -563,7 +802,7 @@ final class FormPostController extends ChangeNotifier {
   String? get uploadTarget {
     final t = _template;
     if (t == null) return null;
-    final hiddenNow = hidden;
+    final hiddenNow = {...hidden, ...moreHidden};
     bool shown(String? key) => key != null && !hiddenNow.contains(key) && (t.field(key)?.isMultiline ?? false);
     if (shown(lastTextArea)) return lastTextArea;
     return t.fields.where((f) => shown(f.key)).firstOrNull?.key;
@@ -590,7 +829,7 @@ final class FormPostController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    for (final c in [..._texts.values, ..._retired]) {
+    for (final c in [..._texts.values, ..._lines.values.expand((e) => e), ..._retired]) {
       c.dispose();
     }
     price.dispose();
