@@ -71,6 +71,7 @@ import 'package:tsdm_client/features/thread/v1/tts/tts_engine.dart';
 import 'package:tsdm_client/features/thread/v1/utils/dialog.dart';
 import 'package:tsdm_client/features/thread/v1/utils/immersive_forums.dart';
 import 'package:tsdm_client/features/thread/v1/utils/replied_thread_seed.dart';
+import 'package:tsdm_client/features/thread/v1/utils/reply_landing.dart';
 import 'package:tsdm_client/features/thread/v1/utils/share_thread_action.dart';
 import 'package:tsdm_client/features/thread/v1/utils/thread_export_action.dart';
 import 'package:tsdm_client/features/thread/v1/utils/thread_search.dart';
@@ -2632,21 +2633,21 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                 // Close the reply bar when sent success. Through the controller, never `context.pop()`: the reload
                 // below disposes the reply bar and its own close would then pop this page.
                 _replyBarController.closeEditor();
-                // Reload and land on the floor just posted. The success hook names the new post and its page;
-                // newest-first threads show it at the top of page 1, otherwise load that page (the page count held
-                // here is stale when the reply opened a new page) and scroll to the post.
+                // Reload and land on the floor whose hidden part the reply opened, else on the floor just posted
+                // ([replyLandingOf]).
                 final threadBloc = context.read<ThreadBloc>();
-                final threadState = threadBloc.state;
-                _scrollToPidOnReload = state.postedPid.isEmpty ? null : state.postedPid;
-                final newestFirst =
-                    threadState.exactOrder == 1 ||
-                    (threadState.exactOrder == null && (threadState.reverseOrder ?? false));
-                final page = state.postedPage > 0 ? state.postedPage : threadState.totalPages;
-                if (!newestFirst && page > 1) {
-                  threadBloc.add(ThreadJumpPageRequested(page));
-                } else {
-                  threadBloc.add(_refreshEvent());
-                }
+                final blocks = currentBlockList(context, listen: false);
+                final landing = replyLandingOf(
+                  threadBloc.state,
+                  postedPid: state.postedPid,
+                  postedPage: state.postedPage,
+                  hidden: (post) => blocks.hidesString(post.author.uid),
+                );
+                _scrollToPidOnReload = landing.pid;
+                threadBloc.add(switch (landing.page) {
+                  final page? => ThreadJumpPageRequested(page),
+                  null => _refreshEvent(),
+                });
               } else if (state.status == ReplyStatus.failure) {
                 final tr = context.t.threadPage;
                 showSnackBar(

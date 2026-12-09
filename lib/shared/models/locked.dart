@@ -422,7 +422,7 @@ class Locked extends Equatable {
     }
 
     // Check if is locked with reply.
-    if (allowWithReply && element.innerText.contains('查看本帖隐藏内容请回复')) {
+    if (allowWithReply && element.innerText.contains(_replyLockNotice)) {
       return const _LockedInfo.reply();
     }
 
@@ -591,3 +591,21 @@ class Locked extends Equatable {
   @override
   List<Object?> get props => [_info];
 }
+
+/// The end of what the forum prints in the block of a part hidden until the viewer replies to the thread
+/// ("游客，如果您要查看本帖隐藏内容请回复").
+///
+/// Its last word is the link to the reply form: the html of the block has a tag before it, only the text of the block
+/// reads as the whole notice. [_replyLockNoticeStart] is what the html has in one piece.
+const _replyLockNotice = '$_replyLockNoticeStart回复';
+const _replyLockNoticeStart = '查看本帖隐藏内容请';
+
+/// Whether the content [html] of a floor ([Post.data]) holds a part hidden until the viewer replies to the thread, the
+/// block [Locked.lockedWithReply] is read from. No field tells it on either data path: the web page and the forum's
+/// app API both give the floor's content with the block in it.
+///
+/// The notice written in the text of a floor, outside such a block, is no hidden part.
+bool hasReplyLock(String html) =>
+    // Most floors have none: they are not parsed.
+    html.contains(_replyLockNoticeStart) &&
+    parseHtmlDocument(html).querySelectorAll('div.locked').any((e) => Locked.fromLockDivNode(e).lockedWithReply);
