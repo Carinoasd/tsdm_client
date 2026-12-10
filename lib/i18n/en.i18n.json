@@ -5094,6 +5094,12 @@
       "insert": "Insert at cursor",
       "overwrite": "Replace “$name”?",
       "saved": "Saved"
+    },
+    "lastValues": {
+      "hint": "Only empty fields are filled, from your last thread in this forum",
+      "fill": "Fill in last values",
+      "filled": "Fields filled from your last thread in this forum: $count",
+      "undo": "Undo"
     }
   }
 }

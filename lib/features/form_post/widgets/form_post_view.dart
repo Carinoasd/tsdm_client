@@ -514,6 +514,50 @@ class _FormPostViewState extends State<FormPostView> {
     return key == null ? null : (key: key, canAdd: shown.length < more.groups.length);
   }
 
+  /// The offer to fill the empty fields with the values the member sent last in this forum with the template chosen
+  /// ([FormPostController.fillLastValues]), or once filled how many were, and the button taking them out; null when
+  /// there is neither. Off while nothing may change the form (a request going on, a product page read).
+  Widget? _lastValuesBar(BuildContext context) {
+    final filled = _c.lastValuesFilled;
+    if (filled == 0 && !_c.canFillLastValues) return null;
+    final tr = context.t.formPost.lastValues;
+    final colorScheme = Theme.of(context).colorScheme;
+    final foreground = colorScheme.onSecondaryContainer;
+    final enabled = widget.enabled && !_c.fetching;
+    final buttonStyle = TextButton.styleFrom(foregroundColor: foreground, visualDensity: VisualDensity.compact);
+    return AppInsetBlock(
+      key: const ValueKey('form-post-last-values'),
+      color: colorScheme.secondaryContainer,
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      child: Row(
+        children: [
+          Icon(Icons.history_outlined, size: 20, color: foreground),
+          sizedBoxW12H12,
+          Expanded(
+            child: Text(
+              filled > 0 ? tr.filled(count: filled) : tr.hint,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: foreground),
+            ),
+          ),
+          if (filled > 0)
+            TextButton(
+              key: const ValueKey('form-post-last-values-undo'),
+              style: buttonStyle,
+              onPressed: enabled ? _c.undoLastValues : null,
+              child: Text(tr.undo),
+            )
+          else
+            TextButton(
+              key: const ValueKey('form-post-last-values-fill'),
+              style: buttonStyle,
+              onPressed: enabled ? _c.fillLastValues : null,
+              child: Text(tr.fill),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -530,6 +574,7 @@ class _FormPostViewState extends State<FormPostView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (_lastValuesBar(context) case final bar?) ...[bar, sizedBoxW12H12],
               if (widget.leading case final leading?) ...[leading, sizedBoxW12H12],
               if (_c.definition.templates.length > 1) ...[
                 DropdownButtonFormField<int>(

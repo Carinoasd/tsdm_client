@@ -5094,6 +5094,12 @@
       "insert": "插入光标处",
       "overwrite": "覆盖「$name」？",
       "saved": "已保存"
+    },
+    "lastValues": {
+      "hint": "只填入空白的栏位，内容来自你上次在本版发的帖子",
+      "fill": "带入上次的值",
+      "filled": "已带入上次的值：$count 个栏位",
+      "undo": "撤销"
     }
   }
 }

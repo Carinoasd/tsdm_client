@@ -34,6 +34,7 @@ import 'package:tsdm_client/features/editor/widgets/mention_suggestion_bar.dart'
 import 'package:tsdm_client/features/editor/widgets/rich_editor.dart';
 import 'package:tsdm_client/features/editor/widgets/toolbar.dart';
 import 'package:tsdm_client/features/form_post/models/form_post.dart';
+import 'package:tsdm_client/features/form_post/repository/form_post_last_values_store.dart';
 import 'package:tsdm_client/features/form_post/repository/form_post_repository.dart';
 import 'package:tsdm_client/features/form_post/utils/form_post_rules.dart';
 import 'package:tsdm_client/features/form_post/widgets/form_post_controller.dart';
@@ -418,6 +419,17 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// The preview of the form is being asked.
   bool _previewing = false;
 
+  /// What this account sent last in this forum with the form ([FormPostLastValuesStore]), null until read or when
+  /// nothing is kept: the form opens on its template, the editor on its thread type, and the form offers its values.
+  FormPostLastValues? _lastSent;
+
+  /// The thread type the editor opened with: [_lastSent] read late replaces only that one, nothing chosen since.
+  PostEditThreadType? _openingThreadType;
+
+  /// What the form sent with the thread asked last, kept for the next thread here once the forum takes it
+  /// ([_rememberSent]); null for a draft saved on the forum or a thread written with the forum's editor.
+  ({int template, String? typeId, Map<String, Object> values})? _sending;
+
   /// The form of a draft restored, or carried from the editor switched from ([ThreadModeTransfer.formPost]), where the
   /// forum gives no form ([_formPost] null) or one without a template (the tags alone, which keep none of its values):
   /// kept with the drafts written after, so its values come back once the form is there again ([_keepsForm]).
@@ -482,10 +494,17 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         definition,
         fid: int.tryParse(widget.fid) ?? 0,
         en: LocaleSettings.currentLocale == AppLocale.en,
-      )..addListener(_drafts.changed);
+      );
       // Come late, the form takes what the editor holds by now (what it opened with and what was typed since, the
       // form it keeps for the drafts) as from an editor switched from, so none of it is lost.
       final transfer = initialized ? _transferOut(_draftUid ?? 0) : _transfer;
+      // Sent last here with the form: its values offered; its template chosen while nothing comes into the form (one
+      // the forum no longer offers leaves the first one, as for anyone).
+      if (_lastSent case final last?) {
+        controller.lastValues = last.values;
+        if (transfer == null || _carriesNothing(transfer)) controller.selectTemplate(last.template);
+      }
+      controller.addListener(_drafts.changed);
       // The form carried from the editor switched from: its values back, told as for a draft restored here
       // ([_restoreDraft]). A form without any template takes the tags alone, its values stay kept ([_keptFormDraft]).
       final restored = switch (transfer?.formPost) {
@@ -527,6 +546,68 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// carries ([_writtenWith]).
   static bool _transferWritten(ThreadModeTransfer transfer) =>
       (transfer.subject.trim().isNotEmpty || transfer.body.trim().isNotEmpty) && _writtenWith(transfer.formPost);
+
+  /// Whether [transfer] brings nothing into the form: no form, no title, no post.
+  static bool _carriesNothing(ThreadModeTransfer transfer) =>
+      transfer.formPost == null && transfer.subject.trim().isEmpty && transfer.body.trim().isEmpty;
+
+  /// Whether this editor reads and keeps what the account sent last here with the form ([FormPostLastValuesStore]):
+  /// only a new thread of the normal kind. An edit is of a thread sent before, which would put an older one in place
+  /// of the last; the other kinds open with fields of their own.
+  bool get _usesLastSent => widget.editType == PostEditType.newThread && widget.threadKind == ThreadKind.normal;
+
+  /// Whether [type] is none, or the hint asking for one (`0`).
+  static bool _noThreadType(PostEditThreadType? type) => (int.tryParse(type?.typeID ?? '') ?? 0) <= 0;
+
+  /// The thread type of [_lastSent] when [state] still offers it.
+  PostEditThreadType? _lastThreadType(PostEditState? state) {
+    final id = _lastSent?.typeId;
+    return id == null ? null : state?.content?.threadTypeList?.firstWhereOrNull((e) => e.typeID == id);
+  }
+
+  /// [last] read for this editor ([_lastSent]): the form offers its values. Read once the editor opened (it is usually
+  /// read before), its template and thread type are chosen only where the form and the type are still as they opened:
+  /// nothing written in the form, no other template or type chosen, nothing brought from another editor or a draft.
+  /// Nothing once the editor is done (sent, left, another account signed in).
+  void _gotLastSent(FormPostLastValues? last) {
+    if (!mounted || last == null || _draftStopped) return;
+    _lastSent = last;
+    final form = _formPost;
+    form?.lastValues = last.values;
+    if (!init) return;
+    if (form != null &&
+        form.template?.id == form.definition.templates.firstOrNull?.id &&
+        !form.hasContent &&
+        !form.bypass) {
+      form.selectTemplate(last.template);
+    }
+    if (identical(threadType, _openingThreadType) && _noThreadType(threadType)) {
+      final type = _lastThreadType(_below?.read<PostEditBloc>().state);
+      if (type != null) {
+        setState(() {
+          threadType = type;
+          threadTypeController.text = type.name;
+        });
+      }
+    }
+  }
+
+  /// Keep what the form sent ([_sending]) as what this account sent last here ([FormPostLastValuesStore]): the forum
+  /// took the thread (published, kept until its time, or taken without telling whether it is a draft).
+  void _rememberSent(BuildContext context) {
+    final sent = _sending;
+    _sending = null;
+    // The account that sent it, which the editor is bound to.
+    final uid = sent == null ? null : context.read<PostEditRepository>().ownerUid;
+    if (sent == null || uid == null) return;
+    FormPostLastValuesStore.app?.remember(
+      uid,
+      int.tryParse(widget.fid) ?? 0,
+      template: sent.template,
+      typeId: sent.typeId,
+      values: sent.values,
+    );
+  }
 
   /// Whether the form [restored] put back into [form] ([FormPostController.restoreDraft], null for none) was of a
   /// template the forum no longer offers: its values went into the template chosen now.
@@ -1932,6 +2013,15 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
           cronPublish: (state.content!.form?.offersCronPublish ?? false) && !saveDraft ? cronPublish : null,
         ),
       };
+      // Kept for the next thread here once the forum takes this one: never of a draft saved on the forum, nor of a
+      // thread written with the forum's editor.
+      _sending = _usesLastSent && !saveDraft && formPost != null && formPost.usesForm
+          ? (
+              template: formPost.template!.id,
+              typeId: _noThreadType(threadType) ? null : threadType!.typeID,
+              values: formPost.valuesToRemember,
+            )
+          : null;
       if (saveDraft) {
         uploadMethod = _UploadMethod.saveDraft;
       } else {
@@ -2957,6 +3047,11 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       additionalOptionsMap = null;
       return;
     }
+    if (state.status == PostEditStatus.success ||
+        state.status == PostEditStatus.scheduled ||
+        state.status == PostEditStatus.draftUnconfirmed) {
+      _rememberSent(context);
+    }
     if (state.status == PostEditStatus.failedToUpload && state.secCheck != null) {
       // The forum asks for a captcha or a security question (or did not take the answers): asked, then sent again.
       final check = state.secCheck!;
@@ -3118,6 +3213,10 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
           threadType ??= state.content?.threadTypeList?.firstWhereOrNull((e) => e.typeID == id);
         }
         threadType ??= state.content?.threadType;
+        // None chosen yet (the hint asking for one): the one sent last here with the form.
+        if (_noThreadType(threadType)) {
+          threadType = _lastThreadType(state) ?? threadType;
+        }
         // Automatically select the first thread type like the server
         // does.
         //
@@ -3125,6 +3224,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         // value.
         threadType ??= state.content?.threadTypeList?.firstOrNull;
         threadTypeController.text = threadType?.name ?? '';
+        _openingThreadType = threadType;
         // The read permission and the price as the form serves them, taken here only: the same form emitted again
         // (an attachment of the edited post deleted) leaves what the member set.
         threadPerm = state.content?.permList?.where((e) => e.selected).lastOrNull;
@@ -3168,6 +3268,10 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       ..addListener(_drafts.changed)
       ..addListener(_onBodyChanged);
     _drafts.attach();
+    // What this account sent last here with the form: read now, usually there before the form.
+    if (_usesLastSent && _draftUid != null) {
+      unawaited(FormPostLastValuesStore.app?.load(_draftUid!, int.tryParse(widget.fid) ?? 0).then(_gotLastSent));
+    }
     final transfer = widget.transfer;
     if (widget.editType == PostEditType.newThread &&
         transfer != null &&

@@ -5094,6 +5094,12 @@
       "insert": "插入游標處",
       "overwrite": "覆蓋「$name」？",
       "saved": "已儲存"
+    },
+    "lastValues": {
+      "hint": "只填入空白的欄位，內容來自你上次在本版發的貼文",
+      "fill": "帶入上次的值",
+      "filled": "已帶入上次的值：$count 個欄位",
+      "undo": "復原"
     }
   }
 }
