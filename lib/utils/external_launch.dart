@@ -60,6 +60,29 @@ bool mayLaunchExternally(Uri uri, {bool appSchemes = false}) {
   return appSchemes && !_neverLaunchedSchemes.contains(scheme) && !scheme.startsWith('ms-');
 }
 
+/// The scheme a written link starts with (`ed2k` of `ed2k://…`), in its first group.
+final _leadingSchemeRe = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.\-]*):');
+
+/// [link] as [Uri.tryParse] reads it; for a link of a scheme handed to another app ([externalLaunchSchemes]) that
+/// [Uri.tryParse] refuses, the link with its square brackets escaped.
+///
+/// The file name of an `ed2k://` link often holds square brackets (`ed2k://|file|[Group] Name [1080p].mkv|…|/`), and
+/// a `[` after `//` reads as the start of an IPv6 host, so the link does not parse at all. Escaped, it parses with its
+/// scheme, which is all the parsed form decides (where the link goes); the link is still handed over as written
+/// ([externalLaunchTarget]). A web page (`http`, `https`) is never changed this way: one that does not parse stays
+/// unopened, as before.
+Uri? parseLinkForLaunch(String link) {
+  final uri = Uri.tryParse(link);
+  if (uri != null) {
+    return uri;
+  }
+  final scheme = _leadingSchemeRe.firstMatch(link.trim())?.group(1)?.toLowerCase();
+  if (scheme == null || scheme == 'http' || scheme == 'https' || !externalLaunchSchemes.contains(scheme)) {
+    return null;
+  }
+  return Uri.tryParse(link.trim().replaceAll('[', '%5B').replaceAll(']', '%5D'));
+}
+
 /// The link handed to another app for [uri], the parsed form of [original] (the link as written, when known).
 ///
 /// A [Uri] lower-cases its host and percent-encodes what a host may not hold: `thunder://QUFodHRw…` (base64, its case

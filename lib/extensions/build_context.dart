@@ -48,7 +48,10 @@ extension DispatchUrl<T> on BuildContext {
       talker.error('failed to dispatch empty url');
       return null;
     }
-    final u = Uri.tryParse(url);
+    // An `ed2k://` link with `[` or `]` in its file name parses only escaped ([parseLinkForLaunch]): it is the link of
+    // another app, never a page of the forum, and goes to the launch as written.
+    final parsed = Uri.tryParse(url);
+    final u = parsed ?? parseLinkForLaunch(url);
     if (u == null) {
       // Do nothing if is invalid url.
       talker.error('failed to dispatch invalid url: $url ');
@@ -76,7 +79,7 @@ extension DispatchUrl<T> on BuildContext {
       await showSalesHistoryDialog(this, salesTid);
       return null;
     }
-    final route = url.parseUrlToRoute();
+    final route = parsed == null ? null : url.parseUrlToRoute();
     if (route != null) {
       // A thread linked from a pane of a wide list page stays in its detail pane.
       if (route.screenPath == ScreenPaths.threadV1 && openThreadInPane(this, route.queryParameters)) {

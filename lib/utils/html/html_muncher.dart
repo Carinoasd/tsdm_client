@@ -34,6 +34,7 @@ import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/themes/app_surfaces.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
+import 'package:tsdm_client/utils/external_launch.dart' show parseLinkForLaunch;
 import 'package:tsdm_client/utils/html/author_style.dart';
 import 'package:tsdm_client/utils/html/cloudflare_email.dart';
 import 'package:tsdm_client/utils/html/full_width_block.dart';
@@ -3354,7 +3355,9 @@ String? linkTapTargetOf(String href) {
   if (s.isEmpty || s.startsWith('#') || s.toLowerCase().startsWith('javascript:')) {
     return null;
   }
-  final uri = Uri.tryParse(s);
+  // An `ed2k://` link with `[` or `]` in its file name does not parse, but is the link of another app all the same:
+  // as written, never with the forum host in front of it ([parseLinkForLaunch]).
+  final uri = parseLinkForLaunch(s);
   // A host with a port and no scheme (`www.example.com:8080/…`) is no scheme.
   if (uri != null && uri.scheme.isNotEmpty && !uri.scheme.contains('.')) {
     return s;
