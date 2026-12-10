@@ -88,9 +88,16 @@ jobs:
       - name: Tree shake desktop icon fonts
         # Flutter < 3.47 never tree shakes icon fonts on Windows and Linux; see the script header.
         run: dart scripts/desktop_icon_tree_shake.dart patch
+      - name: Request signing key
+        # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
+        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        shell: bash
+        env:
+          TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
+        run: dart scripts/ci_tsdmapp_sign.dart "$RUNNER_TEMP/tsdmapp_sign.json"
       - name: Build Linux
         if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' || inputs.build_linux }}
-        run: flutter build linux --release
+        run: flutter build linux --release ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Check icon fonts are tree shaken
         if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' || inputs.build_linux }}
         run: dart scripts/desktop_icon_tree_shake.dart check build/linux/x64/release/bundle
@@ -195,10 +202,17 @@ jobs:
         run: |
           echo '${{ secrets.KEYSTORE }}' | base64 --decode > android/app/key.jks
           echo '${{ secrets.KEY_PROPERTIES }}' > android/key.properties
+      - name: Request signing key
+        # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
+        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        shell: bash
+        env:
+          TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
+        run: dart scripts/ci_tsdmapp_sign.dart "$RUNNER_TEMP/tsdmapp_sign.json"
       - name: Build Android
         if: ${{ github.event_name == 'push' || inputs.build_android }}
         run: |
-          flutter build apk --release
+          flutter build apk --release ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Test Android browser routing, bank transport, APK installer and interactive viewer
         working-directory: android
         run: ./gradlew :app:testReleaseUnitTest --tests kzs.th000.tsdm_client.BrowserIntentsTest --tests kzs.th000.tsdm_client.HttpClientTest --tests kzs.th000.tsdm_client.UpdateInstallerTest --tests kzs.th000.tsdm_client.InteractiveHtmlPolicyTest --tests kzs.th000.tsdm_client.InteractiveHtmlActivityTest --tests kzs.th000.tsdm_client.BackgroundSyncGuardTest --tests kzs.th000.tsdm_client.HardwareKeyboardsTest --tests kzs.th000.tsdm_client.ShareIntentsTest --tests kzs.th000.tsdm_client.ShortcutsHandlerTest --tests kzs.th000.tsdm_client.PinnedShortcutsTest --tests kzs.th000.tsdm_client.AppIconSwitcherTest
@@ -281,8 +295,15 @@ jobs:
       - name: Tree shake desktop icon fonts
         # Flutter < 3.47 never tree shakes icon fonts on Windows and Linux; see the script header.
         run: dart scripts/desktop_icon_tree_shake.dart patch
+      - name: Request signing key
+        # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
+        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        shell: bash
+        env:
+          TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
+        run: dart scripts/ci_tsdmapp_sign.dart "$RUNNER_TEMP/tsdmapp_sign.json"
       - name: Build Windows
-        run: flutter build windows --release
+        run: flutter build windows --release ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Check icon fonts are tree shaken
         run: dart scripts/desktop_icon_tree_shake.dart check build/windows/x64/runner/Release
       - name: Pre Packing
@@ -321,10 +342,17 @@ jobs:
           git submodule update --init --recursive --force
           flutter pub get
           dart ./Makefile.dart
+      - name: Request signing key
+        # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
+        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        shell: bash
+        env:
+          TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
+        run: dart scripts/ci_tsdmapp_sign.dart "$RUNNER_TEMP/tsdmapp_sign.json"
       - name: Build MacOS
         if: ${{ github.event_name == 'push' || inputs.build_macos }}
         run: |
-          flutter build macos --release
+          flutter build macos --release ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Packing MacOS dmg
         if: ${{ github.event_name == 'push' || inputs.build_macos }}
         run: |
@@ -340,7 +368,7 @@ jobs:
       - name: Build iOS ipa
         if: ${{ github.event_name == 'push' || inputs.build_ios }}
         run: |
-          flutter build ios --release --no-codesign
+          flutter build ios --release --no-codesign ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Packing
         if: ${{ github.event_name == 'push' || inputs.build_ios }}
         run: |

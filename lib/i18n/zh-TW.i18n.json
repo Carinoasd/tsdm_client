@@ -3016,6 +3016,11 @@
     "title": "取得更新",
     "announcementThread": "公告帖",
     "checkLatest": "偵測最新版本",
+    "required": {
+      "title": "需要更新",
+      "detail": "論壇已不再支援這個版本，更新後才能繼續使用。",
+      "action": "前往更新"
+    },
     "channel": {
       "title": "偵測通道",
       "auto": "自動",

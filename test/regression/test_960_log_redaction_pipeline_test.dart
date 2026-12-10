@@ -39,6 +39,7 @@ const _adminPassword = 'AdminPw-9d2e';
 const _adminAnswer = 'AdminAnswer-5b7a';
 const _adminToken = 'adm1nT0ken0123456789abcdef';
 const _deviceId = '1b4e28ba-2fa1-41d2-883f-0016d3cca427';
+const _requestSign = '1.188.1796880000.5625aae7c652a30e2d0d7e4d0b3a96e00ae24b9f8fcfe85a67d00c297487dded';
 const _authCookie = 'a7Fk2%09QxAuthCookieZ';
 const _saltCookie = 'Sa1tKeyCk8';
 const _sidCookie = 'S1dCookieQ4';
@@ -69,6 +70,7 @@ const _secrets = <String, String>{
   'admin security answer': _adminAnswer,
   'admin token': _adminToken,
   'device id': _deviceId,
+  'request signature': _requestSign,
   'forum cookie auth': _authCookie,
   'forum cookie saltkey': _saltCookie,
   'forum cookie sid': _sidCookie,
@@ -585,6 +587,17 @@ void main() {
       answer: '{"ok":0,"error":"device_revoked","uid":31,"device":"$_deviceId"}',
       name: 'tsdmapp_device',
     ),
+    'request signature': (
+      request: RequestOptions(
+        method: 'GET',
+        path: '$baseUrl/plugin.php?id=tsdmapp:api&action=notify',
+        headers: {'X-Tsdmapp-Sign': _requestSign, 'accept': '*/*'},
+        data: <String, dynamic>{'tid': '1'},
+      ),
+      headers: const {},
+      answer: '',
+      name: 'X-Tsdmapp-Sign',
+    ),
     'forum cookie auth': (
       request: requestWith('Ystv_2132_auth', _authCookie)..headers['Cookie'] = 'Ystv_2132_auth=$_authCookie; a=1',
       headers: {
@@ -829,6 +842,7 @@ void main() {
       'admin security answer': old('debug', 'op=login&questionid=2&answer=$_adminAnswer'),
       'admin token': old('debug', 'headers: {X-Tsdmapp-Admin: $_adminToken, accept: */*}'),
       'device id': old('debug', 'X-Tsdmapp-Device: $_deviceId'),
+      'request signature': old('debug', 'headers: {X-Tsdmapp-Sign: $_requestSign, accept: */*}'),
       'forum cookie auth': old('debug', 'build cookie: {Ystv_2132_auth: $_authCookie, Ystv_2132_lastvisit: 1}'),
       'forum cookie saltkey': old('debug', 'set-cookie: [Ystv_2132_saltkey=$_saltCookie; path=/, a=1]'),
       'forum cookie sid': old('debug', 'Cookie: Ystv_2132_sid=$_sidCookie; Ystv_2132_lastvisit=1'),
