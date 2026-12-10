@@ -250,6 +250,36 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: unzip for flutter-action
+        # The windows-2025-vs2026 image has had no unzip since 20261207.335 (Git for Windows 2.56.1.windows.2;
+        # 20261129.326 with 2.56.1.windows.1 still had it, see actions/runner-images#15504), and subosito/flutter-action
+        # extracts the Flutter SDK with `unzip -q -o <zip> -d <dir>`. Until the image has it again, a stand-in on PATH
+        # extracts with Windows' own tar (bsdtar reads zip). Does nothing on an image that still has unzip.
+        shell: bash
+        run: |
+          if command -v unzip > /dev/null; then exit 0; fi
+          shim="$RUNNER_TEMP/unzip-shim"
+          mkdir -p "$shim"
+          cat > "$shim/unzip" << 'SHIM'
+          #!/usr/bin/env bash
+          # Stand-in for `unzip [-q] [-o] <zip> -d <dir>`, the one call of subosito/flutter-action.
+          set -euo pipefail
+          zip=
+          dir=.
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -q | -o) shift ;;
+              -d) dir="$2"; shift 2 ;;
+              -*) echo "unzip stand-in: unsupported option $1" >&2; exit 2 ;;
+              *) [ -z "$zip" ] || { echo "unzip stand-in: one archive and no file list" >&2; exit 2; }; zip="$1"; shift ;;
+            esac
+          done
+          [ -n "$zip" ] || { echo "unzip stand-in: no archive" >&2; exit 2; }
+          mkdir -p "$dir"
+          "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe" -xf "$zip" -C "$dir"
+          SHIM
+          chmod +x "$shim/unzip"
+          echo "$shim" >> "$GITHUB_PATH"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{env.CI_FLUTTER_VERSION}}
