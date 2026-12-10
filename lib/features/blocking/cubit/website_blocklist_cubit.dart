@@ -12,6 +12,7 @@ import 'package:tsdm_client/features/blocking/repository/website_blocklist_repos
 import 'package:tsdm_client/features/blocking/widgets/notice_ignore_actions.dart' show BoundClientFactory;
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// Whether the website blacklist is known.
@@ -160,7 +161,7 @@ enum WebsiteBlocklistActionResult {
 /// read after it.
 ///
 /// Import only adds to the local list through the app's [UserBlockCubit]; nothing is ever uploaded or removed.
-final class WebsiteBlocklistCubit extends Cubit<WebsiteBlocklistState> with LoggerMixin {
+final class WebsiteBlocklistCubit extends Cubit<WebsiteBlocklistState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   WebsiteBlocklistCubit({
     required AuthenticationRepository auth,

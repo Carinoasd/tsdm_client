@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/exchange_message/models/exchange_message.dart';
 import 'package:tsdm_client/features/exchange_message/repository/exchange_message_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 
 /// Where a page of the exchange messages stands.
@@ -116,7 +117,7 @@ final class ExchangeMessageListState {
 }
 
 /// The list of the exchange messages of the account in use, page by page.
-final class ExchangeMessageListCubit extends Cubit<ExchangeMessageListState> {
+final class ExchangeMessageListCubit extends Cubit<ExchangeMessageListState> with DropEmitAfterClose {
   /// Constructor.
   ExchangeMessageListCubit(this._repository) : super(const ExchangeMessageListState());
 
@@ -229,7 +230,7 @@ final class ExchangeMessageDetailState {
 
 /// One exchange message of the account in use. Loading it marks it read on the forum: [load] runs when the member
 /// opens the message, and again only when the member asks for it.
-final class ExchangeMessageDetailCubit extends Cubit<ExchangeMessageDetailState> {
+final class ExchangeMessageDetailCubit extends Cubit<ExchangeMessageDetailState> with DropEmitAfterClose {
   /// Constructor.
   ExchangeMessageDetailCubit(this._repository, this.hhid) : super(const ExchangeMessageDetailState());
 
@@ -350,7 +351,7 @@ final class ExchangeMirrorListState {
 }
 
 /// The mirrors the account in use received as a thread author, page by page.
-final class ExchangeMirrorListCubit extends Cubit<ExchangeMirrorListState> {
+final class ExchangeMirrorListCubit extends Cubit<ExchangeMirrorListState> with DropEmitAfterClose {
   /// Constructor.
   ExchangeMirrorListCubit(this._repository) : super(const ExchangeMirrorListState());
 
@@ -448,7 +449,7 @@ final class ExchangeMirrorReviewState {
 }
 
 /// The review of one mirror of the account's threads. Only reads.
-final class ExchangeMirrorReviewCubit extends Cubit<ExchangeMirrorReviewState> {
+final class ExchangeMirrorReviewCubit extends Cubit<ExchangeMirrorReviewState> with DropEmitAfterClose {
   /// Constructor.
   ExchangeMirrorReviewCubit(this._repository, this.id) : super(const ExchangeMirrorReviewState());
 

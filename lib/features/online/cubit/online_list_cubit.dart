@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/online/models/online_members.dart';
 import 'package:tsdm_client/features/online/repository/online_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 
 /// Where an online list stands.
@@ -110,7 +111,7 @@ final class OnlineListState {
 
 /// One online list of the app API: the members online page by page ([OnlineScope.members]) or the friends online
 /// ([OnlineScope.friends], one answer).
-final class OnlineListCubit extends Cubit<OnlineListState> {
+final class OnlineListCubit extends Cubit<OnlineListState> with DropEmitAfterClose {
   /// Constructor.
   OnlineListCubit(this._repository, this.scope) : super(const OnlineListState());
 

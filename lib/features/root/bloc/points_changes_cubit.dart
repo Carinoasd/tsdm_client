@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:tsdm_client/extensions/string.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 part 'points_changes_cubit.mapper.dart';
 
@@ -82,7 +83,7 @@ final class PointsChangesValue with PointsChangesValueMappable {
 }
 
 /// Cubit of user points changes events.
-final class PointsChangesCubit extends Cubit<PointsChangesValue> {
+final class PointsChangesCubit extends Cubit<PointsChangesValue> with DropEmitAfterClose {
   /// Constructor.
   PointsChangesCubit() : super(PointsChangesValue.empty);
 

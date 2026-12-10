@@ -1,5 +1,6 @@
 import 'package:bloc/bloc.dart';
 import 'package:dart_mappable/dart_mappable.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 part 'jump_page_cubit.mapper.dart';
 
@@ -12,7 +13,7 @@ part 'jump_page_state.dart';
 ///
 /// Provides the logic that need to handle in other widgets when jump page
 /// actions triggered..
-class JumpPageCubit extends Cubit<JumpPageState> {
+class JumpPageCubit extends Cubit<JumpPageState> with DropEmitAfterClose {
   /// Constructor.
   JumpPageCubit() : super(const JumpPageState());
 

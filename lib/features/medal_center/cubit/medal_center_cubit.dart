@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/authentication/utils/logged_user_parser.dart';
 import 'package:tsdm_client/features/medal_center/models/medal_catalog.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:universal_html/html.dart' as uh;
 import 'package:universal_html/parsing.dart';
 
@@ -56,7 +57,7 @@ final class MedalCenterState {
 }
 
 /// Read-only loader with request-generation and server identity checks.
-class MedalCenterCubit extends Cubit<MedalCenterState> {
+class MedalCenterCubit extends Cubit<MedalCenterState> with DropEmitAfterClose {
   /// [fetchPage] must use the app's identity-bound network client.
   MedalCenterCubit({required this.fetchPage, required this.currentUid, this.submitForm, this.fetchApi})
     : super(const MedalCenterState());

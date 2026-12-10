@@ -3,6 +3,7 @@ import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/extensions/fp.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/register_form.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// State of the sign up page.
@@ -64,7 +65,7 @@ final class RegisterStateDone extends RegisterState {
 
 /// Cubit of the sign up page: fetches the forum's form, sends it, and fetches a new one after a refusal (the
 /// captcha of a form is good for one attempt).
-final class RegisterCubit extends Cubit<RegisterState> with LoggerMixin {
+final class RegisterCubit extends Cubit<RegisterState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   RegisterCubit(this._repo) : super(const RegisterStateLoading());
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// When the "N accounts have an expired login" hint is shown (issue #25), as a pure rule so it can be tested without
@@ -73,7 +74,7 @@ final class SessionExpiryState extends Equatable {
 /// (see `StorageProvider.markSessionExpired`), so this cubit only watches that column: at start, after
 /// [startupDelay] so the scaffold showing the hint is there, and on every later change. The rule of what to announce
 /// is [SessionExpiryNotifier].
-final class SessionExpiryCubit extends Cubit<SessionExpiryState> with LoggerMixin {
+final class SessionExpiryCubit extends Cubit<SessionExpiryState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// [currentUid] tells the account in use when a change arrives.

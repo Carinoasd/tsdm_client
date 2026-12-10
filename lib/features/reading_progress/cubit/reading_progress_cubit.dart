@@ -8,6 +8,7 @@ import 'package:tsdm_client/features/reading_progress/models/reading_progress.da
 import 'package:tsdm_client/features/reading_progress/repository/reading_progress_store.dart';
 import 'package:tsdm_client/features/settings/bloc/settings_bloc.dart';
 import 'package:tsdm_client/shared/models/models.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// The threads the current account read, with where it stopped reading them (by tid).
@@ -34,7 +35,7 @@ final class ReadingProgressState {
 ///
 /// Follows the account in use as `RepliedThreadCubit` does; empty while no account is in use (a guest keeps no visit
 /// record). Thread lists read it through [readingProgressOf], the thread page saves the progress through [save].
-final class ReadingProgressCubit extends Cubit<ReadingProgressState> with LoggerMixin {
+final class ReadingProgressCubit extends Cubit<ReadingProgressState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// With [authenticationRepository] the cubit follows the current account; without it the records of [uid] are

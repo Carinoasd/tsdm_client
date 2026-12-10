@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:tsdm_client/features/packet/repository/packet_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 part 'packet_cubit.mapper.dart';
@@ -8,7 +9,7 @@ part 'packet_cubit.mapper.dart';
 part 'packet_state.dart';
 
 /// Cubit of read packets.
-class PacketCubit extends Cubit<PacketState> with LoggerMixin {
+class PacketCubit extends Cubit<PacketState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   PacketCubit({required PacketRepository packetRepository, required bool allTaken})
     : _packetRepository = packetRepository,

@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tsdm_client/features/offline_thread/batch/offline_batch_source.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// What a batch does with the threads it is given.
@@ -116,7 +117,7 @@ final class OfflineBatchState {
 /// is never asked in a burst. Loading a page marks it used again, so a thread updated moves ahead of those left alone
 /// in the order copies are evicted in. A thread that fails is skipped and reported at the end; cancel stops after the request
 /// in flight.
-final class OfflineBatchCubit extends Cubit<OfflineBatchState> with LoggerMixin {
+final class OfflineBatchCubit extends Cubit<OfflineBatchState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   OfflineBatchCubit({
     required OfflineBatchMode mode,

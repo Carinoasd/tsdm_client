@@ -187,6 +187,15 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
     ForumHomeApiPage(:final json) => servedUserOf(json)?.uid,
   };
 
+  /// Load the page again for the account in use now, after an answer that came for another one. Not when the bloc was
+  /// closed while the answer was on its way (the page left): a closed bloc takes no event, and the error of adding one
+  /// would be taken for a crash of the app.
+  void _refreshAgain() {
+    if (!isClosed) {
+      add(HomepageRefreshRequested());
+    }
+  }
+
   /// Record the account [page] was served to, [asked] as an account and under an identity epoch ([_askedAs]), for the
   /// load of [generation]; false when the page must not be shown: the session changed since it was asked
   /// ([IdentityChangedException]) or a newer load took over. On a change no newer load picked up yet, a refresh for the account in use now is asked here: the page never
@@ -199,7 +208,7 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
     if (login case Left(value: IdentityChangedException())) {
       debug('homepage served to the previous account, dropped');
       if (generation == _pageGeneration) {
-        add(HomepageRefreshRequested());
+        _refreshAgain();
       }
       return false;
     }
@@ -312,7 +321,7 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
     }
     if (identityChanged) {
       // Load it for the session in use now.
-      add(HomepageRefreshRequested());
+      _refreshAgain();
       return;
     }
     if (respList.length != 2) {
@@ -362,7 +371,7 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
     switch (fetched) {
       case Left(value: IdentityChangedException()):
         // The account changed while the page was fetched: load it for the account in use now.
-        add(HomepageRefreshRequested());
+        _refreshAgain();
       case Left(:final value):
         handle(value);
         debug('failed to fetch dom: $value');
@@ -382,7 +391,7 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
         }
         if (d2 case Left(value: IdentityChangedException())) {
           // The session changed while the profile was fetched: load the page for the one in use now.
-          add(HomepageRefreshRequested());
+          _refreshAgain();
           return;
         }
         if (d2.isLeft()) {

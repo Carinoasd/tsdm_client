@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/space/models/space_models.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
@@ -121,7 +122,7 @@ final class SpaceListState<T> {
 }
 
 /// A list of a member's space, page after page: the blogs, the albums, the pictures of an album.
-final class SpaceListCubit<T> extends Cubit<SpaceListState<T>> with LoggerMixin {
+final class SpaceListCubit<T> extends Cubit<SpaceListState<T>> with LoggerMixin, DropEmitAfterClose {
   /// Constructor; [fetch] loads a page, [keyOf] tells an item already on screen (a page that moved on while the list
   /// was read).
   SpaceListCubit({

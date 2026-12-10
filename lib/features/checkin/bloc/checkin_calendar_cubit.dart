@@ -7,6 +7,7 @@ import 'package:tsdm_client/features/points/repository/points_repository.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 
 /// How far back the streak is followed, in months.
@@ -123,7 +124,7 @@ typedef ChangelogRangeFetcher =
     Future<Either<LoadFailure, RangedChangelog>> Function({required DateTime start, required DateTime end});
 
 /// Cubit of the check-in calendar: reads the check-in records of the points changelog month by month.
-final class CheckinCalendarCubit extends Cubit<CheckinCalendarState> {
+final class CheckinCalendarCubit extends Cubit<CheckinCalendarState> with DropEmitAfterClose {
   /// Constructor.
   ///
   /// [now] stands for the clock (tests).
@@ -151,6 +152,15 @@ final class CheckinCalendarCubit extends Cubit<CheckinCalendarState> {
   Future<void> _streakRun = Future.value();
 
   static DateTime _firstOf(DateTime day) => DateTime(day.year, day.month);
+
+  // Closed with its page: the reads on their way are dropped as those of an earlier load. The streak count reads
+  // months until the state holds the one it needs, which a closed cubit no longer takes: it ends here, not by asking
+  // the forum for the same month again and again.
+  @override
+  Future<void> close() {
+    _generation++;
+    return super.close();
+  }
 
   /// Read the month of today, then the days in a row and the total; the page shows as soon as the month is there.
   Future<void> load() async {

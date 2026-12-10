@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
 import 'package:tsdm_client/features/notification/repository/notification_info_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// Brings what the Android background message service stored into the running app (#80).
@@ -11,7 +12,7 @@ import 'package:tsdm_client/utils/logger.dart';
 /// it synced. When that is the current account, the unread badge takes the counts and the notification page reloads
 /// from storage, the same way the "sync all accounts" action refreshes the page. The state counts the events, for
 /// tests.
-final class BackgroundSyncBridgeCubit extends Cubit<int> with LoggerMixin {
+final class BackgroundSyncBridgeCubit extends Cubit<int> with LoggerMixin, DropEmitAfterClose {
   /// [events] is the service's `synced` stream; [currentUid] tells which account the app shows right now.
   BackgroundSyncBridgeCubit({
     required Stream<Map<String, dynamic>?> events,
