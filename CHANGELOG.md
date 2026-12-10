@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.67.0] - 2026-12-10
+
+### Added
+
+- App 内注册账号。
+- 需要填表单发帖的版块，可以在 App 内发帖。
+- 深色主题可选纯黑背景。
+- 配合论坛插件 4.6.0 的请求签名；论坛不再支持所用版本时提示更新。
+
+### Changed
+
+- 帖子里的「记录」链接在 App 内打开购买记录。
+- 部分图标线条加粗，与其他图标一致。
+
 ## [1.66.0] - 2026-12-07
 
 ### Added

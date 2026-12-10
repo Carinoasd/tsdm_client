@@ -1,5 +1,5 @@
 {
-  "version": "1.66.0",
-  "versionCode": 187,
-  "changelog": "### Added\n\n- 与论坛的互换消息功能对齐。"
+  "version": "1.67.0",
+  "versionCode": 188,
+  "changelog": "### Added\n\n- App 内注册账号。\n- 需要填表单发帖的版块，可以在 App 内发帖。\n- 深色主题可选纯黑背景。\n- 配合论坛插件 4.6.0 的请求签名；论坛不再支持所用版本时提示更新。\n\n### Changed\n\n- 帖子里的「记录」链接在 App 内打开购买记录。\n- 部分图标线条加粗，与其他图标一致。"
 }

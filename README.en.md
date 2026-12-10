@@ -16,12 +16,14 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## Latest update: 1.66.0 (2026-12-07)
+## Latest update: 1.67.0 (2026-12-10)
 
-- Brought in line with the forum's exchange messages.
-- Android build number 187 installs over earlier releases and test builds.
+- Sign up inside the app; forums that require a posting form can be posted to inside the app.
+- Optional pure black background for the dark theme.
+- Signs its requests, as the forum's plugin 4.6.0 expects.
+- Android build number 188 installs over earlier releases and test builds.
 
-[Download 1.66.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.66.0) · [Full changelog](./CHANGELOG.md)
+[Download 1.67.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.67.0) · [Full changelog](./CHANGELOG.md)
 
 ## What it is
 
