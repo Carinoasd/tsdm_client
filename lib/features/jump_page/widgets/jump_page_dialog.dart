@@ -116,45 +116,48 @@ class _JumpPageDialogState extends State<JumpPageDialog> {
       title: Text(context.t.jumpDialog.title),
       content: Column(
         children: [
-          // Quick steps: first, previous, next and last page, with the platform's own tooltips.
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.first_page),
-                tooltip: localizations.firstPageTooltip,
-                onPressed: atStart ? null : () => _select(math.max(widget.min, 1)),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_left),
-                tooltip: localizations.previousPageTooltip,
-                onPressed: atStart ? null : () => _select(currentPage - 1),
-              ),
-              Flexible(
-                child: Padding(
-                  padding: edgeInsetsL8R8,
-                  child: Text(
-                    '$currentPage / ${widget.max}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
+          // The page OK goes to, of the last page, on a line of its own. Between the four buttons below it got what
+          // they left of the dialog's width: about 32 dp on a 412 dp wide phone, cut to "3 /…", and none on a 320 dp
+          // one.
+          Text(
+            '$currentPage / ${widget.max}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          // Quick steps: first, previous, next and last page, with the platform's own tooltips. Scaled down only where
+          // the four do not fit, instead of overflowing the dialog: a screen under 320 dp wide (a large display size,
+          // a narrow window).
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.first_page),
+                  tooltip: localizations.firstPageTooltip,
+                  onPressed: atStart ? null : () => _select(math.max(widget.min, 1)),
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right),
-                tooltip: localizations.nextPageTooltip,
-                onPressed: atEnd ? null : () => _select(currentPage + 1),
-              ),
-              IconButton(
-                icon: const Icon(Icons.last_page),
-                tooltip: localizations.lastPageTooltip,
-                onPressed: atEnd ? null : () => _select(widget.max),
-              ),
-            ],
+                IconButton(
+                  icon: const Icon(Icons.chevron_left),
+                  tooltip: localizations.previousPageTooltip,
+                  onPressed: atStart ? null : () => _select(currentPage - 1),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right),
+                  tooltip: localizations.nextPageTooltip,
+                  onPressed: atEnd ? null : () => _select(currentPage + 1),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.last_page),
+                  tooltip: localizations.lastPageTooltip,
+                  onPressed: atEnd ? null : () => _select(widget.max),
+                ),
+              ],
+            ),
           ),
           Slider(
             autofocus: true,
