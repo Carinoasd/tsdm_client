@@ -71,10 +71,9 @@ jobs:
       - name: Request signing key
         # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
         # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
-        shell: bash
         env:
           TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
-        run: dart scripts/ci_tsdmapp_sign.dart "$RUNNER_TEMP/tsdmapp_sign.json"
+        run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
       - name: Build Linux
         run: flutter build linux --release ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Check icon fonts are tree shaken
@@ -171,10 +170,9 @@ jobs:
       - name: Request signing key
         # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
         # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
-        shell: bash
         env:
           TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
-        run: dart scripts/ci_tsdmapp_sign.dart "$RUNNER_TEMP/tsdmapp_sign.json"
+        run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
       - name: Build Android
         run: |
           flutter build apk --release ${{ env.TSDMAPP_SIGN_ARGS }}
@@ -229,10 +227,9 @@ jobs:
       - name: Request signing key
         # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
         # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
-        shell: bash
         env:
           TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
-        run: dart scripts/ci_tsdmapp_sign.dart "$RUNNER_TEMP/tsdmapp_sign.json"
+        run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
       - name: Build Windows
         run: flutter build windows --release ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Check icon fonts are tree shaken
@@ -278,10 +275,9 @@ jobs:
       - name: Request signing key
         # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
         # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
-        shell: bash
         env:
           TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
-        run: dart scripts/ci_tsdmapp_sign.dart "$RUNNER_TEMP/tsdmapp_sign.json"
+        run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
       - name: Build MacOS
         run: |
           flutter build macos --release ${{ env.TSDMAPP_SIGN_ARGS }}

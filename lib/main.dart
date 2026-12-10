@@ -92,8 +92,6 @@ Future<void> _boot(List<String> args) async {
   WidgetsBinding.instance.addObserver(AppLockBackGuard(appLock));
   // After the lock's: the screen of a build the forum no longer takes is under the lock screen.
   WidgetsBinding.instance.addObserver(ForcedUpdateBackGuard());
-  // The oldest build the forum takes is told by `status` only (`app_required`), which nothing else asks at every start.
-  unawaited(TsdmAppApi.ensureStatus(getIt.get<NetClientProvider>()));
   // The admin token of the forum's admin actions is ended when the app locks, after a while in the background and
   // before the account in use changes: the password is asked again.
   AdminSessionGuard(logout: () => AdminRepository.network().logout()).start(appLock.stream.map((s) => s.locked));
@@ -267,6 +265,10 @@ Future<void> _boot(List<String> args) async {
   if (settings.useDetectedProxyWhenStartup) {
     await getIt.get<ProxyProvider>().updateProxy();
   }
+
+  // The oldest build the forum takes is told by `status` only (`app_required`), which nothing else asks at every
+  // start. After the proxy: a status that failed is not asked again for a few minutes.
+  unawaited(TsdmAppApi.ensureStatus(getIt.get<NetClientProvider>()));
 
   runApp(
     TranslationProvider(

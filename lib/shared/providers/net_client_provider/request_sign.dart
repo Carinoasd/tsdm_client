@@ -120,12 +120,12 @@ abstract final class ServerClock {
 
   /// Note the forum's time an answer with [headers] tells: [tsdmAppTimeHeader], else `Date`.
   static void noteHeaders(Headers headers) {
-    final time = int.tryParse(headers.value(tsdmAppTimeHeader)?.trim() ?? '');
+    final time = int.tryParse(_first(headers, tsdmAppTimeHeader)?.trim() ?? '');
     if (time != null) {
       noteServerTime(time);
       return;
     }
-    final date = headers.value(HttpHeaders.dateHeader);
+    final date = _first(headers, HttpHeaders.dateHeader);
     if (date == null) {
       return;
     }
@@ -143,6 +143,9 @@ abstract final class ServerClock {
     now = DateTime.now;
   }
 }
+
+/// The first value of header [name] in [headers]: `Headers.value` throws on a header sent more than once.
+String? _first(Headers headers, String name) => headers[name]?.firstOrNull;
 
 /// Whether a request to [uri] is signed: a script (`.php`) on the forum's host. The plugin wants the signature on
 /// its API (`plugin.php?id=tsdmapp:api`), its quiet entry (`poll.php`) and the pages asked in the JSON mode; on the
@@ -191,7 +194,7 @@ final class RequestSignInterceptor extends Interceptor {
       return;
     }
     bool mayResend;
-    if (response.headers.value(tsdmAppSignErrorHeader)?.trim().toLowerCase() == 'time') {
+    if (_first(response.headers, tsdmAppSignErrorHeader)?.trim().toLowerCase() == 'time') {
       mayResend = isRead(options);
     } else if (refusedForTime(options.uri, response.data) case final time?) {
       ServerClock.noteServerTime(time);

@@ -15,9 +15,13 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
+import 'package:tsdm_client/features/update/cubit/update_cubit.dart';
+import 'package:tsdm_client/features/update/view/update_page.dart';
 import 'package:tsdm_client/features/update/widgets/forced_update_gate.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
@@ -323,13 +327,25 @@ void main() {
       expect(TsdmAppApi.appRequired.value, 0);
     });
 
-    testWidgets('the gate covers the app only while this build is older', (tester) async {
+    testWidgets('the gate covers the app only while this build is older, and leads to the update page', (
+      tester,
+    ) async {
+      final updates = UpdateCubit();
+      addTearDown(updates.close);
+      // A check in progress: nothing is asked of the network when the page opens.
+      updates.emit(const UpdateCubitState(loading: true));
       await tester.pumpWidget(
         TranslationProvider(
-          child: Builder(
-            builder: (context) => MaterialApp(
-              locale: TranslationProvider.of(context).flutterLocale,
-              home: const ForcedUpdateGate(currentBuild: 188, child: Scaffold(body: Text('the app'))),
+          child: BlocProvider.value(
+            value: updates,
+            child: Builder(
+              builder: (context) => MaterialApp(
+                locale: TranslationProvider.of(context).flutterLocale,
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                supportedLocales: AppLocaleUtils.supportedLocales,
+                builder: (context, child) => ForcedUpdateGate(currentBuild: 188, child: child!),
+                home: const Scaffold(body: Text('the app')),
+              ),
             ),
           ),
         ),
@@ -342,11 +358,25 @@ void main() {
       expect(find.byType(FilledButton), findsOneWidget);
       // Still mounted, out of reach.
       expect(find.text('the app', skipOffstage: false), findsOneWidget);
-      await tester.tap(find.text('the app'), warnIfMissed: false);
+
+      await tester.tap(find.byType(FilledButton));
+      // The check in progress spins: no settling.
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(UpdatePage), findsOneWidget);
+
+      // Back leaves the update page for the gate, never the gate itself.
+      expect(await ForcedUpdateBackGuard().didPopRoute(), isTrue);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(UpdatePage), findsNothing);
+      expect(find.byType(FilledButton), findsOneWidget);
 
       TsdmAppApi.appRequired.value = 188;
       await tester.pump();
       expect(find.byType(FilledButton), findsNothing);
+      // The guard goes by the running build: nothing required, the back button is the router's.
+      TsdmAppApi.appRequired.value = 0;
+      expect(await ForcedUpdateBackGuard().didPopRoute(), isFalse);
     });
   });
 }

@@ -96,8 +96,6 @@ class _UpdateRequiredScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.system_update_outlined, size: 56),
-                  sizedBoxW24H24,
                   Text(tr.title, style: textTheme.headlineSmall, textAlign: TextAlign.center),
                   sizedBoxW12H12,
                   Text(tr.detail, style: textTheme.bodyMedium, textAlign: TextAlign.center),
