@@ -68,8 +68,14 @@ jobs:
       - name: Tree shake desktop icon fonts
         # Flutter < 3.47 never tree shakes icon fonts on Windows and Linux; see the script header.
         run: dart scripts/desktop_icon_tree_shake.dart patch
+      - name: Request signing key
+        # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
+        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        env:
+          TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
+        run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
       - name: Build Linux
-        run: flutter build linux --release
+        run: flutter build linux --release ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Check icon fonts are tree shaken
         run: dart scripts/desktop_icon_tree_shake.dart check build/linux/x64/release/bundle
       - name: Pre Packing
@@ -161,9 +167,15 @@ jobs:
         run: |
           echo '${{ secrets.KEYSTORE }}' | base64 --decode > android/app/key.jks
           echo '${{ secrets.KEY_PROPERTIES }}' > android/key.properties
+      - name: Request signing key
+        # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
+        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        env:
+          TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
+        run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
       - name: Build Android
         run: |
-          flutter build apk --release
+          flutter build apk --release ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Pack Android apk
         run: |
           pushd build/app/outputs/flutter-apk/
@@ -212,8 +224,14 @@ jobs:
       - name: Tree shake desktop icon fonts
         # Flutter < 3.47 never tree shakes icon fonts on Windows and Linux; see the script header.
         run: dart scripts/desktop_icon_tree_shake.dart patch
+      - name: Request signing key
+        # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
+        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        env:
+          TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
+        run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
       - name: Build Windows
-        run: flutter build windows --release
+        run: flutter build windows --release ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Check icon fonts are tree shaken
         run: dart scripts/desktop_icon_tree_shake.dart check build/windows/x64/runner/Release
       - name: Pre Packing
@@ -254,9 +272,15 @@ jobs:
           git submodule update --init --recursive --force
           flutter pub get
           dart ./Makefile.dart
+      - name: Request signing key
+        # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
+        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        env:
+          TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
+        run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
       - name: Build MacOS
         run: |
-          flutter build macos --release
+          flutter build macos --release ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Packing MacOS dmg
         run: |
           brew install python-setuptools
@@ -272,7 +296,7 @@ jobs:
           artifacts: "build/tsdm_client-universal.dmg"
       - name: Build iOS ipa
         run: |
-          flutter build ios --release --no-codesign
+          flutter build ios --release --no-codesign ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Packing
         run: |
           mkdir Payload

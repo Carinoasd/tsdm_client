@@ -12,6 +12,7 @@ import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/models/thread_floor_interaction_mode.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/client_marker.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider_android.dart';
+import 'package:tsdm_client/shared/providers/net_client_provider/request_sign.dart';
 import 'package:tsdm_client/shared/providers/proxy_provider/proxy_provider.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
@@ -443,10 +444,13 @@ final class SettingsRepository with LoggerMixin {
       );
     }
 
-    return Dio()
+    final dio = Dio();
+    return dio
       ..httpClientAdapter = httpClientAdapter
       // Every client the app builds marks its requests to the forum, see [ClientMarkerInterceptor].
       ..interceptors.add(const ClientMarkerInterceptor())
+      // And signs them when this build has the key, see [RequestSignInterceptor].
+      ..interceptors.add(RequestSignInterceptor(dio))
       ..options = BaseOptions(
         // The dart:io client has no limit of its own: a request the system holds (the device asleep, the network
         // gone) hung for hours in the background message service, and every later sync waited behind it

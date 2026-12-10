@@ -3016,6 +3016,11 @@
     "title": "获取更新",
     "announcementThread": "公告帖",
     "checkLatest": "检测最新版本",
+    "required": {
+      "title": "需要更新",
+      "detail": "论坛已不再支持这个版本，更新后才能继续使用。",
+      "action": "前往更新"
+    },
     "channel": {
       "title": "检测通道",
       "auto": "自动",

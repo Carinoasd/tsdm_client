@@ -28,11 +28,14 @@ import 'package:tsdm_client/features/settings/repositories/backup_repository.dar
 import 'package:tsdm_client/features/settings/repositories/custom_font_store.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/features/settings/repositories/webdav_backup_repository.dart';
+import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/features/update/repository/whats_new_controller.dart';
 import 'package:tsdm_client/features/update/repository/windows_update_installer.dart';
+import 'package:tsdm_client/features/update/widgets/forced_update_gate.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
+import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/shared/providers/providers.dart';
 import 'package:tsdm_client/shared/providers/proxy_provider/proxy_provider.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/connection/native.dart';
@@ -87,6 +90,8 @@ Future<void> _boot(List<String> args) async {
   final appLock = await AppLockCubit.load();
   getIt.registerSingleton(appLock, dispose: (c) async => c.close());
   WidgetsBinding.instance.addObserver(AppLockBackGuard(appLock));
+  // After the lock's: the screen of a build the forum no longer takes is under the lock screen.
+  WidgetsBinding.instance.addObserver(ForcedUpdateBackGuard());
   // The admin token of the forum's admin actions is ended when the app locks, after a while in the background and
   // before the account in use changes: the password is asked again.
   AdminSessionGuard(logout: () => AdminRepository.network().logout()).start(appLock.stream.map((s) => s.locked));
@@ -260,6 +265,10 @@ Future<void> _boot(List<String> args) async {
   if (settings.useDetectedProxyWhenStartup) {
     await getIt.get<ProxyProvider>().updateProxy();
   }
+
+  // The oldest build the forum takes is told by `status` only (`app_required`), which nothing else asks at every
+  // start. After the proxy: a status that failed is not asked again for a few minutes.
+  unawaited(TsdmAppApi.ensureStatus(getIt.get<NetClientProvider>()));
 
   runApp(
     TranslationProvider(

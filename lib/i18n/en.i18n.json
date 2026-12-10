@@ -3016,6 +3016,11 @@
     "title": "Get updates",
     "announcementThread": "Announcement thread",
     "checkLatest": "Check for the latest version",
+    "required": {
+      "title": "Update required",
+      "detail": "This version is no longer accepted by the forum. Update to continue.",
+      "action": "Update now"
+    },
     "channel": {
       "title": "Update channel",
       "auto": "Auto",

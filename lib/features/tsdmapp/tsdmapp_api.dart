@@ -98,6 +98,11 @@ import 'package:universal_html/parsing.dart';
 /// `status` and `notify` are asked of such a plugin after that, to see it upgraded. The pages asked in the JSON mode
 /// ([withTsdmAppJson]) name no version, and the first of them (the homepage) is asked before `notify`: the readers of
 /// their answers keep telling an older plugin's answer from its fields.
+///
+/// Plugin 4.6.0 answers the app only: a request it takes for a browser's (`error: browser`) or whose signature it
+/// does not take (`error: sign`, `request_sign.dart`) is refused, which is no answer for that request only: the web
+/// page is read instead, and the API is not treated as missing. `status` names the oldest build the forum takes
+/// ([appRequired]): an older build shows nothing but the way to update.
 abstract final class TsdmAppApi {
   /// Url of an action.
   static String url(String action, [Map<String, String> query = const {}]) => Uri.parse(
@@ -172,12 +177,34 @@ abstract final class TsdmAppApi {
   /// the app starts with a logged in account.
   static final ValueNotifier<TsdmAppPluginInfo?> pluginInfo = ValueNotifier(null);
 
+  /// The oldest build of the app the forum still takes (plugin 4.6.0, `app_required` of `status`, also named by a
+  /// refused signature), 0 when it names none. A build older than it can only be updated (`ForcedUpdateGate`).
+  static final ValueNotifier<int> appRequired = ValueNotifier(0);
+
+  static void _noteAppRequired(Map<String, dynamic> json) {
+    final value = switch (json['app_required']) {
+      final int v => v,
+      final String v => int.tryParse(v),
+      _ => null,
+    };
+    if (value != null && value >= 0) {
+      appRequired.value = value;
+    }
+  }
+
+  /// Whether [answer] is the plugin refusing the request itself (plugin 4.6.0): `error: browser` (taken for a
+  /// browser) or `error: sign` (the signature missing or not taken while the forum requires it). The plugin is there
+  /// and answers the app otherwise, so this is no answer for this request only: never a forum without the plugin.
+  static bool _refused(Map<String, dynamic> answer) =>
+      answer['ok'] == 0 && (answer['error'] == 'sign' || answer['error'] == 'browser');
+
   /// Forget a missing plugin, and what the plugin told about itself (for tests, or after the user asks to check again).
   static void reset() {
     _unavailableUntil = null;
     _quietMissingUntil = null;
     _tooOld = false;
     pluginInfo.value = null;
+    appRequired.value = 0;
     _postFormSeen = false;
     _statusAsking = null;
     _statusMissedAt = null;
@@ -585,6 +612,15 @@ abstract final class TsdmAppApi {
           _unavailableUntil = DateTime.now().add(unavailableFor);
           return null;
         }
+        if (_refused(decoded)) {
+          // The signature refused for the time was sent again already (`RequestSignInterceptor`).
+          talker.info('tsdmapp api $action refused: ${decoded['error']} ${decoded['reason'] ?? ''}');
+          _noteAppRequired(decoded);
+          return null;
+        }
+        if (action == 'status' && decoded['ok'] == 1) {
+          _noteAppRequired(decoded);
+        }
         if (decoded['ok'] == 0 && decoded['error'] == 'action' && !keepActionError) {
           // An older plugin without this action: not missing, just not for this question.
           return null;
@@ -667,6 +703,11 @@ abstract final class TsdmAppApi {
         }
         if (decoded['ok'] == 0 && (decoded['error'] == 'action' || decoded['error'] == 'off')) {
           talker.debug('tsdmapp api $action (post) not available: ${decoded['error']}');
+          return null;
+        }
+        if (_refused(decoded)) {
+          talker.info('tsdmapp api $action (post) refused: ${decoded['error']} ${decoded['reason'] ?? ''}');
+          _noteAppRequired(decoded);
           return null;
         }
         _notePluginInfo(decoded);
