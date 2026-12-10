@@ -1297,7 +1297,9 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   ///
   /// With [edit] (null: as the settings say, [SettingsMap.editImageBeforeUpload]) each image opens the image editor
   /// first ([ImageUploadEditPage]); leaving it uploads nothing of that image. Otherwise an image larger than the
-  /// size set ([SettingsMap.uploadImageMaxSide]) is scaled down ([writeEditedImage]).
+  /// size set ([SettingsMap.uploadImageMaxSide]) is scaled down ([writeEditedImage]). With
+  /// [SettingsMap.removeImageLocation] a JPEG goes without its GPS position ([uploadWithoutLocation]), told once for
+  /// the batch when one held a position; one that cannot is not uploaded.
   ///
   /// The images of a batch asked from the image button of a multi-line field of the form go into that [field] alone
   /// (a proof of purchase only moderators see must not land in a part everyone sees): even when another field was
@@ -1358,16 +1360,23 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     final edits = edit ?? settings.editImageBeforeUpload;
     // The edited copies, deleted with the other temporary files.
     final written = <String>[];
+    // A position was taken out of an image that went up: told once at the end.
+    var locationRemoved = false;
     try {
       for (final picked in files) {
         if (!mounted || !repo.isCurrent) {
           break;
         }
-        final file = await _editedForUpload(picked, upload, settings, edit: edits);
-        if (file == null || !mounted || !repo.isCurrent) {
+        final prepared = await _editedForUpload(picked, upload, settings, edit: edits, failures: failures, tr: tr);
+        if (prepared == null) {
           continue;
         }
+        final file = prepared.file;
+        // Before anything else: a copy written for a page gone meanwhile is deleted too.
         if (file != picked) written.add(file.path);
+        if (!mounted || !repo.isCurrent) {
+          continue;
+        }
         final result = await repo.uploadImage(upload, file.path).run();
         if (!mounted) {
           break;
@@ -1375,7 +1384,8 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         result.match(
           (e) {
             handle(e);
-            final name = file.path.split(RegExp(r'[/\\]')).last;
+            // The name the member knows it by: a copy written for the upload has a name of the app's.
+            final name = picked.path.split(RegExp(r'[/\\]')).last;
             failures.add(switch (e) {
               AttachmentUploadFailedException(reason: AttachmentUploadRefusal.type) => tr.uploadRefusedType(name: name),
               AttachmentUploadFailedException(reason: AttachmentUploadRefusal.size) => tr.uploadRefusedSize(
@@ -1387,6 +1397,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
             });
           },
           (aid) {
+            if (prepared.locationRemoved) locationRemoved = true;
             _attachNew.add(aid);
             final form = _formPost;
             final image = '${attachmentImageBBCode(aid)}\n';
@@ -1428,6 +1439,9 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
             message: tr.uploadFailedCount(count: failures.length),
           );
         }
+        if (locationRemoved) {
+          showSnackBar(context: context, message: tr.uploadLocationRemoved);
+        }
       }
     }
   }
@@ -1462,39 +1476,69 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   }
 
   /// [file] as it goes up: edited in the image editor when [edit] (null when the editor was left: not uploaded),
-  /// else scaled down to the size of [settings]; [file] itself when nothing changes or it can not be edited.
-  Future<UploadImageFile?> _editedForUpload(
+  /// else scaled down to the size of [settings]; [file] itself when nothing changes or it can not be edited. With
+  /// [SettingsMap.removeImageLocation], never as a JPEG still carrying where it was taken ([uploadWithoutLocation]):
+  /// null when that cannot be made sure of, the reason added to [failures] in the words of [tr].
+  Future<PreparedUploadImage?> _editedForUpload(
     UploadImageFile file,
     AttachmentUpload upload,
     SettingsMap settings, {
     required bool edit,
+    required List<String> failures,
+    required TranslationsShareReceiveEn tr,
   }) async {
     var edits = ImageEdits(maxSide: settings.uploadImageMaxSide, quality: settings.uploadImageQuality);
     Uint8List? bytes;
-    if (edit) {
+    if (edit || settings.removeImageLocation) {
       try {
         bytes = await File(file.path).readAsBytes();
       } on Object {
-        return file;
+        // Unreadable: it goes as it is where its location may go along (the upload tells what is wrong), else not
+        // at all.
+        bytes = null;
       }
-      if (!isEditableImage(bytes) || !mounted) return file;
+    }
+    if (edit && bytes != null && isEditableImage(bytes)) {
+      if (!mounted) return null;
       final chosen = await ImageUploadEditPage.show(context, bytes, maxSide: edits.maxSide, quality: edits.quality);
       if (chosen == null) return null;
       edits = chosen;
     }
+    final stem = 'edited_${DateTime.now().microsecondsSinceEpoch}';
+    var edited = file;
     try {
-      return await writeEditedImage(
+      edited = await writeEditedImage(
         file,
         edits,
         dir: await _uploadTempDir(),
-        stem: 'edited_${DateTime.now().microsecondsSinceEpoch}',
+        stem: stem,
         accepts: upload.acceptsImage,
         bytes: bytes,
       );
     } on Object catch (e, st) {
       handleRaw(e, st);
-      return file;
     }
+    if (!settings.removeImageLocation) return (file: edited, locationRemoved: false);
+    try {
+      final prepared = bytes == null
+          ? null
+          : await uploadWithoutLocation(
+              file,
+              edited,
+              edits,
+              bytes: bytes,
+              dir: await _uploadTempDir(),
+              stem: stem,
+              accepts: upload.acceptsImage,
+            );
+      if (prepared != null) return prepared;
+    } on Object catch (e, st) {
+      handleRaw(e, st);
+    }
+    // Written from its pixels by the edits, a copy carries nothing of the metadata of the file.
+    if (edited != file) return (file: edited, locationRemoved: false);
+    failures.add(tr.uploadLocationNotRemoved(name: file.path.split(RegExp(r'[/\\]')).last));
+    return null;
   }
 
   /// Continue this new thread or this edit on the website.

@@ -521,6 +521,10 @@ enum SettingsKeys<T> implements Comparable<SettingsKeys<T>> {
   /// The JPEG quality an edited or scaled image is uploaded with.
   uploadImageQuality<int>(name: 'uploadImageQuality', type: int, defaultValue: 90),
 
+  /// A JPEG photo uploaded in the post editor goes without its GPS position (`uploadWithoutLocation`): a browser uploads
+  /// the file as it is and the forum keeps it.
+  removeImageLocation<bool>(name: 'removeImageLocation', type: bool, defaultValue: true),
+
   /// The pinned and recently visited forums of every account (a JSON object keyed by uid), see `decodeFrequentForums`.
   ///
   /// It lives in the settings table, so a backup carries it. The pinned forums of the account go with the cross-device

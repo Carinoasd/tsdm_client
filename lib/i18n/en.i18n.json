@@ -962,6 +962,7 @@
         "settings-auto-sync-notice": "notification refresh interval poll",
         "settings-background-message-service": "background service keep alive notification",
         "settings-post-image-auto-load": "image picture data wifi",
+        "settings-remove-image-location": "gps exif location position privacy photo",
         "settings-data-saver-mode": "data saver traffic mobile",
         "settings-clear-cache": "cache storage clean space",
         "settings-proxy": "proxy vpn network http",
@@ -2799,7 +2800,9 @@
     "uploadFailed": "Image upload failed $code",
     "uploadRefusedType": "Image type not accepted: $name",
     "uploadRefusedSize": "Image over ${limit: int} KB: $name",
-    "uploadFailedCount": "${count: int} images failed to upload"
+    "uploadFailedCount": "${count: int} images failed to upload",
+    "uploadLocationRemoved": "Location removed",
+    "uploadLocationNotRemoved": "Location could not be removed, not uploaded: $name"
   },
   "imageUpload": {
     "button": "Upload image",
@@ -2827,7 +2830,9 @@
       "output": "Uploaded image size",
       "longSide": "Long side",
       "quality": "Quality",
-      "original": "Original"
+      "original": "Original",
+      "removeLocation": "Remove location from photos before upload",
+      "removeLocationDetail": "JPEG photos: the GPS position in them is taken out, the picture stays as it is"
     }
   },
   "globalStatePage": {

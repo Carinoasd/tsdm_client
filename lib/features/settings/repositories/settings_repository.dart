@@ -274,6 +274,7 @@ final class SettingsRepository with LoggerMixin {
       editImageBeforeUpload: s.extract(_SK.editImageBeforeUpload),
       uploadImageMaxSide: s.extract(_SK.uploadImageMaxSide),
       uploadImageQuality: s.extract(_SK.uploadImageQuality),
+      removeImageLocation: s.extract(_SK.removeImageLocation),
       frequentForums: s.extract(_SK.frequentForums),
       attachmentDownloadDirectory: s.extract(_SK.attachmentDownloadDirectory),
     );

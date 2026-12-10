@@ -962,6 +962,7 @@
         "settings-auto-sync-notice": "通知 重新整理 間隔 輪詢 拉取",
         "settings-background-message-service": "背景 後台 保活 常駐 通知",
         "settings-post-image-auto-load": "圖片 流量 省流 無圖",
+        "settings-remove-image-location": "gps exif 定位 位置 隱私 照片",
         "settings-data-saver-mode": "省流 流量 節省",
         "settings-clear-cache": "快取 緩存 清理 空間 儲存",
         "settings-proxy": "代理 梯子 網路",
@@ -2799,7 +2800,9 @@
     "uploadFailed": "圖片上傳失敗 $code",
     "uploadRefusedType": "不支援的圖片格式：$name",
     "uploadRefusedSize": "圖片超過 ${limit: int} KB：$name",
-    "uploadFailedCount": "${count: int} 張圖片上傳失敗"
+    "uploadFailedCount": "${count: int} 張圖片上傳失敗",
+    "uploadLocationRemoved": "已移除位置資訊",
+    "uploadLocationNotRemoved": "無法移除位置資訊，未上傳：$name"
   },
   "imageUpload": {
     "button": "上傳圖片",
@@ -2827,7 +2830,9 @@
       "output": "上傳圖片大小",
       "longSide": "長邊",
       "quality": "品質",
-      "original": "原圖"
+      "original": "原圖",
+      "removeLocation": "上傳前移除照片的位置資訊",
+      "removeLocationDetail": "JPEG 照片：去掉其中記錄的 GPS 位置，畫面不變"
     }
   },
   "globalStatePage": {

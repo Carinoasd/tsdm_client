@@ -5,7 +5,10 @@ import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
+import 'package:tsdm_client/features/post/utils/image_location.dart';
 import 'package:tsdm_client/features/post/utils/pasted_image.dart';
+import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/shared/providers/image_cache_provider/image_limits.dart';
 
 /// The longest side an image is scaled down to before it is uploaded, 0 for the size it has.
 const uploadImageMaxSides = [1280, 1920, 0];
@@ -110,11 +113,12 @@ final class EditedImage {
 int mosaicCellSize(int shorterSide) => math.max(4, (shorterSide / 40).round());
 
 /// The image [source] with [edits] done, in the orientation its EXIF tells; null when nothing changes (no edit, not
-/// larger than [ImageEdits.maxSide]: the file goes up as it is) or [source] is no image.
+/// larger than [ImageEdits.maxSide]: the file goes up as it is) or [source] is no image. With [always] it is written
+/// even when nothing changes: from its pixels, without any of its metadata.
 ///
 /// Synchronous and slow on a large photo: run it in another isolate.
-EditedImage? applyImageEdits(Uint8List source, ImageEdits edits) {
-  if (!edits.changesPicture && edits.maxSide <= 0) return null;
+EditedImage? applyImageEdits(Uint8List source, ImageEdits edits, {bool always = false}) {
+  if (!always && !edits.changesPicture && edits.maxSide <= 0) return null;
   img.Image? decoded;
   try {
     decoded = img.decodeImage(source);
@@ -124,7 +128,7 @@ EditedImage? applyImageEdits(Uint8List source, ImageEdits edits) {
   if (decoded == null) return null;
   final longest = math.max(decoded.width, decoded.height);
   final scales = edits.maxSide > 0 && longest > edits.maxSide;
-  if (!edits.changesPicture && !scales) return null;
+  if (!always && !edits.changesPicture && !scales) return null;
   var image = _edited(decoded, edits);
   if (edits.maxSide > 0) {
     image = _scaledDown(image, edits.maxSide);
@@ -326,4 +330,84 @@ Future<UploadImageFile> writeEditedImage(
   final out = File('${dir.path}${Platform.pathSeparator}$name');
   await out.writeAsBytes(edited.bytes, flush: true);
   return UploadImageFile(out.path, temporary: true);
+}
+
+/// An image as it goes up ([uploadWithoutLocation]): the `file`, and whether a position was taken out of it.
+typedef PreparedUploadImage = ({UploadImageFile file, bool locationRemoved});
+
+/// What goes up of [file] ([bytes] are its bytes) that must not go with where it was taken: [edited], what [file]
+/// became with [edits] ([writeEditedImage]; [file] itself when nothing changed), never as a JPEG still carrying GPS
+/// data. Null when that cannot be made sure of: it must not go up then.
+///
+/// [edited] when it is not [file]: the edits wrote it from its pixels, without any of its metadata. A JPEG [file] with
+/// GPS data goes as a temporary copy without it ([removeJpegLocation]: the picture byte for byte as it was),
+/// `<stem>.<its extension>` in [dir]. One whose metadata cannot be read safely is written again from its pixels
+/// ([applyImageEdits] with `always`), never sent as it is; null when that fails too, when its segments cannot be read or
+/// it declares more pixels than [maxDecodedImagePixels] ([jpegPixels]: not decoded then), or when the forum takes no
+/// image written so ([accepts]). Other formats go as they are: the eXIf chunk of a PNG and the metadata of a HEIC are
+/// not looked at.
+///
+/// `locationRemoved` tells that a position was found and is not in what goes up; nothing is told of a JPEG whose
+/// metadata could not be read. Throws when the copy cannot be written.
+Future<PreparedUploadImage?> uploadWithoutLocation(
+  UploadImageFile file,
+  UploadImageFile edited,
+  ImageEdits edits, {
+  required Uint8List bytes,
+  required Directory dir,
+  required String stem,
+  required bool Function(String filename) accepts,
+}) async {
+  if (sniffImageExtension(bytes) != 'jpg') return (file: edited, locationRemoved: false);
+  ({Uint8List bytes, bool hadPosition})? clean;
+  var readable = true;
+  try {
+    clean = removeJpegLocation(bytes);
+  } on FormatException {
+    readable = false;
+  }
+  // Only that it happened goes into the log: nothing of the file, its name or where it was taken.
+  final removed = clean?.hadPosition ?? false;
+  if (edited != file || (readable && clean == null)) {
+    if (removed) talker.info('image upload: location removed');
+    return (file: edited, locationRemoved: removed);
+  }
+  final String name;
+  final Uint8List out;
+  if (clean != null) {
+    final base = file.path.split(RegExp(r'[/\\]')).last;
+    final dot = base.lastIndexOf('.');
+    // Named as the forum took the file.
+    name = '$stem.${dot > 0 ? base.substring(dot + 1).toLowerCase() : 'jpg'}';
+    out = clean.bytes;
+  } else {
+    talker.warning('image upload: location removal failed, writing the image again');
+    final source = jpegForDecoding(bytes);
+    // Decoded whole: not one declaring more pixels than a picture is ever decoded at in the app.
+    final pixels = jpegPixels(source);
+    final encoded = pixels == null || pixels > maxDecodedImagePixels
+        ? null
+        : await Isolate.run(() => applyImageEdits(source, edits, always: true));
+    if (encoded == null || !accepts('$stem.${encoded.extension}')) {
+      talker.warning('image upload: location removal failed, not uploaded');
+      return null;
+    }
+    name = '$stem.${encoded.extension}';
+    out = encoded.bytes;
+  }
+  await dir.create(recursive: true);
+  final copy = File('${dir.path}${Platform.pathSeparator}$name');
+  try {
+    await copy.writeAsBytes(out, flush: true);
+  } on Object {
+    // Nothing half written stays behind.
+    try {
+      if (copy.existsSync()) copy.deleteSync();
+    } on Object {
+      // Left to the temporary directory.
+    }
+    rethrow;
+  }
+  if (removed) talker.info('image upload: location removed');
+  return (file: UploadImageFile(copy.path, temporary: true), locationRemoved: removed);
 }
