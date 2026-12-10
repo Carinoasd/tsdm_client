@@ -3182,7 +3182,8 @@
     "viewInfo": "View thread info",
     "openInNewTab": "Open in new tab",
     "replied": "Replied",
-    "newReplies": "${count: int} new replies since your last visit"
+    "newReplies": "${count: int} new replies since your last visit",
+    "bountySolved": "Solved"
   },
   "medalCenter": {
     "title": "Medal center",
