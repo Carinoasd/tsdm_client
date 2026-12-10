@@ -2,6 +2,9 @@
 /// that comes after the page is gone still decides the local draft, as the editor promises. Taken, it goes; no answer
 /// (the forum may have taken it), it stays, marked as maybe sent; refused, it stays as it was.
 ///
+/// The same for an edit, of a post or of a draft thread published: taken after the page was left, its local draft goes
+/// (it stayed, unmarked, and the next edit of the post offered to restore it over the post as the forum has it).
+///
 /// The page asks which account the editor is of each time it checks (before and after a request): once the page is
 /// gone, the account is still known, so the answer is read and the draft handled.
 ///
@@ -68,6 +71,21 @@ ResponseBody _page(String html, [int status = 200]) => ResponseBody.fromString(
   },
 );
 
+/// The forum's answer of the edit of [page] taken: its post in its thread.
+ResponseBody Function(RequestOptions options) _edited(PostEditPage page) =>
+    (_) => _jsonBody({
+      'ok': 1,
+      'api': 1,
+      'uid': 31,
+      'type': 'result',
+      'schema': 13,
+      'kind': 'redirect',
+      'message': '',
+      'message_key': 'post_edit_succeed',
+      'url': 'forum.php?mod=viewthread&tid=${page.tid}&page=1#pid${page.pid}',
+      'login': 0,
+    });
+
 /// The forum's answer of a thread posted: thread 9300009.
 ResponseBody _posted(RequestOptions options) => _jsonBody({
   'ok': 1,
@@ -100,11 +118,15 @@ ResponseBody _refused(RequestOptions options) => _jsonBody({
   'login': 0,
 });
 
-/// The fake forum: the new thread form of forum 7 (no forms plugin), the thread posted as [write] tells once [gate]
-/// lets it through.
+/// The fake forum: the new thread form of forum 7 (no forms plugin) and the edit form of [editForm], the thread or the
+/// edit sent answered as [write] tells once [gate] lets it through.
 final class _Forum implements HttpClientAdapter {
-  /// The threads sent.
+  /// The threads and the edits sent.
   int posts = 0;
+
+  /// The post form of an edit: `post_v16_[editForm].json`, without the fields of the forms plugin's tags (those
+  /// are the plugin's to post, asked for a new thread only).
+  String editForm = 'edit_first';
 
   /// The thread sent is answered once it completes.
   final gate = Completer<void>();
@@ -117,6 +139,9 @@ final class _Forum implements HttpClientAdapter {
     final query = options.uri.queryParameters;
     if (requestStream != null) await requestStream.drain<void>();
     if (options.method == 'GET') {
+      if (query['mod'] == 'post' && query['action'] == 'edit') {
+        return _jsonBody({..._json('post_v16_$editForm'), 'hook_fields': <Object?>[]});
+      }
       if (query['mod'] == 'post') return _jsonBody({..._json('post_v16_newthread'), 'hook_fields': <Object?>[]});
       // No forms plugin: the 404 of its file.
       return _page('<html><body>404 Not Found</body></html>', 404);
@@ -162,6 +187,9 @@ BBCodeEditorController _editor(WidgetTester tester) => tester.widget<RichEditor>
 
 final _key = LocalDraftKey.newThread('7');
 
+/// What the edits add to the post.
+const _edit = '，編輯時補上的一句';
+
 void main() {
   late AppDatabase db;
   late SettingsRepository settings;
@@ -205,8 +233,8 @@ void main() {
     await db.close();
   });
 
-  /// Open the editor of a new thread in forum 7, write a thread and send it; the forum holds its answer.
-  Future<void> sendAndHold(WidgetTester tester) async {
+  /// Open [page] over a page below it.
+  Future<void> open(WidgetTester tester, PostEditPage page) async {
     tester.view
       ..physicalSize = const Size(1000, 4000)
       ..devicePixelRatio = 1;
@@ -222,12 +250,7 @@ void main() {
         GoRoute(
           path: ScreenPaths.editPost,
           name: ScreenPaths.editPost,
-          builder: (_, state) => PostEditPage(
-            editType: PostEditType.newThread,
-            fid: state.pathParameters['fid']!,
-            tid: null,
-            pid: null,
-          ),
+          builder: (_, _) => page,
         ),
       ],
     );
@@ -246,11 +269,16 @@ void main() {
     unawaited(
       router.pushNamed(
         ScreenPaths.editPost,
-        pathParameters: {'editType': '${PostEditType.newThread.index}', 'fid': '7'},
+        pathParameters: {'editType': '${page.editType.index}', 'fid': page.fid},
       ),
     );
     await _run(tester);
     await tester.pumpAndSettle();
+  }
+
+  /// Open the editor of a new thread in forum 7, write a thread and send it; the forum holds its answer.
+  Future<void> sendAndHold(WidgetTester tester) async {
+    await open(tester, const PostEditPage(editType: PostEditType.newThread, fid: '7', tid: null, pid: null));
     await tester.enterText(
       find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == '標題'),
       '新番討論',
@@ -267,8 +295,27 @@ void main() {
     expect(forum.posts, 1, reason: 'sent, its answer held');
   }
 
-  /// The back button while sending: asked, and left.
-  Future<void> leave(WidgetTester tester) async {
+  /// Open [page], the edit of post 9700001 or of draft thread 9600005, change its post and send it (a draft thread
+  /// published, confirmed); the forum holds its answer.
+  Future<void> editAndHold(WidgetTester tester, PostEditPage page) async {
+    await open(tester, page);
+    _editor(tester)
+      ..moveCursorToEnd()
+      ..insertTextAtCursor(_edit);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.tap(find.byKey(const ValueKey('post-edit-publish')));
+    await _run(tester);
+    if (page.editType == PostEditType.editDraft) {
+      // Publishing a draft thread is confirmed first.
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('確定').last);
+      await _run(tester);
+    }
+    expect(forum.posts, 1, reason: 'sent, its answer held');
+  }
+
+  /// The back button while sending: asked, and left. What was written is kept as the local draft of [key].
+  Future<LocalDraft?> leave(WidgetTester tester, {LocalDraftKey? key}) async {
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -280,17 +327,17 @@ void main() {
     expect(find.byType(PostEditPage), findsNothing);
     expect(find.text('below the editor'), findsOneWidget);
     await _wait(tester, drafts.pendingWrites);
-    final kept = await _wait(tester, drafts.load(31, _key));
-    expect(kept?.subject, '新番討論', reason: 'what was written is kept on this device when the page goes');
+    final kept = await _wait(tester, drafts.load(31, key ?? _key));
     expect(kept?.maybeSent, isFalse);
+    return kept;
   }
 
-  /// The forum answers the thread sent, the page gone.
-  Future<LocalDraft?> answer(WidgetTester tester) async {
+  /// The forum answers the thread or the edit sent, the page gone: the local draft of [key] then.
+  Future<LocalDraft?> answer(WidgetTester tester, {LocalDraftKey? key}) async {
     forum.gate.complete();
     await _run(tester);
     await _wait(tester, drafts.pendingWrites);
-    final draft = await _wait(tester, drafts.load(31, _key));
+    final draft = await _wait(tester, drafts.load(31, key ?? _key));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
     return draft;
@@ -298,14 +345,14 @@ void main() {
 
   testWidgets('taken after the page was left: the local draft goes', (tester) async {
     await sendAndHold(tester);
-    await leave(tester);
+    expect((await leave(tester))?.subject, '新番討論', reason: 'what was written is kept when the page goes');
     expect(await answer(tester), isNull);
   });
 
   testWidgets('no answer after the page was left: the local draft stays, marked as maybe sent', (tester) async {
     forum.write = _timeout;
     await sendAndHold(tester);
-    await leave(tester);
+    expect((await leave(tester))?.subject, '新番討論');
     final draft = await answer(tester);
     expect(draft?.subject, '新番討論');
     expect(draft?.maybeSent, isTrue);
@@ -314,9 +361,43 @@ void main() {
   testWidgets('refused after the page was left: the local draft stays as it was', (tester) async {
     forum.write = _refused;
     await sendAndHold(tester);
-    await leave(tester);
+    expect((await leave(tester))?.subject, '新番討論');
     final draft = await answer(tester);
     expect(draft?.subject, '新番討論');
     expect(draft?.maybeSent, isFalse);
+  });
+
+  group('an edit', () {
+    for (final (what, page) in [
+      ('of a post', const PostEditPage(editType: PostEditType.editPost, fid: '2', tid: '9600001', pid: '9700001')),
+      (
+        'of a draft thread, published',
+        const PostEditPage(editType: PostEditType.editDraft, fid: '2', tid: '9600005', pid: '9700007'),
+      ),
+    ]) {
+      final key = LocalDraftKey.edit(page.pid!);
+
+      testWidgets('$what, taken after the page was left: the local draft goes', (tester) async {
+        forum
+          ..editForm = page.editType == PostEditType.editDraft ? 'edit_draft' : 'edit_first'
+          ..write = _edited(page);
+        await editAndHold(tester, page);
+        expect((await leave(tester, key: key))?.body, contains(_edit), reason: 'the edit is kept when the page goes');
+        expect(await answer(tester, key: key), isNull, reason: 'taken: nothing to restore over the post next time');
+      });
+    }
+
+    testWidgets('no answer after the page was left: the local draft stays, marked as maybe sent', (tester) async {
+      forum.write = _timeout;
+      final key = LocalDraftKey.edit('9700001');
+      await editAndHold(
+        tester,
+        const PostEditPage(editType: PostEditType.editPost, fid: '2', tid: '9600001', pid: '9700001'),
+      );
+      await leave(tester, key: key);
+      final draft = await answer(tester, key: key);
+      expect(draft?.body, contains(_edit));
+      expect(draft?.maybeSent, isTrue);
+    });
   });
 }

@@ -295,8 +295,12 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
                 ),
               )
               .run();
-    if (result case Left(:final value)) {
-      _markMaybeSent(value, event.draftKey);
+    switch (result) {
+      case Right():
+        // Taken: whatever the page does now (it may be gone), the local draft goes.
+        _taken(event.draftKey);
+      case Left(:final value):
+        _markMaybeSent(value, event.draftKey);
     }
     if (!_active(emit)) {
       _submitting = false;
@@ -308,7 +312,6 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
       emit(_uploadFailed(error));
       return;
     }
-    _taken(event.draftKey);
     final threadUrl = '$baseUrl/forum.php?mod=viewthread&tid=${event.tid}';
     final confirmed = event.save != '1' || await _repo.confirmsDraft(threadUrl);
     // A draft published from a post form of the app API (its first post: the thread itself): the forum may keep it a
