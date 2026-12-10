@@ -80,9 +80,16 @@ object HttpClient {
     private val singleAttemptClient by lazy { noReplay(client) }
     private val relaxedSingleAttemptClient by lazy { noReplay(relaxedClient) }
 
+    // A single attempt is a write, and its answer is the only way to know whether the server took it: waited for as long
+    // as the app waits on the other platforms (60 s, `buildDefaultDio`), not the 10 s after which a page read gives up.
+    // Giving up sooner leaves the member not knowing, and sending again posts twice. The connect keeps its timeout: a
+    // write that never left is told as fast as before.
+    private const val WRITE_ANSWER_TIMEOUT_MILLIS = 60_000L
+
     private fun noReplay(base: OkHttpClient) = noRedirect(base).newBuilder()
         .retryOnConnectionFailure(false)
         .connectionPool(freshConnections)
+        .readTimeout(maxOf(base.readTimeoutMillis.toLong(), WRITE_ANSWER_TIMEOUT_MILLIS), TimeUnit.MILLISECONDS)
         .build()
 
     // The product read of the forms plugin (`plugin.php?id=formpost:fetch`) answers only once it is done: up to 50 s of
