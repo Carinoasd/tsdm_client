@@ -197,7 +197,13 @@ extension _ThreadPageMenu on _ThreadPageState {
   /// floor; the last page is opened as the End key opens it. With nothing more to load the list jumps to its last
   /// floor: an animation to the end of the list stops short of it while the floors on the way are laid out (their
   /// heights replace the ones the list guessed).
+  ///
+  /// A jump to a floor: the floor read last time, held as the reading position while the page opened at the start of
+  /// the thread ([_heldPosition]), is let go here. Nothing else would: the landing and the list's jump are no scroll of
+  /// the user's own, and a page asked is no floor jumped to. Let go at once: no floor is kept while the page loads
+  /// ([_onTopFloorChanged]), and a load that fails leaves what was kept.
   void _toLastFloor(BuildContext context) {
+    _heldPosition = null;
     final bloc = context.read<ThreadBloc>();
     final state = bloc.state;
     if (state.canLoadMore && state.shownNewestFirst) {

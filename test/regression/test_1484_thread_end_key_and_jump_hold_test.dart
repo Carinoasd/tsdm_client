@@ -6,7 +6,8 @@
 /// page menu's "go to bottom" landed on the last floor. End now goes where the menu goes; pressed again once there
 /// (the last floor at the top of the view, or the list at its end) it goes on to the very end of the list, so a last
 /// floor taller than the view is read to its end with End. Newest floor first with more pages, End opens the last page
-/// as it did.
+/// as it did. Pressed before scrolling on a thread opened from a list, where the floor read last time is offered and
+/// kept as the reading position, End is a jump to a floor: the last page is kept, not the floor offered.
 ///
 /// After a jump to a floor the list keeps the floor at the top for up to two seconds, while the floors above it are
 /// laid out. Only a pointer down ended that: a mouse wheel, two fingers on a trackpad or a key (J/K, Page Down, Home)
@@ -41,6 +42,7 @@ import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_state_cubit.dart';
 import 'package:tsdm_client/features/notification/repository/notification_info_repository.dart';
 import 'package:tsdm_client/features/reading_progress/cubit/reading_progress_cubit.dart';
+import 'package:tsdm_client/features/reading_progress/models/reading_progress.dart';
 import 'package:tsdm_client/features/reading_progress/repository/reading_progress_store.dart';
 import 'package:tsdm_client/features/settings/bloc/settings_bloc.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
@@ -406,6 +408,7 @@ void main() {
     late SettingsRepository settings;
     late SettingsBloc settingsBloc;
     late _Forum forum;
+    late MemoryReadingProgressStore store;
 
     setUp(() async {
       TsdmAppApi.reset();
@@ -415,6 +418,7 @@ void main() {
       storage = StorageProvider(db, {}, {});
       settings = SettingsRepository(storage);
       forum = _Forum();
+      store = MemoryReadingProgressStore();
       getIt
         ..registerSingleton<StorageProvider>(storage)
         ..registerSingleton<SettingsRepository>(settings)
@@ -450,14 +454,15 @@ void main() {
       }
     }
 
-    /// The thread page under the providers and the keys of the app, opened from a list on [pageNumber].
-    Future<void> pumpThread(WidgetTester tester, {int tid = _tid, String pageNumber = '1'}) async {
+    /// The thread page under the providers and the keys of the app, opened from a list on [pageNumber]. Where the
+    /// reading stopped is kept in [store].
+    Future<ReadingProgressCubit> pumpThread(WidgetTester tester, {int tid = _tid, String pageNumber = '1'}) async {
       final auth = AuthenticationRepository(user: _alice);
       final blocks = UserBlockRepository(storage);
       final info = NotificationInfoRepository();
       final counts = NotificationStateCubit(info);
       final cubit = UserBlockCubit(repository: blocks, currentUid: () => _alice.uid, authStatus: auth.status);
-      final progress = ReadingProgressCubit(store: MemoryReadingProgressStore(), uid: _alice.uid);
+      final progress = ReadingProgressCubit(store: store, uid: _alice.uid);
       final history = ThreadVisitHistoryBloc(ThreadVisitHistoryRepo(storage));
       final router = GoRouter(
         routes: [
@@ -517,6 +522,7 @@ void main() {
       );
       unawaited(router.push('/thread'));
       await settle(tester);
+      return progress;
     }
 
     Future<void> leave(WidgetTester tester) async {
@@ -635,6 +641,28 @@ void main() {
       expect(threadState(tester).currentPage, _apiPages);
       expect(showsStartOf(tester, _apiLastPid()), isTrue, reason: 'the last floor');
       await leave(tester);
+    });
+
+    testWidgets('where the reading stopped offered as the thread opens, End before scrolling: the last page is kept, '
+        'not the floor offered', (tester) async {
+      // Opened from a list with the default setting ("ask"): floor 15 offered, and kept as where the reading is until
+      // the reader scrolls, goes on with it or jumps to a floor. End jumps to the last floor.
+      await store.save(_alice.uid!, _tid, ReadingProgress(page: 2, pid: _pidOf(15), floor: 15, seenReplies: 29));
+      final progress = await pumpThread(tester);
+      expect(find.byKey(const ValueKey('thread-resume-banner')), findsOneWidget);
+
+      await end(tester);
+      expect(forum.pages, [1, lastPageAsked]);
+      expect(showsWhole(tester, '${_pidOf(30)}'), isTrue, reason: 'on the last floor');
+      expect(find.byKey(const ValueKey('thread-resume-banner')), findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+      final kept = progress.state.of(_tid)!;
+      expect(kept.page, _pages, reason: 'kept once the list stays still: the last page, not the page of floor 15');
+      expect(kept.floor, greaterThan((_pages - 1) * _ppp), reason: 'a floor of the last page');
+      expect((kept.pid, kept.seenReplies), (_pidOf(kept.floor!), 29));
+
+      await leave(tester);
+      expect(progress.state.of(_tid), kept, reason: 'the next visit offers the last page');
     });
   });
 }

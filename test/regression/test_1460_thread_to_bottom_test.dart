@@ -14,6 +14,9 @@
 /// * The same with the structured answers of the forum's app API as with web pages.
 /// * Another page asked while the last page loads (back to top, a refresh) is shown as it was asked: the landing on
 ///   the last floor is the last page's only.
+/// * Opened from a list, the floor read last time is offered and kept as where the reading is until the reader scrolls,
+///   goes on with it or jumps to a floor. "Go to bottom" before scrolling is such a jump: the floor landed on is kept,
+///   not the one offered (which the next visit offered again), with pages to load and on a thread of one page.
 library;
 
 import 'dart:async';
@@ -39,6 +42,7 @@ import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_state_cubit.dart';
 import 'package:tsdm_client/features/notification/repository/notification_info_repository.dart';
 import 'package:tsdm_client/features/reading_progress/cubit/reading_progress_cubit.dart';
+import 'package:tsdm_client/features/reading_progress/models/reading_progress.dart';
 import 'package:tsdm_client/features/reading_progress/repository/reading_progress_store.dart';
 import 'package:tsdm_client/features/settings/bloc/settings_bloc.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
@@ -79,7 +83,7 @@ int _pidOf(int floor) => 9700000 + floor;
 /// How long the forum takes to answer: longer than a frame, as the real one does.
 const _latency = Duration(milliseconds: 150);
 
-/// The forum: a thread of [_pages] pages of [_ppp] floors served as web pages, or of [_apiPages] pages of the
+/// The forum: a thread of [pageCount] pages of [_ppp] floors served as web pages, or of [_apiPages] pages of the
 /// recorded structured answers ([api]). A page past the last one is answered with the last page, as the forum does.
 /// The floors come in the order asked (`ordertype`), else in the thread's own ([newestFirstByAuthor]). Records the
 /// thread pages asked.
@@ -98,6 +102,9 @@ final class _Forum implements HttpClientAdapter {
 
   /// How long the page past the last one takes to come.
   Duration lastPageLatency = _latency;
+
+  /// Pages of the thread served as web pages.
+  int pageCount = _pages;
 
   /// The page of each request in [asked].
   List<int> get pages => [for (final query in asked) int.tryParse(query['page'] ?? '') ?? 1];
@@ -129,7 +136,7 @@ final class _Forum implements HttpClientAdapter {
       );
     }
     return ResponseBody.fromString(
-      _threadPage(math.min(page, _pages), newestFirst: newestFirst, lines: lines),
+      _threadPage(math.min(page, pageCount), pages: pageCount, newestFirst: newestFirst, lines: lines),
       200,
       headers: {
         Headers.contentTypeHeader: ['text/html; charset=utf-8'],
@@ -180,19 +187,19 @@ String _floor(int floor, int lines) {
 </tr></tbody></table></div>''';
 }
 
-/// Page [page] of the thread of [_pages] pages, [_ppp] floors each, the oldest floor first or the newest.
-String _threadPage(int page, {required bool newestFirst, required int lines}) {
+/// Page [page] of the thread of [pages] pages, [_ppp] floors each, the oldest floor first or the newest.
+String _threadPage(int page, {required int pages, required bool newestFirst, required int lines}) {
   final pager =
       '<div class="pg">${[
-        for (var i = 1; i <= _pages; i++) i == page ? '<strong>$i</strong>' : '<a href="forum.php?mod=viewthread&tid=$_tid&page=$i">$i</a>',
-      ].join()}<label><input type="text" name="custompage"/><span title="共 $_pages 页"> / $_pages 页</span></label></div>';
+        for (var i = 1; i <= pages; i++) i == page ? '<strong>$i</strong>' : '<a href="forum.php?mod=viewthread&tid=$_tid&page=$i">$i</a>',
+      ].join()}<label><input type="text" name="custompage"/><span title="共 $pages 页"> / $pages 页</span></label></div>';
   final floors = [
-    for (var i = (page - 1) * _ppp + 1; i <= page * _ppp; i++) newestFirst ? _pages * _ppp + 1 - i : i,
+    for (var i = (page - 1) * _ppp + 1; i <= page * _ppp; i++) newestFirst ? pages * _ppp + 1 - i : i,
   ];
   return '''
 <html><head><link rel="canonical" href="forum.php?mod=viewthread&tid=$_tid" /></head><body>
 $pager
-<div id="postlist"><table><tr><td><span class="xi1">100</span><span class="xi1">${_pages * _ppp - 1}</span></td></tr></table>
+<div id="postlist"><table><tr><td><span class="xi1">100</span><span class="xi1">${pages * _ppp - 1}</span></td></tr></table>
 <h1 class="ts"><span id="thread_subject">Thread title</span></h1><div class="bm">
 ${[for (final floor in floors) _floor(floor, lines)].join('\n')}
 </div></div>
@@ -227,6 +234,7 @@ void main() {
   late SettingsRepository settings;
   late SettingsBloc settingsBloc;
   late _Forum forum;
+  late MemoryReadingProgressStore store;
 
   setUpAll(() async {
     talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false));
@@ -239,6 +247,7 @@ void main() {
     storage = StorageProvider(db, {}, {});
     settings = SettingsRepository(storage);
     forum = _Forum();
+    store = MemoryReadingProgressStore();
     getIt
       ..registerSingleton<StorageProvider>(storage)
       ..registerSingleton<SettingsRepository>(settings)
@@ -275,8 +284,8 @@ void main() {
   }
 
   /// The thread page under the providers of the app, opened from a list on [pageNumber]; in the order of the settings
-  /// ([overrideReverseOrder]) or in the thread's own.
-  Future<void> pumpThread(
+  /// ([overrideReverseOrder]) or in the thread's own. Where the reading stopped is kept in [store].
+  Future<ReadingProgressCubit> pumpThread(
     WidgetTester tester, {
     int tid = _tid,
     String pageNumber = '1',
@@ -287,7 +296,7 @@ void main() {
     final info = NotificationInfoRepository();
     final counts = NotificationStateCubit(info);
     final cubit = UserBlockCubit(repository: blocks, currentUid: () => _alice.uid, authStatus: auth.status);
-    final progress = ReadingProgressCubit(store: MemoryReadingProgressStore(), uid: _alice.uid);
+    final progress = ReadingProgressCubit(store: store, uid: _alice.uid);
     final history = ThreadVisitHistoryBloc(ThreadVisitHistoryRepo(storage));
     final router = GoRouter(
       routes: [
@@ -343,6 +352,7 @@ void main() {
     );
     unawaited(router.push('/thread'));
     await settle(tester);
+    return progress;
   }
 
   Future<void> leave(WidgetTester tester) async {
@@ -542,6 +552,56 @@ void main() {
       expect(threadState(tester).currentPage, _apiPages);
       expect(threadState(tester).postList.last.postID, _apiLastPid(newestFirst: true), reason: 'the oldest floor');
       await leave(tester);
+    });
+  });
+
+  group('where the reading stopped, offered as the thread opens', () {
+    // Opened from a list with the default setting ("ask"): the page opens at the start of the thread, offers to go on
+    // from the floor read last time and keeps that floor as where the reading is until the reader scrolls, goes on
+    // with it or jumps to a floor. "Go to bottom" is a jump to the last floor: the reading is there now.
+    Future<ReadingProgressCubit> openOffering(WidgetTester tester, {required int floor, required int page}) async {
+      await store.save(
+        _alice.uid!,
+        _tid,
+        ReadingProgress(page: page, pid: _pidOf(floor), floor: floor, seenReplies: forum.pageCount * _ppp - 1),
+      );
+      final progress = await pumpThread(tester);
+      expect(find.byKey(const ValueKey('thread-resume-banner')), findsOneWidget, reason: 'floor $floor offered');
+      expect(forum.pages, [1], reason: 'opened at the start');
+      return progress;
+    }
+
+    testWidgets('pages after the ones on screen, gone to the bottom before scrolling: the last page is kept, not the '
+        'floor offered', (tester) async {
+      final progress = await openOffering(tester, floor: 15, page: 2);
+
+      await toBottom(tester);
+      expect(threadState(tester).currentPage, _pages);
+      expect(showsWhole(tester, '${_pidOf(30)}'), isTrue, reason: 'on the last floor');
+      expect(find.byKey(const ValueKey('thread-resume-banner')), findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+      final kept = progress.state.of(_tid)!;
+      expect(kept.page, _pages, reason: 'kept once the list stays still: the last page, not the page of floor 15');
+      expect(kept.floor, greaterThan(2 * _ppp), reason: 'a floor of the last page');
+      expect((kept.pid, kept.seenReplies), (_pidOf(kept.floor!), 29));
+
+      // The newest floor read there, and the page left without scrolling.
+      await leave(tester);
+      expect(progress.state.of(_tid), kept, reason: 'the next visit offers the last page');
+    });
+
+    testWidgets('one page, gone to the bottom before scrolling: the floors at its end are kept', (tester) async {
+      forum.pageCount = 1;
+      final progress = await openOffering(tester, floor: 5, page: 1);
+      expect(threadState(tester).canLoadMore, isFalse);
+
+      await toBottom(tester);
+      expect(forum.pages, [1], reason: 'nothing more to load');
+      expect(showsWhole(tester, '${_pidOf(10)}'), isTrue, reason: 'on the last floor');
+      await leave(tester);
+      final kept = progress.state.of(_tid)!;
+      expect(kept.floor, greaterThan(5), reason: 'not the floor offered');
+      expect((kept.page, kept.pid, kept.seenReplies), (1, _pidOf(kept.floor!), 9));
     });
   });
 }
