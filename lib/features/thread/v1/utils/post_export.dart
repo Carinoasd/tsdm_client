@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:tsdm_client/extensions/date_time.dart';
 import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/extensions/universal_html.dart';
+import 'package:tsdm_client/features/attachment_download/utils/attachment_protocol.dart' show isAttachmentDownloadUrl;
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/utils/html/hidden_content.dart';
 import 'package:universal_html/html.dart' as uh;
@@ -88,6 +89,25 @@ String postHtmlToText(
     return '';
   }
   return _Renderer(format, labels, body).render();
+}
+
+/// Whether the export leaves the address [url] out: the download address of an attachment of the forum
+/// ([isAttachmentDownloadUrl], `forum.php?mod=attachment&aid=…` relative or on the forum's host). Its `aid` is a token
+/// the forum made for the account the page was served to (the base64 of `aid|key|time|uid|tid`): the account's uid and
+/// a download in its name, which would go wherever the text is sent.
+///
+/// Throws and logs nothing: the export may run in an isolate, where the app's logger is not set up, and an address in a
+/// floor may not parse (which [isAttachmentDownloadUrl] logs) or have a query that does not decode (which throws).
+/// Neither is an address the forum gives.
+bool exportsWithoutAddress(String url) {
+  if (Uri.tryParse(url.trim()) == null) {
+    return false;
+  }
+  try {
+    return isAttachmentDownloadUrl(url);
+  } on FormatException {
+    return false;
+  }
 }
 
 /// A floor as the export needs it: plain values, so a list of them goes to an isolate.
@@ -644,8 +664,8 @@ final class _Renderer {
     final href = el.attributes['href']?.trim() ?? '';
     final inner = _sub(el);
     final usable = href.isNotEmpty && !href.startsWith('#') && !href.toLowerCase().startsWith('javascript:');
-    // A picture in a link to itself or to a bigger one is the picture.
-    if (!usable || (el.querySelector('img') != null && (el.text ?? '').trim().isEmpty)) {
+    // A picture in a link to itself or to a bigger one is the picture; an attachment is its name.
+    if (!usable || (el.querySelector('img') != null && (el.text ?? '').trim().isEmpty) || exportsWithoutAddress(href)) {
       if (inner.isNotEmpty) {
         out.raw(inner);
       }
@@ -683,8 +703,17 @@ final class _Renderer {
       out.text(md ? '\\[${_escapeMarkdown(shown)}\\]' : '[$shown]');
       return;
     }
+    // The forum's icon of an attachment's file type (`static/image/filetype/zip.gif`) is no picture of the post.
+    if (src.contains('static/image/filetype/')) {
+      return;
+    }
     final url = el.imageUrl();
     if (url == null) {
+      return;
+    }
+    // A picture of an attachment whose address is the account's, as the forum writes the pictures of a purchase.
+    if (exportsWithoutAddress(url)) {
+      out.text(' ${labels.image} ');
       return;
     }
     if (md) {
