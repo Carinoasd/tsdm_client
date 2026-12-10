@@ -135,13 +135,7 @@ void main() {
     await pumpPage(tester);
     expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.25);
     expect(
-      find.text(
-        tr.updatePage.download.progress(
-          received: tr.updatePage.download.bytes(count: '25'),
-          total: tr.updatePage.download.bytes(count: '100'),
-          percent: '25',
-        ),
-      ),
+      find.text(tr.updatePage.download.progress(received: '25 B', total: '100 B', percent: '25')),
       findsOneWidget,
     );
 
@@ -152,10 +146,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, isNull);
-    expect(
-      find.text(tr.updatePage.download.received(bytes: tr.updatePage.download.bytes(count: '50'))),
-      findsOneWidget,
-    );
+    expect(find.text(tr.updatePage.download.received(bytes: '50 B')), findsOneWidget);
     await tester.tap(find.text(tr.general.cancel));
     await tester.pump();
     expect(download.cancellations, 1);
