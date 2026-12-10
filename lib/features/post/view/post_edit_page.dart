@@ -3424,17 +3424,26 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
 
     return MultiBlocProvider(
       providers: [
+        // The account is asked of the app's authentication, not looked up through this page each time: the
+        // repositories also check it once the page is gone (a thread sent, then the page left), and the answer decides
+        // the local draft then too. A page gone has no ancestors to look it up in.
         RepositoryProvider(
-          create: (context) => PostEditRepository(
-            client: getIt.get<NetClientProvider>(),
-            currentUid: () => context.read<AuthenticationRepository>().effectiveCurrentUid,
-          ),
+          create: (context) {
+            final auth = context.read<AuthenticationRepository>();
+            return PostEditRepository(
+              client: getIt.get<NetClientProvider>(),
+              currentUid: () => auth.effectiveCurrentUid,
+            );
+          },
         ),
         RepositoryProvider(
-          create: (context) => FormPostRepository.network(
-            getIt.get<NetClientProvider>(),
-            currentUid: () => context.read<AuthenticationRepository>().effectiveCurrentUid,
-          ),
+          create: (context) {
+            final auth = context.read<AuthenticationRepository>();
+            return FormPostRepository.network(
+              getIt.get<NetClientProvider>(),
+              currentUid: () => auth.effectiveCurrentUid,
+            );
+          },
         ),
         BlocProvider(
           create: (context) {
