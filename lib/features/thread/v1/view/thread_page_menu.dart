@@ -189,7 +189,7 @@ extension _ThreadPageMenu on _ThreadPageState {
     ];
   }
 
-  /// Go to the last floor of the thread: where the End key goes ([_scrollToBottom]), landing on the floor.
+  /// Go to the last floor of the thread, landing on the floor; the End key goes here too ([_toEnd]).
   ///
   /// With pages after the floors on screen, the last page is asked (past it) and the list lands on its last floor
   /// ([_landOnLastPost]), as when the thread is opened at its last floor. Not while the floors are shown newest first:

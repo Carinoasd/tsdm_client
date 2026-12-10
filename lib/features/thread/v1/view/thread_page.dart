@@ -1412,7 +1412,21 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     );
   }
 
+  /// The End key: the last floor, as the menu's "到底部" ([_toLastFloor]). Pressed again once there (the last floor at the
+  /// top of the view, or the list at its end), the very end of the list: a last floor taller than the view is read to
+  /// its end.
+  void _toEnd(BuildContext context) {
+    if (!context.read<ThreadBloc>().state.canLoadMore && (_postListKey.currentState?.lastFloorReached ?? false)) {
+      unawaited(_scrollToBottom(context));
+      return;
+    }
+    _toLastFloor(context);
+  }
+
   /// Scrolls to the end of what is loaded; the last page is opened when more follows.
+  ///
+  /// An animation to the end stops short of the last floor while the floors on the way are laid out (their heights
+  /// replace the ones the list guessed): the End key and the menu go to the last floor first ([_toEnd]).
   Future<void> _scrollToBottom(BuildContext context) async {
     _appBarCollapser.show();
     final bloc = context.read<ThreadBloc>();
@@ -2837,7 +2851,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
               onPreviousPage: () => _swipePage(ThreadSwipe.previous),
               onReply: _replyToThread,
               onScrollToStart: () => unawaited(_backToTop(context)),
-              onScrollToEnd: () => unawaited(_scrollToBottom(context)),
+              onScrollToEnd: () => _toEnd(context),
               onCopyLink: () => unawaited(copyToClipboard(context, shortThreadUrl(threadUrl!))),
               child: MentionSuggestionsScope(
                 suggestions: mentionSuggestions,
