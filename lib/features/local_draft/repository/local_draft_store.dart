@@ -256,17 +256,51 @@ final class LocalDraftStore with LoggerMixin {
       _run('save ${draft.key.value}', null, () async {
         final drafts = await _draftsOf(uid);
         drafts[draft.key.value] = draft;
-        if (drafts.length > maxDrafts) {
-          final oldest = drafts.values.toList()..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
-          for (final drop in oldest.take(drafts.length - maxDrafts)) {
-            if (drop.key != draft.key) {
-              drafts.remove(drop.key.value);
-            }
-          }
-        }
+        _dropOldest(drafts, keep: draft.key);
         await _write(uid, drafts);
       }),
     );
+  }
+
+  /// Keep the draft of [uid] for [key] aside before something else is written for its target (an earlier version of
+  /// it, restored): stamped with its own time ([LocalDraftKey.backupAt]) as the autosaver stamps a copy, so that kept
+  /// again it is the same copy; a millisecond later while that key holds another draft, which stays. Nothing when there
+  /// is no such draft or it holds the same as one of [sameAs] (what is written in its place, a copy kept already).
+  void keepAside(int uid, LocalDraftKey key, {Iterable<LocalDraft> sameAs = const []}) {
+    if (!_writable(uid) || key.isBackup) {
+      return;
+    }
+    final same = List.of(sameAs);
+    unawaited(
+      _run('keep ${key.value} aside', null, () async {
+        final drafts = await _draftsOf(uid);
+        final live = drafts[key.value];
+        if (live == null || same.any(live.sameContent)) {
+          return;
+        }
+        var stamp = live.updatedAt.millisecondsSinceEpoch;
+        while (!(drafts[key.backupAt(stamp).value]?.sameContent(live) ?? true)) {
+          stamp++;
+        }
+        final aside = live.withKey(key.backupAt(stamp));
+        drafts[aside.key.value] = aside;
+        _dropOldest(drafts, keep: aside.key);
+        await _write(uid, drafts);
+      }),
+    );
+  }
+
+  /// Leave out the oldest of [drafts] past [maxDrafts], never the one of [keep] (just written).
+  void _dropOldest(Map<String, LocalDraft> drafts, {required LocalDraftKey keep}) {
+    if (drafts.length <= maxDrafts) {
+      return;
+    }
+    final oldest = drafts.values.toList()..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+    for (final drop in oldest.take(drafts.length - maxDrafts)) {
+      if (drop.key != keep) {
+        drafts.remove(drop.key.value);
+      }
+    }
   }
 
   /// Delete the draft of [uid] for [key].

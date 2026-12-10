@@ -310,6 +310,10 @@ final class DraftAutosaver implements DraftFlusher {
   /// The user restores the offered draft: what the editor held is moved aside when it is something else (listed, never
   /// lost), a draft offered from aside goes back to its target. The caller puts the returned draft into the editor and
   /// [flush]es; null when nothing is offered.
+  ///
+  /// A draft offered from aside (an earlier version, opened from the list) is written for its target from then on: the
+  /// draft stored for the target is moved aside first ([LocalDraftStore.keepAside]), as every draft replaced is. Not
+  /// one this editor wrote: what the editor holds is the newer text of it, moved aside here.
   LocalDraft? takeOffer() {
     final offered = offer.value;
     offer.value = null;
@@ -319,6 +323,8 @@ final class DraftAutosaver implements DraftFlusher {
     }
     final snap = read();
     final current = snap?.draft;
+    final restoredOver = offered.draft.key.target;
+    final writtenHere = _written.containsKey(_id(offered.uid, restoredOver));
     if (snap != null && snap.uid == offered.uid && current != null && !current.isEmpty) {
       if (!current.sameContent(offered.draft)) {
         final now = _now();
@@ -349,6 +355,9 @@ final class DraftAutosaver implements DraftFlusher {
       _written.remove(_id(snap.uid, snap.key));
     }
     if (offered.draft.key.isBackup) {
+      if (!writtenHere) {
+        store.keepAside(offered.uid, restoredOver, sameAs: [offered.draft, ?current]);
+      }
       store.delete(offered.uid, offered.draft.key);
     }
     return offered.draft;

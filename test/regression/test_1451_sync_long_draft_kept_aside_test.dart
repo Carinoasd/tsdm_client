@@ -360,7 +360,11 @@ void main() {
       await saver.offerStored(_uid, (key) => key == long.key);
       expect(saver.offer.value?.draft.formPost, long.formPost);
       expect(saver.takeOffer()?.body, long.body);
-      expect([for (final d in await localDrafts.list(_uid)) d.key.value], ['thread:11']);
+      // The other device's version, which the copy restored replaces, is kept aside in turn (test_1480).
+      expect([
+        for (final d in await localDrafts.list(_uid)) d.key.value,
+      ], unorderedEquals(['thread:11', 'thread:11~${t - 1000}']));
+      expect((await localDrafts.load(_uid, LocalDraftKey.parse('thread:11~${t - 1000}')!))?.body, contains('short'));
 
       // Nothing of it reached the forum.
       expect(api.pushes, isEmpty);
