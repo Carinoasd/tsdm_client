@@ -710,6 +710,94 @@ void main() {
         }
       }
     });
+
+    test('secret values going on past a brace, a line break or a quoted start, and the url of a repair form: nothing '
+        'of them in any output', () {
+      talker
+        ..debug('login sent: {username: Alice, password: Secret-5}More-1a2b, tid: 5}')
+        ..debug('login sent: {password: Line-1a2b\nLine-3c4d, tid: 5}')
+        ..info("login sent: {password: ''Empty-1a2b, tid: 5}")
+        ..info("POST member.php password=''Empty-3c4d&answer=x")
+        ..warning("saved password: ''Empty-5e6f and more")
+        ..debug('repair sent: action=hhalert_repair {url: https://example.com/s/Leak-1a2b}Leak-3c4d, tid: 5}');
+      _Repository().error(
+        'repair failed: action=hhalert_repair {url: https://example.com/s/Leak-5e6f\nLeak-7a8b, tid: 5}',
+        const FormatException('status code of 500'),
+        StackTrace.fromString('#0      main (file:///repair_test.dart:1:1)'),
+      );
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (name, output) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final secret in [
+          'Secret-5',
+          'More-1a2b',
+          'Line-1a2b',
+          'Line-3c4d',
+          'Empty-1a2b',
+          'Empty-3c4d',
+          'Empty-5e6f',
+          'Leak-1a2b',
+          'Leak-3c4d',
+          'Leak-5e6f',
+          'Leak-7a8b',
+        ]) {
+          expect(output, isNot(contains(secret)), reason: '$name leaked "$secret"');
+        }
+        for (final kept in [
+          '{username: Alice, password: $redactionMask, tid: 5}',
+          '{password: $redactionMask, tid: 5}',
+          'POST member.php password=$redactionMask&answer=$redactionMask',
+          'saved password: $redactionMask and more',
+          'action=hhalert_repair {url: $redactionMask, tid: 5}',
+          'status code of 500',
+          'repair_test.dart',
+        ]) {
+          expect(output, contains(kept), reason: '$name lost "$kept"');
+        }
+      }
+    });
+
+    test('a message or an exception whose redaction fails is withheld in every output, the other entries kept', () {
+      addTearDown(() => redactionFaultForTest = null);
+      // What an AOT build throws on some texts of tens of thousands of separators (see log_redaction.dart).
+      redactionFaultForTest = (text) {
+        if (text.contains('Fault-1a2b')) {
+          throw const StackOverflowError();
+        }
+      };
+      const message = 'sent: {message: Fault-1a2b Body-3c4d}';
+      const exception = FormatException('Fault-1a2b Body-5e6f');
+      talker
+        ..debug(message)
+        ..info('next entry kept: tid=5');
+      _Repository().error(
+        'failed: tid=5',
+        exception,
+        StackTrace.fromString('#0      main (file:///fault_test.dart:1:1)'),
+      );
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (name, output) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final secret in ['Fault-1a2b', 'Body-3c4d', 'Body-5e6f']) {
+          expect(output, isNot(contains(secret)), reason: '$name leaked "$secret"');
+        }
+        for (final kept in [
+          '<withheld: ${message.length} characters, redaction failed>',
+          '<withheld: ${'$exception'.length} characters, redaction failed>',
+          'next entry kept: tid=5',
+          'failed: tid=5',
+          'fault_test.dart',
+        ]) {
+          expect(output, contains(kept), reason: '$name lost "$kept"');
+        }
+      }
+    });
   });
 
   // -------------------------------------------------------------------------------------------------------------------
@@ -1401,6 +1489,38 @@ void main() {
       inputs.forEach(redactLogText);
       // Linear: well under a second here; the quadratic patterns took tens of seconds on these.
       expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
+    test('secret values with braces, lines or quoted starts, and repair forms, are redacted in linear time', () {
+      final inputs = [
+        // One secret value with many braces of its own or many lines; a secret key after each of many braces or on
+        // each of many lines.
+        '{password: x${'}y' * 100000}, tid: 5}',
+        '{password: x${'\ny' * 100000}, tid: 5}',
+        '{password: x}y, ' * 30000,
+        '{password: x\n' * 30000,
+        // Quoted starts: empty before each value, or never closed.
+        "{password: ''x, " * 30000,
+        "password=''x&" * 50000,
+        "saved password: ''x " * 30000,
+        '{password: "x}y, ' * 30000,
+        // The repair form on each of many lines, its url with a brace or a line break.
+        'hhalert_repair {url: x}y, tid: 5}\n' * 20000,
+        'hhalert_repair {url: x\ny, ' * 20000,
+        // Very long values: a cookie, a JSON string, a quoted post body.
+        '{cookie: ${'a' * 300000}}b',
+        '{"data":"${'a' * 300000}"}',
+        '{message: "${'a' * 300000}"}',
+      ];
+      final watch = Stopwatch()..start();
+      final outputs = [
+        for (final input in inputs) ...[redactLogText(input), redactUserText(input)],
+      ];
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      // Redacted, not withheld: no pass failed on them.
+      for (final output in outputs) {
+        expect(output, isNot(startsWith('<withheld:')));
+      }
     });
   });
 

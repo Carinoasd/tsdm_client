@@ -516,6 +516,124 @@ void main() {
     });
   });
 
+  group('secret values read whole', () {
+    /// [text] redacted to [redacted], which a second redaction leaves as it is.
+    void expectRedacted(String text, String redacted) {
+      final once = redactSensitive(text);
+      expect(once, redacted, reason: text);
+      expect(redactSensitive(once), once, reason: 'again: $text');
+    }
+
+    test('a closing brace of its own does not end a secret value: the rest of it redacted, the map kept', () {
+      expectRedacted('{password: Secret-5}More-1a2b, tid: 5}', '{password: $redactionMask, tid: 5}');
+      expectRedacted('{cookie: a=b}More-3c4d, tid: 5}', '{cookie: $redactionMask, tid: 5}');
+      // A header's value goes on over its cookies (`d=…`) to the next `key:`, as the header pattern reads it.
+      expectRedacted('{cookie: a=b}c; d=Cookie-1a2b, tid: 5}', '{cookie: $redactionMask, tid: 5}');
+      expectRedacted('{formhash: XXXXXXXX}More-5e6f, tid: 5}', '{formhash: $redactionMask, tid: 5}');
+      expectRedacted(r'{"password": "a\"b"}More-7a8b, "tid": 5}', '{"password": $redactionMask, "tid": 5}');
+      expectRedacted('{tid: 5, secanswer: Answer-1}More-9c0d b}', '{tid: 5, secanswer: $redactionMask}');
+      // The brace closing the map: what follows it stays.
+      expectRedacted('{password: abc}, next: {tid: 5}', '{password: $redactionMask}, next: {tid: 5}');
+      expectRedacted(
+        'login {username: Alice, password: abc}\nnext line',
+        'login {username: Alice, password: $redactionMask}\nnext line',
+      );
+    });
+
+    test('a line break does not end a secret value of a printed map: every line redacted', () {
+      expectRedacted('{password: Line-1a2b\nLine-3c4d, tid: 5}', '{password: $redactionMask, tid: 5}');
+      expectRedacted('{cookie: a=b\nc=Line-5e6f, tid: 5}', '{cookie: $redactionMask, tid: 5}');
+      expectRedacted('{tid: 5, token: Line-7a8b\nLine-9c0d}', '{tid: 5, token: $redactionMask}');
+      // A key at the start of a line (indented JSON) takes its line only.
+      expectRedacted(
+        '{\n  "password": "abc",\n  "tid": 5\n}',
+        '{\n  "password": $redactionMask,\n  "tid": 5\n}',
+      );
+    });
+
+    test('a quoted start, empty or not, does not end a secret value: the rest of it redacted', () {
+      expectRedacted("{password: ''Empty-1a2b, tid: 5}", '{password: $redactionMask, tid: 5}');
+      expectRedacted("password=''Empty-3c4d&tid=5", 'password=$redactionMask&tid=5');
+      expectRedacted("saved password: ''Empty-5e6f and more", 'saved password: $redactionMask and more');
+      expectRedacted("password='ab'Quote-1a2b&tid=5", 'password=$redactionMask&tid=5');
+      expectRedacted('saved token: "ab"Quote-3c4d and more', 'saved token: $redactionMask and more');
+      // An empty start, a separator and a `}` of the value's own: redacted past that brace at once, as when redacted
+      // again.
+      expectRedacted('password: ""; } Brace-1a2b', 'password: $redactionMask');
+      expectRedacted("[password: ''; } Brace-3c4d, tid: 5]", '[password: $redactionMask, tid: 5]');
+      // An empty value stays as it is.
+      for (final line in [
+        "{password: '', tid: 5}",
+        "password=''&tid=5",
+        '{"password":"","tid":5}',
+        'password=&tid=5',
+      ]) {
+        expectRedacted(line, line);
+      }
+      // The same in a text the user wrote.
+      for (final (text, redacted) in [
+        ("password=''Empty-7a8b&tid=5", 'password=$redactionMask&tid=5'),
+        ("my password: ''Empty-9c0d then", 'my password: $redactionMask then'),
+        ("{password: ''Empty-1e2f and more, tid: 5}", '{password: $redactionMask, tid: 5}'),
+        ("{password: '', tid: 5}", "{password: '', tid: 5}"),
+      ]) {
+        final once = redactUserText(text);
+        expect(once, redacted, reason: text);
+        expect(redactUserText(once), once, reason: 'again: $text');
+      }
+    });
+
+    test('the url of the repair form of a dead-link report: a brace, a line break or a quoted start do not end it', () {
+      expectRedacted(
+        'action=hhalert_repair {url: https://example.com/s/Leak-1a2b}Leak-3c4d, tid: 5}',
+        'action=hhalert_repair {url: $redactionMask, tid: 5}',
+      );
+      expectRedacted(
+        'action=hhalert_repair {url: https://example.com/s/Leak-5e6f\nLeak-7a8b, tid: 5}',
+        'action=hhalert_repair {url: $redactionMask, tid: 5}',
+      );
+      expectRedacted(
+        "action=hhalert_repair {url: ''https://example.com/s/Leak-9c0d, tid: 5}",
+        'action=hhalert_repair {url: $redactionMask, tid: 5}',
+      );
+      // A url on a line that is not that form stays.
+      expectRedacted('GET {url: https://example.com/page}x, tid: 5}', 'GET {url: https://example.com/page}x, tid: 5}');
+      expectRedacted(
+        'GET {url: https://example.com/a}b\nhhalert_repair=1&url=https://example.com/s/Fix-1',
+        'GET {url: https://example.com/a}b\nhhalert_repair=1&url=$redactionMask',
+      );
+    });
+  });
+
+  group('a redaction that fails', () {
+    setUp(() => addTearDown(() => redactionFaultForTest = null));
+
+    test('withholds the whole text, its length said; never throws', () {
+      // An overflow of the regexp engine's stack (what an AOT build throws on some long texts), other failures.
+      for (final (name, throwIt) in <(String, void Function())>[
+        ('stack overflow', () => throw const StackOverflowError()),
+        ('range error', () => throw RangeError('index')),
+        ('format exception', () => throw const FormatException('pattern')),
+      ]) {
+        redactionFaultForTest = (text) {
+          if (text.contains('Fault-1a2b')) {
+            throwIt();
+          }
+        };
+        const text = 'sent password=Secret-1a2b Fault-1a2b';
+        const withheld = '<withheld: ${text.length} characters, redaction failed>';
+        expect(redactSensitive(text), withheld, reason: name);
+        expect(redactLogText(text), withheld, reason: name);
+        expect(redactLogText(text, maskEmail: false, ip: IpRedaction.keep), withheld, reason: name);
+        expect(redactUserText(text), withheld, reason: name);
+        expect(containsSensitive(text), isTrue, reason: name);
+        // Other texts are redacted as before, the marker left as it is.
+        expect(redactSensitive('sent password=Secret-3c4d'), 'sent password=$redactionMask');
+        expect(redactSensitive(withheld), withheld);
+      }
+    });
+  });
+
   group('RedactingTalker', () {
     late RedactingTalker talker;
 

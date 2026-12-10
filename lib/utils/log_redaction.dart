@@ -21,6 +21,8 @@
 /// `clearance` (the cookie of the site in front of the forum, `cf_clearance`) is a secret ([sensitiveNamePattern]).
 library;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 /// What a redacted value is replaced with.
 const redactionMask = '<redacted>';
 
@@ -52,24 +54,40 @@ const _contentNames = 'message|pmmessage|subject|description|comment|note|sightm
 /// start of a line or after a space): the document of the cross-device sync, the text of a draft. As map keys these names are too common to be told apart.
 const _formContentNames = 'data|text|content';
 
-/// A JSON / Dart string value, escaped quotes included.
+/// A JSON / Dart string value in double quotes, escaped quotes included.
+///
+/// Unrolled (plain characters, then each escape followed by plain characters), not a loop over a choice of a character
+/// or an escape: in an AOT build the regexp engine keeps a backtracking entry for every turn of such a loop, and a value
+/// of 50,000 characters (a post in a printed map, the document of the cross-device sync) overflowed its stack. A turn
+/// is now an escape; a value of tens of thousands of them is left to the fallback of [redactSensitive].
+const _doubleQuoted = r'"[^"\\\r\n]*(?:\\.[^"\\\r\n]*)*"';
+
+/// A JSON / Dart string value, escaped quotes included: [_doubleQuoted], or the same in single quotes.
 const _quoted =
-    r'"(?:[^"\\\r\n]|\\.)*"|'
-    r"'(?:[^'\\\r\n]|\\.)*'";
+    '$_doubleQuoted|'
+    r"'[^'\\\r\n]*(?:\\.[^'\\\r\n]*)*'";
 
 /// Where a map / JSON key begins: the start of a line, after `{`, `[`, `(` or `,`, and the spaces after it (in the
 /// match, not in the look-behind: a run of spaces is then scanned once, not from every position).
 const _keyContext = r'(?<=^|[\r\n{\[(,])[ \t]*';
 
 /// The unquoted value of a map / JSON entry: up to the next `key:`, the end of the map or the end of the line, so a
-/// value with spaces or commas in it is redacted whole.
-const _mapValue = r'''(?:(?![,;]\s*["']?[\w-]+["']?\s*[:=])[^}\]\r\n])*''';
+/// value with spaces or commas in it is redacted whole. Unrolled as [_doubleQuoted] is: a turn of its loop is a comma or
+/// a semicolon no key follows, not each character.
+const _mapValue = r'''[^,;}\]\r\n]*(?:(?![,;]\s*["']?[\w-]+["']?\s*[:=])[,;][^,;}\]\r\n]*)*''';
 
 /// Header names whose whole value is a secret: cookies, authorization, the forum's app API headers (`X-Tsdmapp-Admin`
 /// carries the admin token, `X-Tsdmapp-Device` the device id), CSRF and API keys.
+const _headerNames = r'cookie|set-cookie|authorization|proxy-authorization|x-csrf-token|x-api-key|x-tsdmapp-[\w-]+';
+
+/// What ends the value of a header ([_headerRe]) before its end of line: the next `key:`, not a `key=` (a cookie of
+/// it).
+const _headerNextKey = r'''[,;]\s*["']?[\w-]+["']?\s*:''';
+
+/// The headers of [_headerNames], their values unrolled as [_mapValue] is.
 final _headerRe = RegExp(
-  r'''(?<key>(?<![\w-])["']?(?:cookie|set-cookie|authorization|proxy-authorization|x-csrf-token|x-api-key|x-tsdmapp-[\w-]+)["']?\s*[:=]\s*)'''
-  r'''(?<value>\[[^\]\r\n]*\]|(?:(?![,;]\s*["']?[\w-]+["']?\s*:)[^}\r\n])*)''',
+  '(?<key>(?<![\\w-])["\']?(?:$_headerNames)["\']?\\s*[:=]\\s*)'
+  '(?<value>\\[[^\\]\\r\\n]*\\]|[^,;}\\r\\n]*(?:(?!$_headerNextKey)[,;][^,;}\\r\\n]*)*)',
   caseSensitive: false,
 );
 
@@ -141,6 +159,49 @@ final List<RegExp> _userSecretFieldRes = _secretFieldPatterns(
   formNamePattern: _userSecretFormNamePattern,
 );
 
+/// A secret value (`{password: …}`, `password=…`, `password: …`, the names as in [_secretFieldPatterns]) that begins
+/// with a quoted part and goes on after it: `{password: ''abc def, tid: 5}`, `password=''abc`, `password: 'ab'cd`.
+/// Those patterns take the quoted part for the whole value: an empty one (`''`) left the value readable, another the
+/// rest of it. Applied to a text they redacted, where [redactionMask] stands for such a part.
+///
+/// The rest ends where those patterns end a value of its shape: a map entry's, a form body's, a word of prose. A map
+/// entry whose quoted part the next key, the end of the map or the end of the line follows right away is that part
+/// alone. One pattern each, applied in this order: one pattern of the three choices was several times slower than the
+/// three.
+List<RegExp> _quotedStartPatterns(String namePattern, {String? formNamePattern}) {
+  final start = '(?:$_quoted|${RegExp.escape(redactionMask)})';
+  return [
+    RegExp(
+      '(?<key>$_keyContext["\']?$namePattern["\']?\\s*:\\s*)'
+      '(?<value>$start(?![ \\t]*(?:[,;]\\s*["\']?[\\w-]+["\']?\\s*[:=]|[}\\]\\r\\n]|\$))$_mapValue)',
+      caseSensitive: false,
+    ),
+    RegExp('(?<key>(?<![\\w-])${formNamePattern ?? namePattern}=)(?<value>$start[^&\\s;,}\\]]+)', caseSensitive: false),
+    RegExp(
+      '(?<key>(?<![\\w-])["\']?$namePattern["\']?\\s*:\\s*)(?<value>$start[^&;,\\s{}\\[\\]"\']+)',
+      caseSensitive: false,
+    ),
+  ];
+}
+
+/// [text] with the values [patterns] ([_quotedStartPatterns]) find redacted.
+String _maskQuotedStarts(String text, List<RegExp> patterns) {
+  var out = text;
+  for (final re in patterns) {
+    out = out.replaceAllMapped(re, _keep);
+  }
+  return out;
+}
+
+/// [_quotedStartPatterns] of the logs.
+final List<RegExp> _quotedStartRes = _quotedStartPatterns(sensitiveNamePattern);
+
+/// [_quotedStartPatterns] of a text the user wrote.
+final List<RegExp> _userQuotedStartRes = _quotedStartPatterns(
+  _userSecretNamePattern,
+  formNamePattern: _userSecretFormNamePattern,
+);
+
 /// The device id of the forum's app API (`"device":"<uuid>"`, `tsdmapp_device=<uuid>`, `device <uuid>`): a name with
 /// `device` in it and a UUID value, so a device name or a word of prose is left alone.
 final _deviceIdRe = RegExp(
@@ -171,7 +232,7 @@ final _contentMapRe = RegExp(
 /// The same fields as JSON entries of an answer whose value is a string (`"data":"…"` of the sync's `pull`): only quoted
 /// keys with a quoted value, an object or a number under these names is left alone.
 final _formContentJsonRe = RegExp(
-  '(?<key>"(?:$_formContentNames)"\\s*:\\s*)(?<value>"(?:[^"\\\\\\r\\n]|\\\\.)*")',
+  '(?<key>"(?:$_formContentNames)"\\s*:\\s*)(?<value>$_doubleQuoted)',
   caseSensitive: false,
 );
 
@@ -458,21 +519,29 @@ String _redactFormPostLines(String text) {
     onNonMatch: (n) => n,
   );
   // Told again in the text as it now is: a form value redacted moves the lines after it.
-  return _maskFormPostLineMaps(out);
+  return _maskMarkedLineMaps(out, _formPostLineKeyRe, _formPostLineMarkRe.hasMatch);
 }
 
-/// [text] with the values of the keys of [_formPostLineKeyRe] redacted ([_maskMapValues], [whole] as there) on the
-/// lines of the forms plugin's requests ([_formPostLineMarkRe]).
-String _maskFormPostLineMaps(String text, {bool whole = false}) {
+/// [text] with the values of the keys [keys] finds redacted ([_maskMapValues], [whole] and [nextKey] as there) on the
+/// lines [marks] tells: those of the forms plugin's requests ([_formPostLineMarkRe]), of the repair form
+/// ([_repairFormMark]).
+String _maskMarkedLineMaps(
+  String text,
+  RegExp keys,
+  bool Function(String line) marks, {
+  bool whole = false,
+  RegExp? nextKey,
+}) {
   final marked = [
     for (final m in _lineRe.allMatches(text))
-      if (_formPostLineMarkRe.hasMatch(m[0]!)) m,
+      if (marks(m[0]!)) m,
   ];
   var at = 0;
   return _maskMapValues(
     text,
-    _formPostLineKeyRe,
+    keys,
     whole: whole,
+    nextKey: nextKey,
     accept: (index) {
       while (at < marked.length && marked[at].end <= index) {
         at++;
@@ -485,10 +554,27 @@ String _maskFormPostLineMaps(String text, {bool whole = false}) {
 /// The keys of [_contentMapRe], whose values [_maskWholeValues] goes over.
 final _contentMapKeyRe = RegExp('$_keyContext["\']?(?:$_contentNames)["\']?\\s*:\\s*', caseSensitive: false);
 
+/// The keys of the secret fields as map / JSON entries ([_secretFieldPatterns], [_headerRe]), whose values
+/// [_maskWholeValues] goes over: a password, a cookie, an answer may hold a `}` or run over lines as a post does.
+final _secretMapKeyRe = RegExp('$_keyContext["\']?$sensitiveNamePattern["\']?\\s*:\\s*', caseSensitive: false);
+
+/// The keys of [_headerRe] as map / JSON entries, whose values [_maskWholeValues] goes over.
+final _headerMapKeyRe = RegExp('$_keyContext["\']?(?:$_headerNames)["\']?\\s*:\\s*', caseSensitive: false);
+
+/// [_headerNextKey], where [_maskWholeValues] ends a value of [_headerMapKeyRe] as [_headerRe] does.
+final _headerNextKeyRe = RegExp(_headerNextKey);
+
+/// The key of the repair form's `url` as a map / JSON entry ([_repairUrlRe]), whose value [_maskWholeValues] goes over on
+/// the lines of that form.
+final _repairUrlKeyRe = RegExp('$_keyContext["\']?url["\']?\\s*:\\s*', caseSensitive: false);
+
 /// [text], redacted by the passes of [redactSensitive], with what they leave of a value of a printed map redacted too:
 /// the rest of a value after a `}` of its own (`{fp[unzip]: ab}cd, fid: 11}`, [_afterStrayBrace]); of a content field
 /// ([_contentMapRe] ends at the line, at a `]`, at a closing quote), the lines after its first
-/// (`{message: a\nb, tid: 5}`), the text after a `]` of BBCode or after a quoted start.
+/// (`{message: a\nb, tid: 5}`), the text after a `]` of BBCode or after a quoted start. The same for the secret fields
+/// ([_secretMapKeyRe]: `{password: ab}cd, tid: 5}`, `{password: ''ab, tid: 5}`) and the url of the repair form
+/// ([_repairUrlKeyRe]); and the rest of a secret value of a form body or of prose after a quoted start
+/// ([_quotedStartPatterns]: `password=''ab`).
 ///
 /// Passes of their own over the redacted text, not a wider reading of the values where they are first redacted: these
 /// only put [redactionMask] over more of the text, so whatever the text, nothing the passes before redact is left
@@ -513,7 +599,33 @@ String _maskWholeValues(String text, List<int> opened) {
   }
   var out = _maskMapValues(text, _contentMapKeyRe, whole: true, nextKey: _plainNextKeyRe, open: open);
   out = _maskMapValues(out, _formPostMapKeyRe, whole: true);
-  return _formPostLineMarkRe.hasMatch(out) ? _maskFormPostLineMaps(out, whole: true) : out;
+  if (_formPostLineMarkRe.hasMatch(out)) {
+    out = _maskMarkedLineMaps(out, _formPostLineKeyRe, _formPostLineMarkRe.hasMatch, whole: true);
+  }
+  out = _maskSecretMapValues(out);
+  final quoted = _maskQuotedStarts(out, _quotedStartRes);
+  // An empty quoted start the pass above kept as the whole value (`password: ""; } more`: [_quotedValueRe] ends it at
+  // the `;`) has the rest redacted here only up to the `}`, which may be one of the value's own: going over the secret
+  // values again takes it on past that brace ([_afterStrayBrace]), as redacting the text again would.
+  return quoted == out ? out : _maskSecretMapValues(quoted);
+}
+
+/// The passes of [_maskWholeValues] over the values of the secret fields, the headers and the url of the repair form.
+String _maskSecretMapValues(String text) {
+  // Ending at a next key where [_mapValue] does, as the patterns that redacted them read these values; a header's
+  // then where [_headerRe] does, which a `key=` does not end.
+  var out = _maskMapValues(text, _secretMapKeyRe, whole: true, nextKey: _plainNextKeyRe);
+  out = _maskMapValues(out, _headerMapKeyRe, whole: true, nextKey: _headerNextKeyRe);
+  if (out.contains(_repairFormMark)) {
+    out = _maskMarkedLineMaps(
+      out,
+      _repairUrlKeyRe,
+      (line) => line.contains(_repairFormMark),
+      whole: true,
+      nextKey: _plainNextKeyRe,
+    );
+  }
+  return out;
 }
 
 /// Email addresses, also url-encoded (`a%40b.com`). A file name such as `avatar@2x.png` is not one.
@@ -560,27 +672,52 @@ String _redactCredentials(String text, List<RegExp> fieldRes) {
   return out;
 }
 
+/// Called with each text about to be redacted, to make its redaction fail in a test: what it throws stands for a
+/// failure of the regexp engine (an AOT build overflows its stack on some texts of tens of thousands of separators, see
+/// [_doubleQuoted]). Null in the app.
+@visibleForTesting
+void Function(String text)? redactionFaultForTest;
+
+/// [redact] of [text], never throwing: when a pass fails, [text] is withheld whole and a marker with its length takes
+/// its place. Neither the text unredacted nor a part of it is given instead, and a log call does not fail for its text.
+String _guarded(String text, String Function(String text) redact) {
+  try {
+    redactionFaultForTest?.call(text);
+    return redact(text);
+  } on Object {
+    return '<withheld: ${text.length} characters, redaction failed>';
+  }
+}
+
 /// Redact a text the user wrote themselves (the description of a problem on the feedback page), for the diagnostics
 /// bundle and the reply to the feedback thread alike: only what is surely a secret, the credentials of
 /// [redactSensitive] (cookies, `formhash`, password and token fields, `Basic` / `Bearer` tokens, credentials in a url)
 /// and email addresses.
 ///
 /// Not the rest of [redactLogText], made for log lines: their content fields would take a line of the description
-/// that starts with `message:` or `note:`, their IPv4 addresses a version number such as `1.57.1.173`. Idempotent.
+/// that starts with `message:` or `note:`, their IPv4 addresses a version number such as `1.57.1.173`. Idempotent;
+/// never throws ([_guarded]).
 String redactUserText(String text) {
   if (text.isEmpty) {
     return text;
   }
-  return _redactCredentials(text, _userSecretFieldRes).replaceAllMapped(_emailRe, (_) => redactionMask);
+  return _guarded(
+    text,
+    (text) => _maskQuotedStarts(
+      _redactCredentials(text, _userSecretFieldRes).replaceAllMapped(_emailRe, (_) => redactionMask),
+      _userQuotedStartRes,
+    ),
+  );
 }
 
 /// Replace every secret in [text] with [redactionMask]; the names, methods, paths, statuses and timings stay.
 ///
-/// Applied to every log line as it is made. Idempotent: redacting a redacted text changes nothing.
-String redactSensitive(String text) {
-  if (text.isEmpty) {
-    return text;
-  }
+/// Applied to every log line as it is made. Idempotent: redacting a redacted text changes nothing. Never throws: a text
+/// whose redaction fails is withheld whole ([_guarded]).
+String redactSensitive(String text) => text.isEmpty ? text : _guarded(text, _redactSensitive);
+
+/// [redactSensitive], which can throw.
+String _redactSensitive(String text) {
   var out = _redactCredentials(text, _secretFieldRes);
   out = out.replaceAllMapped(_formPostFormRe, _keepContentForm);
   out = _maskMapValues(out, _formPostMapKeyRe);
@@ -616,11 +753,16 @@ enum IpRedaction {
 /// may predate redaction, or a field added since), the logs packed into a diagnostics export.
 ///
 /// Everything [redactSensitive] redacts; email addresses unless [maskEmail] is false; IPv4 addresses as [ip] says.
-/// A pure function of its arguments, for `compute`; idempotent.
+/// A pure function of its arguments, for `compute`; idempotent; never throws ([_guarded]).
 String redactLogText(String text, {bool maskEmail = true, IpRedaction ip = IpRedaction.keepFirstTwo}) {
   if (text.isEmpty) {
     return text;
   }
+  return _guarded(text, (text) => _redactLogText(text, maskEmail: maskEmail, ip: ip));
+}
+
+/// [redactLogText], which can throw.
+String _redactLogText(String text, {required bool maskEmail, required IpRedaction ip}) {
   var out = text;
   if (!maskEmail) {
     // Kept out of the way of the field patterns, put back after them.
@@ -629,13 +771,13 @@ String redactLogText(String text, {bool maskEmail = true, IpRedaction ip = IpRed
       emails.add(m.group(0)!);
       return '\u0000email${emails.length - 1}\u0000';
     });
-    out = redactSensitive(out);
+    out = _redactSensitive(out);
     out = out.replaceAllMapped(RegExp('\u0000email(\\d+)\u0000'), (m) {
       final i = int.parse(m.group(1)!);
       return i < emails.length ? emails[i] : m.group(0)!;
     });
   } else {
-    out = redactSensitive(out);
+    out = _redactSensitive(out);
   }
   if (ip != IpRedaction.keep) {
     out = out.replaceAllMapped(_ipv4Re, (m) {
