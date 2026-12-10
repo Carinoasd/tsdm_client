@@ -3,7 +3,7 @@
 
 import 'dart:io';
 
-Future<int> main(List<String> args) async {
+Future<void> main(List<String> args) async {
   var ret = 0;
   print('<make> starting with args $args');
   if (args.isEmpty) {
@@ -28,7 +28,9 @@ Future<int> main(List<String> args) async {
   } else {
     stderr.writeln('<make> failed with code $ret');
   }
-  return ret;
+  // Dart ignores the value `main` returns: without this a failed step still exited with 0, and CI's Precompile step
+  // passed.
+  exitCode = ret;
 }
 
 Future<int> runBuildRunner() async {
