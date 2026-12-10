@@ -50,6 +50,35 @@ typedef _ThreadInfo = (IconData, String, String?);
 /// The context menu is opened by either long press or right click, depending on the platform.
 enum _CtxMenuActions { select, openInNewTab, openInBrowser, viewInfo, readLater }
 
+/// The info row of a card, scrolled sideways when wider than the card; from its start each time it is built.
+///
+/// Its offset is never kept in the page storage ([ScrollController.keepScrollOffset]): it would be kept under the keys
+/// of the list around it ([PageStorageKey], the lists that open where they were), in the slot of the list itself. A
+/// row built after the list was scrolled would open as far along as the list, and a row scrolled sideways would put its
+/// offset in place of the list's.
+class _InfoRowScroller extends StatefulWidget {
+  const _InfoRowScroller({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_InfoRowScroller> createState() => _InfoRowScrollerState();
+}
+
+class _InfoRowScrollerState extends State<_InfoRowScroller> {
+  final _controller = ScrollController(keepScrollOffset: false);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      SingleChildScrollView(controller: _controller, scrollDirection: Axis.horizontal, child: widget.child);
+}
+
 class _CardLayout extends StatelessWidget {
   const _CardLayout({
     required this.threadID,
@@ -315,8 +344,7 @@ class _CardLayout extends StatelessWidget {
       // Not in center.
       return Padding(
         padding: edgeInsetsL16R16B12,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        child: _InfoRowScroller(
           child: Row(
             children: infoList
                 .map(

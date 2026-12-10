@@ -10,6 +10,8 @@
 ///   top; all of it again, its lists are where they were.
 /// * The tabs are not kept alive: Page Down of a keyboard still scrolls the list shown once both tabs were seen (the
 ///   primary scroll controller of the route, which the scroll keys use, is for one list at a time).
+/// * The info row of a card wider than the window scrolls sideways on its own: a row built once the list was scrolled
+///   shows it from its start, and a row scrolled sideways leaves where the list is kept alone.
 ///
 /// Synthetic lists of the forum's app API (schema 9) only: Alice (uid 1000) and Bob (uid 1001), nothing reaches a
 /// forum.
@@ -70,6 +72,9 @@ final class _Forum implements HttpClientAdapter {
 
   /// While set, the answers wait for it: the page shows its loading state meanwhile, as over the network.
   Completer<void>? gate;
+
+  /// The name of the last to reply in every row (shown in the info row of its card).
+  String lastPoster = 'Carol';
 
   int askedFor(_Kind kind) => asked.where((uri) => _kindOf(uri) == kind).length;
 
@@ -136,7 +141,7 @@ final class _Forum implements HttpClientAdapter {
             'anonymous': 0,
             'dateline': 1790000000 - i * 60,
             'lastpost': 1790000000 - i * 60,
-            'lastposter': 'Carol',
+            'lastposter': lastPoster,
             'lastposterid': 0,
             'replies': 1,
             'views': 10,
@@ -198,6 +203,13 @@ Future<void> _openTab(WidgetTester tester, String label) async {
 ScrollPosition _shown(WidgetTester tester) => tester
     .state<ScrollableState>(find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first)
     .position;
+
+/// The info rows of the cards built in the list shown, scrolled sideways when wider than the window (not the tabs,
+/// which are sideways too).
+final Finder _infoRows = find.descendant(
+  of: find.byType(ListView),
+  matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.right),
+);
 
 /// Scroll the list shown to [offset], as a reader's drag ending there does.
 Future<void> _scrollTo(WidgetTester tester, double offset) async {
@@ -353,6 +365,37 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(_shown(tester).pixels, greaterThan(300), reason: 'about a screen down');
       expect(find.text('My thread 0'), findsNothing);
+    });
+  });
+
+  group('the info rows of the cards, wider than the window', () {
+    setUp(() => forum.lastPoster = 'Carol' * 20);
+
+    testWidgets('scrolled down the list: the rows built there show their info row from its start', (tester) async {
+      await pumpPage(tester, const MyThreadPage());
+      expect(tester.state<ScrollableState>(_infoRows.first).position.maxScrollExtent, greaterThan(0));
+      await _scrollTo(tester, _scrolled);
+      expect(find.text('My thread 0'), findsNothing, reason: 'the rows built at the top are gone');
+      final rows = tester.stateList<ScrollableState>(_infoRows).toList();
+      expect(rows, isNotEmpty);
+      expect([for (final row in rows) row.position.pixels], everyElement(0.0));
+      expect(_shown(tester).pixels, _scrolled);
+    });
+
+    testWidgets('an info row scrolled sideways: the threads still open where they were, through the replies', (
+      tester,
+    ) async {
+      await pumpPage(tester, const MyThreadPage());
+      await _scrollTo(tester, _scrolled);
+      final row = _infoRows.hitTestable().first;
+      await tester.drag(row, const Offset(-60, 0));
+      await tester.pumpAndSettle();
+      expect(tester.state<ScrollableState>(row).position.pixels, greaterThan(0), reason: 'scrolled sideways');
+      expect(_shown(tester).pixels, _scrolled, reason: 'the list did not move');
+
+      await _openTab(tester, t.myThreadPage.replyTab.title);
+      await _openTab(tester, t.myThreadPage.threadTab.title);
+      expect(_shown(tester).pixels, _scrolled);
     });
   });
 
