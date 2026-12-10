@@ -3087,6 +3087,9 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
             : state.errorText ??
                   (widget.editType.isEditingPost
                       ? context.t.draftBox.editUnconfirmed
+                      // The account's own threads were read and do not show it yet: told, as it may still come.
+                      : state.ownThreadsChecked
+                      ? context.t.draftBox.submitNotListed
                       : context.t.draftBox.submitUnconfirmed),
         // Also when other plugins' fields of the form (not shown here) are what the forum asks for.
         action: state.offersBrowser
@@ -3182,7 +3185,12 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         if (state.redirectTid != null) {
           // Could redirect to new thread page.
           final tr = context.t.postEditPage.threadPublish.afterPostDialog;
-          final result = await showQuestionDialog(context: context, title: tr.title, message: tr.message);
+          final result = await showQuestionDialog(
+            context: context,
+            title: tr.title,
+            // The forum's answer did not tell, the account's own threads showed it: told how it is known.
+            message: state.foundInOwnThreads ? tr.foundInOwnThreads : tr.message,
+          );
           if (!context.mounted || !context.read<PostEditRepository>().isCurrent) {
             return;
           }

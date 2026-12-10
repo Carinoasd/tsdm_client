@@ -398,8 +398,10 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
     );
   }
 
-  /// The failed upload of [error]: the forum's reason, or what it asks before taking the post ([SecCheck]: the page asks
-  /// the user and sends again; none known, the website).
+  /// How long the member waits for the own threads ([PostEditRepository.findPostedThread]) once a new thread was sent
+  /// with no answer: the sending may have waited the client's whole minute already. Past it, the result is not known.
+  static const _ownThreadsWait = Duration(seconds: 15);
+
   /// Whether the post may have been taken although [error] came back: the request left and no answer came, or one
   /// that could not be read. A [ThreadPostedWithNoticeException] (the forum took the thread, then a plugin's notice)
   /// must stay true: the local draft kept for it is marked as maybe sent through this.
@@ -418,6 +420,8 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
     }
   }
 
+  /// The failed upload of [error]: the forum's reason, or what it asks before taking the post ([SecCheck]: the page asks
+  /// the user and sends again; none known, the website).
   PostEditState _uploadFailed(AppException error) {
     final errorText = error is PostEditFailedToUploadResult ? error.errorText : null;
     final form = state.content?.form;
@@ -457,9 +461,14 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
     if (!canSubmit || !_active(emit)) return;
     if (info.save == '1' && !state.content!.canSaveDraft) return;
     _submitting = true;
-    emit(state.copyWith(status: PostEditStatus.uploading));
+    // What the own threads told of an earlier sending no longer holds (one found ends the sending: no reset).
+    emit(state.copyWith(status: PostEditStatus.uploading, ownThreadsChecked: false));
+    // When the thread left: one found in the account's own threads ([PostEditRepository.findPostedThread]) is no older.
+    final sentAt = DateTime.now();
 
     final form = state.content!.form;
+    // Published later: the forum keeps the thread a draft until its time.
+    final scheduled = event.cronPublish != null && info.save != '1' && (form?.offersCronPublish ?? false);
     final told = state.content!.secCheck;
     final tidEither = form != null
         ? await _repo
@@ -530,15 +539,49 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
       return;
     }
     if (tidEither.isLeft()) {
+      final error = tidEither.unwrapErr();
+      // Sent, and the forum's answer did not tell whether it took the thread (none came, a server error or a redirect
+      // came: [writeMayHaveLanded]; or an answer that tells neither a thread nor a refusal:
+      // [ThreadPublishLocationNotFoundException]): the account's own threads tell, before the member is asked to go
+      // and look. Not for a status the forum refused the request with (it wrote nothing), a draft saved (no thread to
+      // open) or a thread published later (a draft until its time, as the list shows it).
+      if (info.save != '1' &&
+          !scheduled &&
+          (writeMayHaveLanded(error) || error is ThreadPublishLocationNotFoundException)) {
+        final found = await _repo
+            .findPostedThread(fid: info.fid, subject: info.subject, since: sentAt)
+            .timeout(_ownThreadsWait, onTimeout: () => null);
+        if (found?.tid case final tid?) {
+          debug('a new thread sent without an answer is among the own threads: taken');
+          _taken(event.draftKey);
+          _submitting = false;
+          if (_active(emit)) {
+            emit(
+              state.copyWith(
+                status: PostEditStatus.success,
+                redirectTid: tid,
+                needsBrowser: false,
+                foundInOwnThreads: true,
+              ),
+            );
+          }
+          return;
+        }
+        _submitting = false;
+        if (_active(emit)) {
+          emit(_uploadFailed(error).copyWith(ownThreadsChecked: found != null));
+        }
+        return;
+      }
       _submitting = false;
-      emit(_uploadFailed(tidEither.unwrapErr()));
+      emit(_uploadFailed(error));
       return;
     }
     final tid = _tidRe.firstMatch(tidEither.unwrap())?.namedGroup('tid');
-    // Published later: the forum keeps the thread a draft until its time, which the thread tells (the answer is the
-    // same either way); a time passed meanwhile published it now. Not told: never reported as published.
+    // Published later: the thread tells whether it is still a draft (the answer is the same either way); a time
+    // passed meanwhile published it now. Not told: never reported as published.
     final PostEditStatus status;
-    if (event.cronPublish != null && info.save != '1' && (form?.offersCronPublish ?? false)) {
+    if (scheduled) {
       status = switch (await _repo.draftStatus(tidEither.unwrap())) {
         true => PostEditStatus.scheduled,
         false => PostEditStatus.success,

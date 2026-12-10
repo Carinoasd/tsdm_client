@@ -16,7 +16,8 @@
     "accountChanged": "Your account changed and this editing session has ended. Reopen the draft to continue.",
     "unsupported": "This content uses a special thread type or editor format that the app cannot preserve. Continue in your browser.",
     "openBrowser": "Continue in browser",
-    "submitUnconfirmed": "The result could not be confirmed. Check Drafts or My threads before submitting again to avoid a duplicate."
+    "submitUnconfirmed": "The result could not be confirmed. Check Drafts or My threads before submitting again to avoid a duplicate.",
+    "submitNotListed": "The forum's answer could not be confirmed, and the thread is not in My threads yet: it may not have been posted, or the forum is not done with it. Check My threads later before submitting again, so it is not posted twice."
   },
   "pollCreate": {
     "title": "Create poll",
@@ -1847,7 +1848,8 @@
       },
       "afterPostDialog": {
         "title": "Posted",
-        "message": "Go to the new thread?"
+        "message": "Go to the new thread?",
+        "foundInOwnThreads": "The forum's answer could not be confirmed, but the thread is in My threads. Go to the new thread?"
       }
     },
     "permDialog": {

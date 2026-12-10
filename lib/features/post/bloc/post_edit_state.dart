@@ -77,6 +77,8 @@ final class PostEditState with PostEditStateMappable {
     this.secCheck,
     this.wrongAnswer = false,
     this.maybeSent = false,
+    this.ownThreadsChecked = false,
+    this.foundInOwnThreads = false,
     this.notice,
     this.formPost,
     this.formPostQuery = FormPostQuery.settled,
@@ -134,6 +136,14 @@ final class PostEditState with PostEditStateMappable {
 
   /// The post failed after the request left ([PostEditStatus.failedToUpload]): the forum may have taken it.
   final bool maybeSent;
+
+  /// A new thread [maybeSent], and the account's own threads were read for it: none of them is the thread (not
+  /// posted, or not listed yet: the forum not done with it). False when they could not be read.
+  final bool ownThreadsChecked;
+
+  /// A new thread sent with no answer telling whether the forum took it, then found among the account's own threads
+  /// ([PostEditStatus.success], [redirectTid] the thread found).
+  final bool foundInOwnThreads;
 
   /// Whether the refusal is better answered on the website ([PostEditStatus.failedToUpload]): a captcha the app cannot
   /// show ([needsBrowser]), or the forum's reason while the form carries fields of other plugins the editor does not
