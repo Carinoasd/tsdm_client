@@ -9,6 +9,7 @@
 ///   forum's editor.
 /// * A file per account in the app's support directory, deleted with the account, never logged.
 /// * A template the forum no longer offers: the first one, silently.
+/// * Kept once the forum takes the thread, also when the member left the page while it was being sent.
 ///
 /// The plugin's answers of test/data/formpost behind a fake forum; nothing leaves the test.
 library;
@@ -116,6 +117,9 @@ final class _Forum implements HttpClientAdapter {
   /// The forum's answer to the thread posted.
   String write = 'write_v13_formpost_ok';
 
+  /// The thread posted is answered once this completes, at once when null.
+  Completer<void>? hold;
+
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancel) async {
     final uri = options.uri;
@@ -141,6 +145,7 @@ final class _Forum implements HttpClientAdapter {
       if (query['id'] == 'formpost:preview') {
         answer = _json('preview_ok');
       } else if (query['mod'] == 'post') {
+        await hold?.future;
         answer = _json(write);
       }
     }
@@ -786,8 +791,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    /// Fill the music form as a member sharing an album does, then send it: the preview, the confirmation.
-    Future<void> fillAndSend(WidgetTester tester) async {
+    /// Fill the music form as a member sharing an album does, then send it: the preview, the confirmation. Not
+    /// [answered]: the forum holds its answer ([_Forum.hold]), the page goes on sending.
+    Future<void> fillAndSend(WidgetTester tester, {bool answered = true}) async {
       await chooseTemplate(tester, _second);
       await chooseType(tester, '其他');
       await tester.enterText(_field('标题'), 'AP290 測試');
@@ -806,7 +812,16 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('post-edit-publish')));
       await _settle(tester);
       await tester.tap(find.text('確定').last);
-      await _settle(tester);
+      if (answered) {
+        await _settle(tester);
+        return;
+      }
+      // Real time for the request to reach the forum, and the frames meanwhile (the page shows it is sending: it
+      // never settles).
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
     }
 
     testWidgets('a thread taken: its template, its thread type and the values safe to fill in again kept for the '
@@ -828,6 +843,48 @@ void main() {
         },
       });
       expect(await last.load(1000, 11), isNull, reason: 'kept for the account that sent it');
+      await _unpump(tester);
+    });
+
+    testWidgets('the page left while the forum holds its answer, the thread taken after: kept all the same', (
+      tester,
+    ) async {
+      final hold = forum.hold = Completer<void>();
+      await pump(tester);
+      await fillAndSend(tester, answered: false);
+      expect(forum.posts.last.$1.queryParameters['topicsubmit'], 'yes', reason: 'sent, its answer held');
+
+      // The back button while sending: asked, and left.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('仍在送出，離開後無法得知結果，確定離開？'), findsOneWidget);
+      await tester.tap(find.text('確定').last);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(PostEditPage), findsNothing);
+      expect(find.text('below the editor'), findsOneWidget);
+      await last.pendingWrites;
+      expect(await last.load(1001, 11), isNull, reason: 'not taken yet');
+
+      // Taken, the page gone.
+      hold.complete();
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await last.pendingWrites;
+      final kept = await last.load(1001, 11);
+      expect((kept?.template, kept?.typeId), (2, '5'));
+      expect(kept?.values, {
+        2: {
+          'tiein': 'Tiein-Q7',
+          'selfbuy': '是',
+          'format': 'FLAC',
+          'extras': ['CUE'],
+        },
+      });
       await _unpump(tester);
     });
 

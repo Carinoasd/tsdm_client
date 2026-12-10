@@ -426,10 +426,6 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// The thread type the editor opened with: [_lastSent] read late replaces only that one, nothing chosen since.
   PostEditThreadType? _openingThreadType;
 
-  /// What the form sent with the thread asked last, kept for the next thread here once the forum takes it
-  /// ([_rememberSent]); null for a draft saved on the forum or a thread written with the forum's editor.
-  ({int template, String? typeId, Map<String, Object> values})? _sending;
-
   /// The form of a draft restored, or carried from the editor switched from ([ThreadModeTransfer.formPost]), where the
   /// forum gives no form ([_formPost] null) or one without a template (the tags alone, which keep none of its values):
   /// kept with the drafts written after, so its values come back once the form is there again ([_keepsForm]).
@@ -590,23 +586,6 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         });
       }
     }
-  }
-
-  /// Keep what the form sent ([_sending]) as what this account sent last here ([FormPostLastValuesStore]): the forum
-  /// took the thread (published, kept until its time, or taken without telling whether it is a draft).
-  void _rememberSent(BuildContext context) {
-    final sent = _sending;
-    _sending = null;
-    // The account that sent it, which the editor is bound to.
-    final uid = sent == null ? null : context.read<PostEditRepository>().ownerUid;
-    if (sent == null || uid == null) return;
-    FormPostLastValuesStore.app?.remember(
-      uid,
-      int.tryParse(widget.fid) ?? 0,
-      template: sent.template,
-      typeId: sent.typeId,
-      values: sent.values,
-    );
   }
 
   /// Whether the form [restored] put back into [form] ([FormPostController.restoreDraft], null for none) was of a
@@ -2011,17 +1990,17 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
           debate: state.content!.form?.debate == null ? null : debate,
           // A draft saved is no publication: not scheduled.
           cronPublish: (state.content!.form?.offersCronPublish ?? false) && !saveDraft ? cronPublish : null,
+          // Kept for the next thread here once the forum takes this one, by the bloc (the page may be gone then):
+          // never of a draft saved on the forum, nor of a thread written with the forum's editor.
+          remember: _usesLastSent && !saveDraft && formPost != null && formPost.usesForm
+              ? FormPostSentValues(
+                  template: formPost.template!.id,
+                  typeId: _noThreadType(threadType) ? null : threadType!.typeID,
+                  values: formPost.valuesToRemember,
+                )
+              : null,
         ),
       };
-      // Kept for the next thread here once the forum takes this one: never of a draft saved on the forum, nor of a
-      // thread written with the forum's editor.
-      _sending = _usesLastSent && !saveDraft && formPost != null && formPost.usesForm
-          ? (
-              template: formPost.template!.id,
-              typeId: _noThreadType(threadType) ? null : threadType!.typeID,
-              values: formPost.valuesToRemember,
-            )
-          : null;
       if (saveDraft) {
         uploadMethod = _UploadMethod.saveDraft;
       } else {
@@ -3046,11 +3025,6 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       bbcodeController.setDocumentFromRawText('');
       additionalOptionsMap = null;
       return;
-    }
-    if (state.status == PostEditStatus.success ||
-        state.status == PostEditStatus.scheduled ||
-        state.status == PostEditStatus.draftUnconfirmed) {
-      _rememberSent(context);
     }
     if (state.status == PostEditStatus.failedToUpload && state.secCheck != null) {
       // The forum asks for a captcha or a security question (or did not take the answers): asked, then sent again.

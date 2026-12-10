@@ -8,6 +8,7 @@ import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/extensions/fp.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/form_post/models/form_post.dart';
+import 'package:tsdm_client/features/form_post/repository/form_post_last_values_store.dart';
 import 'package:tsdm_client/features/form_post/repository/form_post_repository.dart';
 import 'package:tsdm_client/features/form_post/utils/form_post_rules.dart';
 import 'package:tsdm_client/features/local_draft/models/local_draft.dart';
@@ -459,6 +460,21 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
     }
   }
 
+  /// The thread of [event] was taken: what its form sent ([ThreadPubPostThread.remember]) is kept as what the account
+  /// sent last in the forum ([FormPostLastValuesStore]), here and not by the page, which may be gone.
+  void _rememberSent(ThreadPubPostThread event) {
+    final sent = event.remember;
+    final uid = _repo.ownerUid;
+    if (sent == null || uid == null) return;
+    FormPostLastValuesStore.app?.remember(
+      uid,
+      int.tryParse(event.info.fid) ?? 0,
+      template: sent.template,
+      typeId: sent.typeId,
+      values: sent.values,
+    );
+  }
+
   Future<void> _onPostNewThread(ThreadPubPostThread event, _Emit emit) async {
     final info = event.info;
     if (!canSubmit || !_active(emit)) return;
@@ -508,13 +524,15 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
     }
     switch (tidEither) {
       case Right():
-        // Taken: whatever the page does now (it may be gone), the local draft goes.
+        // Taken: whatever the page does now (it may be gone), the local draft goes, what the form sent is kept.
         _taken(event.draftKey);
+        _rememberSent(event);
       case Left(:final value) when value is ThreadPostedWithNoticeException:
         // Taken as far as the answer tells; the local draft stays, marked as maybe sent, in case it was not (a
         // plugin's refusal before the thread looks the same); the interval between two posts counts from now.
         FloodControl.notePosted(_repo.ownerUid);
         _markMaybeSent(value, event.draftKey);
+        _rememberSent(event);
       case Left(:final value):
         _markMaybeSent(value, event.draftKey);
         // Refused for lack of the form of the forms plugin: the plugin is there and this forum requires its form,
@@ -557,6 +575,7 @@ final class PostEditBloc extends Bloc<PostEditEvent, PostEditState> with LoggerM
         if (found?.tid case final tid?) {
           debug('a new thread sent without an answer is among the own threads: taken');
           _taken(event.draftKey);
+          _rememberSent(event);
           _submitting = false;
           if (_active(emit)) {
             emit(

@@ -23,6 +23,23 @@ final class FormPostLastValues {
   final Map<int, Map<String, Object>> values;
 }
 
+/// What the form sent with a new thread, kept as what the account sent last in its forum once the forum takes the
+/// thread ([FormPostLastValuesStore.remember]).
+final class FormPostSentValues {
+  /// Constructor.
+  const FormPostSentValues({required this.template, required this.values, this.typeId});
+
+  /// The template the thread was sent with.
+  final int template;
+
+  /// The thread type it was sent with, null for none.
+  final String? typeId;
+
+  /// The values of the template safe to fill in again, by field key: a text, or the choices of a checkbox
+  /// (`List<String>`).
+  final Map<String, Object> values;
+}
+
 /// The template, the thread type and the values safe to fill in again (`formPostRememberable`) of the last thread an
 /// account sent with the form of the forms plugin in each forum, kept on this device: a file per account
 /// (`form_post_last/<uid>.json` in the app's support directory), never read for another account.
