@@ -23,6 +23,16 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Check request signing inputs
+        # The build jobs sign with scripts/ci_tsdmapp_sign.dart --require and fail without the secret, but they start
+        # after "Create release" has published the release. Check what the script needs here, so a missing or malformed
+        # secret, or a pubspec without a build number, stops the tag before a release without downloads goes out.
+        env:
+          TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
+        run: |
+          [[ "$TSDMAPP_SIGN_MASTER" =~ ^[[:space:]]*[0-9a-fA-F]{64}[[:space:]]*$ ]] || { echo "::error::TSDMAPP_SIGN_MASTER is not set or not 64 hex digits"; exit 1; }
+          grep -Eq '^version:[[:space:]]*[^[:space:]]+\+[1-9][0-9]{0,8}[[:space:]]*$' pubspec.yaml || { echo "::error::no build number in pubspec.yaml"; exit 1; }
+          echo "request signing inputs present"
       - name: Extract release notes
         id: extract-release-notes
         uses: ffurrer2/extract-release-notes@v2
@@ -70,10 +80,10 @@ jobs:
         run: dart scripts/desktop_icon_tree_shake.dart patch
       - name: Request signing key
         # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
-        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        # below as dart defines. A release must sign: without the secret, or with a malformed one, this step fails.
         env:
           TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
-        run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
+        run: dart scripts/ci_tsdmapp_sign.dart --require "${{ runner.temp }}/tsdmapp_sign.json"
       - name: Build Linux
         run: flutter build linux --release ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Check icon fonts are tree shaken
@@ -169,10 +179,10 @@ jobs:
           echo '${{ secrets.KEY_PROPERTIES }}' > android/key.properties
       - name: Request signing key
         # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
-        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        # below as dart defines. A release must sign: without the secret, or with a malformed one, this step fails.
         env:
           TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
-        run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
+        run: dart scripts/ci_tsdmapp_sign.dart --require "${{ runner.temp }}/tsdmapp_sign.json"
       - name: Build Android
         run: |
           flutter build apk --release ${{ env.TSDMAPP_SIGN_ARGS }}
@@ -226,10 +236,10 @@ jobs:
         run: dart scripts/desktop_icon_tree_shake.dart patch
       - name: Request signing key
         # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
-        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        # below as dart defines. A release must sign: without the secret, or with a malformed one, this step fails.
         env:
           TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
-        run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
+        run: dart scripts/ci_tsdmapp_sign.dart --require "${{ runner.temp }}/tsdmapp_sign.json"
       - name: Build Windows
         run: flutter build windows --release ${{ env.TSDMAPP_SIGN_ARGS }}
       - name: Check icon fonts are tree shaken
@@ -274,10 +284,10 @@ jobs:
           dart ./Makefile.dart
       - name: Request signing key
         # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
-        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        # below as dart defines. A release must sign: without the secret, or with a malformed one, this step fails.
         env:
           TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
-        run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
+        run: dart scripts/ci_tsdmapp_sign.dart --require "${{ runner.temp }}/tsdmapp_sign.json"
       - name: Build MacOS
         run: |
           flutter build macos --release ${{ env.TSDMAPP_SIGN_ARGS }}

@@ -90,7 +90,9 @@ jobs:
         run: dart scripts/desktop_icon_tree_shake.dart patch
       - name: Request signing key
         # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
-        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        # below as dart defines. Manual runs only: the build of a pull request is uploaded as an artifact anyone can
+        # download, and would carry the key of its build number. Without the secret (a fork) nothing is added.
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
           TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
         run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
@@ -203,7 +205,9 @@ jobs:
           echo '${{ secrets.KEY_PROPERTIES }}' > android/key.properties
       - name: Request signing key
         # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
-        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        # below as dart defines. Manual runs only: the build of a pull request is uploaded as an artifact anyone can
+        # download, and would carry the key of its build number. Without the secret (a fork) nothing is added.
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
           TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
         run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
@@ -295,7 +299,9 @@ jobs:
         run: dart scripts/desktop_icon_tree_shake.dart patch
       - name: Request signing key
         # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
-        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        # below as dart defines. Manual runs only: the build of a pull request is uploaded as an artifact anyone can
+        # download, and would carry the key of its build number. Without the secret (a fork) nothing is added.
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
           TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
         run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
@@ -341,7 +347,9 @@ jobs:
           dart ./Makefile.dart
       - name: Request signing key
         # Forum plugin tsdmapp 4.6.0: the key of this build (scripts/ci_tsdmapp_sign.dart), put on every flutter build
-        # below as dart defines. Without the secret (a pull request from a fork) nothing is added.
+        # below as dart defines. Manual runs only: the build of a pull request is uploaded as an artifact anyone can
+        # download, and would carry the key of its build number. Without the secret (a fork) nothing is added.
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
           TSDMAPP_SIGN_MASTER: ${{ secrets.TSDMAPP_SIGN_MASTER }}
         run: dart scripts/ci_tsdmapp_sign.dart "${{ runner.temp }}/tsdmapp_sign.json"
