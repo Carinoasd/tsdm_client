@@ -83,6 +83,7 @@ import 'package:tsdm_client/features/thread_visit_history/bloc/thread_visit_hist
 import 'package:tsdm_client/features/thread_visit_history/repository/thread_visit_history_repository.dart';
 import 'package:tsdm_client/features/update/cubit/update_cubit.dart';
 import 'package:tsdm_client/features/update/models/update_channel.dart';
+import 'package:tsdm_client/features/update/widgets/forced_update_gate.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/app_routes.dart';
@@ -929,12 +930,15 @@ class _AppState extends State<App> with WindowListener, WidgetsBindingObserver, 
                         child: ChineseDisplayHost(
                           mode: chineseDisplayMode,
                           child: _withAppLock(
-                            KeyboardShortcutsHost(
-                              onSearch: () => _openFromKeyboard(ScreenPaths.search),
-                              onSettings: () => _openFromKeyboard(ScreenPaths.settings.path),
-                              onQuickOpen: _openQuickOpen,
-                              // The mini player below every page while something is played.
-                              child: DesktopBackHandler(child: AudioMiniPlayerHost(child: child ?? sizedBoxEmpty)),
+                            // Under the lock: a locked app shows the lock first.
+                            ForcedUpdateGate(
+                              child: KeyboardShortcutsHost(
+                                onSearch: () => _openFromKeyboard(ScreenPaths.search),
+                                onSettings: () => _openFromKeyboard(ScreenPaths.settings.path),
+                                onQuickOpen: _openQuickOpen,
+                                // The mini player below every page while something is played.
+                                child: DesktopBackHandler(child: AudioMiniPlayerHost(child: child ?? sizedBoxEmpty)),
+                              ),
                             ),
                           ),
                         ),
