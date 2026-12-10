@@ -8,6 +8,8 @@
 ///   is the draft of the restored version's own target (a floor's, restored in the reply box of the thread).
 /// * No copy when that draft holds the same as the version restored, or as what the editor held (kept aside by the
 ///   restore already); the same step again leaves one copy.
+/// * Not restored: something else typed while the earlier version is offered in place of that draft, or after it was
+///   discarded, takes the target; that draft is kept aside before, once (also when the version is restored later).
 ///
 /// Synthetic accounts and texts only: nothing reaches a forum.
 library;
@@ -252,6 +254,62 @@ void main() {
       expect(item(earlier), findsNothing, reason: 'restored: it is the draft of the thread now');
       await _unpump(tester);
     });
+
+    testWidgets('the earlier version opened from the list and offered, another reply typed in the reply box without '
+        'restoring it: the draft that held the thread is kept aside, the list shows it', (tester) async {
+      final earlier = _reply.backupAt(_earlierAt.millisecondsSinceEpoch);
+      drafts
+        ..save(_uid, LocalDraft(key: _reply, body: '後來寫的回覆', updatedAt: _laterAt, fid: '2'))
+        ..save(_uid, LocalDraft(key: earlier, body: '較早寫的回覆', updatedAt: _earlierAt, fid: '2'));
+      await _wait(tester, drafts.pendingWrites);
+      final bar = ReplyBarController();
+      final router = await pumpPages(tester, bar);
+
+      // Opened from the list: offered in place of the draft of the thread, which is not.
+      await tester.tap(item(earlier));
+      await _settle(tester);
+      await _io(tester);
+      await tester.pumpAndSettle();
+      final banner = find.byKey(const ValueKey('draft-offer-banner'));
+      expect(find.descendant(of: banner, matching: find.textContaining('較早寫的回覆')), findsOneWidget);
+
+      // Neither restored nor discarded: another reply typed.
+      bar.setHintText('回覆');
+      await tester.pumpAndSettle();
+      expect(bar.showingEditor, isTrue);
+      tester.widget<RichEditor>(find.byType(RichEditor)).controller
+        ..moveCursorToEnd()
+        ..insertTextAtCursor('另外打的回覆');
+      await tester.pump(const Duration(seconds: 3));
+      await _io(tester);
+      final stored = await _wait(tester, drafts.list(_uid));
+      expect(
+        {for (final d in stored) d.key.value: d.body},
+        {
+          _reply.value: '另外打的回覆',
+          _reply.backupAt(_laterAt.millisecondsSinceEpoch).value: '後來寫的回覆',
+          earlier.value: '較早寫的回覆',
+        },
+        reason:
+            'the draft that held the thread, kept aside before the reply typed took its place; the version opened, '
+            'still offered',
+      );
+
+      // Back in the list: the copy as an earlier version, beside the reply typed and the version opened.
+      bar.closeEditor();
+      await tester.pumpAndSettle();
+      router.pop();
+      await _settle(tester);
+      await _io(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('thread page'), findsNothing);
+      final copy = item(_reply.backupAt(_laterAt.millisecondsSinceEpoch));
+      expect(find.descendant(of: copy, matching: find.textContaining('後來寫的回覆')), findsOneWidget);
+      expect(find.descendant(of: copy, matching: find.textContaining(t.localDraft.older)), findsOneWidget);
+      expect(find.descendant(of: item(_reply), matching: find.textContaining('另外打的回覆')), findsOneWidget);
+      expect(find.descendant(of: item(earlier), matching: find.textContaining('較早寫的回覆')), findsOneWidget);
+      await _unpump(tester);
+    });
   });
 
   group('the copy', () {
@@ -288,6 +346,88 @@ void main() {
     }
 
     Future<Map<String, LocalDraft>> stored() async => {for (final d in await drafts.list(_uid)) d.key.value: d};
+
+    /// The editor of [key], empty, offering [version] opened from the list; what it holds is set with the returned
+    /// function.
+    Future<({DraftAutosaver saver, void Function(String body) type})> offering(
+      LocalDraftKey key,
+      LocalDraftKey version,
+    ) async {
+      LocalDraft? inEditor;
+      final saver = DraftAutosaver(store: drafts, read: () => (uid: _uid, key: key, draft: inEditor), now: () => now)
+        ..attach();
+      addTearDown(saver.dispose);
+      drafts.preferNext(_uid, version);
+      await saver.offerStored(_uid, (k) => k == key);
+      expect(saver.offer.value?.draft.key, version, reason: 'the version opened is offered');
+      return (saver: saver, type: (String body) => inEditor = LocalDraft(key: key, body: body, updatedAt: now));
+    }
+
+    test('the version opened from the list still offered, something else typed: the draft that held the target is '
+        'kept aside first, once', () async {
+      final live = LocalDraft(key: _thread, body: '後來寫的內文', subject: '後來的標題', updatedAt: _laterAt, fid: '7');
+      final earlier = _thread.backupAt(_earlierAt.millisecondsSinceEpoch);
+      drafts
+        ..save(_uid, live)
+        ..save(_uid, LocalDraft(key: earlier, body: '較早的內文', updatedAt: _earlierAt, fid: '7'));
+      final editor = await offering(_thread, earlier);
+      editor.type('另外打的內文');
+      editor.saver.flush();
+      now = now.add(const Duration(minutes: 1));
+      editor.type('另外打的內文，再補一句');
+      editor.saver.flush();
+      await drafts.pendingWrites;
+      final all = await stored();
+      final copy = _thread.backupAt(_laterAt.millisecondsSinceEpoch);
+      expect(all.keys, unorderedEquals([_thread.value, copy.value, earlier.value]));
+      expect(all[_thread.value]!.body, '另外打的內文，再補一句');
+      expect(all[copy.value]!.toJson(), live.withKey(copy).toJson());
+      expect(editor.saver.offer.value?.draft.key, earlier, reason: 'still offered');
+    });
+
+    test('the version opened from the list discarded, then something else typed: the draft that held the target is '
+        'kept aside first', () async {
+      final live = LocalDraft(key: _reply, body: '後來寫的回覆', updatedAt: _laterAt);
+      final earlier = _reply.backupAt(_earlierAt.millisecondsSinceEpoch);
+      drafts
+        ..save(_uid, live)
+        ..save(_uid, LocalDraft(key: earlier, body: '較早寫的回覆', updatedAt: _earlierAt));
+      final editor = await offering(_reply, earlier);
+      editor.saver.discardOffer();
+      editor.type('另外打的回覆');
+      editor.saver.flush();
+      await drafts.pendingWrites;
+      final all = await stored();
+      final copy = _reply.backupAt(_laterAt.millisecondsSinceEpoch);
+      expect(all.keys, unorderedEquals([_reply.value, copy.value]));
+      expect(all[_reply.value]!.body, '另外打的回覆');
+      expect(all[copy.value]!.body, '後來寫的回覆');
+    });
+
+    test('something else typed, then the version opened restored after all: every text kept once', () async {
+      final earlier = _reply.backupAt(_earlierAt.millisecondsSinceEpoch);
+      drafts
+        ..save(_uid, LocalDraft(key: _reply, body: '後來寫的回覆', updatedAt: _laterAt))
+        ..save(_uid, LocalDraft(key: earlier, body: '較早寫的回覆', updatedAt: _earlierAt));
+      final editor = await offering(_reply, earlier);
+      editor.type('另外打的回覆');
+      editor.saver.flush();
+      await drafts.pendingWrites;
+      now = now.add(const Duration(minutes: 1));
+      final restored = editor.saver.takeOffer()!;
+      editor.type(restored.body);
+      editor.saver.flush();
+      await drafts.pendingWrites;
+      final all = await stored();
+      expect(all[_reply.value]!.body, '較早寫的回覆');
+      expect(
+        [
+          for (final d in all.values)
+            if (d.key.isBackup) d.body,
+        ],
+        unorderedEquals(['後來寫的回覆', '另外打的回覆']),
+      );
+    });
 
     test('the draft of a new thread restored over: kept with its title and its settings, the read permission and the '
         'price too, stamped with its own time', () async {
