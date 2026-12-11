@@ -3182,7 +3182,8 @@
     "viewInfo": "查看貼文資訊",
     "openInNewTab": "在新分頁開啟",
     "replied": "已回覆",
-    "newReplies": "上次看過之後有 ${count: int} 則新回覆"
+    "newReplies": "上次看過之後有 ${count: int} 則新回覆",
+    "bountySolved": "已解決"
   },
   "medalCenter": {
     "title": "勳章中心",

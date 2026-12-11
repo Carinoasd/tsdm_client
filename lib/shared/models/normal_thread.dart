@@ -232,6 +232,8 @@ class NormalThread with NormalThreadMappable {
     required this.stateSet,
     required this.isRecentThread,
     this.preview,
+    this.bounty,
+    this.bountySolved = false,
   });
 
   /// Build a [NormalThread] from a thread row [t] of a structured forum page answer of the forum's app API (plugin
@@ -259,8 +261,9 @@ class NormalThread with NormalThreadMappable {
   /// * The reply count is `replies` + `comments`, the `allreplies` the page prints in its reply column
   ///   (Discuz forumdisplay: `$thread['allreplies'] = $thread['replies'] + $thread['comments']`), 0 for a moved
   ///   thread.
-  /// * `price` is the price of a thread for sale only: a reward thread (`special` 3) carries its reward there, which
-  ///   the page prints as "悬赏" and the app does not read. `readperm` is the privilege.
+  /// * `price` is the price of a thread for sale only: a reward thread (`special` 3) carries its reward there, read
+  ///   as [bounty] and [bountySolved] (the forum negates it once the best answer is chosen; the page prints
+  ///   "[悬赏 N]" or "[已解决]"). `readperm` is the privilege.
   /// * States: the sticky level, closed (`closed` 1, or a moved thread: `moved` is the tid it points to), poll
   ///   (`special` 1), rewarded (`special` 3), rated up (`rate` > 0), attachment (`attachment` 1 a file, 2 an image:
   ///   both the picture state, as [fromTBody] does), digest (`digest` > 0).
@@ -357,6 +360,8 @@ class NormalThread with NormalThreadMappable {
       stateSet: stateSet,
       isRecentThread: _apiInt(t['istoday']) == 1,
       preview: ThreadPreview.fromApi(t['preview']),
+      bounty: special == 3 && price > 0 ? price : null,
+      bountySolved: special == 3 && price < 0,
     );
   }
 
@@ -436,6 +441,12 @@ class NormalThread with NormalThreadMappable {
   /// gave none (the web page, an older plugin, a list asked without the parameter).
   final ThreadPreview? preview;
 
+  /// The credits a reward thread offers while its best answer is not chosen yet, null otherwise.
+  final int? bounty;
+
+  /// A reward thread whose best answer is chosen.
+  final bool bountySolved;
+
   /// Build a [NormalThread] model with the given [uh.Element]
   ///
   /// Discuz X5 layout (forum page, guide page `forum.php?mod=guide&view=new`):
@@ -512,6 +523,14 @@ class NormalThread with NormalThreadMappable {
         privilege = node.firstEndDeepText()?.trim().parseToInt();
       }
     }
+    // A reward thread links its tag to the forum's reward filter: `rewardtype=1` "[悬赏 <span class="xw1">N</span>
+    // 天使币]" while open, `rewardtype=2` "[已解决]" once the best answer is chosen.
+    final bounty = threadElement
+        .querySelector('tr > th > a[href*="rewardtype=1"] span.xw1')
+        ?.firstEndDeepText()
+        ?.trim()
+        .parseToInt();
+    final bountySolved = threadElement.querySelector('tr > th > a[href*="rewardtype=2"]') != null;
 
     // Two (or three in guide page) <td class="by"> nodes:
     //
@@ -611,6 +630,8 @@ class NormalThread with NormalThreadMappable {
       css: css,
       stateSet: stateSet,
       isRecentThread: isRecentThread,
+      bounty: bounty,
+      bountySolved: bountySolved,
     );
   }
 }
