@@ -16,10 +16,10 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## 最新更新：1.67.0（2026-12-10）
+## 最新更新：1.67.0（2026-12-11）
 
 - App 内注册账号；需要填表单发帖的版块可以在 App 内发帖。
-- 深色主题可选纯黑背景。
+- 深色主题可选纯黑背景；帖子列表显示悬赏金额与是否已解决。
 - 配合论坛插件 4.6.0 的请求签名。
 - Android 构建编号为 188，可直接覆盖之前的正式版与测试版。
 
