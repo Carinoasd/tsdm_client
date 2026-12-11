@@ -26,8 +26,8 @@ const tsdmAppTimeHeader = 'X-Tsdmapp-Time';
 ///
 /// The build's key `K_kid` is derived by the release CI from the forum's master key and put in the app with
 /// `--dart-define`s ([RequestSigner.fromEnvironment]); the master key never leaves the CI and the forum. A build
-/// without them (a local build, a pull request from a fork) signs nothing, and the forum answers it as before as long
-/// as it does not require the signature.
+/// without them (a local build, the test build of a pull request, a fork) signs nothing, and the forum answers it as
+/// before as long as it does not require the signature.
 final class RequestSigner {
   /// Constructor.
   RequestSigner(this.kid, List<int> key) : _key = SecretKeyData(List<int>.unmodifiable(key));

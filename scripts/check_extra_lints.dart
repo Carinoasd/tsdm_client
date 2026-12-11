@@ -7,10 +7,12 @@ void report(String filePath, int lineNumber) {
   print('[lint]: missing tooltip at $filePath:$lineNumber');
 }
 
-Future<int> main(List<String> args) async {
+Future<void> main(List<String> args) async {
   if (args.isEmpty) {
     print('invalid args');
-    return 1;
+    // Dart ignores the value `main` returns; only `exitCode` (or `exit`) sets the exit code.
+    exitCode = 1;
+    return;
   }
 
   final rootDir = args.first;
@@ -71,6 +73,4 @@ Future<int> main(List<String> args) async {
       }
     }
   }
-
-  return 0;
 }

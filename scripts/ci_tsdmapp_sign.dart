@@ -14,31 +14,65 @@ import 'package:cryptography/dart.dart';
 /// random mask followed by the key xor the mask. Then adds `TSDMAPP_SIGN_ARGS=--dart-define-from-file=<file>` to
 /// `GITHUB_ENV`, which the build steps put on their `flutter build`.
 ///
-/// Without the secret (a pull request from a fork, a repository without it) nothing is written and the build is the
-/// same as before: an app that signs nothing. Nothing of the keys is printed; each is masked in the log anyway.
+/// Without the secret (a manual test build in a fork, a repository without it) nothing is written and the build is
+/// the same as before: an app that signs nothing; pull request builds do not run this at all (`test_build.yml` signs
+/// manual runs only). With `--require` (the release build) a missing secret is an error instead: a release must not go
+/// out unsigned because the secret was renamed or removed. Nothing of the keys is printed; each is masked in the log
+/// anyway.
 ///
-/// Usage: `dart scripts/ci_tsdmapp_sign.dart <defines.json>`
-Future<int> main(List<String> args) async {
-  if (args.length != 1) {
-    stderr.writeln('usage: dart scripts/ci_tsdmapp_sign.dart <defines.json>');
+/// Every error ends the process with a non-zero exit code, which fails the step and so the build. What `main` returns
+/// is not the exit code of a Dart program: when this returned its error codes from `main`, a mistyped secret or a
+/// pubspec without a build number ended with 0, and the build went on without the key, green.
+///
+/// Usage: `dart scripts/ci_tsdmapp_sign.dart [--require] <defines.json>`
+Future<void> main(List<String> args) async {
+  exitCode = await writeSigningKey(args, Platform.environment);
+}
+
+/// The work of [main], returning its exit code: 0 when the key was written, or when there is no secret and
+/// `--require` is not given; 1 for a missing secret with `--require`, a malformed secret or no build number; 2 for
+/// wrong arguments.
+///
+/// [environment] gives `TSDMAPP_SIGN_MASTER` and `GITHUB_ENV`, [pubspec] the build number; [out] and [err] take what
+/// is printed (tests pass their own).
+Future<int> writeSigningKey(
+  List<String> args,
+  Map<String, String> environment, {
+  File? pubspec,
+  StringSink? out,
+  StringSink? err,
+}) async {
+  final stdOut = out ?? stdout;
+  final stdErr = err ?? stderr;
+  final require = args.contains('--require');
+  final paths = [
+    for (final arg in args)
+      if (arg != '--require') arg,
+  ];
+  if (paths.length != 1 || paths.single.startsWith('-')) {
+    stdErr.writeln('usage: dart scripts/ci_tsdmapp_sign.dart [--require] <defines.json>');
     return 2;
   }
-  final master = (Platform.environment['TSDMAPP_SIGN_MASTER'] ?? '').trim().toLowerCase();
+  final master = (environment['TSDMAPP_SIGN_MASTER'] ?? '').trim().toLowerCase();
   if (master.isEmpty) {
-    stdout.writeln('TSDMAPP_SIGN_MASTER not set: this build does not sign its requests');
+    if (require) {
+      stdErr.writeln('TSDMAPP_SIGN_MASTER not set: a release must sign its requests');
+      return 1;
+    }
+    stdOut.writeln('TSDMAPP_SIGN_MASTER not set: this build does not sign its requests');
     return 0;
   }
   if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(master)) {
-    stderr.writeln('TSDMAPP_SIGN_MASTER is not 64 hex digits');
+    stdErr.writeln('TSDMAPP_SIGN_MASTER is not 64 hex digits');
     return 1;
   }
   final version = RegExp(
     r'^version:\s*\S+\+([0-9]+)\s*$',
     multiLine: true,
-  ).firstMatch(await File('pubspec.yaml').readAsString());
+  ).firstMatch(await (pubspec ?? File('pubspec.yaml')).readAsString());
   final kid = version?.group(1);
   if (kid == null || !RegExp(r'^[1-9][0-9]{0,8}$').hasMatch(kid)) {
-    stderr.writeln('no build number in pubspec.yaml');
+    stdErr.writeln('no build number in pubspec.yaml');
     return 1;
   }
 
@@ -50,18 +84,18 @@ Future<int> main(List<String> args) async {
   final mask = List<int>.generate(32, (_) => random.nextInt(256));
   final packed = _hex([...mask, for (var i = 0; i < 32; i++) key[i] ^ mask[i]]);
   for (final secret in [master, _hex(key), packed, packed.substring(0, 64), packed.substring(64)]) {
-    stdout.writeln('::add-mask::$secret');
+    stdOut.writeln('::add-mask::$secret');
   }
 
-  final out = File(args.single);
-  await out.writeAsString(jsonEncode({'TSDMAPP_SIGN_KID': kid, 'TSDMAPP_SIGN_KEY': packed}));
-  final githubEnv = Platform.environment['GITHUB_ENV'];
+  final defines = File(paths.single);
+  await defines.writeAsString(jsonEncode({'TSDMAPP_SIGN_KID': kid, 'TSDMAPP_SIGN_KEY': packed}));
+  final githubEnv = environment['GITHUB_ENV'];
   if (githubEnv != null && githubEnv.isNotEmpty) {
     await File(
       githubEnv,
-    ).writeAsString('TSDMAPP_SIGN_ARGS=--dart-define-from-file=${out.path}\n', mode: FileMode.append);
+    ).writeAsString('TSDMAPP_SIGN_ARGS=--dart-define-from-file=${defines.path}\n', mode: FileMode.append);
   }
-  stdout.writeln('request signing key of build $kid written');
+  stdOut.writeln('request signing key of build $kid written');
   return 0;
 }
 
