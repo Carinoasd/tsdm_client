@@ -4246,6 +4246,7 @@
     "deleteAllConfirm": "删除这个账号的所有本机草稿？删除后无法恢复。",
     "delete": "删除",
     "deleted": "草稿已删除",
+    "undo": "撤销",
     "copy": "复制内容",
     "open": "前往",
     "older": "较早的版本",

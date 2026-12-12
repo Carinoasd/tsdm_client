@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/extensions/date_time.dart';
 import 'package:tsdm_client/features/local_draft/models/local_draft.dart';
+import 'package:tsdm_client/features/local_draft/utils/draft_autosaver.dart';
 import 'package:tsdm_client/features/local_draft/utils/draft_text.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 
 /// A draft kept on this device offered to the editor of its target: "有未送出的草稿（時間）", what it says in a few words,
@@ -83,4 +87,27 @@ class DraftOfferBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Discard the draft [saver] offers ([DraftAutosaver.discardOffer]) from its [DraftOfferBanner], and say so with the
+/// choice to take it back: the discard button sits right beside the restore button.
+///
+/// The message is lifted above the keyboard, which the pages of the editors do not resize for. The draft is put back
+/// through [saver] and its store ([DraftAutosaver.undoDiscard]), never this context: the message may outlive the page.
+///
+/// A message already shown is not cleared, this one waits behind it: the banner stays while something else is written
+/// and sent, and that message may tell the send failed, with the only way on (look before sending again, go on in the
+/// browser).
+void discardOfferedDraft(BuildContext context, DraftAutosaver saver) {
+  final discarded = saver.discardOffer();
+  if (discarded == null) {
+    return;
+  }
+  final tr = context.t.localDraft;
+  showSnackBar(
+    context: context,
+    message: tr.deleted,
+    bottomInset: MediaQuery.viewInsetsOf(context).bottom,
+    action: SnackBarAction(label: tr.undo, onPressed: () => unawaited(saver.undoDiscard(discarded))),
+  );
 }

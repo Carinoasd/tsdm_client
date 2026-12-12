@@ -631,7 +631,7 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
                         DraftOfferBanner(
                           draft: offer.draft,
                           onRestore: _restoreOffer,
-                          onDiscard: _drafts.saver.discardOffer,
+                          onDiscard: () => discardOfferedDraft(context, _drafts.saver),
                         ),
                         sizedBoxW8H8,
                         field,
@@ -1553,7 +1553,11 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
     }
     return Padding(
       padding: edgeInsetsL12T8R12,
-      child: DraftOfferBanner(draft: offer.draft, onRestore: _restoreOffer, onDiscard: _drafts.saver.discardOffer),
+      child: DraftOfferBanner(
+        draft: offer.draft,
+        onRestore: _restoreOffer,
+        onDiscard: () => discardOfferedDraft(context, _drafts.saver),
+      ),
     );
   }
 

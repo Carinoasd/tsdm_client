@@ -4246,6 +4246,7 @@
     "deleteAllConfirm": "刪除這個帳號的所有本機草稿？刪除後無法復原。",
     "delete": "刪除",
     "deleted": "草稿已刪除",
+    "undo": "復原",
     "copy": "複製內容",
     "open": "前往",
     "older": "較早的版本",

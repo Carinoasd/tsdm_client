@@ -183,12 +183,21 @@ class _LocalDraftPageState extends State<LocalDraftPage> {
 
   void _delete(BuildContext context, LocalDraft draft) {
     final uid = _uid;
-    if (uid == null) {
+    final store = _store;
+    if (uid == null || store == null) {
       return;
     }
-    _store?.delete(uid, draft.key);
+    store.delete(uid, draft.key);
     setState(() => _drafts = _drafts?.where((e) => e.key != draft.key).toList());
-    showSnackBar(context: context, message: context.t.localDraft.deleted, clearPrevious: true);
+    final tr = context.t.localDraft;
+    showSnackBar(
+      context: context,
+      message: tr.deleted,
+      clearPrevious: true,
+      // Put back through the store, not this page: the message may outlive the page. While the page is open, the list
+      // follows the store's changes.
+      action: SnackBarAction(label: tr.undo, onPressed: () => unawaited(store.restoreDeleted(uid, draft))),
+    );
   }
 
   Future<void> _deleteAll(BuildContext context) async {

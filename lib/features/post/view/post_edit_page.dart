@@ -2841,7 +2841,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                       child: DraftOfferBanner(
                         draft: offer.draft,
                         onRestore: _restoreBlocked ? null : () async => _restoreDraft(context, state),
-                        onDiscard: _drafts.discardOffer,
+                        onDiscard: () => discardOfferedDraft(context, _drafts),
                       ),
                     ),
             ),
@@ -2961,7 +2961,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                     child: DraftOfferBanner(
                       draft: offer.draft,
                       onRestore: _restoreBlocked ? null : () async => _restoreDraft(context, state),
-                      onDiscard: _drafts.discardOffer,
+                      onDiscard: () => discardOfferedDraft(context, _drafts),
                     ),
                   ),
           ),

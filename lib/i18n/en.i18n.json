@@ -4246,6 +4246,7 @@
     "deleteAllConfirm": "Delete every local draft of this account? This cannot be undone.",
     "delete": "Delete",
     "deleted": "Draft deleted",
+    "undo": "Undo",
     "copy": "Copy text",
     "open": "Open",
     "older": "Earlier version",

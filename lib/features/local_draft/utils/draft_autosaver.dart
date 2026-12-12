@@ -391,12 +391,25 @@ final class DraftAutosaver implements DraftFlusher {
     }
   }
 
-  /// The user discards the offered draft: it is deleted.
-  void discardOffer() {
+  /// The user discards the offered draft: it is deleted. The offer discarded is returned, null when none was: the
+  /// discard can be taken back with it ([undoDiscard]).
+  DraftOffer? discardOffer() {
     final offered = offer.value;
     offer.value = null;
     if (offered != null) {
       _store?.delete(offered.uid, offered.draft.key);
+    }
+    return offered;
+  }
+
+  /// The user takes back the discard of [discarded] ([discardOffer]): the draft is stored again
+  /// ([LocalDraftStore.restoreDeleted]: written now, kept aside when something else was written for its target
+  /// meanwhile, which stays), and offered again as a draft arriving is: while the editor is open on its target and holds
+  /// something else. It may come after the editor is gone: the draft is stored all the same.
+  Future<void> undoDiscard(DraftOffer discarded) async {
+    final kept = await _store?.restoreDeleted(discarded.uid, discarded.draft);
+    if (kept != null) {
+      await _offerArrived(discarded.uid, kept.key);
     }
   }
 
