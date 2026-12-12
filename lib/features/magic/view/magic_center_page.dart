@@ -8,6 +8,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/features/magic/cubit/magic_center_cubit.dart';
 import 'package:tsdm_client/features/magic/models/magic_models.dart';
 import 'package:tsdm_client/features/magic/repository/magic_repository.dart';
@@ -326,7 +327,7 @@ class _MagicCenterPageState extends State<MagicCenterPage> {
             message: tr.loginRequired,
             action: FilledButton.tonalIcon(
               onPressed: () async {
-                await context.pushNamed(ScreenPaths.login);
+                await pushLoginAgain(context);
                 if (mounted) await _cubit.load();
               },
               icon: const Icon(Icons.login),

@@ -162,7 +162,8 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
   void _leaveLoggedIn(BuildContext context) {
     if (widget.redirectPath == null) {
       debug('login success, redirect back');
-      Navigator.of(context).pop();
+      // True: the page that opened this one tells a login from a page left without one (`NeedLoginPage`).
+      Navigator.of(context).pop(true);
     } else {
       debug(
         'login success, redirect back to: path=${widget.redirectPath} '

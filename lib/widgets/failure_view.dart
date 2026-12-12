@@ -2,10 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/layout.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
-import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/site_check.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/utils/clipboard.dart';
@@ -217,7 +216,7 @@ class _FailureViewState extends State<FailureView> {
       onLogin();
       return;
     }
-    await context.pushNamed(ScreenPaths.login);
+    await pushLoginAgain(context);
     if (mounted) {
       widget.onRetry?.call();
     }

@@ -15,6 +15,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/features/chat/models/models.dart';
 import 'package:tsdm_client/features/custom_emoji/models/custom_emoji.dart';
 import 'package:tsdm_client/features/custom_emoji/repository/custom_emoji_store.dart';
@@ -373,18 +374,21 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
   /// Take a guest asking to reply to the login page, as the other actions that need an account do (rating a thread,
   /// adding to a collection): the thread page loads again for the account once logged in, and the reply goes out as
   /// it. Outside a router, no page to go to, the guest is only told.
+  ///
+  /// The account in use is such a guest too when its login expired before the app started (no session verified): the
+  /// form is then filled with its name, as the other "log in" buttons do ([pushLoginAgain]).
   void _askLogin() {
     final router = GoRouter.maybeOf(context);
     if (router == null) {
       showSnackBar(context: context, message: context.t.threadPage.needLogin, clearPrevious: true);
       return;
     }
-    // Asked twice before the page is up (a double tap): one login page.
+    // Asked twice before the page is up (a double tap): one login page. The name is a query, not part of the location.
     if (routerTopLocation(router) == ScreenPaths.login) {
       return;
     }
     // Completes only when the login page is closed, nothing to wait for.
-    router.pushNamed(ScreenPaths.login).ignore();
+    pushLoginAgain(context).ignore();
   }
 
   /// Look at the target of the draft after this frame (the page told more, another floor was picked).

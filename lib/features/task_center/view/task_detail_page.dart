@@ -9,6 +9,7 @@ import 'package:tsdm_client/extensions/date_time.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/features/task_center/cubit/task_detail_cubit.dart';
 import 'package:tsdm_client/features/task_center/models/task_center.dart';
 import 'package:tsdm_client/features/task_center/models/task_detail.dart';
@@ -460,7 +461,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
           message: tr.loginRequired,
           action: FilledButton.tonalIcon(
             onPressed: () async {
-              await context.pushNamed(ScreenPaths.login);
+              await pushLoginAgain(context);
               if (mounted) await _cubit.load();
             },
             icon: const Icon(Icons.login),

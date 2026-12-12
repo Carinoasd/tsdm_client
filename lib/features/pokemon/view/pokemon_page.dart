@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/features/pokemon/cubit/pokemon_cubit.dart';
 import 'package:tsdm_client/features/pokemon/models/models.dart';
 import 'package:tsdm_client/features/pokemon/utils/action_feedback.dart';
@@ -176,7 +177,7 @@ class _PokemonPageState extends State<PokemonPage> with WidgetsBindingObserver, 
               PokemonStatus.needLogin => Center(
                 child: TextButton(
                   onPressed: () async {
-                    await context.pushNamed(ScreenPaths.login);
+                    await pushLoginAgain(context);
                     if (mounted) await _cubit.load();
                   },
                   child: Text(tr.loginRequired),

@@ -37,7 +37,14 @@ final class _LoginDeviceRevokedWatcherState extends State<LoginDeviceRevokedWatc
       context: context,
       message: name == null || name.isEmpty ? tr.revokedUnknown : tr.revoked(name: name),
       actionOverflowThreshold: 0.6,
-      action: SnackBarAction(label: tr.login, onPressed: () async => router.pushNamed(ScreenPaths.login)),
+      // The form filled with the account logged out, to log it in again.
+      action: SnackBarAction(
+        label: tr.login,
+        onPressed: () async => router.pushNamed(
+          ScreenPaths.login,
+          queryParameters: {if (name != null && name.isNotEmpty) 'username': name},
+        ),
+      ),
     );
   }
 
