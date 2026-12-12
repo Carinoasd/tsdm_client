@@ -16,12 +16,13 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## 最新更新：1.66.0（2026-12-07）
+## 最新更新：1.67.0（2026-12-11）
 
-- 与论坛的互换消息功能对齐。
-- Android 构建编号为 187，可直接覆盖之前的正式版与测试版。
+- App 内注册账号、表单发帖。
+- 帖子列表显示悬赏状态；深色主题可选纯黑背景。
+- Android 构建编号为 188，可直接覆盖之前的正式版与测试版。
 
-[下载 1.66.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.66.0) · [完整更新日志](./CHANGELOG.md)
+[下载 1.67.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.67.0) · [完整更新日志](./CHANGELOG.md)
 
 ## 这是什么
 

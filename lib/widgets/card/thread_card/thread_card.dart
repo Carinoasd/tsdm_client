@@ -93,6 +93,8 @@ class _CardLayout extends StatelessWidget {
     this.lastReplyAuthor,
     this.latestReplyTime,
     this.price,
+    this.bounty,
+    this.bountySolved = false,
     this.privilege,
     this.quotedMessage,
     this.css,
@@ -121,6 +123,10 @@ class _CardLayout extends StatelessWidget {
   final User? lastReplyAuthor;
   final DateTime? latestReplyTime;
   final int? price;
+
+  /// The credits of an open reward thread, and whether its best answer is chosen ([NormalThread.bounty]).
+  final int? bounty;
+  final bool bountySolved;
   final int? privilege;
   final String? quotedMessage;
   final CssTypes? css;
@@ -300,6 +306,10 @@ class _CardLayout extends StatelessWidget {
       if (showLastReplyAuthor && lastReplyAuthor != null) (Symbols.person_rounded, lastReplyAuthor!.name, null),
       if (latestReplyTime != null) (Symbols.timelapse_rounded, latestReplyTime!.elapsedTillNow(context), null),
       if ((price ?? 0) > 0) (FontAwesomeIcons.coins, '$price', null),
+      if (bountySolved)
+        (Icons.task_alt_outlined, context.t.threadCard.bountySolved, null)
+      else if ((bounty ?? 0) > 0)
+        (ThreadStateModel.rewarded.icon, '$bounty', null),
       if ((privilege ?? 0) > 0) (Symbols.feedback_rounded, '$privilege', null),
     ];
 
@@ -695,6 +705,8 @@ class NormalThreadCard extends StatelessWidget {
       lastReplyAuthor: thread.latestReplyAuthor,
       latestReplyTime: thread.latestReplyTime,
       price: thread.price,
+      bounty: thread.bounty,
+      bountySolved: thread.bountySolved,
       privilege: thread.privilege,
       css: thread.css,
       stateSet: thread.stateSet,
