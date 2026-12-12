@@ -283,7 +283,7 @@ final class OfflineBatchCubit extends Cubit<OfflineBatchState> with LoggerMixin,
         }
         return first ? _Outcome.addedFirst : _Outcome.saved;
       case OfflineBatchMode.update:
-        // A thread kept for another request only (the author's floors, a reverse order) is not what is updated.
+        // A thread kept for another request only (the author's floors, the other order) is not what is updated.
         if (copy == null || kept.isEmpty) {
           return _Outcome.skipped;
         }
@@ -294,17 +294,27 @@ final class OfflineBatchCubit extends Cubit<OfflineBatchState> with LoggerMixin,
         final changed =
             before.replyCount == null || before.replyCount != page1.replyCount || before.totalPages != page1.totalPages;
         final cap = _lastPageOf(page1);
-        final pages = <int>{
-          // Missing from the copy: it was cut short, or made of the pages the user opened.
-          for (var page = 2; page <= cap; page += 1)
-            if (!kept.contains(page)) page,
-          if (changed) ...[
-            ...kept,
-            // New replies land on the page that was the last one and on the pages after it.
-            for (var page = before.totalPages < 1 ? 1 : before.totalPages; page <= cap; page += 1) page,
-          ],
-        }..removeWhere((page) => page <= 1 || page > cap);
-        for (final page in pages.toList()..sort()) {
+        // Past the limit of the pages of a thread, every page added pushes the least recently used one out, maybe one
+        // the user read beyond the pages a copy is completed to: pages are added only into the room left (page one
+        // too, when it was not kept). A page kept, or kept without order, is replaced where it is.
+        var room = _source.pagesPerThread - copy.pageCount - (kept.contains(1) || copy.unordered.contains(1) ? 0 : 1);
+        final pages = <int>[];
+        for (var page = 2; page <= page1.totalPages; page += 1) {
+          if (kept.contains(page)) {
+            // Loaded again when something changed (new replies land on the page that was the last one), however far
+            // it is.
+            if (changed) {
+              pages.add(page);
+            }
+          } else if (page <= cap && (copy.unordered.contains(page) || room > 0)) {
+            // Missing from the copy: it was cut short, made of the pages the user opened, or the thread grew.
+            if (!copy.unordered.contains(page)) {
+              room -= 1;
+            }
+            pages.add(page);
+          }
+        }
+        for (final page in pages) {
           await _request(job.tid, page);
         }
         // Replies deleted: pages past the last one no longer exist. Only when the replies are fewer for certain: an

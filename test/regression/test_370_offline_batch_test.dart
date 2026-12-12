@@ -75,12 +75,16 @@ final class _FakeSource implements OfflineBatchSource {
     final thread = forum[tid]!;
     final facts = (title: 't$tid', replyCount: thread.replies, totalPages: thread.pages);
     final pages = {...?copies[tid]?.pages, page}.toList()..sort();
-    copies[tid] = (facts: copies[tid]?.facts ?? facts, pages: pages);
+    copies[tid] = _kept(copies[tid]?.facts ?? facts, pages);
     return facts;
   }
 }
 
 OfflineBatchJob _job(int tid) => (tid: tid, title: 't$tid');
+
+/// A copy with [pages] of the default request, the only pages of its thread.
+OfflineCopyFacts _kept(OfflineThreadFacts facts, List<int> pages) =>
+    (facts: facts, pages: pages, unordered: const <int>[], pageCount: pages.length);
 
 ({OfflineBatchCubit cubit, List<Duration> waits}) _cubit(_FakeSource source, OfflineBatchMode mode) {
   final waits = <Duration>[];
@@ -121,7 +125,7 @@ void main() {
       final source = _FakeSource()
         ..forum[1] = (replies: 5, pages: 1)
         ..forum[2] = (replies: 1, pages: 1)
-        ..copies[1] = (facts: (title: 't1', replyCount: 5, totalPages: 1), pages: [1]);
+        ..copies[1] = _kept((title: 't1', replyCount: 5, totalPages: 1), [1]);
       final run = _cubit(source, OfflineBatchMode.download);
 
       await run.cubit.start((_) async => (jobs: [_job(1), _job(2)], failure: null));
@@ -197,8 +201,8 @@ void main() {
         final source = _FakeSource()
           ..forum[1] = (replies: 5, pages: 4)
           ..forum[2] = (replies: 5, pages: 2)
-          ..copies[1] = (facts: (title: 't1', replyCount: 5, totalPages: 4), pages: [1, 2])
-          ..copies[2] = (facts: (title: 't2', replyCount: 5, totalPages: 2), pages: [1, 2]);
+          ..copies[1] = _kept((title: 't1', replyCount: 5, totalPages: 4), [1, 2])
+          ..copies[2] = _kept((title: 't2', replyCount: 5, totalPages: 2), [1, 2]);
         final run = _cubit(source, OfflineBatchMode.download);
 
         await run.cubit.start((_) async => (jobs: [_job(1), _job(2)], failure: null));
@@ -212,7 +216,7 @@ void main() {
     test('a thread kept for another request only gets its default pages', () async {
       final source = _FakeSource()
         ..forum[1] = (replies: 5, pages: 2)
-        ..copies[1] = (facts: (title: null, replyCount: null, totalPages: 0), pages: []);
+        ..copies[1] = _kept((title: null, replyCount: null, totalPages: 0), []);
       final run = _cubit(source, OfflineBatchMode.download);
 
       await run.cubit.start((_) async => (jobs: [_job(1)], failure: null));
@@ -226,9 +230,9 @@ void main() {
         ..forum[2] = (replies: 1, pages: 1)
         ..forum[3] = (replies: 1, pages: 1)
         ..forum[4] = (replies: 1, pages: 1)
-        ..copies[10] = (facts: (title: 'a', replyCount: 1, totalPages: 1), pages: [1])
-        ..copies[11] = (facts: (title: 'b', replyCount: 1, totalPages: 1), pages: [1])
-        ..copies[4] = (facts: (title: 'd', replyCount: 1, totalPages: 1), pages: [1]);
+        ..copies[10] = _kept((title: 'a', replyCount: 1, totalPages: 1), [1])
+        ..copies[11] = _kept((title: 'b', replyCount: 1, totalPages: 1), [1])
+        ..copies[4] = _kept((title: 'd', replyCount: 1, totalPages: 1), [1]);
       final run = _cubit(source, OfflineBatchMode.download);
 
       await run.cubit.start((_) async => (jobs: [_job(1), _job(2), _job(4)], failure: null));
@@ -324,7 +328,7 @@ void main() {
 
   group('update', () {
     OfflineCopyFacts copy(int replies, int pages, List<int> kept) =>
-        (facts: (title: 't', replyCount: replies, totalPages: pages), pages: kept);
+        _kept((title: 't', replyCount: replies, totalPages: pages), kept);
 
     test('a thread with no new reply costs one request, a thread with new replies is brought up to date', () async {
       final source = _FakeSource()
@@ -358,7 +362,7 @@ void main() {
         ..forum[1] = (replies: 5, pages: 2)
         ..forum[2] = (replies: 5, pages: 1)
         ..copies[1] = copy(5, 1, [1])
-        ..copies[2] = (facts: (title: 't', replyCount: null, totalPages: 1), pages: [1]);
+        ..copies[2] = _kept((title: 't', replyCount: null, totalPages: 1), [1]);
       final run = _cubit(source, OfflineBatchMode.update);
 
       await run.cubit.start((_) async => (jobs: [_job(1), _job(2)], failure: null));
@@ -408,7 +412,7 @@ void main() {
         ..forum[1] = (replies: 40, pages: 1)
         ..forum[2] = (replies: 3, pages: 1)
         ..copies[1] = copy(40, 4, [1, 2, 3, 4])
-        ..copies[2] = (facts: (title: 't', replyCount: null, totalPages: 4), pages: [1, 2, 3, 4]);
+        ..copies[2] = _kept((title: 't', replyCount: null, totalPages: 4), [1, 2, 3, 4]);
       final run = _cubit(source, OfflineBatchMode.update);
 
       await run.cubit.start((_) async => (jobs: [_job(1), _job(2)], failure: null));
@@ -466,7 +470,8 @@ void main() {
 
     tearDown(() async => db.close());
 
-    Future<void> save(int uid, int tid, int page, {int orderType = 0, int authorId = 0, DateTime? at, String? body}) =>
+    // The default request: the order the thread page reads threads in (oldest first without settings, `ordertype=2`).
+    Future<void> save(int uid, int tid, int page, {int orderType = 2, int authorId = 0, DateTime? at, String? body}) =>
         storage.saveOfflineThreadPage(
           uid: uid,
           tid: tid,
@@ -486,12 +491,13 @@ void main() {
         await save(35, 2, 1);
         await save(36, 3, 1);
 
-        final copies = await offline.copies(35);
+        final copies = await offline.copies(35, orderType: 2);
 
         expect(copies.map((c) => c.tid), [2, 1]);
         final first = copies.last;
         expect(first.pageCount, 3);
         expect(first.defaultPages, [1, 3]);
+        expect((await offline.copies(35)).last.defaultPages, isEmpty, reason: 'no order asked: none of them');
         expect(first.size, 'body of 1/1'.length + 'body of 1/3'.length + 'body of 1/2'.length);
         expect(await offline.copies(36), hasLength(1));
         expect(await offline.copies(37), isEmpty);
@@ -504,10 +510,11 @@ void main() {
       await save(35, 1, 1, at: fresh);
       await save(35, 1, 2, at: old);
       await save(35, 1, 3, at: fresh);
-      await save(35, 1, 9, orderType: 2, at: old);
+      // Kept without order (the batch of earlier versions): another request for the list.
+      await save(35, 1, 9, orderType: 0, at: old);
       await save(35, 2, 4, authorId: 36, at: old);
 
-      final copies = {for (final c in await offline.copies(35)) c.tid: c};
+      final copies = {for (final c in await offline.copies(35, orderType: 2)) c.tid: c};
 
       expect(copies[1]!.probePage, 2);
       expect(copies[1]!.defaultPages, [1, 2, 3]);
@@ -530,12 +537,12 @@ void main() {
       for (final page in [1, 2, 3]) {
         await save(35, 1, page);
       }
-      await save(35, 1, 5, orderType: 2);
+      await save(35, 1, 5, orderType: 0);
       await save(36, 1, 3);
 
-      await offline.removePagesAfter(uid: 35, tid: 1, page: 2);
+      await offline.removePagesAfter(uid: 35, tid: 1, page: 2, orderType: 2);
 
-      final copy = (await offline.copies(35)).single;
+      final copy = (await offline.copies(35, orderType: 2)).single;
       expect(copy.defaultPages, [1, 2]);
       expect(copy.pageCount, 3);
       expect(await offline.copies(36), hasLength(1));
@@ -546,7 +553,7 @@ void main() {
       await save(35, 2, 1, body: 'two');
       final before = (await offline.copies(35)).map((c) => c.tid).toList();
 
-      final page = await offline.peek(const OfflineThreadKey(uid: 35, tid: 1, page: 1, orderType: 0, authorId: 0));
+      final page = await offline.peek(const OfflineThreadKey(uid: 35, tid: 1, page: 1, orderType: 2, authorId: 0));
 
       expect(page?.body, 'one');
       expect((await offline.copies(35)).map((c) => c.tid).toList(), before);

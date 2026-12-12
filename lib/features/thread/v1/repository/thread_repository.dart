@@ -8,6 +8,7 @@ import 'package:tsdm_client/extensions/fp.dart';
 import 'package:tsdm_client/features/authentication/utils/logged_user_parser.dart';
 import 'package:tsdm_client/features/offline_thread/repository/offline_thread_repository.dart';
 import 'package:tsdm_client/features/offline_thread/utils/thread_refusal.dart';
+import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/features/thread/v1/models/models.dart';
 import 'package:tsdm_client/features/thread/v1/utils/parse_thread_document.dart';
 import 'package:tsdm_client/features/thread/v1/utils/thread_page_api.dart';
@@ -34,9 +35,15 @@ class ThreadRepository {
   ///
   /// With [offline], [fetchThreadPage] saves the pages it loads while the setting is on and reads them back when the
   /// forum can not be reached ([fetchThreadFirstPage] only reads them back); without it nothing is saved or read.
-  ThreadRepository({OfflineThreadRepository? offline}) : _offline = offline;
+  /// With [keepPagesOnce] (the offline batch), a page it saves without an author filter or an exact order replaces the
+  /// same page kept under the other key of the oldest-first order ([otherAscendingOrderType]).
+  ThreadRepository({OfflineThreadRepository? offline, bool keepPagesOnce = false})
+    : _offline = offline,
+      _keepPagesOnce = keepPagesOnce;
 
   final OfflineThreadRepository? _offline;
+
+  final bool _keepPagesOnce;
 
   String? _threadUrl;
 
@@ -119,7 +126,9 @@ class ThreadRepository {
   ///   the thread saved for that account;
   /// * when the forum could not be reached at all ([isNoNetworkFailure]), the page saved for the same account and the
   ///   same request is built instead, marked with the time it was loaded ([ThreadPageInfo.offlineSavedAt]) and without
-  ///   its reply form; any other failure, or no saved page, is the failure as before.
+  ///   its reply form; any other failure, or no saved page, is the failure as before. A page asked oldest floor first
+  ///   without an author filter or an exact order may also be read from the other key of that order
+  ///   ([otherAscendingOrderType]) when the one asked has none, unless the page found there came newest first.
   ///
   /// # Exception
   ///
@@ -170,16 +179,22 @@ class ThreadRepository {
             askedTid != null &&
             isNoNetworkFailure(e) &&
             offline.currentUid() == uid) {
-          final key = OfflineThreadKey(
-            uid: uid,
-            tid: askedTid,
-            page: pageNumber,
-            orderType: orderType,
-            authorId: authorId,
-          );
           // A page asked past the last one on purpose (with a fallback page: the last floor, the author-only view)
           // was saved under the page the forum answered: the last page saved of the thread.
-          final saved = await offline.load(key) ?? (pageFallback != null ? await offline.loadLast(key) : null);
+          Future<OfflineThreadPage?> lookUp(int order) async {
+            final key = OfflineThreadKey(
+              uid: uid,
+              tid: askedTid,
+              page: pageNumber,
+              orderType: order,
+              authorId: authorId,
+            );
+            return await offline.load(key) ?? (pageFallback != null ? await offline.loadLast(key) : null);
+          }
+
+          final other = exactOrder == null && authorId == 0 ? otherAscendingOrderType(orderType) : null;
+          final exact = await lookUp(orderType);
+          final saved = exact ?? (other != null ? await lookUp(other) : null);
           if (saved != null) {
             ThreadPageInfo? page;
             try {
@@ -192,7 +207,13 @@ class ThreadRepository {
               // A copy that can not be built is no page: the failure stays.
               page = null;
             }
-            if (page != null && page.havePermission && !page.needLogin && page.postList.isNotEmpty) {
+            if (page != null &&
+                page.havePermission &&
+                !page.needLogin &&
+                page.postList.isNotEmpty &&
+                // From the other key, a page kept without order came in the thread's own order: newest first when its
+                // author set it (the answer tells it, a web page does not), which is no page of the oldest-first order.
+                (exact != null || !page.newestFirst)) {
               return right(page.asOffline(saved.savedAt));
             }
           }
@@ -231,6 +252,9 @@ class ThreadRepository {
                   authorId: authorId,
                 ),
                 data,
+                replacing: _keepPagesOnce && exactOrder == null && authorId == 0
+                    ? otherAscendingOrderType(orderType)
+                    : null,
               );
             }
           }
@@ -297,8 +321,9 @@ class ThreadRepository {
   /// (`firstFloorNamesNoUser`): built, such a floor is in the list without a uid; parsed, the post parser skips it
   /// and the page is asked.
   ///
-  /// With the offline repository on, the copy of the same page saved for the account in use is read when the forum
-  /// can not be reached; this lookup never saves one itself.
+  /// With the offline repository on, the first page the thread page saved for the account in use is read when the
+  /// forum can not be reached: the one of the order it reads threads in ([readingOrderType]), whose first floor is on
+  /// it in either order (newest first, page 1 prints it above the latest replies). This lookup never saves one itself.
   AsyncEither<ThreadFirstPage> fetchThreadFirstPage({required String tid}) => AsyncEither(() async {
     final offline = _offline != null && _offline.enabled ? _offline : null;
     final uid = offline?.currentUid();
@@ -321,15 +346,11 @@ class ThreadRepository {
             offline.currentUid() != uid) {
           return left(e);
         }
-        final saved = await offline.load(
-          OfflineThreadKey(
-            uid: uid,
-            tid: askedTid,
-            page: 1,
-            orderType: _orderTypeOf(exactOrder: null, reverseOrder: false) ?? 0,
-            authorId: 0,
-          ),
-        );
+        Future<OfflineThreadPage?> lookUp(int order) =>
+            offline.load(OfflineThreadKey(uid: uid, tid: askedTid, page: 1, orderType: order, authorId: 0));
+        final orderType = readingOrderType;
+        final other = otherAscendingOrderType(orderType);
+        final saved = await lookUp(orderType) ?? (other != null ? await lookUp(other) : null);
         if (saved == null) {
           return left(e);
         }
@@ -364,6 +385,27 @@ class ThreadRepository {
     (null, true) => 1,
     (null, false) => 2,
     (null, null) => null,
+  };
+
+  /// Whether a thread opened from a list is read newest floor first: the setting `threadReverseOrder`, the order
+  /// `ThreadPage.fromQuery` asks the floors in. Oldest first where no settings are registered (tests of other
+  /// features).
+  static bool get readingNewestFirst =>
+      getIt.isRegistered<SettingsRepository>() && getIt.get<SettingsRepository>().currentSettings.threadReverseOrder;
+
+  /// The `ordertype` of a thread read in that order ([readingNewestFirst]): 1 newest floor first, 2 oldest first. The
+  /// thread page keeps the pages it loads under it, so the offline batch asks the same, and the pages of the default
+  /// request of a copy (its update, the first page lookup) are those kept under it. A change of the setting leaves
+  /// the copies made before under the other order.
+  static int get readingOrderType => _orderTypeOf(exactOrder: null, reverseOrder: readingNewestFirst)!;
+
+  /// The other key a page asked oldest floor first may be kept under: the thread page opened from a list asks
+  /// `ordertype=2`, while the offline batch of earlier versions and the links to a floor ask none (0: the thread's own
+  /// order, oldest first but for the threads whose author set newest first). Null for newest first (1), which has none.
+  static int? otherAscendingOrderType(int orderType) => switch (orderType) {
+    0 => 2,
+    2 => 0,
+    _ => null,
   };
 
   /// The body of the thread page answer: the web page, or the JSON answer of the forum's app API (which may be one
