@@ -9,6 +9,7 @@ import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
+import 'package:tsdm_client/features/chat/view/chat_history_page.dart';
 import 'package:tsdm_client/features/local_draft/repository/local_draft_store.dart';
 import 'package:tsdm_client/features/local_notice/direct_reply_drafts.dart';
 import 'package:tsdm_client/features/local_notice/keys.dart';
@@ -385,11 +386,20 @@ bool openLocalNoticeTarget(BuildContext context, LocalNoticeTarget target) {
       );
     }
   }
+  final router = GoRouter.of(context);
+  // The conversation already on top loads its latest page again, instead of a second copy above it whose back would
+  // return to the stale one. A reply not sent from the notification still opens a copy, which offers its text kept as
+  // the draft of the conversation; the bar of the page on top would not.
+  if (target.peerUid case final peerUid?
+      when target.draft == null &&
+          route.screenPath == ScreenPaths.chatHistory &&
+          routerTopLocation(router) == router.namedLocation(route.screenPath, pathParameters: route.pathParameters)) {
+    ChatHistoryPage.reloadLatest(peerUid);
+    return true;
+  }
   // Completes only when the pushed page is closed, nothing to wait for.
   unawaited(
-    GoRouter.of(
-      context,
-    ).pushNamed(route.screenPath, pathParameters: route.pathParameters, queryParameters: route.queryParameters),
+    router.pushNamed(route.screenPath, pathParameters: route.pathParameters, queryParameters: route.queryParameters),
   );
   return true;
 }
