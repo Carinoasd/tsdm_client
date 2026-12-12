@@ -102,6 +102,7 @@ class SettingsMap with SettingsMapMappable {
     this.editImageBeforeUpload = false,
     this.uploadImageMaxSide = 0,
     this.uploadImageQuality = 90,
+    this.removeImageLocation = true,
     this.frequentForums = '',
     this.attachmentDownloadDirectory = '',
     this.homepagePinnedGroup = '',
@@ -445,6 +446,9 @@ class SettingsMap with SettingsMapMappable {
   /// See `SettingsKeys.uploadImageQuality`. Not required: backups from older versions lack it.
   final int uploadImageQuality;
 
+  /// See `SettingsKeys.removeImageLocation`. Not required: backups from older versions lack it.
+  final bool removeImageLocation;
+
   /// The pinned and recent forums of every account, see `SettingsKeys.frequentForums`.
   final String frequentForums;
 
@@ -583,6 +587,7 @@ class SettingsMap with SettingsMapMappable {
       SettingsKeys.editImageBeforeUpload => copyWith(editImageBeforeUpload: value as bool?),
       SettingsKeys.uploadImageMaxSide => copyWith(uploadImageMaxSide: value as int?),
       SettingsKeys.uploadImageQuality => copyWith(uploadImageQuality: value as int?),
+      SettingsKeys.removeImageLocation => copyWith(removeImageLocation: value as bool?),
       SettingsKeys.frequentForums => copyWith(frequentForums: value as String?),
       SettingsKeys.attachmentDownloadDirectory => copyWith(attachmentDownloadDirectory: value as String?),
     };

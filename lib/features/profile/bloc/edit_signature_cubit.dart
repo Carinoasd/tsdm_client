@@ -3,6 +3,7 @@ import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/profile/models/signature_form.dart';
 import 'package:tsdm_client/features/profile/repository/edit_user_profile_repository.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// Status of [EditSignatureCubit].
@@ -45,7 +46,7 @@ final class EditSignatureState {
 }
 
 /// Load and save the signature of the member.
-final class EditSignatureCubit extends Cubit<EditSignatureState> with LoggerMixin {
+final class EditSignatureCubit extends Cubit<EditSignatureState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   EditSignatureCubit(this._repo) : super(const EditSignatureState());
 

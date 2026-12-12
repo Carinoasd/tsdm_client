@@ -275,6 +275,7 @@ final class SettingsRepository with LoggerMixin {
       editImageBeforeUpload: s.extract(_SK.editImageBeforeUpload),
       uploadImageMaxSide: s.extract(_SK.uploadImageMaxSide),
       uploadImageQuality: s.extract(_SK.uploadImageQuality),
+      removeImageLocation: s.extract(_SK.removeImageLocation),
       frequentForums: s.extract(_SK.frequentForums),
       attachmentDownloadDirectory: s.extract(_SK.attachmentDownloadDirectory),
     );
@@ -454,7 +455,8 @@ final class SettingsRepository with LoggerMixin {
       ..options = BaseOptions(
         // The dart:io client has no limit of its own: a request the system holds (the device asleep, the network
         // gone) hung for hours in the background message service, and every later sync waited behind it
-        // (GitHub #173). The Kotlin client has 15 s / 30 s; these are wider for the forum's slower pages.
+        // (GitHub #173). The Kotlin client waits 10 s for a page (30 s for the plugins' pages and the images) and, as
+        // here, 60 s for the answer to a write, which is sent once; these are wider for the forum's slower pages.
         connectTimeout: const Duration(seconds: 20),
         sendTimeout: const Duration(seconds: 30),
         receiveTimeout: const Duration(seconds: 60),

@@ -292,10 +292,18 @@ void main() {
       expect(fileOf(gone).existsSync(), isTrue);
 
       const unreadable = 'https://img.example/unreadable.png';
-      final file = fileOf(unreadable)..writeAsBytesSync(png);
+      // A socket stands in for the file that can not be read: `existsSync` finds it and nobody opens it as a file,
+      // root included. A file without permissions (`chmod 000`) is still read by root, which the tests run as in a
+      // container, and a directory in its place is not there for `existsSync`: the file that is gone, above. The
+      // socket is bound in `tmp` and linked from the cache, its own path being limited to about a hundred bytes: less
+      // than the path of a cache file under a long temporary directory (the one of macOS).
+      final file = fileOf(unreadable);
+      final socket = await ServerSocket.bind(InternetAddress('${tmp.path}/socket', type: InternetAddressType.unix), 0);
+      addTearDown(socket.close);
+      Link(file.path).createSync('${tmp.path}/socket');
+      expect(file.existsSync(), isTrue, reason: 'the socket is there');
+      expect(file.readAsBytesSync, throwsA(isA<FileSystemException>()), reason: 'and can not be read');
       await storage.updateImageCache(unreadable, fileName: unreadable.fileNameV5());
-      await Process.run('chmod', ['000', file.path]);
-      addTearDown(() => Process.run('chmod', ['644', file.path]));
       final data = await provider.getOrMakeCache(const ImageCacheGeneralRequest(unreadable));
       expect(data.toNullable(), [137, 80, 78, 71, 9, 9, 9], reason: 'loaded again instead of failing');
       expect(images.requests, 2);

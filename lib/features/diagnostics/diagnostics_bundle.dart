@@ -101,6 +101,7 @@ const diagnosticSettingNames = <String>[
   'enableAppPostRenderer',
   'postMediaPreview',
   'postImageAutoLoad',
+  'removeImageLocation',
   'dataSaverMode',
   'immersiveAllForums',
   'offlineThreads',

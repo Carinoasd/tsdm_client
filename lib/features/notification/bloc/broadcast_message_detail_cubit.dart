@@ -4,6 +4,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/extensions/universal_html.dart';
 import 'package:tsdm_client/features/notification/repository/notification_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:universal_html/html.dart' as uh;
 
@@ -11,7 +12,8 @@ part 'broadcast_message_detail_cubit.mapper.dart';
 part 'broadcast_message_detail_state.dart';
 
 /// Cubit of broadcast message detail page.
-final class BroadcastMessageDetailCubit extends Cubit<BroadcastMessageDetailState> with LoggerMixin {
+final class BroadcastMessageDetailCubit extends Cubit<BroadcastMessageDetailState>
+    with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   BroadcastMessageDetailCubit(this._notificationRepository) : super(const BroadcastMessageDetailState());
 

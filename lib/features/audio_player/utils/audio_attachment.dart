@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/attachment_download/utils/attachment_protocol.dart';
 import 'package:tsdm_client/features/audio_player/models/audio_track.dart';
+import 'package:tsdm_client/features/blocking/utils/forum_url.dart' show safeQueryParameters;
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:universal_html/html.dart' as uh;
 import 'package:universal_html/parsing.dart';
@@ -218,7 +219,9 @@ String? neteaseSongIdOf(String url) {
   if (!_neteaseSongPathRe.hasMatch(target.path)) {
     return null;
   }
-  final id = target.queryParameters['id']?.trim();
+  // Asked of every link of a post as it is built: a query that does not decode (`%D6` of an old GBK link) is no song,
+  // and no error.
+  final id = safeQueryParameters(target)?['id']?.trim();
   return id != null && _neteaseIdRe.hasMatch(id) ? id : null;
 }
 

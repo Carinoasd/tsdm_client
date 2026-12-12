@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tsdm_client/features/homepage/models/models.dart';
 import 'package:tsdm_client/features/homepage/repository/guide_feed.dart';
 import 'package:tsdm_client/features/homepage/repository/guide_index_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 part 'guide_index_cubit.mapper.dart';
@@ -36,7 +37,7 @@ final class GuideIndexState with GuideIndexStateMappable {
 }
 
 /// Loads the guide index page for the homepage guide section (GitHub #12).
-final class GuideIndexCubit extends Cubit<GuideIndexState> with LoggerMixin {
+final class GuideIndexCubit extends Cubit<GuideIndexState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// With [feed] the guide is taken from it ([GuideFeed.fetch]: the request the homepage asked together with its own

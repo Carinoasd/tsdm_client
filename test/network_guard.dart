@@ -8,7 +8,8 @@
 // What it covers in a test isolate:
 // - `dart:io` `HttpClient` (and everything built on it: dio's `IOHttpClientAdapter`, `package:http`'s `IOClient`,
 //   `WebSocket.connect`, `Image.network`): through [HttpOverrides], checking where each connection really goes (the
-//   proxy when one is set, else the URL's host).
+//   proxy when the code under test set one, else the URL's host). The proxy variables of the machine (`HTTPS_PROXY`,
+//   `HTTP_PROXY`, `NO_PROXY`) are not read: a client left to its default connects directly.
 // - the Android `httpChannel` (`KotlinHttpClient`) and every other method channel: there is no platform side in
 //   `flutter test`, so a call without a mocked handler ends in a `MissingPluginException`, never on the network.
 // - `Process`: not intercepted (tests run `chmod`, `id`, ...); no code under test spawns a network tool.
@@ -85,6 +86,17 @@ RealNetworkBlocked? _check(Object? host, int? port, String what) {
 }
 
 final class _NoNetworkHttpOverrides extends HttpOverrides {
+  /// A client left to its default asks this for its proxy, and the proxy variables of the machine are no part of a
+  /// test: it connects directly, so the guard judges the request by the host of its URL.
+  ///
+  /// Read from the environment, a proxy on loopback (a developer's shell, a cloud container) became the target of
+  /// every such request: a test that had called [allowLoopbackNetwork] was let through to it, on to the real network,
+  /// and the tests of a direct connection failed or passed with the shell. A caller that passes its own [environment]
+  /// still has it read.
+  @override
+  String findProxyFromEnvironment(Uri url, Map<String, String>? environment) =>
+      environment == null ? 'DIRECT' : super.findProxyFromEnvironment(url, environment);
+
   @override
   HttpClient createHttpClient(SecurityContext? context) {
     // `super` builds the real client; `HttpClient()` here would come back to this override.

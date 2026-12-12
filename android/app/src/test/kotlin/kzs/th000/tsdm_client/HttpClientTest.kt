@@ -3,6 +3,8 @@ package kzs.th000.tsdm_client
 import java.io.IOException
 import java.net.URLDecoder
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -93,13 +95,13 @@ class HttpClientTest {
             "https://www.forum.test/forum.php?mod=post&action=newthread&fid=7&url=id%3Dformpost%3Afetch",
         )) {
             assertFalse(url, HttpClient.isFormPostRead(url))
-            assertEquals(url, 10_000, HttpClient.postFormClient(url, singleAttempt = true).readTimeoutMillis)
+            assertEquals(url, 60_000, HttpClient.postFormClient(url, singleAttempt = true).readTimeoutMillis)
         }
         assertEquals(10_000, HttpClient.postFormClient("https://www.forum.test/forum.php", singleAttempt = false).readTimeoutMillis)
     }
 
-    // Through the app's transport: a product read answered after the 10 s every other form waits still comes back, and
-    // is sent once.
+    // Through the app's transport: a product read answered after the 10 s a page read waits still comes back, and is
+    // sent once.
     @Test fun theProductReadOfTheFormsPluginIsAnsweredAfterTheTimeOfOtherForms() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse.Builder().headersDelay(11, TimeUnit.SECONDS).body("{\"ok\":1}").build())
@@ -109,6 +111,28 @@ class HttpClientTest {
                 assertEquals(200, it.code)
             }
             assertEquals(1, server.requestCount)
+        }
+    }
+
+    // A write is sent once, and its answer is the only way to know whether the forum took it: a form, an upload and a
+    // GET that writes all wait for an answer that comes after the 10 s a page read gives up after. Sent once each.
+    @Test fun aWriteWaitsForAnAnswerThatTakesItsTime() = runBlocking {
+        val servers = List(3) { MockWebServer() }
+        try {
+            servers.forEach { server ->
+                server.enqueue(MockResponse.Builder().headersDelay(11, TimeUnit.SECONDS).body("ok").build())
+                server.start()
+            }
+            val (form, upload, vote) = servers
+            val answers = listOf(
+                async { HttpClient.postForm(form.url("/forum.php?mod=post&action=newthread&fid=7").toString(), hashMapOf(), this@HttpClientTest.form, singleAttempt = true).use { it.code } },
+                async { HttpClient.postMultipart(upload.url("/misc.php?mod=swfupload").toString(), body = mapOf("uid" to "1000"), singleAttempt = true).use { it.code } },
+                async { HttpClient.get(vote.url("/forum.php?mod=misc&action=debatevote").toString(), hashMapOf(), singleAttempt = true).use { it.code } },
+            ).awaitAll()
+            assertEquals(listOf(200, 200, 200), answers)
+            servers.forEach { assertEquals(1, it.requestCount) }
+        } finally {
+            servers.forEach { it.close() }
         }
     }
 

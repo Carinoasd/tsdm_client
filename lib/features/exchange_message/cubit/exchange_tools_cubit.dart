@@ -4,6 +4,7 @@ import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/exchange_message/cubit/exchange_message_cubit.dart';
 import 'package:tsdm_client/features/exchange_message/models/exchange_message.dart';
 import 'package:tsdm_client/features/exchange_message/repository/exchange_message_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 
 /// State of a list of the exchange tools read page by page ([ExchangePagedCubit]): the rows of type [R] loaded so far
@@ -92,7 +93,7 @@ final class ExchangePagedState<A, R> {
 /// A list of the exchange tools of the account in use (its mirrors, the dead-link reports it received, a tab of the
 /// moderators' management), page by page: `fetch` reads a page, `rowsOf`, `pageOf` and `hasMoreOf` read an answer,
 /// `idOf` tells a row seen on the page before (the rows move while a page is read).
-final class ExchangePagedCubit<A, R> extends Cubit<ExchangePagedState<A, R>> {
+final class ExchangePagedCubit<A, R> extends Cubit<ExchangePagedState<A, R>> with DropEmitAfterClose {
   /// Constructor.
   ExchangePagedCubit({
     required Future<A> Function(int page) fetch,
@@ -248,7 +249,7 @@ final class ExchangeViewState<T> {
 }
 
 /// A page of the exchange tools read at once (the rankings, a dead-link report): `fetch` reads it.
-final class ExchangeViewCubit<T> extends Cubit<ExchangeViewState<T>> {
+final class ExchangeViewCubit<T> extends Cubit<ExchangeViewState<T>> with DropEmitAfterClose {
   /// Constructor.
   ExchangeViewCubit(this._fetch) : super(ExchangeViewState<T>());
 
@@ -375,7 +376,7 @@ final class ExchangeHistoryState {
 
 /// The history of the exchanged content of thread [tid]. Every read keeps a copy of the current content on the forum:
 /// [load] runs when the member opens the page, [select] and [loadMore] only when the member asks.
-final class ExchangeHistoryCubit extends Cubit<ExchangeHistoryState> {
+final class ExchangeHistoryCubit extends Cubit<ExchangeHistoryState> with DropEmitAfterClose {
   /// Constructor.
   ExchangeHistoryCubit(this._repository, this.tid) : super(const ExchangeHistoryState());
 

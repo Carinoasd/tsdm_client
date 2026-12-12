@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/bank/models/bank_data.dart';
 import 'package:tsdm_client/features/bank/repository/bank_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 /// In-memory bank snapshots. Passwords are never held in state or persisted.
 final class BankState {
@@ -84,7 +85,7 @@ final class BankState {
 }
 
 /// Serializes transactions and discards obsolete account/bank completions.
-class BankCubit extends Cubit<BankState> {
+class BankCubit extends Cubit<BankState> with DropEmitAfterClose {
   /// Constructor.
   BankCubit({required this.currentUid, required this.repository}) : super(const BankState());
 

@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/title_shop/models/title_shop.dart';
 import 'package:tsdm_client/features/title_shop/repository/title_shop_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 /// How a confirmed purchase ended, as far as the app could verify.
 enum TitlePurchaseOutcome {
@@ -78,7 +79,7 @@ final class TitleShopState {
 }
 
 /// Loads shop pages and performs at most one POST per confirmation, discarding completions of another account.
-class TitleShopCubit extends Cubit<TitleShopState> {
+class TitleShopCubit extends Cubit<TitleShopState> with DropEmitAfterClose {
   /// Constructor.
   TitleShopCubit({required this.currentUid, required this.repository}) : super(const TitleShopState());
 

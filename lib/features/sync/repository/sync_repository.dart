@@ -451,7 +451,7 @@ final class SyncRepository with LoggerMixin {
     if (!_stillCurrent(uid)) {
       return SyncOutcome.accountChanged;
     }
-    await _apply(uid, merged);
+    await _apply(uid, merged, base);
     await _store.saveLastSynced(uid, remote.encode(), remoteUpdated);
     if (merged.sameAs(remote)) {
       return SyncOutcome.upToDate;
@@ -1173,8 +1173,9 @@ final class SyncRepository with LoggerMixin {
     return fitted;
   }
 
-  /// Make this device hold what [merged] says, where it differs.
-  Future<void> _apply(int uid, SyncDocument merged) async {
+  /// Make this device hold what [merged] says, where it differs; [base] is what the forum held last, as
+  /// [_localDocument] built this device's document over it.
+  Future<void> _apply(int uid, SyncDocument merged, SyncDocument base) async {
     final localVisits = {for (final v in await _store.visits(uid)) v.tid: v};
     for (final MapEntry(:key, value: item) in merged.items('visits').entries) {
       final tid = int.tryParse(key);
@@ -1308,12 +1309,36 @@ final class SyncRepository with LoggerMixin {
         final save = <LocalDraft>[];
         final delete = <LocalDraftKey>[];
         final items = merged.items('drafts');
+        final baseDrafts = base.items('drafts');
         final skipped = <String>{};
+        var keptAside = 0;
+        // A draft too large to go with the sync at all ([_draftItem]) never reached the other devices: the forum kept
+        // the older version sent before, and what another device wrote or deleted for its target since was written
+        // without it. Before such an item takes its place it is kept aside ([LocalDraftKey.backupAt]: listed among
+        // the drafts, never lost), stamped with its own time as the autosaver stamps one, so that kept again it is
+        // the same copy; a millisecond later while that key is taken, by another draft here or by an item of the
+        // document, which would replace or delete the copy at the next run. Not a draft that went, even without its
+        // editor document (the other devices hold its text: their item is the ordinary later change), nor one kept
+        // aside already (an item under its key speaks of that very copy).
+        void keepAside(LocalDraft mine) {
+          if (mine.key.isBackup || _draftItem(mine, baseDrafts[mine.key.value]) != null) {
+            return;
+          }
+          var stamp = mine.updatedAt.millisecondsSinceEpoch;
+          bool taken(String key) => items.containsKey(key) || !(byKey[key]?.sameContent(mine) ?? true);
+          while (taken(mine.key.backupAt(stamp).value)) {
+            stamp++;
+          }
+          save.add(mine.withKey(mine.key.backupAt(stamp)));
+          keptAside++;
+        }
+
         for (final MapEntry(:key, value: item) in items.entries) {
           final mine = byKey[key];
           final at = SyncDocument.updatedOf(item);
           if (SyncDocument.isDeleted(item)) {
             if (mine != null && mine.updatedAt.millisecondsSinceEpoch <= at) {
+              keepAside(mine);
               delete.add(mine.key);
             }
             continue;
@@ -1327,8 +1352,14 @@ final class SyncRepository with LoggerMixin {
             continue;
           }
           if (draftFromItem(key, item) case final draft?) {
+            if (mine != null && !mine.sameContent(draft)) {
+              keepAside(mine);
+            }
             save.add(draft);
           }
+        }
+        if (keptAside > 0) {
+          info('sync: $keptAside drafts too large to sync kept aside, another device wrote or deleted theirs');
         }
         await _store.applyDrafts(uid, save: save, delete: delete);
         final held = {...byKey.keys, for (final d in save) d.key.value}..removeAll([for (final k in delete) k.value]);

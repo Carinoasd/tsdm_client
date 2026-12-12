@@ -1,5 +1,4 @@
 import 'package:chat_bottom_container/chat_bottom_container.dart';
-import 'package:dart_bbcode_parser/dart_bbcode_parser.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
 import 'package:go_router/go_router.dart';
@@ -164,9 +163,7 @@ class _FastReplyTemplateEditPageState extends State<FastReplyTemplateEditPage> w
     nameController = TextEditingController(text: widget.initialValue?.name ?? '');
     final parserEnabled = getIt.get<SettingsRepository>().currentSettings.enableEditorBBCodeParser;
     if (parserEnabled) {
-      dataController = buildBBCodeEditorController(
-        initialDelta: parseBBCodeTextToDelta(widget.initialValue?.data ?? '\n'),
-      );
+      dataController = buildBBCodeEditorController()..loadText(widget.initialValue?.data ?? '\n', parse: true);
     } else {
       dataController = buildBBCodeEditorController(
         initialText: switch (widget.initialValue?.data) {

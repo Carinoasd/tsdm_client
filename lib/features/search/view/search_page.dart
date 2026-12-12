@@ -135,7 +135,8 @@ class _SearchPageState extends State<SearchPage> with LoggerMixin, ListThreadPic
   String lastFid = '0';
   SearchFilter lastFilter = const SearchFilter();
 
-  /// Run the search once the page is built, when opened with an author from a profile page.
+  /// Run the search once the page is built, when opened with a keyword (the quick open box) or an author (a profile
+  /// page).
   bool _searchOnBuild = false;
 
   /// The keyword field's text and selection before its last change of the text, and its value now: what a change put
@@ -159,6 +160,8 @@ class _SearchPageState extends State<SearchPage> with LoggerMixin, ListThreadPic
     }
     if (widget.keyword case final String keyword when keyword.isNotEmpty) {
       keywordController.text = keyword;
+      // "Search: …" of the quick open box: the user came for the results, not for the form (a forum link is opened).
+      _searchOnBuild = true;
     }
     keywordFocus.addListener(() => setState(() {}));
     _keywordNow = keywordController.value;
@@ -342,7 +345,8 @@ class _SearchPageState extends State<SearchPage> with LoggerMixin, ListThreadPic
     final uid = _historyUid;
     final loaded = await store.load(uid);
     if (mounted && uid == _historyUid) {
-      setState(() => history = loaded);
+      // A keyword searched while it loaded (a page opened with one searches it at once) stays in front.
+      setState(() => history = history.reversed.fold(loaded, searchHistoryWith));
     }
   }
 
@@ -564,7 +568,9 @@ class _SearchPageState extends State<SearchPage> with LoggerMixin, ListThreadPic
 
   Widget _buildSearchForm(BuildContext context, SearchState state) {
     final keywordField = TextFormField(
-      autofocus: true,
+      // Not when opened with a keyword, searched at once (initState): applied after the first frame, the autofocus
+      // would undo the search's unfocus and leave the keyboard over the results.
+      autofocus: (widget.keyword ?? '').isEmpty,
       controller: keywordController,
       focusNode: keywordFocus,
       textInputAction: TextInputAction.search,

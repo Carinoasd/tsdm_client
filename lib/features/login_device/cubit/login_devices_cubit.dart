@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tsdm_client/features/login_device/models/login_device.dart';
 import 'package:tsdm_client/features/login_device/repository/login_device_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 /// Where the devices page is.
 enum LoginDevicesStatus {
@@ -69,7 +70,7 @@ final class LoginDevicesState {
 }
 
 /// The devices of account [uid]: the list, logging one out, removing one logged out.
-final class LoginDevicesCubit extends Cubit<LoginDevicesState> {
+final class LoginDevicesCubit extends Cubit<LoginDevicesState> with DropEmitAfterClose {
   /// Constructor.
   LoginDevicesCubit({required LoginDeviceRepository repository, required this.uid})
     : _repository = repository,

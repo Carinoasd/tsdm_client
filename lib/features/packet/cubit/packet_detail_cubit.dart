@@ -3,6 +3,7 @@ import 'package:dart_mappable/dart_mappable.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:tsdm_client/features/packet/models/models.dart';
 import 'package:tsdm_client/features/packet/repository/packet_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 part 'packet_detail_cubit.mapper.dart';
@@ -13,7 +14,7 @@ part 'packet_detail_state.dart';
 ///
 /// Recording the process state of fetching packet statistics detail data of a
 /// given thread.
-final class PacketDetailCubit extends Cubit<PacketDetailState> with LoggerMixin {
+final class PacketDetailCubit extends Cubit<PacketDetailState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   PacketDetailCubit(this._repo) : super(PacketDetailInitial());
 

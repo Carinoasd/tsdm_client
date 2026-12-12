@@ -3,6 +3,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/space/cubit/space_list_cubit.dart';
 import 'package:tsdm_client/features/space/models/space_models.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
@@ -42,7 +43,7 @@ final class BlogDetailState {
 }
 
 /// A blog and its comments, page after page.
-final class BlogDetailCubit extends Cubit<BlogDetailState> with LoggerMixin {
+final class BlogDetailCubit extends Cubit<BlogDetailState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   BlogDetailCubit({required String url, required AsyncEither<SpaceBlogDetail> Function(String url) fetch})
     : _url = url,

@@ -210,7 +210,9 @@ ForumPageData _forumPage(int page, {int pages = 3, int threads = 2}) => ForumPag
   filterDatelineList: const [],
 );
 
-/// The guide list of [name] (`test/data`), failing while [failing] says so, holding back the answers by [hold].
+/// The guide list of [name] (`test/data`), failing while [failing] says so, holding back the answers by [hold]. The
+/// sample is the first page; a later page (`page=N`) holds its rows as other threads, as the forum lists a thread on
+/// one page.
 final class _Guide extends LatestThreadRepository {
   _Guide(this.name);
 
@@ -224,7 +226,13 @@ final class _Guide extends LatestThreadRepository {
     urls.add(url);
     await hold?.future;
     if (failing) return left(HttpHandshakeFailedException('timeout', timedOut: true));
-    return right(TsdmAppWebPage(parseHtmlDocument(File('test/data/$name').readAsStringSync())));
+    final html = File('test/data/$name').readAsStringSync();
+    final page = Uri.parse(url).queryParameters['page'];
+    return right(
+      TsdmAppWebPage(
+        parseHtmlDocument(page == null ? html : html.replaceAllMapped(RegExp(r'tid=(\d+)'), (m) => 'tid=$page${m[1]}')),
+      ),
+    );
   });
 }
 

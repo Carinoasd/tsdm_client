@@ -46,6 +46,22 @@ enum PostEditStatus {
   scheduled,
 }
 
+/// Where the question for the form of the forms plugin stands, for a new ordinary thread written with the post form
+/// of the forum's app API ([PostEditState.formPost]).
+@MappableEnum()
+enum FormPostQuery {
+  /// Nothing to ask: the form is there, the forum has none for the app, or it was never asked for.
+  settled,
+
+  /// The plugin did not answer ([FormPostUnanswered]), or the forum refused a thread for lack of a form the editor has
+  /// not got: the forum may have a form. The forum's editor is used meanwhile and the form may be asked for again
+  /// ([ThreadPubFormPostRequested]).
+  unanswered,
+
+  /// Asked again, not answered yet: nothing is sent meanwhile.
+  asking,
+}
+
 /// State of mappable.
 @MappableClass()
 final class PostEditState with PostEditStateMappable {
@@ -61,13 +77,24 @@ final class PostEditState with PostEditStateMappable {
     this.secCheck,
     this.wrongAnswer = false,
     this.maybeSent = false,
+    this.ownThreadsChecked = false,
+    this.foundInOwnThreads = false,
     this.notice,
     this.formPost,
+    this.formPostQuery = FormPostQuery.settled,
+    this.formPostRefusal,
   });
 
   /// The form of the forms plugin for this new thread (`formpost`, plugin 2.9.0): its templates, its tags; null when
-  /// the forum has none for the app (the forum's editor alone).
+  /// the forum has none for the app (the forum's editor alone), or did not tell ([formPostQuery]).
   final FormPostDefinition? formPost;
+
+  /// Whether [formPost] is still an open question.
+  final FormPostQuery formPostQuery;
+
+  /// What the forms plugin said when it refused the form asked again ([ThreadPubFormPostRequested]: the session
+  /// ended, the member may not post here), null otherwise.
+  final String? formPostRefusal;
 
   /// What the forum said after it took the new thread ([PostEditStatus.success] without [redirectTid]: a red packet
   /// thread whose packet was not made), null otherwise.
@@ -109,6 +136,14 @@ final class PostEditState with PostEditStateMappable {
 
   /// The post failed after the request left ([PostEditStatus.failedToUpload]): the forum may have taken it.
   final bool maybeSent;
+
+  /// A new thread [maybeSent], and the account's own threads were read for it: none of them is the thread (not
+  /// posted, or not listed yet: the forum not done with it). False when they could not be read.
+  final bool ownThreadsChecked;
+
+  /// A new thread sent with no answer telling whether the forum took it, then found among the account's own threads
+  /// ([PostEditStatus.success], [redirectTid] the thread found).
+  final bool foundInOwnThreads;
 
   /// Whether the refusal is better answered on the website ([PostEditStatus.failedToUpload]): a captcha the app cannot
   /// show ([needsBrowser]), or the forum's reason while the form carries fields of other plugins the editor does not

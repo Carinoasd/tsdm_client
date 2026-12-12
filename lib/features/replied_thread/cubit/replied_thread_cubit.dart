@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// The ids of the threads the current account replied to, from the local marks (issue #21).
@@ -12,7 +13,7 @@ import 'package:tsdm_client/utils/logger.dart';
 /// Follows the account in use: the stored marks of [AuthenticationRepository.effectiveCurrentUid] are watched, so
 /// the set is there before the session is verified and moves with an account switch; it is empty while no account
 /// is in use. Thread lists and the thread page read it through [isThreadReplied].
-final class RepliedThreadCubit extends Cubit<Set<int>> with LoggerMixin {
+final class RepliedThreadCubit extends Cubit<Set<int>> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// With [authenticationRepository] the cubit follows the current account; without it the marks of [uid] are

@@ -8,6 +8,7 @@ import 'package:tsdm_client/features/update/models/latest_version_info.dart';
 import 'package:tsdm_client/features/update/models/update_channel.dart';
 import 'package:tsdm_client/features/update/repository/release_update_repository.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/git_info.dart';
 
 export 'package:tsdm_client/features/update/repository/release_update_repository.dart'
@@ -91,7 +92,7 @@ class UpdateDownloadState {
 }
 
 /// Holds one user-requested APK download; never starts installation automatically.
-class UpdateDownloadCubit extends Cubit<UpdateDownloadState> {
+class UpdateDownloadCubit extends Cubit<UpdateDownloadState> with DropEmitAfterClose {
   /// Dependencies are injectable for offline tests; construction does not call native Android APIs.
   UpdateDownloadCubit({ReleaseUpdateRepository? repository, bool? supported, int? currentVersionCode})
     : _repository = repository ?? ReleaseUpdateRepository(),

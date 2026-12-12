@@ -4,6 +4,7 @@ import 'package:tsdm_client/features/checkin/bloc/checkin_calendar_cubit.dart';
 import 'package:tsdm_client/features/checkin/utils/checkin_calendar.dart';
 import 'package:tsdm_client/features/points/models/models.dart';
 import 'package:tsdm_client/features/points/utils/points_trend.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 
 /// Status of [PointsTrendState].
@@ -82,7 +83,7 @@ final class PointsTrendState {
 }
 
 /// Cubit of the points trend: reads the changelog of the last eight weeks once and charts a kind of points from it.
-final class PointsTrendCubit extends Cubit<PointsTrendState> {
+final class PointsTrendCubit extends Cubit<PointsTrendState> with DropEmitAfterClose {
   /// Constructor.
   PointsTrendCubit({required ChangelogRangeFetcher fetchRange, DateTime? now})
     : _fetchRange = fetchRange,

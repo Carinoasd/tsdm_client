@@ -165,6 +165,7 @@ final syncedSettings = <SyncedSetting<Object>>[
   SyncedSetting._(SettingsKeys.editImageBeforeUpload, (s) => s.editImageBeforeUpload),
   SyncedSetting._(SettingsKeys.uploadImageMaxSide, (s) => s.uploadImageMaxSide, oneOf: uploadImageMaxSides),
   SyncedSetting._(SettingsKeys.uploadImageQuality, (s) => s.uploadImageQuality, min: 10, max: 100),
+  SyncedSetting._(SettingsKeys.removeImageLocation, (s) => s.removeImageLocation),
   // Unread badges.
   SyncedSetting._(SettingsKeys.showUnreadInfoHint, (s) => s.showUnreadInfoHint),
   SyncedSetting._(SettingsKeys.showUnreadNoticeBadge, (s) => s.showUnreadNoticeBadge),
@@ -189,6 +190,7 @@ const syncedSettingsAddedLater = {
   'uploadImageQuality',
   'threadCardMarkVisited',
   'collapsePinnedThreads',
+  'removeImageLocation',
 };
 
 /// Former defaults of synced settings that a version wrote together, each a group by stored name: a document whose

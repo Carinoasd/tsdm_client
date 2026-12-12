@@ -38,8 +38,12 @@ class _MyThreadPageState extends State<MyThreadPage> with SingleTickerProviderSt
 
   /// One tab: the shape of the rows while its first page loads, the failure with its retry when that failed, the
   /// rows with the shared end of the list ([ListFooter]) otherwise. A refresh keeps the rows on screen.
+  ///
+  /// [storageKey] keeps where the rows were scrolled to: a tab switched away from is built again once the switch is
+  /// over, and opens where it was (GitHub #458).
   Widget _buildTab(
     BuildContext context, {
+    required PageStorageKey<String> storageKey,
     required EasyRefreshController controller,
     required List<MyThread> items,
     required bool loading,
@@ -74,6 +78,10 @@ class _MyThreadPageState extends State<MyThreadPage> with SingleTickerProviderSt
             )
           : AppCenteredList(
               builder: (context, side, _) => ListView.separated(
+                // The offset is kept in the storage of the route. Not kept alive as the tabs of a forum are: these lists
+                // scroll with the primary controller of the route (the scroll keys of a keyboard, the status bar tap of
+                // iOS), meant for one list at a time; kept, the tabs left would stay on it.
+                key: storageKey,
                 physics: physics,
                 padding: side.copyWith(top: 8).add(context.safePadding()),
                 // The end of the list is its last item: built when it comes near, it asks the next page.
@@ -101,6 +109,7 @@ class _MyThreadPageState extends State<MyThreadPage> with SingleTickerProviderSt
     final bloc = context.read<MyThreadBloc>();
     return _buildTab(
       context,
+      storageKey: const PageStorageKey('my-thread-threads'),
       controller: _threadRefreshController,
       items: state.threadList,
       loading: state.status == MyThreadStatus.loading,
@@ -120,6 +129,7 @@ class _MyThreadPageState extends State<MyThreadPage> with SingleTickerProviderSt
     final bloc = context.read<MyThreadBloc>();
     return _buildTab(
       context,
+      storageKey: const PageStorageKey('my-thread-replies'),
       controller: _replyRefreshController,
       items: state.replyList,
       loading: state.status == MyThreadStatus.loading,

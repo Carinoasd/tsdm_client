@@ -232,6 +232,8 @@ const syncDraftFields = {
   'rewardPrice',
   'hongbao',
   'formPost',
+  'perm',
+  'price',
 };
 
 /// The document item of [draft]: its fields as the draft file has them, the time as `updated`.

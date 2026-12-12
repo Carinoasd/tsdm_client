@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dart_bbcode_parser/dart_bbcode_parser.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -133,7 +132,7 @@ class _SignatureEditorState extends State<_SignatureEditor> {
     if (widget.form.bbcode) {
       final parserEnabled = getIt.get<SettingsRepository>().currentSettings.enableEditorBBCodeParser;
       _bbcode = parserEnabled
-          ? buildBBCodeEditorController(initialDelta: parseBBCodeTextToDelta(initial.isEmpty ? '\n' : initial))
+          ? (buildBBCodeEditorController()..loadText(initial.isEmpty ? '\n' : initial, parse: true))
           : buildBBCodeEditorController(initialText: normalizeBlockMarkerNesting(initial));
       _bbcode!.addListener(_onChanged);
     } else {

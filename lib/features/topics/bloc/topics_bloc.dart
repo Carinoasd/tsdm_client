@@ -195,7 +195,11 @@ class TopicsBloc extends Bloc<TopicsEvent, TopicsState> with LoggerMixin {
       if (_stalePage == null) {
         info('forum index of user $pageUid ignored, current user is $currentUid: fetching again');
         _stalePage = page;
-        add(const TopicsRefreshRequested(silent: true));
+        // Not when the bloc was closed while its own fetch was on its way (the tab left): a closed bloc takes no
+        // event, and the error of adding one would be taken for a crash of the app.
+        if (!isClosed) {
+          add(const TopicsRefreshRequested(silent: true));
+        }
         return false;
       }
       warning('forum index of user $pageUid shown to user $currentUid, favorite forums not seeded');

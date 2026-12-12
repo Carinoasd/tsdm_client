@@ -283,7 +283,13 @@ class ForumBloc extends Bloc<ForumEvent, ForumState> with LoggerMixin {
   /// its threads, the threads shown meanwhile replaced).
   ForumState _mergePage(ForumPageData page, int pageNumber, {ForumState? from}) {
     final base = from ?? state;
-    final allNormalThread = [...base.normalThreadList, ...page.normalThreadList];
+    // A thread may show up twice when new posts moved the threads between two page loads: a page going on with the
+    // list adds the ones not listed yet. A list that starts over has none listed, its page is taken as it is.
+    final known = {for (final e in base.normalThreadList) e.threadID};
+    final allNormalThread = [
+      ...base.normalThreadList,
+      ...page.normalThreadList.where((e) => !known.contains(e.threadID)),
+    ];
 
     // The pinned threads above the list: those of its first page, none when it starts at another one; a page going on
     // with the list adds the ones it still has.

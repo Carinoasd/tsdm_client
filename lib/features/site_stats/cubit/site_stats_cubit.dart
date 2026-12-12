@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/site_stats/models/site_stats.dart';
 import 'package:tsdm_client/features/site_stats/repository/site_stats_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 
 /// Status of a statistics page.
@@ -48,7 +49,7 @@ final class SiteStatsState {
 }
 
 /// Loads a page of the forum's statistics, and the other pages it links to in its place (its tabs, months, pages).
-final class SiteStatsCubit extends Cubit<SiteStatsState> {
+final class SiteStatsCubit extends Cubit<SiteStatsState> with DropEmitAfterClose {
   /// Constructor.
   SiteStatsCubit({required String url, required SiteStatsRepository repository})
     : _repository = repository,

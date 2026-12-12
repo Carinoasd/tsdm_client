@@ -20,7 +20,9 @@ typedef DraftOffer = ({int uid, LocalDraft draft});
 /// A draft is only deleted once this saver wrote it and the editor was emptied (the user cleared it), never because an
 /// editor opened empty: the draft stored for the target is offered instead ([offer], [offerStored]) and stays until
 /// the user restores or discards it. When something else is written for a target whose stored draft is still
-/// offered, that draft is moved aside first ([LocalDraftKey.backupAt]): listed, still offered, never lost.
+/// offered, that draft is moved aside first ([LocalDraftKey.backupAt]): listed, still offered, never lost. So is the
+/// stored draft of a target passed over for a version of it kept aside (one opened from the list, one arrived), before
+/// the first write in its place.
 final class DraftAutosaver implements DraftFlusher {
   /// Constructor.
   ///
@@ -105,6 +107,13 @@ final class DraftAutosaver implements DraftFlusher {
   /// What was sent for each `uid|key` ([sent]): not written again while the editor still holds it.
   final _sent = <String, String>{};
 
+  /// The `uid|key` of the targets whose stored draft was passed over: a version of it kept aside was offered in its
+  /// place (opened from the list, [LocalDraftStore.takePreferred]; arrived, [_offerArrived]) or held already. Nothing
+  /// offers that draft then, and the editor writes for the target whatever becomes of the version (still offered,
+  /// discarded): it is kept aside before this editor first writes in its place ([flush]), as a draft restored over is
+  /// ([takeOffer]).
+  final _passedOver = <String>{};
+
   static String _id(int uid, LocalDraftKey key) => '$uid|${key.value}';
 
   static String _signature(LocalDraft draft) =>
@@ -187,6 +196,8 @@ final class DraftAutosaver implements DraftFlusher {
       rewardPrice: draft.rewardPrice,
       hongbao: draft.hongbao,
       formPost: draft.formPost,
+      perm: draft.perm,
+      price: draft.price,
     );
     final signature = _signature(saved);
     if (_written[id] == signature || _sent[id] == signature) {
@@ -201,6 +212,10 @@ final class DraftAutosaver implements DraftFlusher {
       final aside = offered.draft.withKey(snap.key.backupAt(offered.draft.updatedAt.millisecondsSinceEpoch));
       store.save(snap.uid, aside);
       offer.value = (uid: snap.uid, draft: aside);
+    }
+    if (_passedOver.remove(id) && !_written.containsKey(id)) {
+      // Not when this editor wrote it: that is the text it holds, newer.
+      store.keepAside(snap.uid, snap.key, sameAs: [saved, ?offered?.draft]);
     }
     store.save(snap.uid, saved);
     _written[id] = signature;
@@ -258,6 +273,9 @@ final class DraftAutosaver implements DraftFlusher {
     if (snap == null || snap.uid != uid) {
       return;
     }
+    if (stored.key.isBackup) {
+      _passedOver.add(_id(uid, stored.key.target));
+    }
     final current = snap.draft;
     if (current != null && current.sameContent(stored)) {
       // The editor holds it already (the page kept it): it is this editor's draft.
@@ -301,6 +319,9 @@ final class DraftAutosaver implements DraftFlusher {
     if (current != null && current.sameContent(arrived)) {
       return;
     }
+    if (arrived.key.isBackup) {
+      _passedOver.add(_id(uid, arrived.key.target));
+    }
     offer.value = (uid: uid, draft: arrived);
     _onOffered?.call();
   }
@@ -308,6 +329,10 @@ final class DraftAutosaver implements DraftFlusher {
   /// The user restores the offered draft: what the editor held is moved aside when it is something else (listed, never
   /// lost), a draft offered from aside goes back to its target. The caller puts the returned draft into the editor and
   /// [flush]es; null when nothing is offered.
+  ///
+  /// A draft offered from aside (an earlier version, opened from the list) is written for its target from then on: the
+  /// draft stored for the target is moved aside first ([LocalDraftStore.keepAside]), as every draft replaced is. Not
+  /// one this editor wrote: what the editor holds is the newer text of it, moved aside here.
   LocalDraft? takeOffer() {
     final offered = offer.value;
     offer.value = null;
@@ -317,6 +342,8 @@ final class DraftAutosaver implements DraftFlusher {
     }
     final snap = read();
     final current = snap?.draft;
+    final restoredOver = offered.draft.key.target;
+    final writtenHere = _written.containsKey(_id(offered.uid, restoredOver));
     if (snap != null && snap.uid == offered.uid && current != null && !current.isEmpty) {
       if (!current.sameContent(offered.draft)) {
         final now = _now();
@@ -339,12 +366,19 @@ final class DraftAutosaver implements DraftFlusher {
             rewardPrice: current.rewardPrice,
             hongbao: current.hongbao,
             formPost: current.formPost,
+            perm: current.perm,
+            price: current.price,
           ),
         );
       }
       _written.remove(_id(snap.uid, snap.key));
     }
     if (offered.draft.key.isBackup) {
+      // Kept aside here, not again when the restored draft is written ([flush]).
+      _passedOver.remove(_id(offered.uid, restoredOver));
+      if (!writtenHere) {
+        store.keepAside(offered.uid, restoredOver, sameAs: [offered.draft, ?current]);
+      }
       store.delete(offered.uid, offered.draft.key);
     }
     return offered.draft;
@@ -386,6 +420,8 @@ final class DraftAutosaver implements DraftFlusher {
           rewardPrice: current.rewardPrice,
           hongbao: current.hongbao,
           formPost: current.formPost,
+          perm: current.perm,
+          price: current.price,
         ),
       );
     }

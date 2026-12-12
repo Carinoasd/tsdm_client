@@ -16,7 +16,8 @@
     "accountChanged": "帳號已變更，這次編輯已停止。請回到草稿箱重新開啟。",
     "unsupported": "這份內容包含 App 尚未支援的特殊主題或編輯格式，請使用網頁續編，以免遺失資料。",
     "openBrowser": "在瀏覽器中續編",
-    "submitUnconfirmed": "無法確認送出結果。請先查看草稿箱或我的帖子，確認內容是否已儲存，避免重複送出。"
+    "submitUnconfirmed": "無法確認送出結果。請先查看草稿箱或我的帖子，確認內容是否已儲存，避免重複送出。",
+    "submitNotListed": "無法確認論壇是否收下這一帖，我的帖子裡也還沒看到它：可能沒有發出，或論壇還沒處理完。請稍後查看我的帖子，確認後再決定是否重新送出，避免重複發帖。"
   },
   "pollCreate": {
     "title": "發起投票",
@@ -962,6 +963,7 @@
         "settings-auto-sync-notice": "通知 重新整理 間隔 輪詢 拉取",
         "settings-background-message-service": "背景 後台 保活 常駐 通知",
         "settings-post-image-auto-load": "圖片 流量 省流 無圖",
+        "settings-remove-image-location": "gps exif 定位 位置 隱私 照片",
         "settings-data-saver-mode": "省流 流量 節省",
         "settings-clear-cache": "快取 緩存 清理 空間 儲存",
         "settings-proxy": "代理 梯子 網路",
@@ -1373,6 +1375,7 @@
       "titleReply": "回覆",
       "titleRate": "評分詳情",
       "titleMention": "回覆提及",
+      "openThread": "在主題中查看",
       "postNotFound": "找不到內容"
     },
     "cardMenu": {
@@ -1845,7 +1848,8 @@
       },
       "afterPostDialog": {
         "title": "發佈成功",
-        "message": "想跳到新貼文嗎？"
+        "message": "想跳到新貼文嗎？",
+        "foundInOwnThreads": "無法確認論壇的回應，但我的帖子裡已經有這一帖。想跳到新貼文嗎？"
       }
     },
     "permDialog": {
@@ -2045,6 +2049,7 @@
     "actionCopyUrl": "複製連結",
     "actionOpenInBrowser": "在瀏覽器中開啟",
     "actionBackToTop": "回到頂部",
+    "actionToBottom": "到底部",
     "actionForwardOrder": "正序瀏覽",
     "actionReverseOrder": "倒序瀏覽"
   },
@@ -2774,6 +2779,7 @@
     "openInBrowser": "在瀏覽器中開啟",
     "browserHint": "應用程式內無法開啟的連結，仍可在瀏覽器中開啟",
     "invalidBrowserLink": "請輸入以 http:// 或 https:// 開頭的網頁連結",
+    "noAppLinkCopied": "沒有可以開啟此連結的應用程式，已複製連結",
     "browserLaunchFailed": "無法在瀏覽器中開啟此連結"
   },
   "inAppBrowserPage": {
@@ -2796,7 +2802,9 @@
     "uploadFailed": "圖片上傳失敗 $code",
     "uploadRefusedType": "不支援的圖片格式：$name",
     "uploadRefusedSize": "圖片超過 ${limit: int} KB：$name",
-    "uploadFailedCount": "${count: int} 張圖片上傳失敗"
+    "uploadFailedCount": "${count: int} 張圖片上傳失敗",
+    "uploadLocationRemoved": "已移除位置資訊",
+    "uploadLocationNotRemoved": "無法移除位置資訊，未上傳：$name"
   },
   "imageUpload": {
     "button": "上傳圖片",
@@ -2824,12 +2832,17 @@
       "output": "上傳圖片大小",
       "longSide": "長邊",
       "quality": "品質",
-      "original": "原圖"
+      "original": "原圖",
+      "removeLocation": "上傳前移除照片的位置資訊",
+      "removeLocationDetail": "JPEG 照片：去掉其中記錄的 GPS 位置，畫面不變"
     }
   },
   "globalStatePage": {
     "autoCheckinRunning": "正在自動簽到",
     "autoCheckinFinished": "自動簽到已完成",
+    "autoCheckinSucceeded": "自動簽到成功",
+    "autoCheckinFailed": "自動簽到失敗",
+    "autoCheckinCounts": "已簽到 ${done: int} 個，失敗 ${failed: int} 個",
     "viewDetail": "查看詳情",
     "syncAllFinished": "所有帳號通知已同步",
     "sessionExpired": {
@@ -3072,6 +3085,7 @@
       "title": "有新版可用",
       "version": "版本：${version: String}",
       "versionUpgrade": "${oldVersion: String} -> ${newVersion: String}",
+      "skipVersion": "略過此版本",
       "changelog": "更新日誌"
     },
     "alreadyLatest": "已是最新版本",
@@ -4249,6 +4263,7 @@
     "savedAt": "保存於 ${time}",
     "offerMaybeSent": "可能已送出，請先確認（${time}）",
     "maybeSent": "可能已送出，請先確認",
+    "restorePermPriceDropped": "這份草稿的讀取權限或售價在這裡已不能使用，保留了目前的設定",
     "restoreEditTitle": "恢復這份草稿？",
     "restoreEditMessage": "草稿保存於 ${time}。恢復會取代現在載入的帖子內容，之後若在論壇上改過，送出時較新的內容會被蓋掉。"
   },
@@ -5057,9 +5072,13 @@
     "draftTemplateGone": "這份草稿的模板已不再提供，內容已套用到目前的模板",
     "draftValuesKeptAside": "有些內容在這個表單裡已沒有對應的欄位，已把整份另存到本機草稿",
     "checkFields": "請檢查標出的欄位",
+    "problemCount": "$count 個問題",
     "formChanged": "預覽之後表單有變動，沒有送出，請再試一次",
     "preview": "預覽",
     "requestFailed": "論壇沒有回應，請重試",
+    "loadFailed": "表單載入失敗",
+    "loadFirst": "先載入表單",
+    "loadNone": "本版沒有可在 App 填寫的表單",
     "useEditor": "改用一般編輯器",
     "useForm": "改用表單",
     "backToForm": "改回表單？",
@@ -5083,6 +5102,12 @@
       "insert": "插入游標處",
       "overwrite": "覆蓋「$name」？",
       "saved": "已儲存"
+    },
+    "lastValues": {
+      "hint": "只填入空白的欄位，內容來自你上次在本版發的貼文",
+      "fill": "帶入上次的值",
+      "filled": "已帶入上次的值：$count 個欄位",
+      "undo": "復原"
     }
   }
 }

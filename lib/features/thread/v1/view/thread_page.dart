@@ -71,6 +71,7 @@ import 'package:tsdm_client/features/thread/v1/tts/tts_engine.dart';
 import 'package:tsdm_client/features/thread/v1/utils/dialog.dart';
 import 'package:tsdm_client/features/thread/v1/utils/immersive_forums.dart';
 import 'package:tsdm_client/features/thread/v1/utils/replied_thread_seed.dart';
+import 'package:tsdm_client/features/thread/v1/utils/reply_landing.dart';
 import 'package:tsdm_client/features/thread/v1/utils/share_thread_action.dart';
 import 'package:tsdm_client/features/thread/v1/utils/thread_export_action.dart';
 import 'package:tsdm_client/features/thread/v1/utils/thread_search.dart';
@@ -1190,6 +1191,40 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     return ThreadRefreshRequested();
   }
 
+  /// The reader's own refresh (the page menu, F5 or Ctrl+R, the app bar): the page in view again, with the floor at
+  /// the top of the list back at the top ([_scrollToPidOnReload]), as the reload for another account stays on the page
+  /// being read ([_reloadForAccount]).
+  ///
+  /// [_refreshEvent] alone loads the first page whatever page is read. From a later page that loses the place on
+  /// screen and, a second later, for the next visit too: the start of the thread is then kept as where the reading is
+  /// ([_onTopFloorChanged]). It is still the refresh of the first page, and of a thread not known by its id yet (opened
+  /// at a floor and not loaded: the forum finds the page from the floor). The floors are read on from the start when
+  /// the ones on screen were, as after that refresh.
+  ///
+  /// The page in view is the page of the floor at the top of the list, as the list tells it
+  /// ([PostListState.pageNumber]). The page indicator is not always that page: it starts over at the first page on
+  /// screen when a page arrives after a reload that failed. It is asked only while no list is on screen (the page loads
+  /// again: the key held), and is given the page reloaded for that. Neither counts when it is not among the pages the
+  /// bloc holds ([ThreadState.firstPage] to [ThreadState.currentPage]): a change of order starts those over at the
+  /// first page, and while it loads or after it failed the page read was a page of the other order. The refresh is then
+  /// the first page's.
+  void _refreshInPlace() {
+    final bloc = _threadBloc;
+    if (!mounted || bloc == null || bloc.isClosed) {
+      return;
+    }
+    final state = bloc.state;
+    final page = _postListKey.currentState?.pageNumber ?? _jumpPageCubit?.state.currentPage ?? 1;
+    if (page > 1 && state.tid != null && page >= state.firstPage && page <= state.currentPage) {
+      _readOn.keepFrom(state.generation);
+      _scrollToPidOnReload = _topPid;
+      _jumpPageCubit?.setPageInfo(currentPage: page);
+      bloc.add(ThreadJumpPageRequested(page));
+    } else {
+      bloc.add(_refreshEvent());
+    }
+  }
+
   /// The thread put aside from this page: it stays on the list until the page is opened again.
   int? _readLaterAddedHere;
 
@@ -1377,7 +1412,21 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     );
   }
 
+  /// The End key: the last floor, as the menu's "到底部" ([_toLastFloor]). Pressed again once there (the last floor at the
+  /// top of the view, or the list at its end), the very end of the list: a last floor taller than the view is read to
+  /// its end.
+  void _toEnd(BuildContext context) {
+    if (!context.read<ThreadBloc>().state.canLoadMore && (_postListKey.currentState?.lastFloorReached ?? false)) {
+      unawaited(_scrollToBottom(context));
+      return;
+    }
+    _toLastFloor(context);
+  }
+
   /// Scrolls to the end of what is loaded; the last page is opened when more follows.
+  ///
+  /// An animation to the end stops short of the last floor while the floors on the way are laid out (their heights
+  /// replace the ones the list guessed): the End key and the menu go to the last floor first ([_toEnd]).
   Future<void> _scrollToBottom(BuildContext context) async {
     _appBarCollapser.show();
     final bloc = context.read<ThreadBloc>();
@@ -2570,7 +2619,11 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                 // lands on the last floor.
                 if (_landOnLastPost && state.postList.isNotEmpty) {
                   _landOnLastPost = false;
-                  if (!state.newestFirst) {
+                  if (state.canLoadMore && !state.isOffline) {
+                    // Not the last page asked for: a load that took its place while it came (back to top, a refresh)
+                    // shows its page as asked. Read back offline, the last page saved may have pages after it.
+                    debug('another load took the place of the one landing on the last floor');
+                  } else if (!state.newestFirst) {
                     // Read by the post list built for this state, see [_scrollToPidOnReload].
                     _scrollToPidOnReload = state.postList.lastOrNull?.postID;
                   } else if (state.currentPage != 1) {
@@ -2632,21 +2685,21 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                 // Close the reply bar when sent success. Through the controller, never `context.pop()`: the reload
                 // below disposes the reply bar and its own close would then pop this page.
                 _replyBarController.closeEditor();
-                // Reload and land on the floor just posted. The success hook names the new post and its page;
-                // newest-first threads show it at the top of page 1, otherwise load that page (the page count held
-                // here is stale when the reply opened a new page) and scroll to the post.
+                // Reload and land on the floor whose hidden part the reply opened, else on the floor just posted
+                // ([replyLandingOf]).
                 final threadBloc = context.read<ThreadBloc>();
-                final threadState = threadBloc.state;
-                _scrollToPidOnReload = state.postedPid.isEmpty ? null : state.postedPid;
-                final newestFirst =
-                    threadState.exactOrder == 1 ||
-                    (threadState.exactOrder == null && (threadState.reverseOrder ?? false));
-                final page = state.postedPage > 0 ? state.postedPage : threadState.totalPages;
-                if (!newestFirst && page > 1) {
-                  threadBloc.add(ThreadJumpPageRequested(page));
-                } else {
-                  threadBloc.add(_refreshEvent());
-                }
+                final blocks = currentBlockList(context, listen: false);
+                final landing = replyLandingOf(
+                  threadBloc.state,
+                  postedPid: state.postedPid,
+                  postedPage: state.postedPage,
+                  hidden: (post) => blocks.hidesString(post.author.uid),
+                );
+                _scrollToPidOnReload = landing.pid;
+                threadBloc.add(switch (landing.page) {
+                  final page? => ThreadJumpPageRequested(page),
+                  null => _refreshEvent(),
+                });
               } else if (state.status == ReplyStatus.failure) {
                 final tr = context.t.threadPage;
                 showSnackBar(
@@ -2765,7 +2818,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                       context.read<JumpPageCubit>().markLoading();
                       context.read<ThreadBloc>().add(ThreadJumpPageRequested(pageNumber));
                     },
-                    onRefresh: () => context.read<ThreadBloc>().add(_refreshEvent()),
+                    onRefresh: _refreshInPlace,
                     onCopyUrl: () async => copyToClipboard(context, shortThreadUrl(threadUrl!)),
                     onOpenInBrowser: () async => context.dispatchAsUrl(threadUrl!, external: true),
                     onBackToTop: () async => _backToTop(context),
@@ -2791,14 +2844,14 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
             // Back closes the search first. Not a `PopScope`: the page stays one that may be closed on its own
             // (`canCloseQuietly`), and the back swipe still closes it.
             return KeyboardPageActions(
-              onRefresh: () => context.read<ThreadBloc>().add(_refreshEvent()),
+              onRefresh: _refreshInPlace,
               onNextItem: () => _postListKey.currentState?.scrollByFloor(1),
               onPreviousItem: () => _postListKey.currentState?.scrollByFloor(-1),
               onNextPage: () => _swipePage(ThreadSwipe.next),
               onPreviousPage: () => _swipePage(ThreadSwipe.previous),
               onReply: _replyToThread,
               onScrollToStart: () => unawaited(_backToTop(context)),
-              onScrollToEnd: () => unawaited(_scrollToBottom(context)),
+              onScrollToEnd: () => _toEnd(context),
               onCopyLink: () => unawaited(copyToClipboard(context, shortThreadUrl(threadUrl!))),
               child: MentionSuggestionsScope(
                 suggestions: mentionSuggestions,

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:tsdm_client/extensions/date_time.dart';
+import 'package:tsdm_client/features/thread/v1/utils/post_export.dart' show exportsWithoutAddress;
 import 'package:tsdm_client/features/thread/v1/utils/thread_pdf_content.dart';
 
 /// The words the PDF prints, in the language of the app.
@@ -202,14 +203,17 @@ pw.Widget _block(PdfBlock block, ThreadPdfLabels labels, pw.ImageProvider? Funct
         width: double.infinity,
         padding: const pw.EdgeInsets.all(6),
         decoration: pw.BoxDecoration(border: pw.Border.all(color: _ruleColor, width: 0.6)),
-        child: pw.UrlLink(
-          destination: url,
-          child: pw.Text(
-            '${labels.image} $url',
-            style: const pw.TextStyle(fontSize: 8.5, color: _greyColor),
-            overflow: pw.TextOverflow.span,
-          ),
-        ),
+        // The address of a picture of an attachment is the account's ([exportsWithoutAddress]): the mark alone.
+        child: exportsWithoutAddress(url)
+            ? pw.Text(labels.image, style: const pw.TextStyle(fontSize: 8.5, color: _greyColor))
+            : pw.UrlLink(
+                destination: url,
+                child: pw.Text(
+                  '${labels.image} $url',
+                  style: const pw.TextStyle(fontSize: 8.5, color: _greyColor),
+                  overflow: pw.TextOverflow.span,
+                ),
+              ),
       ),
     },
   ),

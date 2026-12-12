@@ -6,6 +6,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/profile/models/user_group_progress.dart';
 import 'package:tsdm_client/features/profile/repository/user_group_progress_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// Loading status of the user group progress.
@@ -37,7 +38,7 @@ final class UserGroupProgressState {
 }
 
 /// Reads the user group progress of the current account, for the profile section (summary) or its detail page.
-final class UserGroupProgressCubit extends Cubit<UserGroupProgressState> with LoggerMixin {
+final class UserGroupProgressCubit extends Cubit<UserGroupProgressState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   UserGroupProgressCubit(this._repo) : super(const UserGroupProgressState());
 
