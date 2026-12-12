@@ -4298,6 +4298,7 @@
     "tabsFull": "最多同時開啟 ${count: int} 個分頁"
   },
   "quickOpen": {
+    "hint": "ID、連結或關鍵字",
     "search": "搜尋：$text",
     "title": "快速跳轉"
   },

@@ -4298,6 +4298,7 @@
     "tabsFull": "Up to ${count: int} tabs can be open"
   },
   "quickOpen": {
+    "hint": "ID, link or keyword",
     "search": "Search: $text",
     "title": "Quick open"
   },

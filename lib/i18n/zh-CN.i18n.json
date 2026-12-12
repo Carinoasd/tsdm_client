@@ -4298,6 +4298,7 @@
     "tabsFull": "最多同时打开 ${count: int} 个标签页"
   },
   "quickOpen": {
+    "hint": "ID、链接或关键字",
     "search": "搜索：$text",
     "title": "快速跳转"
   },
