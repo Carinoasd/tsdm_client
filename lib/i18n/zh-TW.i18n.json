@@ -2031,6 +2031,8 @@
   },
   "imageGallery": {
     "counter": "${index: int} / ${total: int}",
+    "previous": "上一張圖片",
+    "next": "下一張圖片",
     "percent": "${value: int}%",
     "failedTapToRetry": "載入失敗，點擊重試",
     "tapToLoad": "點擊載入圖片",

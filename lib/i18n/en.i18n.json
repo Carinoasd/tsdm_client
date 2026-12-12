@@ -2031,6 +2031,8 @@
   },
   "imageGallery": {
     "counter": "${index: int} / ${total: int}",
+    "previous": "Previous image",
+    "next": "Next image",
     "percent": "${value: int}%",
     "failedTapToRetry": "Failed to load, tap to retry",
     "tapToLoad": "Tap to load image",
