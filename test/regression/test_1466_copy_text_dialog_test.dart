@@ -1,4 +1,4 @@
-/// The share sheet's "copy text" (复制文字) opens the only dialog where a part of a floor can be selected: the floor
+/// The floor menu's "copy text" (复制文字) opens the only dialog where a part of a floor can be selected: the floor
 /// itself is not selectable. Its text was the text content of each top-level node of the floor's html, joined with
 /// nothing between them: it held what the page does not show (the forum's jammer text, the tips of pictures and
 /// attachments hidden by their style, the source of scripts), what the card shows on its own (the last edit line, the
@@ -211,20 +211,25 @@ void main() {
     await _settle(tester);
   }
 
-  /// The floor's menu, its sheet of sharing and copying, then [way] on the sheet.
-  Future<void> pick(WidgetTester tester, String way) async {
+  /// The floor's menu, then [item] in it.
+  Future<void> pickInMenu(WidgetTester tester, String item) async {
     await tester.tap(find.byIcon(Icons.adaptive.more));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text(tr.postCard.shareAndCopy));
+    await tester.tap(find.text(item));
     await _navigated(tester);
+  }
+
+  /// The floor's menu, its sheet of sharing and copying, then [way] on the sheet.
+  Future<void> pick(WidgetTester tester, String way) async {
+    await pickInMenu(tester, tr.postCard.shareAndCopy);
     await tester.tap(find.text(way));
     await _navigated(tester);
   }
 
-  /// The text of the dialog "copy text" opens.
+  /// The text of the dialog "copy text" of the floor's menu opens.
   Future<String> copyTextDialog(WidgetTester tester) async {
-    await pick(tester, tr.postCard.copyText);
+    await pickInMenu(tester, tr.postCard.copyText);
     expect(find.text(tr.copyDialog.copySelectTitle), findsOneWidget, reason: 'the select and copy dialog is open');
     return tester.widget<SelectableText>(find.byType(SelectableText)).data!;
   }

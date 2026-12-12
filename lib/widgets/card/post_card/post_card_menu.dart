@@ -124,9 +124,10 @@ extension _PostCardMenu on _PostCardState {
       ),
     );
 
-    // Answer the floor, change what is shown (author filter, edit), then one way each to the sheets of sharing and
-    // copying and of moderating (their actions and conditions are what the menu listed before), and report on its
-    // own in the error color.
+    // Answer the floor, change what is shown (author filter, edit), then its text to copy and one way each to the
+    // sheets of sharing and copying and of moderating (their actions and conditions are what the menu listed before),
+    // and report on its own in the error color. The text and the sheet of sharing and copying are there for every
+    // floor, offline or without a link: the copies need its content or id only.
     final groups = <List<PopupMenuEntry<_PostCardActions>>>[
       [
         if (online) item(_PostCardActions.reply, Symbols.reply_rounded, context.t.postCard.reply),
@@ -157,8 +158,8 @@ extension _PostCardMenu on _PostCardState {
           item(_PostCardActions.edit, Symbols.edit_rounded, context.t.postCard.edit),
       ],
       [
-        if (_shareSheetOffered)
-          item(_PostCardActions.shareAndCopy, Symbols.ios_share_rounded, context.t.postCard.shareAndCopy),
+        item(_PostCardActions.openAndCopy, Symbols.content_copy_rounded, context.t.postCard.copyText),
+        item(_PostCardActions.shareAndCopy, Symbols.ios_share_rounded, context.t.postCard.shareAndCopy),
       ],
       [
         if (_moderateSheetItems(context).isNotEmpty)
