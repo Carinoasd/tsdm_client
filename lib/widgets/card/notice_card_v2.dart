@@ -429,7 +429,11 @@ class _PersonalMessageCardV2State extends State<PersonalMessageCardV2> {
       onTap: () async => _onTap(context, markAsRead: true, launch: true),
       leading: Badge(
         isLabelVisible: unread,
-        child: HeroUserAvatar(username: widget.data.peerUsername, avatarUrl: null, disableHero: true),
+        child: HeroUserAvatar(
+          username: widget.data.peerUsername,
+          avatarUrl: avatarUrlOfUid('${widget.data.peerUid}'),
+          disableHero: true,
+        ),
       ),
       onLeadingTap: openProfile,
       leadingLabel: widget.data.peerUsername,
