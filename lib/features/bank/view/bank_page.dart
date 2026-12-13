@@ -81,6 +81,13 @@ class _BankPageState extends State<BankPage> {
     super.dispose();
   }
 
+  /// What is shown again, as the app bar's refresh asks: nothing while a request runs or a dialog is open, as the pull
+  /// to refresh.
+  void _refresh() {
+    if (_cubit.state.busy || _dialogOpen) return;
+    unawaited(_cubit.refresh());
+  }
+
   Future<void> _transact(ForumBank bank, BankSavings savings, BankOperation operation) async {
     if (_dialogOpen || !_cubit.isCurrent(savings) || _cubit.state.busy || savings.form == null) return;
     // Capture the controller too: replacing an injected controller cannot reuse an old confirmation.
@@ -536,7 +543,10 @@ class _BankPageState extends State<BankPage> {
             actions: [
               IconButton(
                 tooltip: tr.refresh,
-                onPressed: disabled ? null : _cubit.refresh,
+                // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where
+                // the next Enter leaves the page. A press meanwhile does nothing (_refresh); the bar atop the list
+                // shows the request.
+                onPressed: _refresh,
                 icon: const Icon(Icons.refresh),
               ),
               IconButton(

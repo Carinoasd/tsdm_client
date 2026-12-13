@@ -77,6 +77,14 @@ class _MagicCenterPageState extends State<MagicCenterPage> {
     super.dispose();
   }
 
+  /// The shop and the box again, as the app bar's refresh asks: nothing while they load or an item is being bought
+  /// or used.
+  void _refresh() {
+    final state = _cubit.state;
+    if (state.loading || state.busy) return;
+    unawaited(_cubit.load());
+  }
+
   Widget _image(String? url, double size) => SizedBox.square(
     dimension: size,
     child:
@@ -378,7 +386,9 @@ class _MagicCenterPageState extends State<MagicCenterPage> {
               IconButton(
                 tooltip: tr.refresh,
                 icon: const Icon(Icons.refresh),
-                onPressed: state.loading || state.busy ? null : _cubit.load,
+                // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where
+                // the next Enter leaves the page. A press meanwhile does nothing (_refresh); the bar below shows it.
+                onPressed: _refresh,
               ),
               IconButton(
                 tooltip: tr.openBrowser,

@@ -84,6 +84,12 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
     super.dispose();
   }
 
+  /// The page shown again, as the app bar's refresh asks: nothing while a page loads.
+  void _refresh() {
+    if (_cubit.state.loading) return;
+    unawaited(_cubit.load());
+  }
+
   Widget _searchBar(MedalCenterState state, TranslationsMedalCenterEn tr) => AppCenteredList(
     builder: (context, padding, _) => Padding(
       padding: padding.copyWith(top: 8, bottom: 4),
@@ -564,7 +570,9 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
             IconButton(
               tooltip: tr.refresh,
               icon: const Icon(Icons.refresh),
-              onPressed: state.loading ? null : _cubit.load,
+              // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where the
+              // next Enter leaves the page. A press meanwhile does nothing (_refresh); the body shows the load.
+              onPressed: _refresh,
             ),
             IconButton(
               tooltip: tr.openBrowser,

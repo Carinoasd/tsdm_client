@@ -92,6 +92,12 @@ class _MentionPickerSheetState extends State<MentionPickerSheet> {
     super.dispose();
   }
 
+  /// The friends to recommend again, as the refresh beside them asks: nothing while they load.
+  void _refreshRecommended() {
+    if (_cubit.state.recommendStatus == UserMentionStatus.loading) return;
+    unawaited(_cubit.load(force: true));
+  }
+
   void _onFilterChanged(String value) {
     _debounce?.cancel();
     _debounce = Timer(MentionPickerSheet.filterDebounce, () {
@@ -184,7 +190,9 @@ class _MentionPickerSheetState extends State<MentionPickerSheet> {
         trailing: IconButton(
           icon: const Icon(Icons.refresh),
           tooltip: tr.refreshRecommendTip,
-          onPressed: state.recommendStatus == UserMentionStatus.loading ? null : () async => _cubit.load(force: true),
+          // Never turned off: a button turned off hands the keyboard focus to the control before it, where the next
+          // Enter does something else. A press meanwhile does nothing (_refreshRecommended); the bar below shows it.
+          onPressed: _refreshRecommended,
         ),
       ),
       switch (state.recommendStatus) {

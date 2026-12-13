@@ -21,7 +21,6 @@ import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
-import 'package:tsdm_client/widgets/debounce_buttons.dart';
 import 'package:tsdm_client/widgets/failure_view.dart';
 
 // TODO: Fetch login questions dynamically from web server.
@@ -244,8 +243,9 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
     final pending = state.status != AuthenticationStatus.gotHash && state.status != AuthenticationStatus.failure;
     final tr = context.t.loginPage;
 
-    // The action key of the keyboard (Enter on a desktop) does what the button does, and nothing while the button is
-    // disabled: the bloc would drop a login sent while the form loads, after `_login` paused the auto sync for it.
+    // The action key of the keyboard (Enter on a desktop) does what the button does, and both do nothing while the
+    // form loads or a login is on its way (pending, the button's spinner): the bloc would drop a login sent while the
+    // form loads, after `_login` paused the auto sync for it.
     Future<void> submit(String _) async {
       if (!pending) {
         await _login(context, loginField, state);
@@ -407,10 +407,28 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
               AppNoticeBanner(message: loginErrorText(context, state.loginException), tone: AppNoticeTone.error),
             ],
             const SizedBox(height: 16),
-            DebounceFilledButton(
-              shouldDebounce: pending,
-              onPressed: () async => _login(context, loginField, state),
-              child: Text(state.status == AuthenticationStatus.failure ? context.t.general.retry : tr.login),
+            // Never turned off: a button turned off hands the keyboard focus to the control before it, where the next
+            // Enter does something else (opens the sign up page, for one). A press meanwhile does nothing (submit).
+            FilledButton(
+              onPressed: () async => submit(''),
+              child: pending
+                  // In the button's foreground colour: the spinner's own, the primary colour, does not show on the
+                  // primary fill of a button left on. Its label is what a screen reader says for the button meanwhile.
+                  ? Builder(
+                      builder: (context) => SizedBox.square(
+                        dimension: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: DefaultTextStyle.of(context).style.color,
+                          semanticsLabel: switch (state.status) {
+                            AuthenticationStatus.loggingIn ||
+                            AuthenticationStatus.success => context.t.general.pleaseWait,
+                            _ => tr.preparingLogin,
+                          },
+                        ),
+                      ),
+                    )
+                  : Text(state.status == AuthenticationStatus.failure ? context.t.general.retry : tr.login),
             ),
             sizedBoxW12H12,
             Row(

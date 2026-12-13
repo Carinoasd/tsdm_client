@@ -79,6 +79,14 @@ class _TaskCenterPageState extends State<TaskCenterPage> with SingleTickerProvid
     super.dispose();
   }
 
+  /// The list of the tab shown again, as the app bar's refresh asks: nothing while that list loads or a task is being
+  /// sent.
+  void _refresh() {
+    final state = _cubit.state;
+    if (state.busyTaskId != null || state.tab(_tab).loading) return;
+    unawaited(_cubit.load(_tab));
+  }
+
   Widget _result(TaskCenterState state, TranslationsTaskCenterEn tr) {
     final result = state.result!;
     final name = context.displayText(state.resultName);
@@ -306,8 +314,13 @@ class _TaskCenterPageState extends State<TaskCenterPage> with SingleTickerProvid
           actions: [
             IconButton(
               tooltip: tr.refresh,
-              icon: const Icon(Icons.refresh),
-              onPressed: state.busyTaskId != null || state.tab(_tab).loading ? null : () => _cubit.load(_tab),
+              // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where the
+              // next Enter leaves the page. A press meanwhile does nothing (_refresh). The spinner shows the list
+              // loading again while it stays on screen; without a list the body has its own.
+              icon: state.tab(_tab).loading && state.tab(_tab).list != null
+                  ? sizedCircularProgressIndicator
+                  : const Icon(Icons.refresh),
+              onPressed: _refresh,
             ),
             IconButton(
               tooltip: tr.openBrowser,

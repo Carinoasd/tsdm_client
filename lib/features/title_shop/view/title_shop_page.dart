@@ -73,6 +73,13 @@ class _TitleShopPageState extends State<TitleShopPage> {
     super.dispose();
   }
 
+  /// The page shown again, as the app bar's refresh asks: nothing while a page loads or a title is being bought.
+  void _refresh() {
+    final state = _cubit.state;
+    if (state.loading || state.purchasingId != null) return;
+    unawaited(_cubit.load());
+  }
+
   /// Title artwork, [width] wide at the 184x100 ratio of the forum titles, contained and never cropped.
   Widget _image(String? url, double width) {
     final height = width * titleShopImageRatio;
@@ -424,7 +431,10 @@ class _TitleShopPageState extends State<TitleShopPage> {
             IconButton(
               tooltip: tr.refresh,
               icon: const Icon(Icons.refresh),
-              onPressed: state.loading || state.purchasingId != null ? null : _cubit.load,
+              // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where the
+              // next Enter leaves the page. A press meanwhile does nothing (_refresh); the body or the title being
+              // bought shows what runs.
+              onPressed: _refresh,
             ),
             IconButton(
               tooltip: tr.openBrowser,

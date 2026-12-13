@@ -85,6 +85,13 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     super.dispose();
   }
 
+  /// The page again, as the app bar's refresh asks: nothing while it loads or something is being sent.
+  void _refresh() {
+    final state = _cubit.state;
+    if (state.busy != null || state.loading) return;
+    unawaited(_cubit.load());
+  }
+
   Widget _html(String html) => widget.htmlBuilder?.call(html) ?? MunchedHtml(html);
 
   Widget _icon(String? url) => SizedBox.square(
@@ -490,7 +497,10 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               IconButton(
                 tooltip: tr.refresh,
                 icon: const Icon(Icons.refresh),
-                onPressed: state.busy != null || state.loading ? null : _cubit.load,
+                // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where
+                // the next Enter leaves the page. A press meanwhile does nothing (_refresh); the bar below or the body
+                // shows the load.
+                onPressed: _refresh,
               ),
               IconButton(
                 tooltip: tr.openBrowser,

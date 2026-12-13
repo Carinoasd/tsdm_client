@@ -39,6 +39,12 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     unawaited(_load());
   }
 
+  /// The activities again, as the app bar's refresh asks: nothing while they load.
+  void _refresh() {
+    if (_loading) return;
+    unawaited(_load());
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -98,7 +104,9 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
           IconButton(
             tooltip: tr.refresh,
             icon: const Icon(Icons.refresh),
-            onPressed: _loading ? null : _load,
+            // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where the
+            // next Enter leaves the page. A press meanwhile does nothing (_refresh); the body shows the load.
+            onPressed: _refresh,
           ),
           IconButton(
             tooltip: tr.openForum,

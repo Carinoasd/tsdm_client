@@ -78,6 +78,12 @@ class _MagicLogPageState extends State<MagicLogPage> with SingleTickerProviderSt
     super.dispose();
   }
 
+  /// The log of the tab shown again, as the app bar's refresh asks: nothing while that log loads.
+  void _refresh() {
+    if (_cubit.state.tab(_tab).loading) return;
+    unawaited(_cubit.load(_tab));
+  }
+
   Widget _link(String text, Future<void> Function() onPressed, Key key) => TextButton(
     key: key,
     style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
@@ -269,7 +275,10 @@ class _MagicLogPageState extends State<MagicLogPage> with SingleTickerProviderSt
             IconButton(
               tooltip: tr.refresh,
               icon: const Icon(Icons.refresh),
-              onPressed: state.tab(_tab).loading ? null : () => _cubit.load(_tab),
+              // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where the
+              // next Enter leaves the page. A press meanwhile does nothing (_refresh); the bar below or the body shows
+              // the load.
+              onPressed: _refresh,
             ),
             IconButton(
               tooltip: tr.openBrowser,

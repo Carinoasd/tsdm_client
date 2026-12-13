@@ -1135,10 +1135,15 @@ class ThreadEndCard extends StatelessWidget {
                           icon: const Icon(Icons.reply_outlined),
                           label: Text(tr.sendReplyHint),
                         ),
-                      if (onLoadNewReplies != null)
+                      if (onLoadNewReplies case final loadNewReplies?)
                         OutlinedButton.icon(
                           key: const ValueKey('thread-end-new-replies'),
-                          onPressed: status == ThreadEdgeStatus.loading ? null : onLoadNewReplies,
+                          // Never turned off: a button turned off hands the keyboard focus to the control focused
+                          // before it (the reply button beside it, for one), where the next Enter does something else.
+                          // A press while the new replies load does nothing.
+                          onPressed: () {
+                            if (status != ThreadEdgeStatus.loading) loadNewReplies();
+                          },
                           icon: status == ThreadEdgeStatus.loading
                               ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
                               : const Icon(Icons.refresh_outlined),

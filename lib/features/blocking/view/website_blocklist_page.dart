@@ -186,7 +186,12 @@ class _WebsiteBlocklistViewState extends State<_WebsiteBlocklistView> {
     };
   }
 
+  /// The list again, as its load button asks: nothing while it loads or a change is being written.
   Future<void> _load() async {
+    final state = _cubit.state;
+    if (state.status == WebsiteBlocklistStatus.loading || state.writing) {
+      return;
+    }
     final result = await _cubit.load();
     if (!mounted) {
       return;
@@ -466,7 +471,9 @@ class _WebsiteBlocklistViewState extends State<_WebsiteBlocklistView> {
         children: [
           TextButton.icon(
             key: const ValueKey('website-load'),
-            onPressed: state.status == WebsiteBlocklistStatus.loading || state.writing ? null : _load,
+            // Never turned off: a button turned off hands the keyboard focus to the control before it, where the next
+            // Enter does something else. A press meanwhile does nothing (_load); the spinner beside it shows the load.
+            onPressed: _load,
             icon: const Icon(Icons.refresh),
             label: Text(switch (state.status) {
               WebsiteBlocklistStatus.initial => tr.load,

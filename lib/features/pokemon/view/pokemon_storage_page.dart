@@ -38,6 +38,12 @@ class _PokemonStoragePageState extends State<PokemonStoragePage> {
     unawaited(_load());
   }
 
+  /// The stored pokemon again, as the app bar's refresh asks: nothing while they load.
+  void _refresh() {
+    if (_loading) return;
+    unawaited(_load());
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -150,7 +156,9 @@ class _PokemonStoragePageState extends State<PokemonStoragePage> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: tr.refresh,
-            onPressed: _loading ? null : () => unawaited(_load()),
+            // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where the
+            // next Enter leaves the page. A press meanwhile does nothing (_refresh); the body shows the load.
+            onPressed: _refresh,
           ),
         ],
       ),

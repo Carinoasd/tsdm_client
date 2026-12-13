@@ -66,6 +66,12 @@ class _AchievementsPageState extends State<AchievementsPage> {
     super.dispose();
   }
 
+  /// The achievements again, as the app bar's refresh asks: nothing while they load.
+  void _refresh() {
+    if (_cubit.state.loading) return;
+    unawaited(_cubit.load());
+  }
+
   @override
   Widget build(BuildContext context) => BlocBuilder<AchievementsCubit, AchievementsState>(
     bloc: _cubit,
@@ -177,7 +183,9 @@ class _AchievementsPageState extends State<AchievementsPage> {
             IconButton(
               tooltip: tr.refresh,
               icon: const Icon(Icons.refresh),
-              onPressed: state.loading ? null : _cubit.load,
+              // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where the
+              // next Enter leaves the page. A press meanwhile does nothing (_refresh); the body shows the load.
+              onPressed: _refresh,
             ),
           ],
         ),

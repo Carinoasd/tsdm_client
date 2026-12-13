@@ -31,6 +31,13 @@ class UpdatePage extends StatefulWidget {
 }
 
 class _UpdatePageState extends State<UpdatePage> {
+  /// Ask for the latest version again, as both check buttons do: nothing while a check runs.
+  Future<void> _checkUpdate() async {
+    final cubit = context.read<UpdateCubit>();
+    if (cubit.state.loading) return;
+    await cubit.checkUpdate();
+  }
+
   /// Current version and the check button.
   Widget _buildVersionSurface(BuildContext context, UpdateCubitState state) {
     final tr = context.t.updatePage;
@@ -65,7 +72,9 @@ class _UpdatePageState extends State<UpdatePage> {
             child: FilledButton.tonalIcon(
               icon: state.loading ? sizedCircularProgressIndicator : const Icon(Icons.refresh_outlined),
               label: Text(tr.checkLatest),
-              onPressed: state.loading ? null : () async => context.read<UpdateCubit>().checkUpdate(),
+              // Never turned off, as the one in the app bar: a button turned off hands the keyboard focus to the
+              // control before it, where the next Enter does something else. A press meanwhile does nothing.
+              onPressed: _checkUpdate,
             ),
           ),
         ],
@@ -111,7 +120,9 @@ class _UpdatePageState extends State<UpdatePage> {
             builder: (context, state) => IconButton(
               icon: state ? sizedCircularProgressIndicator : const Icon(Icons.refresh_outlined),
               tooltip: tr.checkLatest,
-              onPressed: state ? null : () async => context.read<UpdateCubit>().checkUpdate(),
+              // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where the
+              // next Enter leaves the page. A press while the check runs does nothing (_checkUpdate).
+              onPressed: _checkUpdate,
             ),
           ),
         ],
