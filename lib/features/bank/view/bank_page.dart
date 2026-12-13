@@ -11,6 +11,7 @@ import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/features/bank/cubit/bank_cubit.dart';
 import 'package:tsdm_client/features/bank/models/bank_data.dart';
 import 'package:tsdm_client/features/bank/repository/bank_repository.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
@@ -520,8 +521,11 @@ class _BankPageState extends State<BankPage> {
     );
   }
 
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) => BlocBuilder<BankCubit, BankState>(
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) => BlocBuilder<BankCubit, BankState>(
     bloc: _cubit,
     builder: (context, state) {
       final tr = context.t.bank;

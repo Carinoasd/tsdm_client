@@ -8,6 +8,7 @@ import 'package:tsdm_client/features/attachment_download/widgets/attachment_down
 import 'package:tsdm_client/features/in_app_browser/utils/forum_cookies.dart';
 import 'package:tsdm_client/features/in_app_browser/utils/link_routing.dart';
 import 'package:tsdm_client/features/in_app_browser/widgets/browser_host_title.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
@@ -191,8 +192,14 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
     }
   }
 
+  /// The page in view again, as the app bar's refresh asks; nothing before the web view is created.
+  Future<void> _reload() async => _controller?.reload();
+
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _reload, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) {
     final tr = context.t.inAppBrowserPage;
     final valid = isInAppBrowserUrl(widget.url);
     return PopScope(
@@ -223,7 +230,7 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
               IconButton(
                 icon: const Icon(Icons.refresh),
                 tooltip: tr.refresh,
-                onPressed: () async => _controller?.reload(),
+                onPressed: _reload,
               ),
               PopupMenuButton<_MenuAction>(
                 itemBuilder: (_) => [

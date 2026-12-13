@@ -12,7 +12,9 @@ enum KeyboardCommand {
   /// Close the dialog on top, or go back.
   back,
 
-  /// Reload the page.
+  /// Reload the page: the homepage, a forum, a thread, the notifications, and every page with a refresh button in its
+  /// app bar (it passes the button's handler to `KeyboardPageActions.onRefresh`). The other pages with only a pull to
+  /// refresh do not answer the key, nor do the refresh buttons inside a page's body.
   refresh,
 
   /// Next floor of a thread.

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/pokemon/models/models.dart';
 import 'package:tsdm_client/features/pokemon/repository/pokemon_repository.dart';
 import 'package:tsdm_client/features/pokemon/utils/action_feedback.dart';
@@ -64,7 +65,8 @@ class _PokemonStoragePageState extends State<PokemonStoragePage> {
   }
 
   Future<void> _putInBag(Pokemon pokemon) async {
-    if (_actionInProgress) return;
+    // Nor while the list is read again: the list read before the move could come after the one read once it is done.
+    if (_actionInProgress || _loading) return;
     setState(() => _actionInProgress = true);
     final tr = context.t.pokemon;
     try {
@@ -81,22 +83,24 @@ class _PokemonStoragePageState extends State<PokemonStoragePage> {
   /// A pokemon matches when its displayed name (possibly a nickname) or its species name contains the query.
   bool _matches(Pokemon p) => _query.isEmpty || p.displayName.contains(_query) || p.name.contains(_query);
 
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) {
     final tr = context.t.pokemon;
-    final pokemons = (_pokemons ?? const <Pokemon>[]).where(_matches).toList();
+    final loaded = _pokemons;
+    final pokemons = (loaded ?? const <Pokemon>[]).where(_matches).toList();
     final Widget body;
-    if (_loading) {
-      body = const CenteredCircularIndicator();
-    } else if (_failed) {
+    if (_failed) {
       body = buildRetryButton(context, () => unawaited(_load()), message: tr.failedToLoad);
+    } else if (loaded == null) {
+      body = const CenteredCircularIndicator();
     } else {
+      // Read again (the refresh, a pet put in the bag or back from its page): the list stays, the bar above says so.
       body = Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: PokemonSearchField(hintText: tr.searchPokemon, onChanged: (value) => setState(() => _query = value)),
-          ),
+          SizedBox(height: 4, child: _loading ? const LinearProgressIndicator() : null),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _load,
@@ -162,7 +166,23 @@ class _PokemonStoragePageState extends State<PokemonStoragePage> {
           ),
         ],
       ),
-      body: SafeArea(child: body),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Kept above whatever the list area shows once a list came, a failed reload too: the field going would
+            // take the typed name and the focus with it, while the name still filters the list.
+            if (loaded != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: PokemonSearchField(
+                  hintText: tr.searchPokemon,
+                  onChanged: (value) => setState(() => _query = value),
+                ),
+              ),
+            Expanded(child: body),
+          ],
+        ),
+      ),
     );
   }
 }

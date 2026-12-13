@@ -8,6 +8,7 @@ import 'package:tsdm_client/features/authentication/repository/authentication_re
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
 import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/title_shop/cubit/title_shop_cubit.dart';
 import 'package:tsdm_client/features/title_shop/models/title_shop.dart';
 import 'package:tsdm_client/features/title_shop/repository/title_shop_repository.dart';
@@ -344,8 +345,11 @@ class _TitleShopPageState extends State<TitleShopPage> {
     ),
   );
 
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) => BlocBuilder<TitleShopCubit, TitleShopState>(
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) => BlocBuilder<TitleShopCubit, TitleShopState>(
     bloc: _cubit,
     builder: (context, state) {
       final tr = context.t.titleShop;

@@ -9,6 +9,7 @@ import 'package:tsdm_client/features/authentication/repository/authentication_re
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
 import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/medal_center/cubit/medal_center_cubit.dart';
 import 'package:tsdm_client/features/medal_center/models/medal_catalog.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
@@ -454,8 +455,11 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
     ],
   );
 
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) => BlocConsumer<MedalCenterCubit, MedalCenterState>(
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) => BlocConsumer<MedalCenterCubit, MedalCenterState>(
     bloc: _cubit,
     // Keep the box in step when the search ends elsewhere (category change, account switch) or a result link
     // carries another query; typing alone never changes the state.

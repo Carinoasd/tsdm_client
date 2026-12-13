@@ -10,6 +10,7 @@ import 'package:tsdm_client/features/achievements/models/achievement_page_data.d
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/features/tsdmapp/v4.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -72,8 +73,11 @@ class _AchievementsPageState extends State<AchievementsPage> {
     unawaited(_cubit.load());
   }
 
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) => BlocBuilder<AchievementsCubit, AchievementsState>(
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) => BlocBuilder<AchievementsCubit, AchievementsState>(
     bloc: _cubit,
     builder: (context, state) {
       final tr = context.t.achievementsPage;
