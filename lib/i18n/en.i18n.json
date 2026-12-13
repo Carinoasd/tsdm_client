@@ -4768,6 +4768,7 @@
     "largeMessage": "\"$name\" is $size. Download it?",
     "saved": "Saved to $path",
     "openFailed": "No app can open this file",
+    "otherAccount": "This download belongs to the account you switched from. Switch back to it to retry or buy.",
     "threadFallback": "Thread $tid"
   },
   "adminTools": {

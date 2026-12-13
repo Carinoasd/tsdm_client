@@ -31,6 +31,13 @@ const int attachmentLargeDownloadBytes = 20 * 1024 * 1024;
 int currentDownloadUid() =>
     getIt.isRegistered<CookieProvider>() ? getIt.get<CookieProvider>().userLoginInfo.uid ?? 0 : 0;
 
+/// Whether [kind] would be done for an account other than the one [item] belongs to: the account was switched since
+/// (its bar or its sheet still on screen), and a download is only sent as the account in use, so its retry fails again
+/// before any request is made, and its purchase would be made by the account in use. Its saved file opens all the same.
+bool _forAnotherAccount(AttachmentDownload item, AttachmentDownloadActionKind kind) =>
+    (kind == AttachmentDownloadActionKind.retry || kind == AttachmentDownloadActionKind.purchase) &&
+    item.uid != currentDownloadUid();
+
 /// Whether a download of [size] bytes asks first: the data saver on ([DataSaverMode]) and the network metered.
 Future<bool> attachmentDownloadNeedsConfirm(int? size) async {
   if (size == null || size < attachmentLargeDownloadBytes || !getIt.isRegistered<SettingsRepository>()) {
@@ -249,10 +256,8 @@ void _showEndOf(AttachmentDownloadManager manager, AttachmentDownload item) {
   if (message == null || kind == null) {
     return;
   }
-  // A download of an account other than the one in use (switched since): it is only sent as the account in use, so its
-  // retry fails again on every tap, and its purchase would be made by the other account. A saved file is on the
-  // device and opens all the same.
-  final offered = kind == AttachmentDownloadActionKind.open || item.uid == currentDownloadUid();
+  // Not for a download of an account other than the one in use (switched before its end).
+  final offered = !_forAnotherAccount(item, kind);
   showSnackBar(
     context: context,
     message: message,
@@ -278,6 +283,11 @@ Future<void> _runFromSnackBar(
     return;
   }
   final tr = context.t.attachmentDownload;
+  // The account was switched while the bar showed or waited its turn: told, and a retry not made is not watched.
+  if (_forAnotherAccount(current, kind)) {
+    showSnackBar(context: context, message: tr.otherAccount);
+    return;
+  }
   final failed = switch (kind) {
     AttachmentDownloadActionKind.open => tr.openFailed,
     AttachmentDownloadActionKind.purchase => context.t.openInAppPage.browserLaunchFailed,
@@ -506,6 +516,17 @@ List<({AttachmentDownloadActionKind kind, bool primary})> attachmentDownloadActi
   return [for (final (i, kind) in kinds.indexed) (kind: kind, primary: i == 0)];
 }
 
+/// Tell [message] about [title] (the action tapped) where it is seen: from the sheet of a download, on a dialog over it,
+/// as a bar of the app's messenger is drawn in the page under the sheet and times out unseen ([_endsCovered]); from
+/// anywhere else (the downloads page, the bar of an end) on a bar.
+Future<void> _tell(BuildContext context, String title, String message) async {
+  if (ModalRoute.of(context) is PopupRoute) {
+    await showMessageSingleButtonDialog(context: context, title: title, message: message);
+    return;
+  }
+  showSnackBar(context: context, message: message);
+}
+
 /// Do [kind] with [item].
 Future<void> runAttachmentDownloadAction(
   BuildContext context,
@@ -515,6 +536,11 @@ Future<void> runAttachmentDownloadAction(
   final manager = AttachmentDownloadManager.app;
   final tr = context.t.attachmentDownload;
   final path = item.path;
+  // Also from the sheet of a download, or the downloads page, left open while the account was switched.
+  if (_forAnotherAccount(item, kind)) {
+    await _tell(context, kind.label(context), tr.otherAccount);
+    return;
+  }
   switch (kind) {
     case AttachmentDownloadActionKind.cancel:
       await manager?.cancel(item.uid, item.id);

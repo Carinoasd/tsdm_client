@@ -5,7 +5,8 @@
 /// of it is open, nothing once it is cancelled, removed or its account forgotten, nor later for one that ended under
 /// its own sheet. Held while the sheet of another attachment, the keyboard or the app lock covers the bars, told once
 /// they are gone as the download is then; told when the page went before the sheet showed. What the bar's action
-/// throws is told, not left uncaught; "buy" for a download started again meanwhile does nothing.
+/// throws is told, not left uncaught; "buy" for a download started again meanwhile does nothing. A retry or a purchase
+/// tapped in the sheet of a download of the account switched from is told over the sheet, where it is seen.
 library;
 
 import 'dart:async';
@@ -287,6 +288,18 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   }
 
+  /// The account-switch note told over the sheet, where it is seen: a bar would be drawn in the page under the sheet
+  /// (found in the tree all the same, but neither seen nor tapped), and one more queued with each tap. Closed with
+  /// its button, the sheet left open.
+  Future<void> expectToldOverTheSheet(WidgetTester tester) async {
+    expect(find.text(t.attachmentDownload.otherAccount).hitTestable(), findsOneWidget);
+    expect(find.widgetWithText(SnackBar, t.attachmentDownload.otherAccount), findsNothing);
+    await tester.tap(find.text(t.general.ok));
+    await settle(tester);
+    expect(find.text(t.attachmentDownload.otherAccount), findsNothing);
+    expect(find.byType(AttachmentDownloadView), findsOneWidget);
+  }
+
   /// No bar in the next six seconds; one stays some four.
   Future<void> expectNoBar(WidgetTester tester) async {
     for (var i = 0; i < 12; i++) {
@@ -377,17 +390,17 @@ void main() {
     expect(find.widgetWithText(SnackBar, shortened), findsOneWidget);
   });
 
-  group('the account switched before the end', () {
-    Future<void> signIn(UserLoginInfo account) async {
-      if (getIt.isRegistered<CookieProvider>()) {
-        await getIt.unregister<CookieProvider>();
-      }
-      getIt.registerSingleton<CookieProvider>(CookieProvider(account, {}));
+  Future<void> signIn(UserLoginInfo account) async {
+    if (getIt.isRegistered<CookieProvider>()) {
+      await getIt.unregister<CookieProvider>();
     }
+    getIt.registerSingleton<CookieProvider>(CookieProvider(account, {}));
+  }
 
-    const alice = UserLoginInfo(username: 'Alice', uid: 1000);
-    const bob = UserLoginInfo(username: 'Bob', uid: 1001);
+  const alice = UserLoginInfo(username: 'Alice', uid: 1000);
+  const bob = UserLoginInfo(username: 'Bob', uid: 1001);
 
+  group('the account switched before the end, or while its bar or its sheet shows', () {
     /// Alice's download, ended with [answer] once Bob is in use.
     Future<AttachmentDownload> endAsBob(WidgetTester tester, _Answer answer) async {
       await signIn(alice);
@@ -404,7 +417,7 @@ void main() {
       return manager.find(1000, id)!;
     }
 
-    testWidgets('failed: told without "retry", which goes out as the account in use and fails again', (tester) async {
+    testWidgets('failed: told without "retry", which fails before any request for another account', (tester) async {
       final download = await endAsBob(tester, _refused);
       expect(download.status, AttachmentDownloadStatus.failed);
       expect(failedBar(reason: _refusedReason), findsOneWidget);
@@ -416,6 +429,51 @@ void main() {
       expect(download.status, AttachmentDownloadStatus.completed);
       expect(doneBar(), findsOneWidget);
       expect(barAction(t.attachmentDownload.open), findsOneWidget);
+    });
+
+    /// Alice's download, ended with [answer] while she is in use: its bar is on screen when Bob is signed in.
+    Future<AttachmentDownload> switchUnderTheBar(WidgetTester tester, _Answer answer) async {
+      await signIn(alice);
+      fetcher
+        ..answers = [answer, _file]
+        ..hold();
+      await pumpApp(tester);
+      await tapAttachment(tester);
+      await closeSheet(tester);
+      final id = manager.itemsOf(1000).single.id;
+      fetcher.release();
+      await settle(tester, until: () => !(manager.find(1000, id)?.status.active ?? false));
+      await signIn(bob);
+      return manager.find(1000, id)!;
+    }
+
+    testWidgets('switched while the bar of a failure shows: its "retry" downloads nothing, told why', (tester) async {
+      final download = await switchUnderTheBar(tester, _refused);
+      expect(failedBar(reason: _refusedReason), findsOneWidget);
+      await tester.tap(barAction(t.attachmentDownload.retry));
+      await settle(tester);
+      expect(fetcher.requests, hasLength(1), reason: 'not sent again');
+      expect(manager.find(1000, download.id)!.status, AttachmentDownloadStatus.failed);
+      expect(find.widgetWithText(SnackBar, t.attachmentDownload.otherAccount), findsOneWidget);
+    });
+
+    testWidgets('switched while its sheet shows the failure: its "retry" downloads nothing, told why', (tester) async {
+      await signIn(alice);
+      fetcher
+        ..answers = [_refused, _file]
+        ..hold();
+      await pumpApp(tester);
+      await tapAttachment(tester);
+      final id = manager.itemsOf(1000).single.id;
+      fetcher.release();
+      await settle(tester, until: () => !(manager.find(1000, id)?.status.active ?? false));
+      // The sheet stays open while the account is switched (a notification of another account tapped meanwhile).
+      await signIn(bob);
+      await tester.tap(find.byKey(const ValueKey('attachment-download-retry')));
+      await settle(tester);
+      expect(fetcher.requests, hasLength(1), reason: 'not sent again');
+      expect(manager.find(1000, id)!.status, AttachmentDownloadStatus.failed);
+      await expectToldOverTheSheet(tester);
     });
   });
 
@@ -738,7 +796,8 @@ void main() {
     await settle(tester, until: ended);
   });
 
-  // Last: the purchase opens a page on the router of the app, which the other tests do not use.
+  // On the router of the app, as the group below: the purchase opens a page there (each of these tests first goes
+  // back to the debug log page).
   testWidgets('refused until the price is paid: the bar gives the forum\'s words and "buy", which opens the purchase', (
     tester,
   ) async {
@@ -775,5 +834,58 @@ void main() {
     await settle(tester);
     expect(router.state.uri.path, ScreenPaths.openInApp);
     expect(router.state.uri.queryParameters['url'], _purchase);
+  });
+
+  group('on the router of the app: a purchase opened is seen', () {
+    /// The app on its router, Alice's unpaid download ended while she is in use; its sheet open unless [closed].
+    Future<AttachmentDownload> unpaidOfAlice(WidgetTester tester, {required bool closed}) async {
+      await signIn(alice);
+      fetcher
+        ..answers = [_unpaid]
+        ..hold();
+      router.go(ScreenPaths.debugLog);
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp.router(routerConfig: router, scaffoldMessengerKey: snackbarKey),
+        ),
+      );
+      await settle(tester);
+      unawaited(downloadAttachment(router.routerDelegate.navigatorKey.currentContext!, _url, filename: _name));
+      await settle(tester);
+      expect(find.byType(AttachmentDownloadView), findsOneWidget);
+      if (closed) {
+        await closeSheet(tester);
+      }
+      final id = manager.itemsOf(1000).single.id;
+      fetcher.release();
+      await settle(tester, until: () => !(manager.find(1000, id)?.status.active ?? false));
+      expect(manager.find(1000, id)!.purchaseUrl, _purchase);
+      return manager.find(1000, id)!;
+    }
+
+    testWidgets('switched while the bar of an unpaid one shows: its "buy" opens nothing, told why', (tester) async {
+      await unpaidOfAlice(tester, closed: true);
+      await signIn(bob);
+      await tester.tap(barAction(t.attachmentDownload.purchase));
+      await settle(tester);
+      expect(router.state.uri.path, ScreenPaths.debugLog, reason: 'no purchase opened as Bob');
+      expect(find.widgetWithText(SnackBar, t.attachmentDownload.otherAccount), findsOneWidget);
+    });
+
+    testWidgets('switched while its sheet shows the unpaid one: its "buy" opens nothing, told why', (tester) async {
+      await unpaidOfAlice(tester, closed: false);
+      await signIn(bob);
+      await tester.tap(find.byKey(const ValueKey('attachment-download-purchase')));
+      await settle(tester);
+      expect(router.state.uri.path, ScreenPaths.debugLog, reason: 'no purchase opened as Bob');
+      await expectToldOverTheSheet(tester);
+
+      // Alice again: her purchase opens.
+      await signIn(alice);
+      await tester.tap(find.byKey(const ValueKey('attachment-download-purchase')));
+      await settle(tester);
+      expect(router.state.uri.path, ScreenPaths.openInApp);
+      expect(router.state.uri.queryParameters['url'], _purchase);
+    });
   });
 }
