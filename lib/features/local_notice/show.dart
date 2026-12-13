@@ -8,6 +8,7 @@ import 'package:tsdm_client/features/local_notice/opt_in_notifications.dart';
 import 'package:tsdm_client/features/local_notice/take_back.dart';
 import 'package:tsdm_client/features/notification/models/models.dart';
 import 'package:tsdm_client/features/notification/utils/notice_info.dart';
+import 'package:tsdm_client/features/notification/utils/notice_page_tab.dart';
 import 'package:tsdm_client/features/notification/utils/push_rules.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -282,7 +283,7 @@ LocalNotificationContent localNotificationContentOf(
     title: title,
     body: several ? '${head.body}\n$counts' : head.body,
     payload: target == null
-        ? base
+        ? LocalNoticeKeys.withTab(base, _tabOf(info))
         : LocalNoticeKeys.withTarget(LocalNoticeKeys.openNotificationOf(account!.uid), target),
     lines: several ? [for (final line in info.lines) _lineOf(translations, line)] : const [],
     summary: several
@@ -360,6 +361,18 @@ LocalNoticeTarget? _targetOf(NotificationAutoSyncInfo info, {bool named = false}
   };
   return target == null || target.isEmpty ? null : target;
 }
+
+/// The tab of the notice page a tap on the notification of [info] opens on when it names no single item to open: the
+/// private messages or the broadcast messages when they are the only kind new. Notices name none: a pushed page starts
+/// on them and the home shell's tab keeps the one it shows; such a payload stays the plain one every version reads.
+NoticePageTab? _tabOf(NotificationAutoSyncInfo info) => switch (noticePageTabOfCounts(
+  notice: info.notice,
+  personalMessage: info.personalMessage,
+  broadcastMessage: info.broadcastMessage,
+)) {
+  NoticePageTab.notice || null => null,
+  final tab => tab,
+};
 
 /// The counts of new items of [info], the kinds with none left out: "2 条提醒 · 1 条私信".
 String _countsOf(Translations translations, NotificationAutoSyncInfo info) {

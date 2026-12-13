@@ -16,8 +16,10 @@ import 'package:tsdm_client/features/local_notice/keys.dart';
 import 'package:tsdm_client/features/multi_user/bloc/switch_user_bloc.dart';
 import 'package:tsdm_client/features/multi_user/utils/switch_account.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
+import 'package:tsdm_client/features/notification/bloc/notification_state_cubit.dart';
 import 'package:tsdm_client/features/notification/models/models.dart';
 import 'package:tsdm_client/features/notification/utils/notice_info.dart';
+import 'package:tsdm_client/features/notification/utils/notice_page_tab.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/app_routes.dart';
@@ -90,10 +92,16 @@ LocalNoticeTapAction decideLocalNoticeTap({
 /// back to the open notice page stopped early (a page refused to close) and the notice page was pushed above it
 /// instead. [hasPopup] tells whether a dialog or sheet is open, the pages under it are then never
 /// closed.
+///
+/// With a [tab] the notice page shown is on that tab, otherwise on the tab it shows. A page pushed for the tap is told
+/// by its route ([noticePageTabKey]); a notice page that is built already (the one on top, the one returned to, the
+/// tab of the home shell) is asked through [noticePageTabRequest], which only the page in front takes: the tab of the
+/// home shell stays built under the pages above it, and must not take the tab meant for a notice page above it.
 ({String? top, LocalNoticeTapAction action}) openNoticePageForTap(
   GoRouter router, {
   required bool loggedIn,
   required bool hasPopup,
+  NoticePageTab? tab,
 }) {
   final top = routerTopLocation(router);
   var action = decideLocalNoticeTap(
@@ -110,10 +118,24 @@ LocalNoticeTapAction decideLocalNoticeTap({
   }
   if (action == LocalNoticeTapAction.openNoticePage) {
     // Completes only when the pushed page is closed, nothing to wait for.
-    unawaited(router.pushNamed(ScreenPaths.rootNotice));
+    unawaited(router.pushNamed(ScreenPaths.rootNotice, queryParameters: {noticePageTabKey: ?tab?.name}));
+  } else if (tab != null && action != LocalNoticeTapAction.needLogin) {
+    noticePageTabRequest.value = tab;
   }
   return (top: top, action: action);
 }
+
+/// The tab of the only kind with unread items, as the counters of the app tell them ([NotificationStateCubit]): what
+/// the bell, the shortcut and the home screen widget open the notice page on. Null when no kind or more than one has
+/// unread items, or without the counters.
+NoticePageTab? noticePageTabOfUnread(BuildContext context) => switch (context.readOrNull<NotificationStateCubit>()) {
+  final counts? => noticePageTabOfCounts(
+    notice: counts.state.notice,
+    personalMessage: counts.state.personalMessage,
+    broadcastMessage: counts.state.broadcastMessage,
+  ),
+  null => null,
+};
 
 /// Open the notice page from a control inside the app: the bell of the app bars, the "notifications" item of their
 /// menu and of the profile page's menu. Every way into the notice page goes through here or [openNoticePageForTap]
@@ -128,11 +150,15 @@ LocalNoticeTapAction decideLocalNoticeTap({
 /// The account is not checked here: the controls are only offered with one, and the notice page asks for a login
 /// itself, as before. [popups] is the observer of the app's dialogs and menus ([popupRouteObserver] by default): with
 /// one open the pages under it are never closed. A menu item runs after its menu closed, so it does not count.
+///
+/// The page is shown on the tab of the only kind with unread items, when only one kind has some
+/// ([noticePageTabOfUnread]).
 void openNoticePageInApp(BuildContext context, {PopupRouteObserver? popups}) {
   final (:top, :action) = openNoticePageForTap(
     GoRouter.of(context),
     loggedIn: true,
     hasPopup: (popups ?? popupRouteObserver).hasPopupRoute,
+    tab: noticePageTabOfUnread(context),
   );
   talker.debug('open notice page in app: action=${action.name} top=$top');
 }
@@ -189,11 +215,12 @@ Future<SwitchAccountResult> _switchLikeTheMenu(BuildContext context, UserLoginIn
 ///
 /// Returns what was done about the account, and, when the notice page was asked for, the page that was on top before
 /// and what was done ([openNoticePageForTap]). [popups] is the observer of the app's dialogs and menus
-/// ([popupRouteObserver] by default).
+/// ([popupRouteObserver] by default). The notice page is shown on [tab] when given ([LocalNoticeKeys.parseTab]).
 Future<({LocalNoticeAccountStep step, String? top, LocalNoticeTapAction? action})> openNoticePageOfAccount(
   BuildContext context, {
   required int? uid,
   LocalNoticeTarget? target,
+  NoticePageTab? tab,
   PopupRouteObserver? popups,
   Future<SwitchAccountResult> Function(BuildContext context, UserLoginInfo account)? switchTo,
   Duration reloadTimeout = const Duration(seconds: 5),
@@ -210,6 +237,7 @@ Future<({LocalNoticeAccountStep step, String? top, LocalNoticeTapAction? action}
       GoRouter.of(context),
       loggedIn: loggedIn,
       hasPopup: (popups ?? popupRouteObserver).hasPopupRoute,
+      tab: tab,
     );
     return (step: step, top: top, action: action);
   }

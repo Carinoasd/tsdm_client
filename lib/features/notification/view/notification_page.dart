@@ -55,11 +55,20 @@ enum _Actions { markAllNoticeAsRead, markAllPersonalMessageAsRead, markAllBroadc
 /// offers one.
 class NotificationPage extends StatefulWidget {
   /// Constructor.
-  const NotificationPage({this.asTab = false, super.key});
+  const NotificationPage({this.asTab = false, this.tab, super.key});
+
+  /// The page opened above other pages (`ScreenPaths.rootNotice`) on the tab its [query] names ([noticePageTabKey]),
+  /// the first tab for none or an unknown one.
+  factory NotificationPage.fromQuery(Map<String, String> query) =>
+      NotificationPage(tab: NoticePageTab.named(query[noticePageTabKey]));
 
   /// Shown as the notifications tab of the home shell: the navigation is under it, the page has no "back to the
   /// homepage" button, and a double tap on its tab scrolls the list in view to top.
   final bool asTab;
+
+  /// The tab to open on, asked for by the route of a page opened above other pages (`ScreenPaths.rootNotice`, its
+  /// [noticePageTabKey]); null for the one asked for through [noticePageTabRequest], else the first.
+  final NoticePageTab? tab;
 
   @override
   State<NotificationPage> createState() => _NotificationPageState();
@@ -258,8 +267,9 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
     _noticeRefreshController = EasyRefreshController(controlFinishLoad: true);
     _personalMessageRefreshController = EasyRefreshController(controlFinishLoad: true);
     _broadcastMessageRefreshController = EasyRefreshController(controlFinishLoad: true);
-    // A tab another page asked for (the private messages entry of the "me" tab) before this page was built.
-    final requested = noticePageTabRequest.value;
+    // The tab the route asked for, else one asked for before this page was built (the private messages entry of the
+    // "me" tab, a tap showing the tab of the home shell on its first visit). An older ask is done with either way.
+    final requested = widget.tab ?? noticePageTabRequest.value;
     noticePageTabRequest.value = null;
     _tabController = TabController(vsync: this, length: 3, initialIndex: requested?.index ?? 0);
     noticePageTabRequest.addListener(_onTabRequested);
@@ -320,14 +330,29 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
     });
   }
 
-  /// Show the tab another page asked for while this page is built ([noticePageTabRequest]).
+  /// Whether this page is the notice page in front: its route the current one, and its ticker on (off while a page
+  /// covers it, and for the tab of the home shell while another tab is selected or a page covers the shell).
+  bool get _inFront => TickerMode.valuesOf(context).enabled && (ModalRoute.of(context)?.isCurrent ?? true);
+
+  /// Show the tab asked for while this page is built ([noticePageTabRequest]), when this page is the one in front; a
+  /// hidden one leaves it to the page in front, or takes it once it comes in front ([didChangeDependencies]).
   void _onTabRequested() {
     final requested = noticePageTabRequest.value;
-    if (requested == null || !mounted) {
+    if (requested == null || !mounted || !_inFront) {
       return;
     }
     noticePageTabRequest.value = null;
     _tabController.animateTo(requested.index);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // In front again (a page above it closed, its tab of the home shell selected) with a tab asked for meanwhile:
+    // shown after the frame that brings it in front.
+    if (_inFront && noticePageTabRequest.value != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _onTabRequested());
+    }
   }
 
   /// How long [_refresh] waits for the end of the sync it asked for. The bloc skips a request without a new state (no

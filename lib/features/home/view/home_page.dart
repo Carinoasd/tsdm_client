@@ -14,6 +14,7 @@ import 'package:tsdm_client/features/local_notice/direct_reply_drafts.dart';
 import 'package:tsdm_client/features/local_notice/keys.dart';
 import 'package:tsdm_client/features/local_notice/stream.dart';
 import 'package:tsdm_client/features/local_notice/tap.dart';
+import 'package:tsdm_client/features/notification/utils/notice_page_tab.dart';
 import 'package:tsdm_client/features/root/bloc/root_location_cubit.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/page_stack.dart';
@@ -79,17 +80,19 @@ class _HomePageState extends State<HomePage> with LoggerMixin {
       warning('ignore local notification with unknown payload: $payload');
       return;
     }
-    unawaited(_openNoticeOf(open.uid, target: LocalNoticeKeys.parseTarget(payload)));
+    unawaited(
+      _openNoticeOf(open.uid, target: LocalNoticeKeys.parseTarget(payload), tab: LocalNoticeKeys.parseTab(payload)),
+    );
   }
 
   /// Open the notice page as the account [uid] of the tapped notification, switching to it first when another one is
-  /// in use ([openNoticePageOfAccount]); the page of its [target] instead when it names one.
+  /// in use ([openNoticePageOfAccount]), on the [tab] it names; the page of its [target] instead when it names one.
   ///
   /// Asks the router which page is really on top instead of the location stack, which drifted and refused taps on the
   /// homepage as "already in the notice page" (#14). Both answers stay in the log for the next report. A notice page
   /// already open under the pages on top is shown again instead of pushing another one (#117).
-  Future<void> _openNoticeOf(int? uid, {LocalNoticeTarget? target}) async {
-    final (:step, :top, :action) = await openNoticePageOfAccount(context, uid: uid, target: target);
+  Future<void> _openNoticeOf(int? uid, {LocalNoticeTarget? target, NoticePageTab? tab}) async {
+    final (:step, :top, :action) = await openNoticePageOfAccount(context, uid: uid, target: target, tab: tab);
     if (!mounted) {
       return;
     }
