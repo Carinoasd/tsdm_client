@@ -118,6 +118,14 @@ final class _ReplyDraftSession {
     _editor = null;
   }
 
+  /// The page of the controller is gone: nothing is written from here on, and the store stops telling of drafts
+  /// arriving (the store outlives every page: listening to it, the autosaver would keep the controller alive).
+  ///
+  /// Not when a bar goes ([detach]): the page builds a new bar with the same controller after a reload. What the bar
+  /// held was written then; an undo of a discarded offer coming later still stores the draft
+  /// ([DraftAutosaver.undoDiscard]).
+  void dispose() => saver.dispose();
+
   /// The expanded editor opened.
   // A method like detachEditor beside it, not a setter.
   // ignore: use_setters_to_change_properties

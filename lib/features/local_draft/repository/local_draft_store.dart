@@ -102,6 +102,10 @@ final class LocalDraftStore with LoggerMixin {
   /// A draft kept by no editor arrived ([announceArrived]): an editor open on its target offers it.
   Stream<({int uid, LocalDraftKey key})> get arrived => _arrived.stream;
 
+  /// Whether something still listens to [arrived] (tests: an editor whose page is gone listens no more).
+  @visibleForTesting
+  bool get arrivedListened => _arrived.hasListener;
+
   /// Tell the editors that the draft of [uid] under [key] was just written by no editor (the text of a reply typed in
   /// a notification that was not sent): one open on its target offers it as it offers a draft found when it opened,
   /// never in place of what it holds. Call once the draft is written.

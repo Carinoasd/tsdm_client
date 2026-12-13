@@ -2547,4 +2547,10 @@ final class ReplyBarController with LoggerMixin {
   // not following a correct child-to-parent order.
   /// Close the bound reply bar.
   void dispose() => _state?._manuallyDispose();
+
+  /// Stop the local draft of the bars of this controller for good. The page that made the controller calls it from its
+  /// own `dispose`: its bar went before it (a child goes first) and wrote what it held then.
+  ///
+  /// Not [dispose], which every bar calls when it goes, also when the page builds a new one with this controller.
+  void disposeDraft() => _drafts.dispose();
 }

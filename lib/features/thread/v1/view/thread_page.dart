@@ -2650,6 +2650,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     _bottomBarController.dispose();
     _searchDebounce?.cancel();
     _searchController.dispose();
+    _replyBarController.disposeDraft();
     _multiQuote
       ..removeListener(_onMultiQuoteChanged)
       ..dispose();

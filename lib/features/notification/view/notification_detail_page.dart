@@ -106,6 +106,12 @@ class _NoticeDetailPage extends State<NoticeDetailPage> with LoggerMixin {
   }
 
   @override
+  void dispose() {
+    _replyBarController.disposeDraft();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final title = switch (widget.noticeType) {
       NoticeType.reply => context.t.noticePage.noticeDetailPage.titleReply,

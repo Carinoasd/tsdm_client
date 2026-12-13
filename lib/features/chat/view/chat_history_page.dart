@@ -214,6 +214,7 @@ final class _ChatHistoryPageState extends State<ChatHistoryPage> {
     unawaited(_reloadRequests.cancel());
     unawaited(_bloc.close());
     _scrollController.dispose();
+    _replyBarController.disposeDraft();
     super.dispose();
   }
 

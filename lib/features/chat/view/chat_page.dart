@@ -156,6 +156,7 @@ final class _ChatPageState extends State<ChatPage> {
   void dispose() {
     _refreshController.dispose();
     _scrollController.dispose();
+    _replyBarController.disposeDraft();
     super.dispose();
   }
 
