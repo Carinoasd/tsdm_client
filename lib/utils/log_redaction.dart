@@ -18,12 +18,15 @@
 /// * Discuz! html form inputs (`<input name="formhash" value="…">`, in either attribute order);
 /// * credentials in a url (`https://user:pass@host/`), `Basic`/`Bearer` tokens anywhere, email addresses;
 /// * the uid in the path of a forum avatar (`data/avatar/000/00/10/01_avatar_middle.jpg`);
+/// * the uids of several members in one value (`uids=1000,1001`), the uid a window's handle ends in
+///   (`handlekey=showmsg_1001`), the uid or name in the short address of a profile (`space-uid-1001.html`), and the
+///   fields of members in an url-encoded url (`%26touid%3D1001`);
 /// * the parameters `SqliteException` prints after the statement it refused (`Causing statement: …, parameters: …`).
 ///
 /// Field names are matched conservatively: besides the known names (`authorid`, `noticeauthor`, …) and any name ending
-/// in `uid`, `username` or `uname`, any name containing `pass`, `pwd`, `token`, `secret`, `auth` (not `author…`),
-/// `cookie`, `hash`, `answer`, `seccode`, `secverify`, `saltkey`, `email` or `clearance` (the cookie of the site in
-/// front of the forum, `cf_clearance`) is a secret ([sensitiveNamePattern]).
+/// in `uid`, `uids`, `username`, `usernames`, `uname` or `unames`, any name containing `pass`, `pwd`, `token`,
+/// `secret`, `auth` (not `author…`), `cookie`, `hash`, `answer`, `seccode`, `secverify`, `saltkey`, `email` or
+/// `clearance` (the cookie of the site in front of the forum, `cf_clearance`) is a secret ([sensitiveNamePattern]).
 library;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -47,14 +50,15 @@ const _secretNameParts =
 /// hour.
 const _secretNameWords = r'sid|authorid|noticeauthor|aid|ulastactivity|questionid\w*|session_?id|phpsessid';
 
-/// Field names that tell who a member is by how they end: any name ending in `uid`, `username` or `uname`, in any
-/// letter case, whatever comes before (the forum's `uid`, `touid`, `fromuid`, `username`, `tousername`, and the
-/// `srchuname` of a search by author; the app's `viewerUid`, `authorUid`, `peerUid`, `peer_uid`, `peerUsername`; a
-/// cookie's `Ystv_2132_uid`), so a model or a field added later is covered without its name listed here. Not a flag of
-/// whether there is one (`hasUid`, `hasPeerUsername`): its value tells what is missing, not who. A GUID or a UUID
-/// (`guid`, `uuid`) ends so too and is masked as well, which costs a log nothing; `tid`, `pid`, `fid` and the `aid` of
-/// [_secretNameWords] are other names.
-const _memberNameEnds = r'(?!has)[\w-]*?(?:uid|username|uname)';
+/// Field names that tell who a member is by how they end: any name ending in `uid`, `username` or `uname`, or the
+/// plural of one, in any letter case, whatever comes before (the forum's `uid`, `touid`, `fromuid`, `username`,
+/// `tousername`, the `srchuname` of a search by author, and the `uids` and `usernames` of several members at once,
+/// which the lookup of the admin tools sends together; the app's `viewerUid`, `authorUid`, `peerUid`, `peer_uid`,
+/// `peerUsername`; a cookie's `Ystv_2132_uid`), so a model or a field added later is covered without its name listed
+/// here. A list of uids in one value is [_uidListRe]'s. Not a flag of whether there is one (`hasUid`,
+/// `hasPeerUsername`): its value tells what is missing, not who. A GUID or a UUID (`guid`, `uuid`) ends so too and is
+/// masked as well, which costs a log nothing; `tid`, `pid`, `fid` and the `aid` of [_secretNameWords] are other names.
+const _memberNameEnds = r'(?!has)[\w-]*?(?:uids?|usernames?|unames?)';
 
 /// A field name that is a secret, see [_secretNameParts], [_secretNameWords] and [_memberNameEnds]. Exposed for tests.
 const sensitiveNamePattern =
@@ -661,6 +665,46 @@ final _avatarPathRe = RegExp(
   caseSensitive: false,
 );
 
+/// The uids of several members in one value of a field ending in `uids` ([_memberNameEnds]): `uids=1000,1001` of a url
+/// or a form, `uids%3D1000%2C1001` in an url-encoded one, `uids: 1000, 1001` printed. The field patterns end a value at
+/// its first comma, which left the uids after it; the list is redacted whole first.
+final _uidListRe = RegExp(
+  '(?<key>(?:(?<=%26|%3F)|(?<![\\w-]))["\']?[\\w-]*?uids["\']?(?:\\s*[:=]\\s*|%3D))'
+  r'(?<value>\d+(?:\s*(?:,|%2C)\s*\d+)+)',
+  caseSensitive: false,
+);
+
+/// A window of the forum whose handle ends in the uid of the member it is about: `handlekey=showmsg_1001` of a chat,
+/// also in an url-encoded url (`%26handlekey%3Dshowmsg_1001`) and printed (`handleKey: showmsg_1001` of a model,
+/// `"handlekey":"showmsg_1001"`). The uid is masked; the name of the window stays (`handlekey=login`, a handle of no
+/// member, is left as it is).
+final _handleKeyUidRe = RegExp(
+  '(?<key>(?:(?<=%26|%3F)|(?<![\\w-]))["\']?handlekey["\']?(?:\\s*[:=]\\s*|%3D)["\']?[a-z_]*_)'
+  r'(?<value>\d+)(?![\w-])',
+  caseSensitive: false,
+);
+
+/// A field of a member ([_memberNameEnds]) in an url-encoded url (`url=…%3Fmod%3Dspacecp%26touid%3D1001%26pmid%3D0`, a
+/// chat handed to a page or the in-app browser), after an encoded `?` or `&`, encoded once or twice
+/// (`%2526touid%253D1001`): up to the next encoded `&`. The field patterns read a field only before a plain `=` or `:`,
+/// and every url the app builds with a handle ending in a uid ([_handleKeyUidRe]) carries that uid in such a field too.
+final _encodedMemberRe = RegExp(
+  '(?<key>(?<=%26|%3F|%2526|%253F)(?:$_memberNameEnds)(?:%3D|%253D))'
+  r'''(?<value>(?:(?!%26|%2526)[^&\s;,}\]"'])+)''',
+  caseSensitive: false,
+);
+
+/// The short address of a member's profile (`space-uid-1001.html`, `space-username-Bob.html`, also after an url-encoded
+/// `/`): its uid or name, which the field patterns do not read as a field.
+///
+/// The value is looked for in the 200 characters after the head, more than a name of the forum url-encoded takes: an
+/// unbounded value with no `.html` after it would be scanned again from each head before it in the same run of
+/// characters (`.space-uid-a.space-uid-a…`).
+final _spaceLinkRe = RegExp(
+  r'(?<key>(?:(?<=%2F)|(?<![\w-]))space-(?:uid|username)-)(?<value>[^\s/?#&]{1,200}?)(?=\.html)',
+  caseSensitive: false,
+);
+
 /// The statement `SqliteException` prints with its text (`Causing statement: INSERT …, parameters: 1001, Bob`).
 final _sqlStatementRe = RegExp(r'Causing statement(?: \(at position \d+\))?: ');
 
@@ -801,7 +845,13 @@ String redactSensitive(String text) => text.isEmpty ? text : _guarded(text, _red
 /// [redactSensitive], which can throw.
 String _redactSensitive(String text) {
   // First, so that the parameters of a statement are redacted whole: the passes below read their text as fields.
-  var out = _redactCredentials(_maskSqlParameters(text), _secretFieldRes);
+  var out = _maskSqlParameters(text);
+  // Before the field patterns, which would end the value at its first comma.
+  out = out.replaceAllMapped(_uidListRe, _keep);
+  out = _redactCredentials(out, _secretFieldRes);
+  out = out.replaceAllMapped(_handleKeyUidRe, _keep);
+  out = out.replaceAllMapped(_encodedMemberRe, _keep);
+  out = out.replaceAllMapped(_spaceLinkRe, _keep);
   out = out.replaceAllMapped(_formPostFormRe, _keepContentForm);
   out = _maskMapValues(out, _formPostMapKeyRe);
   out = out.replaceAllMapped(_contentFormRe, _keepContentForm);

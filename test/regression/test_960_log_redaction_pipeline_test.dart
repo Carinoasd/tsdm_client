@@ -1641,6 +1641,7 @@ void main() {
       'peer_uid',
       'tousername',
       'peerUsername',
+      'uids',
     ];
 
     /// A value of its own for each of [names], telling which one leaked.
@@ -1684,5 +1685,82 @@ void main() {
       }
       expect(redactLogText(out), out);
     });
+
+    test('a list of uids, the handle of a chat window and the short address of a profile are in no output', () {
+      talker
+        ..warning('GET https://www.example.com/plugin.php?id=medal&uids=1000,1001,7001&mids=3 answered 503')
+        ..info('admin form: op=credit&uids=1000%2C1001%2C7002&amount=5')
+        ..error('GET https://www.example.com/home.php?mod=spacecp&ac=pm&handlekey=showmsg_7003&touid=7003 answered 503')
+        ..debug('open link: https://www.example.com/space-uid-7004.html, then space-username-Member7005.html');
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (output, text) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final uid in ['1001', '7001', '7002', '7003', '7004', '7005']) {
+          expect(text, isNot(contains(uid)), reason: '$output leaked $uid');
+        }
+        for (final kept in [
+          'uids=$redactionMask&mids=3',
+          'uids=$redactionMask&amount=5',
+          'handlekey=showmsg_$redactionMask&touid=$redactionMask',
+          'space-uid-$redactionMask.html',
+          'space-username-$redactionMask.html',
+        ]) {
+          expect(text, contains(kept), reason: '$output: $kept');
+        }
+      }
+    });
+
+    test('the same in a log written before, twice changing nothing more', () {
+      const file =
+          '[warning] | 12:00:00 000ms | GET /plugin.php?uids=1000,7001&mids=3\n'
+          '[error] | 12:00:01 000ms | GET /home.php?handlekey=showmsg_7003&touid=7003\n'
+          '[debug] | 12:00:02 000ms | url=https%3A%2F%2Fwww.example.com%2Fspace-uid-7004.html';
+
+      final out = redactLogText(file);
+
+      for (final uid in ['7001', '7003', '7004']) {
+        expect(out, isNot(contains(uid)));
+      }
+      expect(out, contains('uids=$redactionMask&mids=3'));
+      expect(out, contains('handlekey=showmsg_$redactionMask&touid=$redactionMask'));
+      expect(out, contains('%2Fspace-uid-$redactionMask.html'));
+      expect(redactLogText(out), out);
+    });
+
+    test(
+      'lists of uids, handles and profile addresses of the shapes a backtracking pattern stalls on: linear time',
+      () {
+        final inputs = [
+          // Long lists, many keys with no list after them, a key after a long word.
+          'uids=${'1,' * 100000}1',
+          'uids: ${'1, ' * 100000}x',
+          'uids%3D${'1%2C' * 100000}1',
+          'uids: ' * 50000,
+          '${'a' * 200000}uids=1,2',
+          '%26uids%3D1%2C' * 30000,
+          // Handles with long names, many handles, a handle after many spaces.
+          'handlekey=${'a_' * 100000}x',
+          'handlekey=a_' * 30000,
+          'handlekey:${' ' * 100000}x',
+          // Profile addresses with no `.html` after them, many of them in one run of characters.
+          'space-uid-${'a' * 200000}',
+          '.space-uid-a' * 30000,
+          '%2Fspace-uid-a' * 30000,
+          '/space-username-a' * 30000,
+        ];
+        // Each pass is timed on its own, as the other tests of linear time are: well under a second each here.
+        for (final input in inputs) {
+          for (final redact in [redactLogText, redactSensitive]) {
+            final watch = Stopwatch()..start();
+            final output = redact(input);
+            expect(watch.elapsed, lessThan(const Duration(seconds: 5)), reason: input.substring(0, 24));
+            expect(output, isNot(startsWith('<withheld:')), reason: input.substring(0, 24));
+          }
+        }
+      },
+    );
   });
 }

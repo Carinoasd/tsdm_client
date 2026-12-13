@@ -692,6 +692,142 @@ void main() {
       );
     });
 
+    test('the uids of several members in one value: a url, an encoded url, a form and a printed list', () {
+      expectRedacted(
+        'GET https://www.example.com/plugin.php?id=medal&uids=1000,1001&mids=3,4 answered 503',
+        'GET https://www.example.com/plugin.php?id=medal&uids=$redactionMask&mids=3,4 answered 503',
+      );
+      expectRedacted(
+        'url=https%3A%2F%2Fwww.example.com%2Fplugin.php%3Fid%3Dmedal%26uids%3D1000%2C1001%26mids%3D3',
+        'url=https%3A%2F%2Fwww.example.com%2Fplugin.php%3Fid%3Dmedal%26uids%3D$redactionMask%26mids%3D3',
+      );
+      expectRedacted(
+        'admin form: op=credit&uids=1000,1001,1002&amount=5',
+        'admin form: op=credit&uids=$redactionMask&amount=5',
+      );
+      expectRedacted('grant lookup for uids: 1000, 1001', 'grant lookup for uids: $redactionMask');
+      expectRedacted('{"uids": [1000, 1001], "mids": [3]}', '{"uids": $redactionMask, "mids": [3]}');
+      expectRedacted('{uids: 1000,1001, mids: 3}', '{uids: $redactionMask, mids: 3}');
+      // The lookup of the admin tools sends the names of the members with their uids.
+      expectRedacted(
+        'GET https://www.example.com/plugin.php?id=tsdmapp%3Aapi&action=admincredit&uids=1000%2C1001&usernames=Alice%0ABob',
+        'GET https://www.example.com/plugin.php?id=tsdmapp%3Aapi&action=admincredit&uids=$redactionMask&usernames=$redactionMask',
+      );
+      expectRedacted(
+        '{uids: [1000, 1001], usernames: [Alice, Bob]}',
+        '{uids: $redactionMask, usernames: $redactionMask}',
+      );
+      // One uid, and a list named otherwise, as before.
+      expectRedacted('touids=1001', 'touids=$redactionMask');
+      for (final line in ['mids=3,4&tids=5,6', 'the uids are not known yet']) {
+        expect(redactSensitive(line), line);
+      }
+    });
+
+    test('the uid at the end of the handle of a chat window, the name of the window kept', () {
+      expectRedacted(
+        [
+          'GET https://www.example.com/home.php?mod=spacecp',
+          'ac=pm',
+          'op=showmsg',
+          'handlekey=showmsg_1001',
+          'touid=1001',
+          'pmid=0 answered 503',
+        ].join('&'),
+        [
+          'GET https://www.example.com/home.php?mod=spacecp',
+          'ac=pm',
+          'op=showmsg',
+          'handlekey=showmsg_$redactionMask',
+          'touid=$redactionMask',
+          'pmid=0 answered 503',
+        ].join('&'),
+      );
+      expectRedacted(
+        'url=https%3A%2F%2Fwww.example.com%2Fhome.php%3Fmod%3Dspacecp%26handlekey%3Dshowmsg_1001%26pmid%3D0',
+        'url=https%3A%2F%2Fwww.example.com%2Fhome.php%3Fmod%3Dspacecp%26handlekey%3Dshowmsg_$redactionMask%26pmid%3D0',
+      );
+      // Printed with the model that keeps it, and as JSON.
+      expectRedacted(
+        'ChatInfo(handleKey: showmsg_1001, touid: 1001, pmid: 0)',
+        'ChatInfo(handleKey: showmsg_$redactionMask, touid: $redactionMask, pmid: 0)',
+      );
+      expectRedacted('{"handlekey":"showmsg_1001","pmid":0}', '{"handlekey":"showmsg_$redactionMask","pmid":0}');
+      // Handles of no member stay.
+      for (final line in [
+        'POST https://www.example.com/member.php?mod=logging&action=login&handlekey=login&inajax=1 answered 503',
+        'handlekey=pokereply&inajax=1',
+        'handlekey=showmsg_&inajax=1',
+        'handlekey=reply_2b&inajax=1',
+        'myhandlekey=showmsg_1001',
+      ]) {
+        expect(redactSensitive(line), line);
+      }
+    });
+
+    test('the fields of members in an url-encoded url, encoded once or twice', () {
+      // A chat handed to the in-app browser: the uid of its handle is in its `touid` too.
+      expectRedacted(
+        'url=https%3A%2F%2Fwww.example.com%2Fhome.php%3Fmod%3Dspacecp%26ac%3Dpm%26op%3Dshowmsg'
+            '%26handlekey%3Dshowmsg_1001%26touid%3D1001%26pmid%3D0',
+        'url=https%3A%2F%2Fwww.example.com%2Fhome.php%3Fmod%3Dspacecp%26ac%3Dpm%26op%3Dshowmsg'
+            '%26handlekey%3Dshowmsg_$redactionMask%26touid%3D$redactionMask%26pmid%3D0',
+      );
+      expectRedacted(
+        'url%3Dhome.php%253Fmod%253Dspace%2526uid%253D1001%2526username%253DBob%2526do%253Dprofile',
+        'url%3Dhome.php%253Fmod%253Dspace%2526uid%253D$redactionMask%2526username%253D$redactionMask%2526do%253Dprofile',
+      );
+      for (final (field, value) in [
+        ('uid', '1001'),
+        ('touid', '1001'),
+        ('username', 'Bob'),
+        ('username', '%E7%88%B1%E4%B8%BD%E4%B8%9D'),
+        ('uids', '1001'),
+        ('usernames', 'Alice%250ABob'),
+      ]) {
+        expectRedacted('url=forum.php%3F$field%3D$value', 'url=forum.php%3F$field%3D$redactionMask');
+        expectRedacted(
+          'url=forum.php%3Fa%3D1%26$field%3D$value%26b%3D2',
+          'url=forum.php%3Fa%3D1%26$field%3D$redactionMask%26b%3D2',
+        );
+      }
+      // The other fields stay, and a name that only starts after an encoded `&` elsewhere in a word.
+      for (final line in [
+        'url=forum.php%3Fmod%3Dviewthread%26tid%3D5%26pid%3D6%26fid%3D2',
+        'url=forum.php%3Fa%3D1%26hasUid%3Dtrue',
+        'notes%26uid',
+      ]) {
+        expect(redactSensitive(line), line);
+      }
+    });
+
+    test("the uid or name in the short address of a member's profile", () {
+      expectRedacted(
+        'GET https://www.example.com/space-uid-1001.html answered 503',
+        'GET https://www.example.com/space-uid-$redactionMask.html answered 503',
+      );
+      expectRedacted(
+        'open link: https://www.example.com/space-username-Bob.html?from=space',
+        'open link: https://www.example.com/space-username-$redactionMask.html?from=space',
+      );
+      // A name in another script, url-encoded; a link inside an url-encoded url.
+      expectRedacted(
+        'https://www.example.com/space-username-%E7%88%B1%E4%B8%BD%E4%B8%9D.html',
+        'https://www.example.com/space-username-$redactionMask.html',
+      );
+      expectRedacted(
+        'url=https%3A%2F%2Fwww.example.com%2Fspace-uid-1001.html',
+        'url=https%3A%2F%2Fwww.example.com%2Fspace-uid-$redactionMask.html',
+      );
+      for (final line in [
+        'https://www.example.com/workspace-uid-1001.html',
+        'https://www.example.com/space-uid-1001.htm',
+        'https://www.example.com/thread-5-1-1.html',
+      ]) {
+        expect(redactSensitive(line), line);
+      }
+    });
+
     test('tid, pid, fid, the cookie prefix and prose about a uid as before', () {
       for (final line in [
         'tid=123&pid=123&fid=123',
