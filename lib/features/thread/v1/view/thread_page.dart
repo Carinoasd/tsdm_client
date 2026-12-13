@@ -388,6 +388,9 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   /// The floor at the top of the list, as it told last ([_onTopFloorChanged]): a new search starts from there.
   String? _topPid;
 
+  /// How far the top of the list is into the floor of [_topPid], as it told last ([ReadingProgress.permille]).
+  int? _topPermille;
+
   /// Reads the floors aloud; null until the first time it is asked for.
   ThreadTtsController? _tts;
 
@@ -418,6 +421,11 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   /// Floor to scroll to when the thread reloads after a reply or edit. Read by the next
   /// [PostList] in its `initState` and forgotten right after, so later reloads do not jump back to it.
   String? _scrollToPidOnReload;
+
+  /// The place inside the floor of [_scrollToPidOnReload] set by the reader's own refresh ([_refreshInPlace]): that
+  /// floor comes back where it was read. Only for that floor: the floors an edit, a moderation or a landing reloads at
+  /// show from their top. Forgotten with [_scrollToPidOnReload].
+  ({String pid, int permille})? _placeOnReload;
 
   /// Scroll to the last floor once the first load succeeds ([ThreadPage.lastPost]).
   late bool _landOnLastPost = widget.lastPost;
@@ -1181,6 +1189,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   /// thread whose visit is kept ([_mayKeepVisit]).
   void _onTopFloorChanged(Post post, {required bool atThreadTop, int? permille}) {
     _topPid = post.postID;
+    _topPermille = permille;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _checkReadToEnd();
@@ -1256,14 +1265,16 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   }
 
   /// The reader's own refresh (the page menu, F5 or Ctrl+R, the app bar): the page in view again, with the floor at
-  /// the top of the list back at the top ([_scrollToPidOnReload]), as the reload for another account stays on the page
-  /// being read ([_reloadForAccount]).
+  /// the top of the list back at the top ([_scrollToPidOnReload]), at the place inside it the top of the list was at
+  /// ([_placeOnReload]: a long floor read half way is not shown from its top), as the reload for another account stays
+  /// on the page being read ([_reloadForAccount]).
   ///
   /// [_refreshEvent] alone loads the first page whatever page is read. From a later page that loses the place on
   /// screen and, a second later, for the next visit too: the start of the thread is then kept as where the reading is
   /// ([_onTopFloorChanged]). It is still the refresh of the first page, and of a thread not known by its id yet (opened
-  /// at a floor and not loaded: the forum finds the page from the floor). The floors are read on from the start when
-  /// the ones on screen were, as after that refresh.
+  /// at a floor and not loaded: the forum finds the page from the floor): the start of the thread is shown, and where
+  /// the reading was is held as the reading position until the reader scrolls ([_heldPosition]). The floors are read
+  /// on from the start when the ones on screen were, as after that refresh.
   ///
   /// The page in view is the page of the floor at the top of the list, as the list tells it
   /// ([PostListState.pageNumber]). The page indicator is not always that page: it starts over at the first page on
@@ -1282,9 +1293,21 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     if (page > 1 && state.tid != null && page >= state.firstPage && page <= state.currentPage) {
       _readOn.keepFrom(state.generation);
       _scrollToPidOnReload = _topPid;
+      _placeOnReload = switch ((_topPid, _topPermille)) {
+        (final pid?, final permille?) => (pid: pid, permille: permille),
+        _ => null,
+      };
       _jumpPageCubit?.setPageInfo(currentPage: page);
       bloc.add(ThreadJumpPageRequested(page));
     } else {
+      // Where the reading was stays the reading position until the reader scrolls, as when the page opens at the
+      // start ([_heldPosition]): kept for the next visit, offered then.
+      final last = _pendingProgress ?? _keptProgress;
+      if (last != null &&
+          last.uid == context.read<AuthenticationRepository>().currentUser?.uid &&
+          '${last.tid}' == state.tid) {
+        _heldPosition ??= last.progress;
+      }
       bloc.add(_refreshEvent());
     }
   }
@@ -2213,7 +2236,10 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     final globalTextScaler = MediaQuery.textScalerOf(context);
     if (_scrollToPidOnReload != null) {
       // Consumed by the PostList created in this build.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToPidOnReload = null);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollToPidOnReload = null;
+        _placeOnReload = null;
+      });
     }
 
     // The posts keep the safe area; the soft close banner and the reply bar paint their background to the screen
@@ -2272,6 +2298,10 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                               pageNumber: context.read<JumpPageCubit>().state.currentPage,
                               initialPostID: (_scrollToPidOnReload ?? state.scrollTargetPid ?? widget.findPostID)
                                   ?.parseToInt(),
+                              initialPermille: switch (_placeOnReload) {
+                                (:final pid, :final permille) when pid == _scrollToPidOnReload => permille,
+                                _ => null,
+                              },
                               scrollController: _listScrollController,
                               // Posts of locally blocked users become placeholders in place, the floors keep their
                               // positions.

@@ -874,31 +874,70 @@ void main() {
       await leave(tester);
     });
 
-    testWidgets('a refresh after going on with a floor: the floor read on to comes back at its top, without the place '
-        'gone on with', (tester) async {
-      forum
-        ..long.add(27)
-        ..latency = const Duration(milliseconds: 150);
-      await remember(ReadingProgress(page: 3, pid: _pidOf(25), floor: 25, seenReplies: 29, permille: 500));
-      final progress = await pumpThread(tester);
-      await tester.tap(find.byKey(const ValueKey('thread-resume-go')));
-      await settle(tester);
-      expect(topOfFloor(tester, 25), lessThan(-1000));
+    for (final latency in [150, 0]) {
+      testWidgets(
+        'a refresh inside a floor after going on with another (the page back ${latency == 0 ? 'before the next '
+                  'frame' : 'after a frame of waiting'}): the floor read on to comes back where it was read, not at its top nor at '
+        'the place gone on with',
+        (tester) async {
+          forum
+            ..long.add(27)
+            ..latency = Duration(milliseconds: latency);
+          await remember(ReadingProgress(page: 3, pid: _pidOf(25), floor: 25, seenReplies: 29, permille: 500));
+          final progress = await pumpThread(tester);
+          await tester.tap(find.byKey(const ValueKey('thread-resume-go')));
+          await settle(tester);
+          expect(topOfFloor(tester, 25), lessThan(-1000));
+          await rest(tester);
+          // Read on into floor 27, about 400 past its top.
+          await scrollBy(tester, 2000);
+          await scrollBy(tester, topOfFloor(tester, 27) + 400);
+          await rest(tester);
+          final before = topOfFloor(tester, 27);
+          expect(before, inInclusiveRange(-450, -350));
+          final read = progress.state.of(_tid)!;
+          expect((read.page, read.pid, read.floor), (3, _pidOf(27), 27));
+          expect(read.permille, inInclusiveRange(50, 300), reason: 'about 400 into a floor of 150 lines');
+          final loaded = forum.pages.length;
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+          await settle(tester);
+          expect(forum.pages.sublist(loaded), [3]);
+          expect(
+            topOfFloor(tester, 27),
+            closeTo(before, 20),
+            reason: 'the text at the top of the list again, within a line',
+          );
+          await rest(tester);
+          final kept = progress.state.of(_tid)!;
+          expect((kept.page, kept.pid, kept.floor), (3, _pidOf(27), 27));
+          expect(kept.permille, closeTo(read.permille!, 3));
+          await leave(tester);
+        },
+      );
+    }
+
+    testWidgets('a refresh inside the first floor: the start of the thread is shown, where the reading was is kept and '
+        'offered at the next visit', (tester) async {
+      forum.latency = const Duration(milliseconds: 150);
+      var progress = await pumpThread(tester);
+      await scrollBy(tester, 1500);
       await rest(tester);
-      // Read on into floor 27, about 400 past its top.
-      await scrollBy(tester, 2000);
-      await scrollBy(tester, topOfFloor(tester, 27) + 400);
-      await rest(tester);
-      expect(topOfFloor(tester, 27), inInclusiveRange(-450, -350));
+      final read = progress.state.of(_tid)!;
+      expect((read.page, read.pid, read.floor), (1, _pidOf(1), 1));
+      expect(read.permille, inInclusiveRange(100, 900));
       final loaded = forum.pages.length;
 
       await tester.sendKeyEvent(LogicalKeyboardKey.f5);
       await settle(tester);
-      expect(forum.pages.sublist(loaded), [3]);
-      expect(topOfFloor(tester, 27), inInclusiveRange(0, 200), reason: 'not half of floor 27 above the list');
+      expect(forum.pages.sublist(loaded), [1]);
+      expect(topOfFloor(tester, 1), greaterThan(0), reason: 'the start of the thread, the title above the first floor');
       await rest(tester);
-      final kept = progress.state.of(_tid)!;
-      expect((kept.page, kept.pid, kept.floor, kept.permille), (3, _pidOf(27), 27, null));
+      await leave(tester);
+      expect(progress.state.of(_tid), read, reason: 'left without scrolling');
+
+      progress = await pumpThread(tester);
+      expect(find.text('上次看到第 1 樓約 ${(read.permille! / 10).round()}% 處'), findsOneWidget);
       await leave(tester);
     });
 

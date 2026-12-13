@@ -55,6 +55,7 @@ class PostList extends StatefulWidget {
     this.pageNumber = 1,
     this.useDivider = false,
     this.initialPostID,
+    this.initialPermille,
     this.generation = 0,
     this.firstPage = 1,
     this.lastPage,
@@ -106,6 +107,10 @@ class PostList extends StatefulWidget {
   /// Scroll to this post once page built.
   /// Useful in some "find post" situation.
   final int? initialPostID;
+
+  /// How far into the floor of [initialPostID] to open (floors loaded again where they were read), as
+  /// [scrollTargetPermille] is for [scrollTargetPid]; its top when null.
+  final int? initialPermille;
 
   /// Latest modification action.
   final String? latestModAct;
@@ -225,9 +230,16 @@ class PostListState extends State<PostList> with LoggerMixin {
     _listScrollController = widget.scrollController;
     _layout.layOut(widget.postList, widget.generation);
     _targetSerial = widget.scrollTargetSerial;
+    _showOpeningPlace();
+    _scheduleCheck();
+  }
+
+  /// Show the floor the list opens at ([PostList.scrollTargetPid], else [PostList.initialPostID]) at its place, or
+  /// the start of the floors.
+  void _showOpeningPlace() {
     final target = widget.scrollTargetPid ?? widget.initialPostID?.toString();
     _targetKey = target == null ? null : _keyOfPid(target);
-    _targetPermille = widget.scrollTargetPid == null ? null : widget.scrollTargetPermille;
+    _targetPermille = widget.scrollTargetPid != null ? widget.scrollTargetPermille : widget.initialPermille;
     if (_targetKey != null) {
       // Scroll to post, if any.
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToTarget());
@@ -235,7 +247,6 @@ class PostListState extends State<PostList> with LoggerMixin {
       // Opened at the floors' start (or the floor asked for is not among them): the title above them shows too.
       _showStart();
     }
-    _scheduleCheck();
   }
 
   @override
@@ -245,9 +256,8 @@ class PostListState extends State<PostList> with LoggerMixin {
       final generation = _layout.generation;
       _layout.layOut(widget.postList, widget.generation);
       if (generation != _layout.generation) {
-        // Started over without being built anew.
-        _targetKey = null;
-        _showStart();
+        // Started over without being built anew (the load came before the next frame): as a list built anew.
+        _showOpeningPlace();
       }
     }
     if (widget.scrollTargetSerial != _targetSerial) {
