@@ -757,6 +757,56 @@ void main() {
       expect(opacity(tester, of: find.byKey(outside)), 1);
     });
 
+    testWidgets('a failure view in a part the page does not load again (an emoji panel): F5 leaves it as it was', (
+      tester,
+    ) async {
+      saver().save('Failed host lookup', failure: _offline());
+      final rebuild = ValueNotifier(0);
+      addTearDown(rebuild.dispose);
+      final load = failingLoad(rebuild, _timeout);
+      // Both tell the last failed request and are built again by the reload; the panel's load is not the page's.
+      Widget view(Key key) => KeyedSubtree(
+        key: key,
+        child: ValueListenableBuilder(
+          valueListenable: rebuild,
+          builder: (context, _, _) => buildRetryButton(context, load),
+        ),
+      );
+      const page = Key('page');
+      const panel = Key('panel');
+      await tester.pumpWidget(
+        keysApp(
+          KeyboardPageActions(
+            onRefresh: load,
+            child: Column(
+              children: [
+                Expanded(child: view(page)),
+                Expanded(child: KeyboardPageActions.outsideReloads(child: view(panel))),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      Finder titleIn(Key key, String title) => find.descendant(of: find.byKey(key), matching: find.text(title));
+      expect(KeyboardPageActions.reloadsOf(tester.element(find.byKey(panel))), isNull);
+      expect(KeyboardPageActions.reloadsOf(tester.element(find.byKey(page))), isNotNull);
+
+      await pressF5(tester);
+      expect(titleIn(page, t.loadState.failure.timeout.title), findsOneWidget);
+      expect(opacity(tester, of: find.byKey(page)), lessThan(1));
+      expect(titleIn(panel, t.loadState.failure.noNetwork.title), findsOneWidget, reason: 'its own failure, kept');
+      expect(opacity(tester, of: find.byKey(panel)), 1);
+
+      // Nothing left over for the panel's next build either.
+      await tester.pump(const Duration(milliseconds: 400));
+      saver().save('raw message of the request', failure: _rejected(403));
+      rebuild.value++;
+      await tester.pump();
+      expect(titleIn(panel, t.loadState.failure.noNetwork.title), findsOneWidget);
+      expect(opacity(tester, of: find.byKey(panel)), 1);
+    });
+
     testWidgets('a page with no reload of its own: F5 loads nothing, a later build keeps what the view says', (
       tester,
     ) async {

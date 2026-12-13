@@ -15,6 +15,7 @@ import 'package:tsdm_client/features/editor/repository/recent_emoji_store.dart';
 import 'package:tsdm_client/features/editor/utils/custom_image_input.dart';
 import 'package:tsdm_client/features/editor/widgets/custom_image_tab.dart';
 import 'package:tsdm_client/features/editor/widgets/emoji_image.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
@@ -376,10 +377,14 @@ class _EmojiPanelState extends State<EmojiPanel> with TickerProviderStateMixin {
         ),
       );
     }
-    return SizedBox(
-      key: const ValueKey('emoji-panel'),
-      height: widget.height,
-      child: ColoredBox(color: AppSurfaces.of(context).bar, child: body),
+    // The emojis are loaded for the whole app, never by the reload of the page the panel is in (F5 on the chat with
+    // the panel open): its failure view stays as it is then.
+    return KeyboardPageActions.outsideReloads(
+      child: SizedBox(
+        key: const ValueKey('emoji-panel'),
+        height: widget.height,
+        child: ColoredBox(color: AppSurfaces.of(context).bar, child: body),
+      ),
     );
   }
 }

@@ -77,9 +77,9 @@ class KeyboardPageActions extends StatefulWidget {
   /// Ctrl+Shift+C.
   final VoidCallback? onCopyLink;
 
-  /// The reloads asked with the keys of the page around [context] (F5, Ctrl+R), null outside a page: one notification
-  /// each, sent before the page's [onRefresh] runs. The caller depends on the page: moved to another one, it is told to
-  /// ask again ([State.didChangeDependencies]).
+  /// The reloads asked with the keys of the page around [context] (F5, Ctrl+R), null outside a page or below
+  /// [outsideReloads]: one notification each, sent before the page's [onRefresh] runs. The caller depends on the page:
+  /// moved to another one, it is told to ask again ([State.didChangeDependencies]).
   ///
   /// Read by the failure views of the page (`FailureView`), which take the failure handed to them next for the
   /// reload's, as after their own retry. Kept here with the keys rather than with the failure view in `lib/widgets`:
@@ -87,6 +87,11 @@ class KeyboardPageActions extends StatefulWidget {
   /// already depend on this feature.
   static Listenable? reloadsOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_PageReloads>()?.reloads;
+
+  /// [child] out of the reloads of the page around it ([reloadsOf] answers null below it): for a part of the page that
+  /// the page's reload does not load again, such as the emoji panel of a reply box. Its failure view would otherwise
+  /// take the failure it reads next, the app's last one, for the reload's, and show and announce it again.
+  static Widget outsideReloads({required Widget child}) => _PageReloads(reloads: null, child: child);
 
   @override
   State<KeyboardPageActions> createState() => _KeyboardPageActionsState();
@@ -99,7 +104,8 @@ class KeyboardPageActions extends StatefulWidget {
 class _PageReloads extends InheritedWidget {
   const _PageReloads({required this.reloads, required super.child});
 
-  final Listenable reloads;
+  /// None below [KeyboardPageActions.outsideReloads].
+  final Listenable? reloads;
 
   @override
   bool updateShouldNotify(_PageReloads oldWidget) => reloads != oldWidget.reloads;
