@@ -59,16 +59,33 @@ mixin LoggerMixin {
   }
 }
 
-/// [error] as a log line about a file or a record of this device that could not be read tells it, without what it
-/// quotes: a [FormatException] quotes the text that did not parse (drafts and the members they are for, bookmarks,
-/// downloads), a [FileSystemException] the path of its file (named after an account). What went wrong stays: its
-/// message, where in the text, the error of the system.
+/// [error] as a log line about a file or a record of this device that could not be read or written tells it, without
+/// what it quotes: a [FormatException] quotes the text that did not parse (drafts and the members they are for,
+/// bookmarks, downloads), a [FileSystemException] the path of its file (named after an account, under the home
+/// directory of the user of the device) and, when a file could not be renamed or copied, in its message the path it was
+/// to have. What went wrong stays: its message, where in the text, the error of the system.
 String errorWithoutQuote(Object error) => switch (error) {
   FormatException(:final message, :final offset) => 'FormatException: $message${offset == null ? '' : ' (at $offset)'}',
-  FileSystemException(:final message, :final osError) =>
-    'FileSystemException: $message${osError == null ? '' : ' ($osError)'}',
+  FileSystemException(:final message, :final path, :final osError) =>
+    'FileSystemException: ${_withoutPaths(message, path)}${osError == null ? '' : ' ($osError)'}',
   _ => '${error.runtimeType}',
 };
+
+/// What a message of dart:io quotes, from its first quote to its last (`Cannot rename file to '<path>'`): a path may
+/// hold a quote itself, in the name of the user of the device or of a folder it is under.
+final _quoted = RegExp("'.*'", dotAll: true);
+
+/// A separator of the parts of a path, on any platform.
+final _pathSeparator = RegExp(r'[/\\]');
+
+/// [message] without the paths it quotes, nor [path] wherever it stands; what else it quotes stays (`Failed to decode
+/// data using encoding 'utf-8'`).
+///
+/// [path] goes first: a quote in it would start a quoted span ([_quoted]) that takes part of it, the rest of it left.
+String _withoutPaths(String message, String? path) {
+  final named = path == null || path.isEmpty ? message : message.replaceAll(path, '…');
+  return named.replaceAllMapped(_quoted, (match) => _pathSeparator.hasMatch(match[0]!) ? "'…'" : match[0]!);
+}
 
 /// Get the directory which stores log files.
 Future<Directory> getLogDir() async =>

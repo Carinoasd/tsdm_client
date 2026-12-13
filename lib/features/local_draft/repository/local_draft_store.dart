@@ -150,8 +150,14 @@ final class LocalDraftStore with LoggerMixin {
       try {
         done.complete(await op());
       } on Object catch (e, st) {
-        warning('local drafts: failed to $what: $e');
-        handleRaw(e, st);
+        if (e is FileSystemException || e is FormatException) {
+          // Without what it quotes ([errorWithoutQuote]): the path of the file, named after the account's uid, or the
+          // text of its drafts.
+          warning('local drafts: failed to $what: ${errorWithoutQuote(e)}');
+        } else {
+          warning('local drafts: failed to $what: $e');
+          handleRaw(e, st);
+        }
         done.complete(fallback);
       }
     });

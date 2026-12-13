@@ -7,6 +7,9 @@
 /// field is missing). Where a line names the account's own uid in a sentence (a damaged file of its drafts, floor
 /// bookmarks or downloads, a record of it the database does not hold), it is obscured, as everywhere else
 /// ([ObsecureStringExt.obscured]); such a damaged file is logged with what is wrong with it, not the text it holds.
+/// A file of this device the disk refuses or that holds no text (its drafts, the forum pages saved for it, a reply
+/// typed in a notification and kept for the app) is logged with the error of the system, not its path (named after the
+/// account) nor what it holds.
 ///
 /// Each line is recorded twice. As the code writes it (the talker's history): a uid is not to be written at all,
 /// whatever a rule masks. And as the app's logger writes it to its file ([buildRedactingTalker], [_lines]): there the
@@ -18,6 +21,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
@@ -42,6 +46,7 @@ import 'package:tsdm_client/features/latest_thread/models/latest_thread.dart';
 import 'package:tsdm_client/features/local_draft/models/local_draft.dart';
 import 'package:tsdm_client/features/local_draft/repository/local_draft_store.dart';
 import 'package:tsdm_client/features/local_notice/callback.dart';
+import 'package:tsdm_client/features/local_notice/direct_reply_drafts.dart';
 import 'package:tsdm_client/features/local_notice/keys.dart';
 import 'package:tsdm_client/features/local_notice/stream.dart';
 import 'package:tsdm_client/features/local_notice/tap.dart';
@@ -68,9 +73,11 @@ import 'package:tsdm_client/shared/providers/net_client_provider/net_client_prov
 import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver.dart';
 import 'package:tsdm_client/shared/providers/providers.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
+import 'package:tsdm_client/shared/providers/storage_provider/saved_answer_store.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/utils/html/html_muncher.dart';
 import 'package:tsdm_client/utils/log_redaction.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/redacting_talker.dart';
 import 'package:tsdm_client/widgets/reply_bar/repository/reply_repository.dart';
 import 'package:universal_html/parsing.dart';
@@ -79,6 +86,26 @@ import 'tsdmapp_v4_fake.dart';
 
 /// The other members of the samples: their names and uids.
 const _members = ['Alice', 'Bob', '1000', '1001'];
+
+/// The floor a reply typed in a notification is for.
+const _replyTarget = LocalNoticeTarget(nid: 5, tid: 9600001, pid: 9700002);
+
+/// A source of random numbers that always draws [value]: the id of a file of the inbox of unsent replies is known in
+/// advance.
+final class _Drawn implements Random {
+  const _Drawn(this.value);
+
+  final int value;
+
+  @override
+  int nextInt(int max) => value;
+
+  @override
+  double nextDouble() => 0;
+
+  @override
+  bool nextBool() => false;
+}
 
 /// The lines the app's logger wrote to its file, handed on by [_Recorder].
 final _lines = <String>[];
@@ -621,12 +648,12 @@ void main() {
       store.delete(1000, key);
       await store.dispose();
 
-      // The path of the directory is in the error: random, it may hold any digits.
-      final written = _written().replaceAll(tmp.path, '<tmp>');
+      final written = _written();
       for (final what in ['save pm:…', 'keep pm:… aside', 'mark pm:…', 'restore pm:…', 'delete pm:…']) {
-        expect(written, contains('local drafts: failed to $what:'));
+        expect(written, contains('local drafts: failed to $what: FileSystemException: '));
       }
       expect(written, isNot(contains('1001')), reason: written);
+      expect(written, isNot(contains(tmp.path)), reason: 'the error of the system, not the path: $written');
     });
   });
 
@@ -708,6 +735,187 @@ void main() {
           expect(text, isNot(contains(held)), reason: text);
         }
       }
+    });
+  });
+
+  group('files of this device the disk refuses', () {
+    /// The id of the unsent reply of account 1000 an inbox of [inboxIn] keeps: its time and random part known.
+    const replyId = '1000-1765000000000-0000abcd';
+
+    DirectReplyDraftInbox inboxIn(Directory dir) => DirectReplyDraftInbox(
+      directory: () async => dir,
+      now: () => DateTime.fromMillisecondsSinceEpoch(1765000000000),
+      random: const _Drawn(0xabcd),
+    );
+
+    /// Expect the lines recorded to tell each of [what], and neither a path under [tmp] (the files are named after the
+    /// account) nor its uid nor any of [held].
+    void expectWithoutPaths(Directory tmp, List<String> what, List<String> held) {
+      final written = _written();
+      for (final line in what) {
+        expect(written, contains(line));
+      }
+      for (final text in [written, _file()]) {
+        for (final quoted in [tmp.path, '1000', ...held]) {
+          expect(text, isNot(contains(quoted)), reason: text);
+        }
+      }
+    }
+
+    test('drafts, saved pages and unsent replies that can not be written: logged without their paths', () async {
+      final tmp = Directory.systemTemp.createTempSync('tsdm_1527_unwritable_');
+      addTearDown(() => tmp.delete(recursive: true));
+      // A directory where each temporary file would be written: the write fails on the file itself, by its name.
+      final drafts = Directory('${tmp.path}/drafts');
+      Directory('${drafts.path}/1000.json.tmp').createSync(recursive: true);
+      final answers = Directory('${tmp.path}/answers');
+      Directory('${answers.path}/homepage_1000.json.tmp').createSync(recursive: true);
+      final inbox = Directory('${tmp.path}/inbox');
+      Directory('${inbox.path}/$replyId.json.tmp').createSync(recursive: true);
+
+      final store = LocalDraftStore(directory: () async => drafts)
+        ..save(1000, LocalDraft(key: LocalDraftKey.message('1001'), body: 'Hello', updatedAt: DateTime(2026, 12)));
+      await store.dispose();
+      final saved = SavedAnswerStore(directory: () async => answers)..save(SavedAnswerKind.homepage, {'uid': 1000});
+      await saved.pendingWrites;
+      expect(
+        await inboxIn(inbox).put(uid: 1000, target: _replyTarget, text: 'Reply-3c4d'),
+        isNull,
+        reason: 'not kept: the notification carries the text alone',
+      );
+
+      expectWithoutPaths(
+        tmp,
+        [
+          'local drafts: failed to save pm:…: FileSystemException: ',
+          'saved answers: failed to save homepage: FileSystemException: ',
+          'direct reply: the text was not kept for the app: FileSystemException: ',
+        ],
+        ['1001', 'Reply-3c4d'],
+      );
+    });
+
+    test('a saved page or an unsent reply that can not be read: logged without what it holds or its path', () async {
+      final tmp = Directory.systemTemp.createTempSync('tsdm_1527_unreadable_');
+      addTearDown(() => tmp.delete(recursive: true));
+      final answers = Directory('${tmp.path}/answers')..createSync();
+      // Cut short: the error quotes the text that did not parse, the page as the forum served it.
+      File(
+        '${answers.path}/homepage_1000.json',
+      ).writeAsStringSync('{"v":1,"kind":"homepage","uid":1000,"savedAt":1,"answer":{"title":"Page-5e6f');
+      // No UTF-8 text: the error names the file.
+      File('${answers.path}/guide_1000.json').writeAsBytesSync([0xff, 0xfe, 0xfd]);
+      final inbox = Directory('${tmp.path}/inbox')..createSync();
+      File('${inbox.path}/$replyId.json').writeAsBytesSync([0xff, 0xfe, 0xfd]);
+
+      final saved = SavedAnswerStore(directory: () async => answers);
+      expect(await saved.load(SavedAnswerKind.homepage, uid: 1000), isNull);
+      expect(await saved.load(SavedAnswerKind.guide, uid: 1000), isNull);
+      await saved.pendingWrites;
+      final store = LocalDraftStore(directory: () async => Directory('${tmp.path}/drafts'));
+      expect(await inboxIn(inbox).collect(store), isEmpty);
+      await store.dispose();
+
+      expectWithoutPaths(
+        tmp,
+        [
+          'saved answers: homepage not used (unreadable: FormatException: ',
+          'saved answers: guide not used (unreadable: FileSystemException: ',
+          'direct reply: inbox file skipped: FileSystemException: ',
+        ],
+        ['Page-5e6f'],
+      );
+    });
+
+    test('a saved page that fails otherwise: logged in full, as it names neither a path nor what it holds', () async {
+      final tmp = Directory.systemTemp.createTempSync('tsdm_1527_otherwise_');
+      addTearDown(() => tmp.delete(recursive: true));
+      // Saved at a time out of range: the error tells that time alone.
+      File(
+        '${tmp.path}/homepage_1000.json',
+      ).writeAsStringSync('{"v":1,"kind":"homepage","uid":1000,"savedAt":99999999999999999,"answer":{"uid":1000}}');
+      final saved = SavedAnswerStore(directory: () async => tmp);
+      expect(await saved.load(SavedAnswerKind.homepage, uid: 1000), isNull);
+      await saved.pendingWrites;
+      // No folder to keep the answers in, as path_provider tells it on Linux without a home folder.
+      final nowhere = SavedAnswerStore(directory: () async => throw StateError('No home folder'));
+      expect(await nowhere.load(SavedAnswerKind.guide, uid: 1000), isNull);
+
+      final written = _written();
+      expect(written, contains('saved answers: homepage not used (unreadable: RangeError (millisecondsSinceEpoch): '));
+      expect(written, contains('saved answers: no directory for guide: Bad state: No home folder'));
+      expect(written, isNot(contains(tmp.path)));
+    });
+
+    test('a file that can not be renamed into place: logged without the path it was to have', () async {
+      // A quote in the path, as in the name of the user of the device: what the message quotes is cut whole.
+      final tmp = Directory.systemTemp.createTempSync("tsdm_1527_it's_");
+      addTearDown(() => tmp.delete(recursive: true));
+      // A directory where each file would be renamed to: the temporary file is written, the rename fails, and the
+      // message of the error names the path it was to have.
+      final drafts = Directory('${tmp.path}/drafts');
+      File('${drafts.path}/1000.json/kept').createSync(recursive: true);
+      final answers = Directory('${tmp.path}/answers');
+      File('${answers.path}/homepage_1000.json/kept').createSync(recursive: true);
+      final inbox = Directory('${tmp.path}/inbox');
+      File('${inbox.path}/$replyId.json/kept').createSync(recursive: true);
+
+      final store = LocalDraftStore(directory: () async => drafts)
+        ..save(1000, LocalDraft(key: LocalDraftKey.message('1001'), body: 'Hello', updatedAt: DateTime(2026, 12)));
+      await store.dispose();
+      final saved = SavedAnswerStore(directory: () async => answers)..save(SavedAnswerKind.homepage, {'uid': 1000});
+      await saved.pendingWrites;
+      expect(await inboxIn(inbox).put(uid: 1000, target: _replyTarget, text: 'Reply-3c4d'), isNull);
+
+      expectWithoutPaths(
+        tmp,
+        [
+          "local drafts: failed to save pm:…: FileSystemException: Cannot rename file to '…'",
+          "saved answers: failed to save homepage: FileSystemException: Cannot rename file to '…'",
+          "direct reply: the text was not kept for the app: FileSystemException: Cannot rename file to '…'",
+        ],
+        ['1001', 'Reply-3c4d', 'tsdm_1527_it', '.json'],
+      );
+    });
+
+    test('the error of a file: what went wrong, without the paths it names', () {
+      const drafts = r"C:\Users\Alice\AppData\Roaming\Alice's apps\tsdm_client\drafts";
+      expect(
+        errorWithoutQuote(
+          const FileSystemException(
+            "Cannot rename file to '$drafts\\1000.json'",
+            '$drafts\\1000.json.tmp',
+            OSError('Access is denied.', 5),
+          ),
+        ),
+        "FileSystemException: Cannot rename file to '…' (OS Error: Access is denied., errno = 5)",
+      );
+      expect(
+        errorWithoutQuote(const FileSystemException("Cannot copy file to '/srv/drafts/1000.json'", '/srv/drafts/x')),
+        "FileSystemException: Cannot copy file to '…'",
+      );
+      // What it quotes that is no path stays.
+      expect(
+        errorWithoutQuote(const FileSystemException("Failed to decode data using encoding 'utf-8'", '/srv/drafts/x')),
+        "FileSystemException: Failed to decode data using encoding 'utf-8'",
+      );
+      // A path it names unquoted, as a message of the app might.
+      expect(
+        errorWithoutQuote(const FileSystemException('Cannot open /srv/drafts/1000.json', '/srv/drafts/1000.json')),
+        'FileSystemException: Cannot open …',
+      );
+      // A quote in the path it names unquoted, a quote of its own after it: the path goes whole.
+      expect(
+        errorWithoutQuote(
+          const FileSystemException("Cannot open /srv/it's/1000.json as 'utf-8'", "/srv/it's/1000.json"),
+        ),
+        "FileSystemException: Cannot open … as 'utf-8'",
+      );
+      expect(
+        errorWithoutQuote(const FormatException('Unexpected character', '{"title":"Page-5e6f', 9)),
+        'FormatException: Unexpected character (at 9)',
+      );
+      expect(errorWithoutQuote(StateError('Page-5e6f')), 'StateError');
     });
   });
 
