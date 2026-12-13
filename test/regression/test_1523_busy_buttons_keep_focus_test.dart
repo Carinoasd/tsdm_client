@@ -11,6 +11,11 @@
 /// tells a screen reader what it waits for. The refresh of the captcha dialog (the image and the button beside it)
 /// keeps the focus while the answer is checked, and asks no other image then; the refresh of a poll asks nothing while
 /// a vote is sent, whose verdict still shows.
+///
+/// The pagers of the title shop and the medal center: Enter on Next, reached by Tab, loads the next page once, and the
+/// focus goes to none of the controls focused before (on "Open in browser", the next Enter would open the browser); a
+/// second Enter meanwhile asks for nothing. Once the page arrives, the focus is on its Next, where Enter turns the page
+/// again, and on Previous at the last page. The magic log's pager is pinned in test_1081.
 library;
 
 import 'dart:async';
@@ -49,6 +54,9 @@ import 'package:tsdm_client/features/task_center/repository/task_center_reposito
 import 'package:tsdm_client/features/task_center/view/task_center_page.dart';
 import 'package:tsdm_client/features/thread/v1/bloc/thread_bloc.dart';
 import 'package:tsdm_client/features/thread/v1/widgets/post_list.dart';
+import 'package:tsdm_client/features/title_shop/cubit/title_shop_cubit.dart';
+import 'package:tsdm_client/features/title_shop/repository/title_shop_repository.dart';
+import 'package:tsdm_client/features/title_shop/view/title_shop_page.dart';
 import 'package:tsdm_client/features/update/cubit/update_cubit.dart';
 import 'package:tsdm_client/features/update/cubit/update_download_cubit.dart';
 import 'package:tsdm_client/features/update/models/update_channel.dart';
@@ -67,6 +75,15 @@ import 'package:tsdm_client/shared/repositories/fragments_repository/fragments_r
 import 'package:tsdm_client/themes/app_themes.dart';
 import 'package:tsdm_client/utils/html/author_style.dart';
 import 'package:tsdm_client/widgets/card/poll_card.dart';
+
+import 'fixtures/title_shop_fixtures.dart';
+
+/// The channels a launch of url_launcher may go through.
+const _launcherChannels = [
+  MethodChannel('plugins.flutter.io/url_launcher'),
+  MethodChannel('plugins.flutter.io/url_launcher_android'),
+  MethodChannel('plugins.flutter.io/url_launcher_linux'),
+];
 
 /// Whether the keyboard focus is on [button]: the focus node of a button is in its subtree.
 bool _focusedIn(Finder button) {
@@ -166,6 +183,68 @@ Future<void> _pumpAbove(
   await tester.tap(find.text('home'));
   await _run(tester);
   await tester.pumpAndSettle();
+}
+
+/// The button labelled [label].
+Finder _button(String label) =>
+    find.ancestor(of: find.text(label), matching: find.byWidgetPredicate((widget) => widget is ButtonStyleButton));
+
+/// A page of the medal center, [page] of [last], with one medal on it.
+String _medalPage(int page, {required int last}) {
+  String link(int to, String kind, String text) =>
+      '<a href="plugin.php?id=dsu_medalCenter:memcp&amp;page=$to" class="$kind">$text</a>';
+  return '''
+<script>var discuz_uid = '1000';</script>
+<div id="ct" class="ct2_a wp cl dsumc"><div class="mn"><div class="bm bw0">
+<ul class="mdl cl"><li id="dsumc_m$page"><img src="static/image/common/m$page.gif" alt="" id="mc_medal$page" />
+<p class="mtn"><strong>Medal $page</strong></p><span class="way">管理员颁发</span></li>
+<div id="mc_medal${page}_menu" class="medal_hover_menu" style="display:none;"><p class="desc">Page $page</p>
+<p><strong>有效期：</strong>永久</p></div></ul>
+<div class="pg">${page > 1 ? link(page - 1, 'prev', '上一页') : ''}<strong>$page</strong>${page < last ? link(page + 1, 'nxt', '下一页') : ''}</div>
+</div></div></div>''';
+}
+
+/// On [page], at the first of its three pages, Enter on the pager's [next] reached by Tab: the second page loads
+/// once while [holds] keeps it back ([asked] lists the pages asked for), the focus on none of the controls focused
+/// before ([away], the app bar's button that opens the browser), and a second Enter meanwhile asks for nothing. Once
+/// the page arrives, the focus is on its Next, where Enter turns the page again; at the last page Next is off and the
+/// focus on [previous]. Nothing is launched ([launched]).
+Future<void> _turnPagesFromKeyboard(
+  WidgetTester tester, {
+  required Finder next,
+  required Finder previous,
+  required Finder away,
+  required Finder page,
+  required List<int> asked,
+  required Map<int, Completer<void>> holds,
+  required List<String> launched,
+}) async {
+  expect(asked, [1]);
+  await _tabTo(tester, next);
+  final held = holds[2] = Completer<void>();
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await _run(tester);
+  expect(asked, [1, 2], reason: 'Enter on Next asks for the second page');
+  expect(_focusedIn(away), isFalse, reason: 'the pager went with the page: the focus is not handed to the browser one');
+
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await _run(tester);
+  expect(asked, [1, 2], reason: 'a second Enter meanwhile asks for nothing more');
+  expect(launched, isEmpty, reason: 'nor opens the browser');
+  expect(page, findsOneWidget, reason: 'and the page stays');
+
+  held.complete();
+  await _run(tester);
+  await tester.pumpAndSettle();
+  expect(_focusedIn(next), isTrue, reason: 'the page came: the focus is on its Next');
+
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await _run(tester);
+  await tester.pumpAndSettle();
+  expect(asked, [1, 2, 3], reason: 'Enter turns the page again');
+  expect(_focusedIn(previous), isTrue, reason: 'the last page: Next is off, the focus on Previous');
+  expect(launched, isEmpty);
+  expect(tester.takeException(), isNull);
 }
 
 /// The forum's task lists, the list of available tasks held back while [hold] is set.
@@ -731,5 +810,91 @@ void main() {
     expect(gets, 2, reason: 'the poll read again after the vote');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  group('the pagers', () {
+    final launched = <String>[];
+
+    setUp(() {
+      launched.clear();
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      for (final channel in _launcherChannels) {
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'launch' || call.method == 'openUrl') {
+            launched.add('${(call.arguments as Map<Object?, Object?>)['url']}');
+          }
+          return true;
+        });
+      }
+    });
+
+    tearDown(() {
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      for (final channel in _launcherChannels) {
+        messenger.setMockMethodCallHandler(channel, null);
+      }
+    });
+
+    testWidgets('the title shop', (tester) async {
+      final asked = <int>[];
+      final holds = <int, Completer<void>>{};
+      final cubit = TitleShopCubit(
+        currentUid: () => 1000,
+        repository: () => TitleShopRepository(
+          getPage: (url) async {
+            final page = int.tryParse(Uri.parse(url).queryParameters['page'] ?? '') ?? 1;
+            asked.add(page);
+            await holds[page]?.future;
+            return shopPage([buyRow(9000 + page, 'Title $page', '3800')], page: page, last: 3);
+          },
+          postForm: (_, _) => throw StateError('nothing is bought'),
+        ),
+      );
+      addTearDown(cubit.close);
+      await _pumpAbove(tester, TitleShopPage(controller: cubit, imageBuilder: (_) => const SizedBox()));
+
+      await _turnPagesFromKeyboard(
+        tester,
+        next: _button(t.titleShop.next),
+        previous: _button(t.titleShop.previous),
+        away: find.byTooltip(t.titleShop.openBrowser),
+        page: find.byType(TitleShopPage),
+        asked: asked,
+        holds: holds,
+        launched: launched,
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the medal center', (tester) async {
+      final asked = <int>[];
+      final holds = <int, Completer<void>>{};
+      final cubit = MedalCenterCubit(
+        currentUid: () => 1000,
+        fetchPage: (url) async {
+          final page = int.tryParse(Uri.parse(url).queryParameters['page'] ?? '') ?? 1;
+          asked.add(page);
+          await holds[page]?.future;
+          return _medalPage(page, last: 3);
+        },
+      );
+      addTearDown(cubit.close);
+      await _pumpAbove(
+        tester,
+        MedalCenterPage(controller: cubit, imageBuilder: (_) => const SizedBox.square(dimension: 8)),
+      );
+
+      await _turnPagesFromKeyboard(
+        tester,
+        next: _button(t.medalCenter.next),
+        previous: _button(t.medalCenter.previous),
+        away: find.byTooltip(t.medalCenter.openBrowser),
+        page: find.byType(MedalCenterPage),
+        asked: asked,
+        holds: holds,
+        launched: launched,
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 }

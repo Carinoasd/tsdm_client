@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tsdm_client/features/keyboard/models/keyboard_intents.dart';
+import 'package:tsdm_client/features/keyboard/utils/focus_through_reload.dart';
 import 'package:tsdm_client/features/keyboard/utils/hardware_keyboard_presence.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
 
@@ -150,26 +151,11 @@ class _KeyboardPageActionsState extends State<KeyboardPageActions> {
   /// Enter opens the item moved to only while the focus is on the page itself: a focused button keeps its Enter.
   bool _canOpenItem() => FocusManager.instance.primaryFocus == _scopeNode && (widget.canOpenItem?.call() ?? true);
 
-  /// [onRefresh] (F5, Ctrl+R), once the page forgot the controls focused before the one with the focus.
-  ///
-  /// The content a reload replaces (a spinner while it loads, the list built anew) takes the focused control with it,
-  /// and Flutter hands the focus to the control focused before it that is still there, often the app bar's "Open in
-  /// browser", where the next Enter opens the browser. Unfocused, the control's scope (the page) forgets them all;
-  /// focused again at once, the control keeps the focus where the reload leaves it there (a list kept on screen while
-  /// it loads), and where the reload takes it, the focus falls to the page, which keeps the keys: F5 works again.
-  /// A text input is left alone, with what was typed (F5 in a search box): it is not part of what is reloaded. So is
-  /// the page itself: unfocused, the focus would go up to the route, out of reach of the keys.
+  /// [onRefresh] (F5, Ctrl+R), once the page forgot the controls focused before the one with the focus: the content a
+  /// reload replaces would take the focused control with it and hand the focus back to one of them, often the app bar's
+  /// "Open in browser" ([forgetEarlierFocus]).
   void _refresh(VoidCallback onRefresh) {
-    final focused = FocusManager.instance.primaryFocus;
-    final focusedContext = focused?.context;
-    if (focused != null &&
-        focused != _scopeNode &&
-        focused.ancestors.contains(_scopeNode) &&
-        !(focusedContext != null && isInTextInput(focusedContext))) {
-      focused
-        ..unfocus()
-        ..requestFocus();
-    }
+    forgetEarlierFocus();
     onRefresh();
   }
 

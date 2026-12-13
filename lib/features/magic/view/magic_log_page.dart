@@ -10,6 +10,7 @@ import 'package:tsdm_client/features/authentication/repository/authentication_re
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
 import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/utils/focus_through_reload.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/magic/cubit/magic_log_cubit.dart';
 import 'package:tsdm_client/features/magic/models/magic_log.dart';
@@ -39,6 +40,16 @@ class _MagicLogPageState extends State<MagicLogPage> with SingleTickerProviderSt
   late final MagicLogCubit _cubit;
   late final TabController _tabs;
   StreamSubscription<AuthStatus>? _authSubscription;
+
+  /// The focus of each list's pager buttons (previous, next), the same on every page: pressed from the keyboard, the
+  /// focus goes to the button of the page that came ([turnPageFromPager]).
+  final Map<MagicLogTab, (FocusNode, FocusNode)> _pagerFocus = {
+    for (final tab in MagicLogTab.values)
+      tab: (
+        FocusNode(debugLabel: 'magic log ${tab.name} previous page'),
+        FocusNode(debugLabel: 'magic log ${tab.name} next page'),
+      ),
+  };
 
   MagicLogTab get _tab => MagicLogTab.values[_tabs.index];
 
@@ -76,6 +87,10 @@ class _MagicLogPageState extends State<MagicLogPage> with SingleTickerProviderSt
     unawaited(_authSubscription?.cancel());
     _tabs.dispose();
     if (widget.controller == null) unawaited(_cubit.close());
+    for (final (previous, next) in _pagerFocus.values) {
+      previous.dispose();
+      next.dispose();
+    }
     super.dispose();
   }
 
@@ -163,23 +178,37 @@ class _MagicLogPageState extends State<MagicLogPage> with SingleTickerProviderSt
     );
   }
 
-  Widget _pager(MagicLogTabState tabState, MagicLogList page, TranslationsMagicCenterEn tr) {
+  Widget _pager(MagicLogList page, TranslationsMagicCenterEn tr) {
     if (page.pages <= 1 && page.page <= 1) return const SizedBox.shrink();
-    void go(int n) => unawaited(_cubit.load(page.tab, page: n));
+    final (previousFocus, nextFocus) = _pagerFocus[page.tab]!;
+    // Neither button is turned off while the page asked for loads: a button turned off hands the keyboard focus to the
+    // control focused before it (the app bar's "Open in browser"), where the next Enter opens the browser. A press
+    // meanwhile does nothing; the bar below the tabs shows the load.
+    Future<void> go(int n, FocusNode pressed, FocusNode other) async {
+      if (_cubit.state.tab(page.tab).loading) return;
+      await turnPageFromPager(
+        pressed: pressed,
+        other: other,
+        load: () => _cubit.load(page.tab, page: n),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(top: appSurfaceGap),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           IconButton(
+            focusNode: previousFocus,
             tooltip: tr.previous,
-            onPressed: page.page <= 1 || tabState.loading ? null : () => go(page.page - 1),
+            onPressed: page.page <= 1 ? null : () => unawaited(go(page.page - 1, previousFocus, nextFocus)),
             icon: const Icon(Icons.chevron_left),
           ),
           Text('${page.page}/${page.pages}'),
           IconButton(
+            focusNode: nextFocus,
             tooltip: tr.next,
-            onPressed: page.page >= page.pages || tabState.loading ? null : () => go(page.page + 1),
+            onPressed: page.page >= page.pages ? null : () => unawaited(go(page.page + 1, nextFocus, previousFocus)),
             icon: const Icon(Icons.chevron_right),
           ),
         ],
@@ -232,7 +261,7 @@ class _MagicLogPageState extends State<MagicLogPage> with SingleTickerProviderSt
                     itemBuilder: (context, index) => _entry(entries[index], tab, index, tr),
                   ),
                 ),
-              _pager(tabState, page, tr),
+              _pager(page, tr),
             ],
           );
         },

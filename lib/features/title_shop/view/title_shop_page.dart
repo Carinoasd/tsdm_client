@@ -8,6 +8,7 @@ import 'package:tsdm_client/features/authentication/repository/authentication_re
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
 import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/utils/focus_through_reload.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/title_shop/cubit/title_shop_cubit.dart';
 import 'package:tsdm_client/features/title_shop/models/title_shop.dart';
@@ -44,6 +45,11 @@ class _TitleShopPageState extends State<TitleShopPage> {
   StreamSubscription<AuthStatus>? _authSubscription;
   bool _dialogOpen = false;
 
+  /// The focus of the pager's previous and next buttons, the same on every page: pressed from the keyboard, the focus
+  /// goes to the button of the page that came ([turnPageFromPager]).
+  final _previousPageFocus = FocusNode(debugLabel: 'title shop previous page');
+  final _nextPageFocus = FocusNode(debugLabel: 'title shop next page');
+
   @override
   void initState() {
     super.initState();
@@ -71,7 +77,17 @@ class _TitleShopPageState extends State<TitleShopPage> {
   void dispose() {
     unawaited(_authSubscription?.cancel());
     if (widget.controller == null) unawaited(_cubit.close());
+    _previousPageFocus.dispose();
+    _nextPageFocus.dispose();
     super.dispose();
+  }
+
+  /// The page at [url], as the pager's button [pressed] asks ([other] is the other one): nothing while a page loads or
+  /// a title is being bought.
+  Future<void> _turnPage(String? url, FocusNode pressed, FocusNode other) async {
+    final state = _cubit.state;
+    if (state.loading || state.purchasingId != null) return;
+    await turnPageFromPager(pressed: pressed, other: other, load: () => _cubit.load(url));
   }
 
   /// The page shown again, as the app bar's refresh asks: nothing while a page loads or a title is being bought.
@@ -314,7 +330,10 @@ class _TitleShopPageState extends State<TitleShopPage> {
     );
   }
 
-  Widget _pager(TitleShopState state, TitleShopCatalog page, TranslationsTitleShopEn tr) => Padding(
+  // Neither button is turned off while a title is being bought: a button turned off hands the keyboard focus to the
+  // control focused before it (the app bar's "Open in browser"), where the next Enter opens the browser. A press
+  // meanwhile does nothing (_turnPage); the title being bought shows what runs.
+  Widget _pager(TitleShopCatalog page, TranslationsTitleShopEn tr) => Padding(
     padding: const EdgeInsets.only(top: appSurfaceGap),
     child: Wrap(
       alignment: WrapAlignment.center,
@@ -323,9 +342,10 @@ class _TitleShopPageState extends State<TitleShopPage> {
       runSpacing: 4,
       children: [
         TextButton.icon(
-          onPressed: page.previousUrl == null || state.purchasingId != null
+          focusNode: _previousPageFocus,
+          onPressed: page.previousUrl == null
               ? null
-              : () => _cubit.load(page.previousUrl),
+              : () => unawaited(_turnPage(page.previousUrl, _previousPageFocus, _nextPageFocus)),
           icon: const Icon(Icons.chevron_left),
           label: Text(tr.previous),
         ),
@@ -335,7 +355,10 @@ class _TitleShopPageState extends State<TitleShopPage> {
           child: Text(tr.page(number: page.page)),
         ),
         TextButton(
-          onPressed: page.nextUrl == null || state.purchasingId != null ? null : () => _cubit.load(page.nextUrl),
+          focusNode: _nextPageFocus,
+          onPressed: page.nextUrl == null
+              ? null
+              : () => unawaited(_turnPage(page.nextUrl, _nextPageFocus, _previousPageFocus)),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [Text(tr.next), sizedBoxW4H4, const Icon(Icons.chevron_right, size: 18)],
@@ -421,7 +444,7 @@ class _TitleShopPageState extends State<TitleShopPage> {
                         itemBuilder: (context, index) => _item(state, page, items[index], tr),
                       ),
                     ),
-                  if (page.supported) _pager(state, page, tr),
+                  if (page.supported) _pager(page, tr),
                 ],
               );
             },

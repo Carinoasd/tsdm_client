@@ -9,6 +9,7 @@ import 'package:tsdm_client/features/authentication/repository/authentication_re
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
 import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/utils/focus_through_reload.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/medal_center/cubit/medal_center_cubit.dart';
 import 'package:tsdm_client/features/medal_center/models/medal_catalog.dart';
@@ -43,6 +44,11 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
   StreamSubscription<AuthStatus>? _authSubscription;
   bool _actionInProgress = false;
   final _searchController = TextEditingController();
+
+  /// The focus of the pager's previous and next buttons, the same on every page: pressed from the keyboard, the focus
+  /// goes to the button of the page that came ([turnPageFromPager]).
+  final _previousPageFocus = FocusNode(debugLabel: 'medal center previous page');
+  final _nextPageFocus = FocusNode(debugLabel: 'medal center next page');
 
   @override
   void initState() {
@@ -82,7 +88,15 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
     unawaited(_authSubscription?.cancel());
     if (widget.controller == null) unawaited(_cubit.close());
     _searchController.dispose();
+    _previousPageFocus.dispose();
+    _nextPageFocus.dispose();
     super.dispose();
+  }
+
+  /// The page at [url], as the pager's button [pressed] asks ([other] is the other one): nothing while a page loads.
+  Future<void> _turnPage(String? url, FocusNode pressed, FocusNode other) async {
+    if (_cubit.state.loading) return;
+    await turnPageFromPager(pressed: pressed, other: other, load: () => _cubit.load(url));
   }
 
   /// The page shown again, as the app bar's refresh asks: nothing while a page loads.
@@ -436,7 +450,10 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
     runSpacing: 4,
     children: [
       TextButton.icon(
-        onPressed: catalog.previousUrl == null ? null : () => _cubit.load(catalog.previousUrl),
+        focusNode: _previousPageFocus,
+        onPressed: catalog.previousUrl == null
+            ? null
+            : () => unawaited(_turnPage(catalog.previousUrl, _previousPageFocus, _nextPageFocus)),
         icon: const Icon(Icons.chevron_left),
         label: Text(tr.previous),
       ),
@@ -446,7 +463,10 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
         child: Text(tr.page(number: catalog.page)),
       ),
       TextButton(
-        onPressed: catalog.nextUrl == null ? null : () => _cubit.load(catalog.nextUrl),
+        focusNode: _nextPageFocus,
+        onPressed: catalog.nextUrl == null
+            ? null
+            : () => unawaited(_turnPage(catalog.nextUrl, _nextPageFocus, _previousPageFocus)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [Text(tr.next), sizedBoxW4H4, const Icon(Icons.chevron_right, size: 18)],

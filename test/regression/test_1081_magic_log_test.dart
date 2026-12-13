@@ -6,14 +6,21 @@
 /// * Used items link to what they were used on (built from its kind and id), sold and dropped items say so; a row the
 ///   forum has no time for (`dateline` 0) shows none.
 /// * Another account's answers are dropped.
+/// * The pager, from the keyboard: Enter on Next, reached by Tab, loads the next page once while the list stays, the
+///   focus staying on Next; a second Enter meanwhile asks for nothing. Once the page arrives, the focus is on its Next,
+///   and on Previous at the last page; nothing is opened in the browser.
 ///
 /// Fixtures: the test forum's lists (cleaned); the given and received rows are the spec's shape (the test forum has
 /// none).
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsdm_client/constants/url.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
 import 'package:tsdm_client/features/magic/cubit/magic_center_cubit.dart';
 import 'package:tsdm_client/features/magic/cubit/magic_log_cubit.dart';
 import 'package:tsdm_client/features/magic/models/magic_log.dart';
@@ -26,6 +33,31 @@ import 'package:tsdm_client/i18n/strings.g.dart';
 import 'tsdmapp_v4_fake.dart';
 
 const _uid = 31;
+
+/// The channels a launch of url_launcher may go through.
+const _launcherChannels = [
+  MethodChannel('plugins.flutter.io/url_launcher'),
+  MethodChannel('plugins.flutter.io/url_launcher_android'),
+  MethodChannel('plugins.flutter.io/url_launcher_linux'),
+];
+
+/// Whether the keyboard focus is on [button]: the focus node of a button is in its subtree.
+bool _focusedIn(Finder button) {
+  final focused = FocusManager.instance.primaryFocus?.context;
+  final target = button.evaluate().singleOrNull;
+  if (focused == null || target == null) {
+    return false;
+  }
+  if (focused == target) {
+    return true;
+  }
+  var inside = false;
+  focused.visitAncestorElements((element) {
+    inside = element == target;
+    return !inside;
+  });
+  return inside;
+}
 
 Map<String, dynamic> _given(String operation) => v4Json('magic_log_v71_givelog_empty.json')
   ..['operation'] = operation
@@ -54,6 +86,9 @@ final class _Harness {
   final asked = <String>[];
   final webPages = <String>[];
 
+  /// Answers held back until completed, by the keys of [answers].
+  final holds = <String, Completer<void>>{};
+
   MagicRepository repository() => MagicRepository(
     getPage: (url) async {
       webPages.add(url);
@@ -65,7 +100,11 @@ final class _Harness {
       asked.add(url);
       final uri = Uri.parse(url);
       final q = uri.queryParameters;
-      if (q['action'] == 'log') return answers['${q['operation']}:${q['page'] ?? 1}'];
+      if (q['action'] == 'log') {
+        final key = '${q['operation']}:${q['page'] ?? 1}';
+        await holds[key]?.future;
+        return answers[key];
+      }
       // The recorded lists are of two accounts: both served to [_uid] here.
       return v4Json(q['action'] == 'shop' ? 'magic_shop_v69.json' : 'magic_mybox_v70.json')..['uid'] = _uid;
     },
@@ -264,5 +303,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(t.magicCenter.forumWords.givenTo(name: 'ag_mid')), findsOneWidget);
     expect(find.text(t.magicCenter.owned(count: 2)), findsOneWidget);
+  });
+
+  testWidgets('screen: the pager from the keyboard, one page at a time, the focus kept with it', (tester) async {
+    await LocaleSettings.setLocale(AppLocale.en);
+    knowV4Status();
+    KeyboardShortcutsHost.enabledOverride = true;
+    addTearDown(() => KeyboardShortcutsHost.enabledOverride = null);
+    tester.view
+      ..physicalSize = const Size(800, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final launched = <String>[];
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    for (final channel in _launcherChannels) {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'launch' || call.method == 'openUrl') {
+          launched.add('${(call.arguments as Map<Object?, Object?>)['url']}');
+        }
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    }
+    final h = _Harness({
+      for (var page = 1; page <= 3; page++)
+        'uselog:$page': v4Json('magic_log_v71_uselog.json')
+          ..['page'] = page
+          ..['pages'] = 3,
+    });
+    // The pages of the log asked for.
+    List<String> asked() => [
+      for (final query in h.asked.map((url) => Uri.parse(url).queryParameters))
+        if (query['action'] == 'log') query['page'] ?? '1',
+    ];
+    final cubit = MagicLogCubit(currentUid: () => _uid, repository: h.repository);
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MaterialApp(
+          builder: (context, child) => KeyboardShortcutsHost(onSearch: () {}, onSettings: () {}, child: child!),
+          home: MagicLogPage(controller: cubit),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final next = find.byTooltip(t.magicCenter.next);
+    final previous = find.byTooltip(t.magicCenter.previous);
+    expect(asked(), ['1']);
+
+    // Past the app bar's buttons, the tabs and the links of the list.
+    for (var i = 0; i < 40 && !_focusedIn(next); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(_focusedIn(next), isTrue, reason: 'Tab reaches Next');
+    final held = h.holds['uselog:2'] = Completer<void>();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(asked(), ['1', '2'], reason: 'Enter on Next twice: the second page loads once');
+    expect(find.byType(LinearProgressIndicator), findsOneWidget, reason: 'the bar below the tabs shows the load');
+    expect(_focusedIn(next), isTrue, reason: 'the list stays while it loads, the focus on Next');
+
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('2/3'), findsOneWidget);
+    expect(_focusedIn(next), isTrue, reason: 'the second page came: the focus is on its Next');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(asked(), ['1', '2', '3'], reason: 'Enter turns the page again');
+    expect(find.text('3/3'), findsOneWidget);
+    expect(_focusedIn(previous), isTrue, reason: 'the last page: Next is off, the focus on Previous');
+    expect(launched, isEmpty, reason: 'nothing was opened in the browser');
+    expect(tester.takeException(), isNull);
   });
 }
