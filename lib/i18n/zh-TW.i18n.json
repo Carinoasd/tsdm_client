@@ -1,7 +1,7 @@
 {
   "draftBox": {
     "editUnconfirmed": "無法確認修改結果。請先查看原帖或網頁，確認內容是否已更新或等待審核，再決定是否重新送出。",
-    "acceptedUnconfirmed": "論壇已接受內容，但尚未確認為草稿，可能正等待審核。請到「我的帖子」或網頁確認，避免重複送出。",
+    "acceptedUnconfirmed": "論壇已接受內容，但尚未確認為草稿，可能正等待審核。請到「我的貼文」或網頁確認，避免重複送出。",
     "stillDraft": "論壇已收下修改，但這篇仍是草稿（可能設了定時發布），沒有公開發表。請到網頁確認發布時間。",
     "title": "草稿箱",
     "empty": "目前沒有論壇草稿。發帖時選擇「儲存草稿」後，就能在這裡繼續編輯。",
@@ -12,12 +12,12 @@
     "loadMore": "載入更多",
     "saveConfirm": "將目前內容儲存到論壇草稿箱，暫不公開發表。",
     "saved": "草稿已儲存",
-    "viewSaved": "要前往「我的帖子 → 草稿箱」查看嗎？",
+    "viewSaved": "要前往「我的貼文 → 草稿箱」查看嗎？",
     "accountChanged": "帳號已變更，這次編輯已停止。請回到草稿箱重新開啟。",
     "unsupported": "這份內容包含 App 尚未支援的特殊主題或編輯格式，請使用網頁續編，以免遺失資料。",
     "openBrowser": "在瀏覽器中續編",
-    "submitUnconfirmed": "無法確認送出結果。請先查看草稿箱或我的帖子，確認內容是否已儲存，避免重複送出。",
-    "submitNotListed": "無法確認論壇是否收下這一帖，我的帖子裡也還沒看到它：可能沒有發出，或論壇還沒處理完。請稍後查看我的帖子，確認後再決定是否重新送出，避免重複發帖。"
+    "submitUnconfirmed": "無法確認送出結果。請先查看草稿箱或我的貼文，確認內容是否已儲存，避免重複送出。",
+    "submitNotListed": "無法確認論壇是否收下這一帖，我的貼文裡也還沒看到它：可能沒有發出，或論壇還沒處理完。請稍後查看我的貼文，確認後再決定是否重新送出，避免重複發帖。"
   },
   "pollCreate": {
     "title": "發起投票",
@@ -26,7 +26,7 @@
     "switchToThread": "改為一般主題",
     "openBrowser": "在瀏覽器中發起投票",
     "reload": "重新載入表單",
-    "forum": "版區：${forum}",
+    "forum": "版塊：${forum}",
     "threadType": "主題分類",
     "threadTypeOptional": "投票主題可不選分類，即使一般主題必須選擇",
     "threadTypeNone": "不選擇分類",
@@ -56,7 +56,7 @@
       "flagUnavailable": "論壇已不再提供此設定，請關閉後繼續",
       "extraOptionUnavailable": "此選項已不再提供或無法變更，請關閉後繼續",
       "optionLineBreak": "單一選項不能包含換行",
-      "optionTooLong": "選項過長。App 依上游資料庫欄位保守限制為 80 個字元（& \" < > 會轉義而佔用更多），並非論壇表單公布的上限",
+      "optionTooLong": "選項過長。App 依上游資料庫欄位保守限制為 80 個字元（& \" < > 跳脫後會佔用更多），並非論壇表單公布的上限",
       "tooFewOptions": "至少需要 2 個非空白選項",
       "tooManyOptions": "選項超過本版上限 ${max: int} 項",
       "maxChoicesInvalid": "最多可選需為 1 到選項數量之間的整數",
@@ -64,7 +64,7 @@
     },
     "confirm": {
       "title": "確認發起投票",
-      "forum": "版區",
+      "forum": "版塊",
       "threadType": "主題分類",
       "subject": "主題",
       "body": "內文",
@@ -101,20 +101,20 @@
       "moderatedTitle": "已送出，等待審核",
       "moderated": "論壇表示這個投票需要審核，通過後才會公開顯示。請勿重複發起。",
       "unconfirmedTitle": "無法確認結果",
-      "unconfirmed": "無法確認投票是否已建立。為避免重複發帖，已暫停再次送出。請先到版區或「我的帖子」確認；已輸入的內容仍保留。",
+      "unconfirmed": "無法確認投票是否已建立。為避免重複發帖，已暫停再次送出。請先到版塊或「我的貼文」確認；已輸入的內容仍保留。",
       "rejectedTitle": "論壇未接受這次送出",
       "rejectedFallback": "論壇拒絕了這次送出，內容仍保留。",
       "openThread": "開啟新主題",
-      "openForum": "查看版區",
-      "openForumBrowser": "在瀏覽器查看版區",
+      "openForum": "查看版塊",
+      "openForumBrowser": "在瀏覽器查看版塊",
       "back": "返回",
       "resolve": "我已確認沒有建立，返回編輯"
     },
     "state": {
       "loadFailed": "無法載入發起投票表單，請稍後重試。",
       "loginRequired": "登入狀態已失效。請重新登入同一個帳號後重新載入，已輸入的內容仍保留。",
-      "denied": "論壇未提供這個版區的發起投票表單",
-      "unsupported": "這個版區的投票表單包含 App 尚未支援的欄位、驗證或設定。為避免遺失設定，請改用網頁發起。",
+      "denied": "論壇未提供這個版塊的發起投票表單",
+      "unsupported": "這個版塊的投票表單包含 App 尚未支援的欄位、驗證或設定。為避免遺失設定，請改用網頁發起。",
       "accountChanged": "帳號已變更，這次發起投票已停止，內容已清除。",
       "accountChangedDuringSubmit": "送出期間帳號已變更，內容已清除。先前送出的結果無法確認，請以原帳號到論壇查看，避免重複發起。"
     }
@@ -132,7 +132,7 @@
     "notLoggedIn": "未登入",
     "history": "📖 歷史",
     "favorite": "📁 收藏",
-    "manageAccount": "👥 管理帳戶",
+    "manageAccount": "👥 管理帳號",
     "showWindow": "🖥️ 顯示視窗",
     "exit": "❌ 結束程式"
   },
@@ -144,7 +144,7 @@
     "failedToLoad": "載入失敗",
     "retry": "重試",
     "noPermission": "沒有權限查看該內容",
-    "needLoginToSeeThisPage": "登入後才能存取此頁面",
+    "needLoginToSeeThisPage": "登入後才能查看此頁面",
     "needLogin": "請先登入",
     "accountChangedRetry": "帳號已切換，請重新開啟此頁。",
     "pleaseWait": "請稍候",
@@ -288,7 +288,7 @@
       "checkinCalendar": "簽到日曆",
       "ratingStats": "評分統計",
       "visitors": "最近訪客",
-      "siteStats": "站點統計",
+      "siteStats": "網站統計",
       "followFeed": "動態",
       "doings": "記錄",
       "gameCenter": "遊戲中心",
@@ -298,20 +298,20 @@
     }
   },
   "home": {
-    "confirmExit": "再按一次以退出"
+    "confirmExit": "再按一次即可離開"
   },
   "homepage": {
     "title": "首頁",
     "online": {
-      "total": "$count 人在線",
+      "total": "線上 $count 人",
       "members": "$members 會員（$invisible 隱身），$guests 位遊客",
       "record": "最高紀錄 $count",
       "recordAt": "最高紀錄 $count（$date）"
     },
-    "failedToBuildPinSection": "無法處理首頁的製定貼文: 數量不一致: $length1!=$length2",
+    "failedToBuildPinSection": "無法處理首頁的置頂貼文: 數量不一致: $length1!=$length2",
     "welcome": {
       "history": "歷史",
-      "notice": "訊息",
+      "notice": "通知",
       "checkin": "簽到",
       "checkedIn": "已簽到",
       "checkedInHint": "本 App 記錄到這個帳號今天已簽到",
@@ -356,22 +356,22 @@
   },
   "medalTitleHub": {
     "title": "勳章與稱號",
-    "currentTitle": "目前的頭銜",
-    "noTitle": "目前沒有使用頭銜",
-    "loadFailed": "無法讀取目前的頭銜"
+    "currentTitle": "目前的稱號",
+    "noTitle": "目前沒有使用稱號",
+    "loadFailed": "無法讀取目前的稱號"
   },
   "topicPage": {
     "title": "版塊",
-    "threads": "主題: ",
-    "posts": "帖數: ",
-    "today": "今日: ",
-    "new0": "新貼文: "
+    "threads": "主題：",
+    "posts": "帖數：",
+    "today": "今日：",
+    "new0": "新貼文："
   },
   "settingsPage": {
     "title": "設定",
     "accountSection": {
       "title": "帳號",
-      "mgmt": "管理帳戶",
+      "mgmt": "管理帳號",
       "crossDeviceSync": {
         "title": "跨裝置同步",
         "rateTemplates": "評分範本",
@@ -380,13 +380,13 @@
         "bookmarks": "樓層書籤",
         "pinnedForums": "釘選的版塊",
         "forumWatch": "新帖與關鍵字提醒",
-        "replyTemplates": "回覆模板",
+        "replyTemplates": "回覆範本",
         "readLater": "稍後閱讀",
         "followedThreads": "追蹤的帖子",
         "customImages": "我的圖片",
         "off": "已關閉",
         "onWith": "已開啟 · ${n}/${total} 項",
-        "always": "閱讀進度、常用語與屏蔽列表一律同步",
+        "always": "閱讀進度、常用語與封鎖名單一律同步",
         "choose": "另外同步"
       },
       "loginDevices": "登入裝置",
@@ -412,7 +412,7 @@
       },
       "colorSchemeFollowSystem": {
         "title": "色調跟隨系統顏色",
-        "detail": "使用系統顏色作為應用主色調"
+        "detail": "使用系統顏色作為 App 主色調"
       },
       "colorScheme": {
         "title": "色調",
@@ -431,8 +431,8 @@
         "pink": "粉色"
       },
       "highRefreshRate": {
-        "title": "高刷新率",
-        "detail": "使用螢幕支援的最高刷新率，捲動更流暢，但會稍微多耗電"
+        "title": "高更新率",
+        "detail": "使用螢幕支援的最高更新率，捲動更流暢，但會稍微多耗電"
       },
       "homeLayout": {
         "title": "首頁版面",
@@ -459,8 +459,8 @@
         "title": "影片卡片顯示封面"
       },
       "showUnreadInfoHint": {
-        "title": "未讀取訊息提示",
-        "detail": "有未讀訊息時訊息按鈕上顯示紅點或數量"
+        "title": "未讀訊息提示",
+        "detail": "有未讀訊息時在通知按鈕上顯示紅點或數量"
       },
       "immersiveReading": {
         "title": "沉浸式閱讀",
@@ -472,11 +472,11 @@
       "threadCard": {
         "title": "貼文卡",
         "detail": "設定貼文卡的外觀",
-        "infoRowAlignCenter": "訊息居中排列",
+        "infoRowAlignCenter": "資訊置中排列",
         "showLastReplyAuthor": "顯示最後回覆的使用者的名字",
-        "highlightRecentThread": "突出顯示近期發佈的貼文",
-        "highlightAuthorName": "突出顯示貼文作者的使用者名稱",
-        "highlightInfoRow": "高亮顯示貼文資訊",
+        "highlightRecentThread": "醒目顯示近期發布的貼文",
+        "highlightAuthorName": "醒目顯示貼文作者的使用者名稱",
+        "highlightInfoRow": "醒目顯示貼文資訊",
         "markVisited": "標出看過的貼文",
         "listPreview": {
           "title": "列表預覽",
@@ -551,23 +551,23 @@
           },
           "draft": {
             "title": "草稿",
-            "detail": "貼文處於草稿狀態，仍未發佈"
+            "detail": "貼文處於草稿狀態，仍未發布"
           }
         }
       },
-      "unreadNoticeBadge": "未讀取提醒小圓點",
+      "unreadNoticeBadge": "未讀提醒小圓點",
       "unreadPersonalMessageBadge": "未讀私人訊息小圓點",
-      "unreadBroadcastMessageBadge": "未讀公用訊息小圓點",
-      "unreadBadgeLimitation": "上述三項開啟後將在訊息頁卡片上顯示未讀小圓點，提醒和公用訊息的已讀/未讀狀態僅本機有效",
+      "unreadBroadcastMessageBadge": "未讀公共訊息小圓點",
+      "unreadBadgeLimitation": "上述三項開啟後將在通知頁卡片上顯示未讀小圓點，提醒和公共訊息的已讀/未讀狀態僅本機有效",
       "fontFamily": {
-        "title": "字體",
-        "dialogTitle": "選擇字體",
+        "title": "字型",
+        "dialogTitle": "選擇字型",
         "importFile": "從檔案匯入",
-        "importFailed": "匯入失敗：不是可用的字體檔",
-        "importReservedName": "字體名稱已被系統佔用，請改檔名",
-        "importNameInUse": "已有同名字體，請先刪除並重啟應用程式後再匯入",
+        "importFailed": "匯入失敗：不是可用的字型檔",
+        "importReservedName": "字型名稱已被系統佔用，請改檔名",
+        "importNameInUse": "已有同名字型，請先刪除並重新啟動應用程式後再匯入",
         "importIoFailed": "匯入失敗，請稍後再試",
-        "deleteFont": "刪除字體"
+        "deleteFont": "刪除字型"
       },
       "chineseDisplay": {
         "title": "簡繁顯示",
@@ -605,7 +605,7 @@
     "windowSection": {
       "title": "視窗",
       "keyboardShortcuts": "鍵盤快捷鍵",
-      "disableHint": "在啟動時增加參數\"--no-window-configs\"將會停用該部分設置，如果軟體開啟後看不到窗口，可以嘗試增加此參數",
+      "disableHint": "在啟動時增加參數\"--no-window-configs\"將會停用該部分設定，如果軟體開啟後看不到視窗，可以嘗試增加此參數",
       "windowRememberSize": {
         "title": "記住視窗大小",
         "detail": "記錄視窗大小並在每次啟動時套用"
@@ -615,15 +615,15 @@
         "detail": "記住視窗位置並在每次啟動時套用"
       },
       "windowInCenter": {
-        "title": "視窗居中",
-        "detail": "強制視窗居中，並在每次啟動時套用"
+        "title": "視窗置中",
+        "detail": "強制視窗置中，並在每次啟動時套用"
       },
-      "trayIcon": "托盤圖示",
+      "trayIcon": "系統匣圖示",
       "menuBarIcon": "選單列圖示",
-      "closeToTray": "關閉視窗時縮到托盤",
+      "closeToTray": "關閉視窗時縮到系統匣",
       "closeToMenuBar": "關閉視窗時留在選單列",
-      "trayUnavailable": "這個桌面環境沒有托盤",
-      "trayFailed": "托盤圖示無法顯示",
+      "trayUnavailable": "這個桌面環境沒有系統匣",
+      "trayFailed": "系統匣圖示無法顯示",
       "bossKey": "老闆鍵",
       "bossKeyShortcut": "快捷鍵",
       "bossKeyNeedsModifiers": "至少按住兩個修飾鍵，其中一個是 Ctrl 或 $meta",
@@ -644,13 +644,13 @@
         "detail": "每隔一段時間，自動從伺服器同步訊息和提醒"
       },
       "backgroundMessageService": {
-        "title": "後台訊息接收",
-        "detail": "開啟後 App 退到後台或被清掉時，仍按「自動同步訊息」的間隔檢查新提醒與私訊並發出通知；會多耗一些電（僅安卓）"
+        "title": "背景訊息接收",
+        "detail": "開啟後 App 退到背景或被清掉時，仍按「自動同步訊息」的間隔檢查新提醒與私訊並發出通知；會多耗一些電（僅 Android）"
       },
       "backgroundSyncAllAccounts": {
         "title": "背景通知：所有已登入帳號",
-        "detail": "App 的自動同步（電腦版縮到系統匣時也算）與安卓的後台訊息接收也檢查這台裝置上其他已登入的帳號，各自用自己的登入；通知會標出帳號，點通知時先切換到該帳號再開啟通知頁",
-        "seenNote": "檢查其他帳號時，論壇會把它們的提醒標成已讀（網頁上的紅點會消失），和打開通知頁一樣"
+        "detail": "App 的自動同步（電腦版縮到系統匣時也算）與 Android 的背景訊息接收也檢查這台裝置上其他已登入的帳號，各自用自己的登入；通知會標出帳號，點通知時先切換到該帳號再開啟通知頁",
+        "seenNote": "檢查其他帳號時，論壇會把它們的提醒標成已讀（網頁上的紅點會消失），和開啟通知頁一樣"
       },
       "noticeCategories": {
         "title": "通知類別",
@@ -658,7 +658,7 @@
         "mention": "@提到我",
         "rate": "評分／點評",
         "pm": "私訊",
-        "system": "系統通知",
+        "system": "系統提醒",
         "followedThread": "追蹤的帖子",
         "followedThreadInterval": "檢查間隔",
         "followedThreadMinutes": "${n} 分鐘",
@@ -685,13 +685,13 @@
       },
       "notificationPermission": {
         "title": "通知權限",
-        "detail": "自動同步需要此權限才能把新提醒、訊息和公共訊息顯示為系統通知",
+        "detail": "自動同步需要此權限才能把新提醒、私人訊息和公共訊息顯示為系統通知",
         "granted": "已允許",
         "denied": "未允許",
         "permanentlyDenied": "已永久拒絕",
-        "openSettingsTip": "系統不再彈出權限對話框。請打開應用程式設定頁，在那裡開啟通知後再回來。",
+        "openSettingsTip": "系統不再彈出權限對話框。請前往應用程式設定頁，在那裡開啟通知後再回來。",
         "promptTitle": "允許通知？",
-        "promptMessage": "開啟後，新的提醒、私信和公共訊息會顯示為系統通知。接下來系統會詢問是否允許通知；之後也可以在「設定 → 通知權限」更改。",
+        "promptMessage": "開啟後，新的提醒、私訊和公共訊息會顯示為系統通知。接下來系統會詢問是否允許通知；之後也可以在「設定 → 通知權限」更改。",
         "promptAllow": "繼續",
         "promptLater": "以後再說",
         "promptSettingsMessage": "通知權限已被拒絕或在系統裡關閉，系統不會再詢問。要收到通知，請到 App 設定頁開啟。",
@@ -699,7 +699,7 @@
       },
       "ignoreBatteryOptimizations": {
         "title": "忽略電池最佳化",
-        "detail": "請求系統不要為了省電限制本 App。只在 App 留在背景時才有幫助；各品牌手機的自啟動、背景限制是另外的開關，系統仍可能凍結 App，不保證背景推播。",
+        "detail": "請求系統不要為了省電限制本 App。只在 App 留在背景時才有幫助；各品牌手機的自動啟動、背景限制是另外的開關，系統仍可能凍結 App，不保證背景推播。",
         "granted": "已忽略",
         "denied": "未忽略"
       },
@@ -707,32 +707,32 @@
         "title": "啟用 BBCode 解析器",
         "tip": {
           "title": "BBCode 解析器是什麼",
-          "detail": "以下場景中，BBCode 解析器會把純文字的 BBCode 轉成所見即所得的內容以供編輯：\n\n1. 編輯已發佈的貼文\n2. 編輯回覆範本\n3. 插入回覆範本\n4. 展開貼文和聊天頁面底部的編輯框\n\n關閉 BBCode 解析器後，編輯時會使用純文字；遇到問題時可以把它關閉"
+          "detail": "在以下情況下，BBCode 解析器會把純文字的 BBCode 轉成所見即所得的內容以供編輯：\n\n1. 編輯已發布的貼文\n2. 編輯回覆範本\n3. 插入回覆範本\n4. 展開貼文和聊天頁面底部的編輯框\n\n關閉 BBCode 解析器後，編輯時會使用純文字；遇到問題時可以把它關閉"
         }
       },
       "threadSwipePaging": {
         "title": "左右滑動翻頁"
       },
       "collapseAppBarWhenScroll": {
-        "title": "捲動時收起頂欄",
-        "detail": "在貼文頁往下捲時收起頂欄與導覽路徑，往上捲時再出現"
+        "title": "捲動時收起頂端列",
+        "detail": "在貼文頁往下捲時收起頂端列與導覽路徑，往上捲時再出現"
       },
       "postImageAutoLoad": {
         "title": "貼文圖片自動載入",
-        "detail": "只影響貼文樓層裡的圖片：不自動載入的圖片顯示佔位，點擊才載入；已快取的圖片照常顯示",
+        "detail": "只影響貼文樓層裡的圖片：不自動載入的圖片顯示佔位圖，點一下才載入；已快取的圖片照常顯示",
         "always": "總是",
         "wifiOnly": "僅 Wi-Fi",
-        "never": "不自動（點擊載入）"
+        "never": "不自動（點一下載入）"
       },
       "threadFloorInteractionMode": {
         "title": "貼文樓層互動方式",
-        "detail": "點擊貼文頁面中的樓層時如何回應",
+        "detail": "點選貼文頁面中的樓層時如何回應",
         "adaptiveTapOpenContextMenu": "長按或右鍵時開啟選單",
-        "tapToReply": "點擊樓層時將目前樓層設為回覆目標"
+        "tapToReply": "點選樓層時將目前樓層設為回覆目標"
       },
       "threadOpenPosition": {
-        "title": "打開看過的貼文時",
-        "detail": "從列表打開讀過第一個畫面以後的貼文時，是否回到上次看到的地方",
+        "title": "開啟看過的貼文時",
+        "detail": "從列表開啟讀過第一個畫面以後的貼文時，是否回到上次看到的地方",
         "fromStart": "從頭開始",
         "ask": "詢問（顯示「繼續」）",
         "resume": "自動續讀"
@@ -744,7 +744,7 @@
       "anythingToSay": "有什麼想說的嗎？",
       "autoCheckin": {
         "title": "自動簽到",
-        "detail": "應用程式啟動時會自動為所有使用者簽到"
+        "detail": "應用程式啟動時會自動為所有帳號簽到"
       },
       "autoDailyRedPacket": {
         "title": "自動領取每日紅包",
@@ -752,7 +752,7 @@
       }
     },
     "storageSection": {
-      "title": "儲存",
+      "title": "儲存空間",
       "clearCache": "清除快取",
       "sureToClear": "確定清除快取？",
       "downloadAgainInfo": "必要的快取檔案將會再次從伺服器下載",
@@ -789,17 +789,17 @@
       "attachmentDownloadDirectory": "附件下載資料夾"
     },
     "advancedSection": {
-      "title": "高級",
+      "title": "進階",
       "useProxy": "啟用代理",
       "forumApi": {
         "title": "論壇 API",
-        "detected": "外掛 ${seen} · 應用預期 ${expected}",
-        "notDetected": "未偵測到 · 應用預期 ${expected}",
+        "detected": "外掛 ${seen} · App 預期 ${expected}",
+        "notDetected": "未偵測到 · App 預期 ${expected}",
         "olderNote": "部分頁面將按網頁解析"
       },
       "appPostRenderer": {
         "title": "用 App 渲染器顯示帖子（實驗）",
-        "detail": "論壇接口外掛 2.7.0 起，看得到完整內容的樓層改用帖子原文（bbcode）由 App 自己顯示；App 畫不準的樓層照舊顯示論壇的網頁內容"
+        "detail": "論壇 API 外掛 2.7.0 起，看得到完整內容的樓層改用帖子原文（BBCode）由 App 自己顯示；App 畫不準的樓層照舊顯示論壇的網頁內容"
       },
       "proxySettings": {
         "title": "代理設定",
@@ -807,19 +807,19 @@
         "port": "連接埠",
         "disabled": "已停用代理",
         "notSet": "未設定代理位址",
-        "invalidHostOrIp": "無效的host或IP",
+        "invalidHostOrIp": "無效的主機名稱或 IP",
         "invalidPort": "無效的連接埠",
         "testConnection": {
           "waiting": "測試連線",
           "testing": "測試中…",
-          "connected": "代理正在運行",
+          "connected": "代理正在執行",
           "disconnected": "代理程式可能未執行"
         },
         "useDetectProxy": {
           "title": "自動偵測代理",
           "detail": "使用應用程式啟動時偵測到的代理程式設定"
         },
-        "automatedOnPlatform": "在本平台上代理設定會自動設定"
+        "automatedOnPlatform": "在本平台上，代理設定會自動完成"
       },
       "exportData": "匯出資料",
       "exportDataDetail": "預設不含任何帳號的 Cookie 與密碼；可選擇用自設密碼加密後一併匯出",
@@ -900,7 +900,7 @@
       }
     },
     "debugSection": {
-      "title": "調試",
+      "title": "偵錯",
       "tip": "除非得到建議，否則請勿更改這些設定",
       "enableDebugOperations": {
         "title": "啟用偵錯操作",
@@ -920,7 +920,7 @@
       },
       "copyDatabaseDir": "複製資料庫路徑",
       "testNotification": {
-        "title": "發送測試通知",
+        "title": "傳送測試通知",
         "detail": "如果這裡也看不到通知，代表是系統或權限擋下了，不是沒有新訊息"
       }
     },
@@ -935,10 +935,10 @@
       "clearReadingTimeConfirm": "清除這台裝置上所有帳號的閱讀時間資料？清除後無法復原。",
       "readingTimeCleared": "閱讀時間資料已清除",
       "dataSaver": {
-        "title": "省流",
-        "off": "關",
+        "title": "節省流量",
+        "off": "關閉",
         "meteredOnly": "使用行動網路時",
-        "always": "一律"
+        "always": "總是"
       },
       "inAppBrowserForForum": "論壇網頁用內建瀏覽器開啟",
       "inAppBrowserForAll": "所有連結用內建瀏覽器開啟",
@@ -953,7 +953,7 @@
         "settings-language": "語言 繁體 簡體 英文 language",
         "settings-accent-color": "顏色 主題色 配色",
         "settings-font-family": "字體 字型",
-        "settings-text-scale": "字級 字體大小 文字大小 縮放",
+        "settings-text-scale": "字級 字型大小 字體大小 文字大小 縮放",
         "settings-chinese-display": "繁體 簡體 繁簡 轉換",
         "settings-reading-layout": "行距 段距 行高 寬度 排版",
         "settings-two-pane-layout": "平板 分欄 雙欄 兩欄",
@@ -974,7 +974,7 @@
         "settings-about": "關於 版本 授權",
         "settings-update": "更新 升級 版本 新版",
         "settings-feedback": "回饋 反饋 問題 回報",
-        "settings-debug-expansion": "除錯 調試 日誌 排查"
+        "settings-debug-expansion": "除錯 偵錯 調試 日誌 排查"
       }
     }
   },
@@ -1029,14 +1029,14 @@
     "title": "關於",
     "whatIsThis": "這是？",
     "description": "天使動漫論壇官方跨平台客戶端",
-    "packageName": "包名",
+    "packageName": "套件名稱",
     "forumHomepage": "論壇首頁",
     "homepage": "軟體首頁",
-    "findOnGithub": "在Github上",
+    "findOnGithub": "在 GitHub 上",
     "version": "軟體版本",
     "flutterVersion": "Flutter版本",
     "dartVersion": "Dart版本",
-    "license": "版權",
+    "license": "授權",
     "copyEnvironmentInfo": "複製環境資訊",
     "linksSection": "連結與支持",
     "buildSection": "版本與建置"
@@ -1050,25 +1050,25 @@
     "passwordEmpty": "密碼不能為空",
     "showPassword": "顯示密碼",
     "hidePassword": "隱藏密碼",
-    "answer": "安全問題的答案",
-    "answerEmpty": "安全問題的答案不能為空",
+    "answer": "安全提問的答案",
+    "answerEmpty": "安全提問的答案不能為空",
     "verifyCode": "驗證碼",
     "verifyCodeEmpty": "驗證碼不能為空",
-    "securityQuestion": "安全問題",
-    "failedToLoginStatusCode": "登入失敗: 狀態碼=$code",
-    "failedToLoginMessageNodeNotFound": "登入失敗: 未找到MessageNode",
+    "securityQuestion": "安全提問",
+    "failedToLoginStatusCode": "登入失敗：狀態碼=$code",
+    "failedToLoginMessageNodeNotFound": "登入失敗：找不到 MessageNode",
     "loginResultSuccess": "登入成功",
     "loginResultIncorrectCaptcha": "驗證碼錯誤",
     "loginResultIncorrectUsernameOrPassword": "使用者名稱或密碼錯誤",
-    "loginResultIncorrectQuestionOrAnswer": "安全性問題或密碼不正確",
+    "loginResultIncorrectQuestionOrAnswer": "安全提問或答案不正確",
     "loginResultTooManyLoginAttempts": "登入嘗試次數過多",
     "loginResultOtherErrors": "其他錯誤",
     "loginResultUnknown": "未知的登入結果",
     "loginFailed": "登入失敗",
-    "failedToGetLoginHash": "取得登入值失敗: $err",
-    "failedToGetCaptcha": "取得驗證碼失敗: $err",
-    "failedToGetFormHash": "取得表格雜湊失敗",
-    "hashValueNotFound": "找不到hash",
+    "failedToGetLoginHash": "取得登入值失敗：$err",
+    "failedToGetCaptcha": "取得驗證碼失敗：$err",
+    "failedToGetFormHash": "取得表單雜湊失敗",
+    "hashValueNotFound": "找不到雜湊值",
     "preparingLogin": "準備登入",
     "loginField": {
       "username": "使用者名稱",
@@ -1078,7 +1078,7 @@
     "signUp": "註冊",
     "lostPassword": "找回密碼",
     "perhapsExpired": "登入失敗，可能身分已過期，請重新登入",
-    "noSecurityQuestion": "無安全問題"
+    "noSecurityQuestion": "無安全提問"
   },
   "registerPage": {
     "title": "註冊帳號",
@@ -1093,7 +1093,7 @@
     "unknownResult": "無法確認帳號是否已建立，請嘗試登入"
   },
   "rootPage": {
-    "initFailed": "初始化失敗: $err",
+    "initFailed": "初始化失敗：$err",
     "initializingData": "正在初始化資料",
     "initFinished": "初始化完成"
   },
@@ -1113,7 +1113,7 @@
     "title": "個人資料",
     "adminMenu": "管理",
     "userNodeNotFound": "未找到使用者資訊節點",
-    "secondaryTitle": "頭銜",
+    "secondaryTitle": "稱號",
     "checkin": {
       "title": "簽到",
       "checkinFailed": "簽到失敗",
@@ -1121,20 +1121,20 @@
       "failedNotAuthorized": "登入已過期，請重新登入後再簽到",
       "failedRequest": "網路請求錯誤：狀態碼=$err",
       "failedRateLimited": "論壇限制了請求頻率（429），請稍後再試",
-      "failedFormHashNotFound": "未找到form hash",
+      "failedFormHashNotFound": "找不到表單雜湊",
       "failedAlreadyCheckedIn": "今天已經簽到了",
-      "failedEarlyInTime": "還沒簽到時間",
+      "failedEarlyInTime": "還沒到簽到時間",
       "failedLateInTime": "已經過了今天的簽到時間",
       "failedOtherError": "其他錯誤：$err"
     },
     "logout": "登出",
-    "areYouSureToLogout": "確定要退出帳戶？",
+    "areYouSureToLogout": "確定要登出這個帳號？",
     "username": "使用者名稱",
-    "uid": "用戶ID",
+    "uid": "使用者 ID",
     "customTitle": "自訂頭銜",
-    "emailVerified": "郵件已認證",
-    "emailNotVerified": "郵件未認證",
-    "videoVerified": "已錄影認證",
+    "emailVerified": "信箱已認證",
+    "emailNotVerified": "信箱未認證",
+    "videoVerified": "已視訊認證",
     "videoNotVerified": "未視訊認證",
     "signature": "個人簽名",
     "introduction": "自我介紹",
@@ -1165,7 +1165,7 @@
       "credits": "積分",
       "famous": "威望",
       "coins": "天使幣",
-      "publicity": "宣傳度",
+      "publicity": "宣傳",
       "natural": "天然",
       "scheming": "腹黑",
       "spirit": "精靈"
@@ -1182,7 +1182,7 @@
     "registerTime": "註冊時間",
     "lastVisitTime": "上次造訪時間",
     "lastActiveTime": "上次活動時間",
-    "lastPostTime": "上次發佈時間",
+    "lastPostTime": "上次發布時間",
     "registerIP": "註冊IP",
     "lastVisitIP": "上次造訪IP",
     "timezone": "所在時區"
@@ -1214,7 +1214,7 @@
       "noSubreddit": "沒有子版塊"
     },
     "tooltip": {
-      "fab": "發佈新帖"
+      "fab": "發布新帖"
     },
     "newThread": {
       "label": "發帖",
@@ -1275,7 +1275,7 @@
     "offlineBanner": "離線內容（${time: String} 保存）",
     "statistics": "${view: int} 查看 ${reply: int} 回覆",
     "threadInfo": {
-      "title": "貼文訊息",
+      "title": "貼文資訊",
       "threadTitle": "標題",
       "threadID": "ID",
       "threadUrl": "連結",
@@ -1300,8 +1300,8 @@
       "title": "分享給好友",
       "pickTitle": "選擇好友",
       "message": "分享帖子：${title}\n${url}",
-      "sent": "已發送給 ${name}",
-      "failed": "發送失敗：${err}"
+      "sent": "已傳送給 ${name}",
+      "failed": "傳送失敗：${err}"
     },
     "pageDivider": "第 ${page: int} 頁",
     "loadingPage": "正在載入第 ${page: int} 頁…",
@@ -1317,7 +1317,7 @@
       "title": "跳到樓層",
       "label": "樓層",
       "hint": "1 至 ${max: int}",
-      "go": "跳轉",
+      "go": "前往",
       "invalid": "請輸入 1 以上的樓層",
       "missed": "沒有第 ${floor: int} 樓，已跳到最接近的樓層"
     },
@@ -1359,15 +1359,15 @@
       "title": "提醒",
       "replyBody(rich)": "在 $threadTitle 中回覆了",
       "rateBody(rich)": "在 $threadTitle 中給您的帖子評分 $score",
-      "mentionBody": "在話題中提到了你",
+      "mentionBody": "在帖子中提到了你",
       "inviteBody(rich)": "邀請您參與話題 $threadTitle",
       "newFriendBody": "和您成為好友了",
-      "ignoredSameNotice": "還有 $count 個相同通知被忽略",
+      "ignoredSameNotice": "還有 $count 則相同提醒被忽略",
       "taskID": "任務ID：$taskId"
     },
     "privateMessageTab": {
       "title": "私人訊息",
-      "messageCount": "共 $count 條"
+      "messageCount": "共 $count 則"
     },
     "broadcastMessageTab": {
       "title": "公共訊息",
@@ -1385,23 +1385,23 @@
       "markAsUnread": "標為未讀",
       "markAllNoticeAsRead": "標記所有提醒為已讀",
       "markAllPersonalMessageAsRead": "標記所有私人訊息為已讀",
-      "markAllBroadcastMessageAsRead": "標記所有公用訊息為已讀",
+      "markAllBroadcastMessageAsRead": "標記所有公共訊息為已讀",
       "delete": {
         "title": "刪除訊息",
-        "detail": "確定要刪除這則訊息？操作無法撤銷"
+        "detail": "確定要刪除這則訊息？此操作無法復原"
       },
-      "copyRawContent": "拷貝原始內容"
+      "copyRawContent": "複製原始內容"
     },
     "syncAllPage": {
       "title": "同步所有帳號",
-      "detail": "為本機保存的每個帳號逐一抓取提醒、私人訊息和公用訊息。未讀紅點仍只反映目前帳號。與平時同步一樣，列出後論壇端的「新」標記會被消耗。",
+      "detail": "為本機保存的每個帳號逐一抓取提醒、私人訊息和公共訊息。未讀紅點仍只反映目前帳號。與平時同步一樣，列出後論壇端的「新」標記會被消耗。",
       "running": "進行中",
       "finished": "已完成",
       "empty": "本機沒有保存任何帳號",
       "user": {
         "waiting": "等待中",
         "running": "同步中",
-        "success": "新提醒 ${notice}，新私訊 ${pm}，新公用訊息 ${bm}；未讀 ${unreadNotice}/${unreadPm}/${unreadBm}",
+        "success": "新提醒 ${notice}，新私訊 ${pm}，新公共訊息 ${bm}；未讀 ${unreadNotice}/${unreadPm}/${unreadBm}",
         "recent": "剛同步過，沿用已存的結果；未讀 ${unreadNotice}/${unreadPm}/${unreadBm}",
         "notAuthed": "登入已失效，請重新登入",
         "rateLimited": "論壇限制了請求頻率（429），請稍後再試",
@@ -1461,10 +1461,10 @@
     "empty": {
       "notice": "還沒有提醒",
       "personalMessage": "還沒有私人訊息",
-      "broadcastMessage": "還沒有公用訊息",
+      "broadcastMessage": "還沒有公共訊息",
       "unreadNotice": "沒有未讀提醒",
       "unreadPersonalMessage": "沒有未讀私人訊息",
-      "unreadBroadcastMessage": "沒有未讀公用訊息",
+      "unreadBroadcastMessage": "沒有未讀公共訊息",
       "search": "沒有符合「${keyword}」的內容"
     }
   },
@@ -1477,7 +1477,7 @@
     "clearAll": "清除全部",
     "type": {
       "notice": "提醒",
-      "bm": "公用訊息",
+      "bm": "公共訊息",
       "pm": "私人訊息"
     }
   },
@@ -1489,13 +1489,13 @@
       "any": "不限",
       "keyword": "關鍵字",
       "keywordEmpty": "關鍵字不能為空",
-      "keywordInvalid": "關鍵字不能包含\"%\"",
+      "keywordInvalid": "關鍵字不能包含「%」",
       "author": "作者（uid 或使用者名稱）",
-      "authorInvalid": "作者不能包含\"%\""
+      "authorInvalid": "作者不能包含「%」"
     },
     "result": {
       "title": "搜尋結果",
-      "totalThreadCount": "$count 條結果",
+      "totalThreadCount": "$count 筆結果",
       "pageInfo": "$total 頁",
       "noData": "沒有找到相關貼文",
       "hint": "輸入關鍵字或作者後搜尋",
@@ -1521,8 +1521,8 @@
         "dateline": "發表時間",
         "replies": "回覆數",
         "views": "查看數",
-        "descending": "降序",
-        "ascending": "升序"
+        "descending": "遞減",
+        "ascending": "遞增"
       },
       "titleOnly": "只搜標題"
     },
@@ -1546,7 +1546,7 @@
     "scopeForum": "本版",
     "title": "${name} 的貼文",
     "titleUnknown": "此會員的貼文",
-    "blocked": "你已屏蔽此用戶（本機），其主題與回覆不顯示。",
+    "blocked": "你已封鎖此使用者（本機），其主題與回覆不顯示。",
     "notList": "論壇沒有顯示此會員的貼文列表。",
     "emptyThread": "此會員還沒有發表主題",
     "emptyReply": "此會員還沒有回覆"
@@ -1600,7 +1600,7 @@
     "addFriend": {
       "tooltip": "加好友",
       "title": "將 ${name} 加為好友",
-      "note": "附言（可選）",
+      "note": "附言（選填）",
       "group": "分組",
       "send": "送出請求",
       "sent": "好友請求已送出",
@@ -1722,7 +1722,7 @@
     "collect": "淘帖",
     "collectTitle": "收錄到淘專輯",
     "reasonField": "淘帖理由",
-    "newCollection": "新建淘專輯",
+    "newCollection": "建立淘專輯",
     "collectSubmit": "收錄",
     "unknown": "未能確認結果，已重新載入",
     "accountChanged": "帳號已切換，未送出"
@@ -1743,12 +1743,12 @@
     "scoreTodayRemaining": "今日剩餘 $score",
     "overTodayRemaining": "超過今日剩餘 $score",
     "selfDeduct": "評分將扣除您的同類積分",
-    "fillWithTemplate": "使用模板填滿"
+    "fillWithTemplate": "使用範本填滿"
   },
   "pointsPage": {
     "title": "積分統計",
     "statisticsTab": {
-      "title": "我的點數",
+      "title": "我的積分",
       "recentChangelog": "近期積分記錄",
       "emptyRecent": "近期沒有積分變動"
     },
@@ -1819,7 +1819,7 @@
     "titleShouldNotBeEmpty": "標題不能為空",
     "titleTooLong": "標題太長",
     "threadBodyTooShort": "正文太短",
-    "titleTooLongLimit": "標題過長，上限為 ${limit: int}（英數字元計 1，其他字元計 2；& \" < > 會轉義而佔用更多）",
+    "titleTooLongLimit": "標題過長，上限為 ${limit: int}（英數字元計 1，其他字元計 2；& \" < > 跳脫後會佔用更多）",
     "titleTooShortLimit": "標題太短，至少 ${limit: int}（英數字元計 1，其他字元計 2）",
     "threadBodyTooShortLimit": "正文太短，至少 ${limit: int} 位元組，引用不計（英文字母 1 位元組，中文字 3 位元組）",
     "threadBodyTooLongLimit": "正文太長，上限為 ${limit: int} 位元組（英文字母 1 位元組，中文字 3 位元組）",
@@ -1839,23 +1839,23 @@
       "saveDraft": "存草稿",
       "keepEditing": "繼續編輯",
       "sending": "仍在送出，離開後無法得知結果，確定離開？",
-      "messageLocal": "目前的內容還沒有送出，已保存為本機草稿。",
+      "messageLocal": "目前的內容還沒有送出，已儲存為本機草稿。",
       "keepDraft": "保留草稿並離開"
     },
     "threadPublish": {
       "title": "發布新帖",
       "warningBeforePost": {
-        "body(rich)": "請在發布新帖子前檢查以下資訊:\n1. 發文所在分區：$forumName\n2. 我已閱讀版規。\n3. 標題: $threadTitle\n4. 正文滿足最少字數需求。\n5. 貼文分類正確: $threadType\n\n$warning",
+        "body(rich)": "請在發布新帖子前檢查以下資訊：\n1. 發文所在分區：$forumName\n2. 我已閱讀版規。\n3. 標題：$threadTitle\n4. 正文滿足最少字數需求。\n5. 貼文分類正確：$threadType\n\n$warning",
         "warning": "違反版規將會收到提醒、警告、扣分甚至禁言"
       },
       "afterPostDialog": {
-        "title": "發佈成功",
+        "title": "發布成功",
         "message": "想跳到新貼文嗎？",
-        "foundInOwnThreads": "無法確認論壇的回應，但我的帖子裡已經有這一帖。想跳到新貼文嗎？"
+        "foundInOwnThreads": "無法確認論壇的回應，但我的貼文裡已經有這一帖。想跳到新貼文嗎？"
       }
     },
     "permDialog": {
-      "title": "設定讀取權限"
+      "title": "設定閱讀權限"
     },
     "priceDialog": {
       "title": "設定售價",
@@ -1865,18 +1865,18 @@
     },
     "whyTitleDialog": {
       "title": "為什麼這有個標題？",
-      "detail": "如果在發布新帖子或編輯帖子一樓，有個標題很正常。\n但實際上其他樓層也都有個“標題”，可以在樓層正文之前加些<h2>樣式的文字"
+      "detail": "如果在發布新帖子或編輯帖子一樓，有個標題很正常。\n但實際上其他樓層也都有個「標題」，可以在樓層正文之前加些<h2>樣式的文字"
     },
     "portation": {
       "title": "匯入與匯出",
       "tip": "請注意，貼上和匯入會覆寫目前正在編輯的內容以及貼文的附加選項（如果有）",
       "typesTip": "BBCode格式只保存正文；Quill Delta既保存正文也保存帖子的設定",
-      "copyBBCode": "複製BBCode",
-      "pasteBBCode": "貼上BBCode",
+      "copyBBCode": "複製 BBCode",
+      "pasteBBCode": "貼上 BBCode",
       "exportBBCode": "匯出 BBCode",
       "importBBCode": "匯入 BBCode",
-      "copyQuilllDelta": "複製Quill Delta",
-      "pasteQuillDelta": "貼上Quill Delta",
+      "copyQuilllDelta": "複製 Quill Delta",
+      "pasteQuillDelta": "貼上 Quill Delta",
       "exportQuillDelta": "匯出 Quill Delta",
       "importQuillDelta": "匯入 Quill Delta"
     },
@@ -1974,7 +1974,7 @@
       "time": "發布時間",
       "passed": "發布時間必須晚於現在",
       "scheduled": "已排程",
-      "scheduledMessage": "將於 $time 後發布，在此之前留在草稿箱。要前往「我的帖子 → 草稿箱」查看嗎？"
+      "scheduledMessage": "將於 $time 後發布，在此之前留在草稿箱。要前往「我的貼文 → 草稿箱」查看嗎？"
     },
     "debateDialog": {
       "title": "辯論設定",
@@ -1997,9 +1997,9 @@
   },
   "chatHistoryPage": {
     "title": "交談記錄",
-    "info": "和 $user ($count 條)",
-    "success": "發送成功",
-    "failed": "發送失敗：$message",
+    "info": "和 $user（$count 則）",
+    "success": "傳送成功",
+    "failed": "傳送失敗：$message",
     "empty": "還沒有和此會員的交談記錄",
     "loadingOlder": "正在載入更早的訊息…",
     "noOlder": "沒有更早的訊息了"
@@ -2007,23 +2007,23 @@
   "chatPage": {
     "title": "聊天",
     "hint": "與 $user 聊天",
-    "success": "發送成功",
-    "failed": "發送失敗：$message",
+    "success": "傳送成功",
+    "failed": "傳送失敗：$message",
     "online": "[線上]",
     "offline": "[離線]",
     "viewUserSpaceTip": "查看使用者資料",
-    "viewChatHistoryTip": "查看歷史聊天",
-    "failedNetwork": "發送失敗：網路不可用，請檢查網路後重試",
-    "maybeSent": "發送結果不明：可能已送出，請重新整理確認後再決定是否重送",
+    "viewChatHistoryTip": "查看交談記錄",
+    "failedNetwork": "傳送失敗：網路不可用，請檢查網路後重試",
+    "maybeSent": "傳送結果不明：可能已送出，請重新整理確認後再決定是否重送",
     "refresh": "重新整理",
     "empty": "還沒有訊息，在下方傳送第一則吧。"
   },
   "imageDetailPage": {
     "title": "圖片詳情",
     "statistics": "詳細資料",
-    "failedToLoadWithReason": "無法載入圖片: ${reason: String}",
+    "failedToLoadWithReason": "無法載入圖片：${reason: String}",
     "failedToLoad": "無法載入圖片",
-    "url": "Url",
+    "url": "網址",
     "sizeTitle": "圖片大小",
     "sizeValue": "${width: int} x ${height: int}",
     "cacheName": "快取名稱",
@@ -2036,20 +2036,20 @@
     "previous": "上一張圖片",
     "next": "下一張圖片",
     "percent": "${value: int}%",
-    "failedTapToRetry": "載入失敗，點擊重試",
-    "tapToLoad": "點擊載入圖片",
+    "failedTapToRetry": "載入失敗，點一下重試",
+    "tapToLoad": "點一下載入圖片",
     "loadFloorImages": "載入本樓全部"
   },
   "forumCard": {
     "links": "連結",
     "subForums": "子版塊",
     "privateForum": "私密版塊",
-    "redirectForum": "連結到外部地址",
+    "redirectForum": "連結到外部網址",
     "pin": "釘選",
     "unpin": "取消釘選"
   },
   "networkList": {
-    "actionRefresh": "刷新",
+    "actionRefresh": "重新整理",
     "actionCopyUrl": "複製連結",
     "actionOpenInBrowser": "在瀏覽器中開啟",
     "actionBackToTop": "回到頂部",
@@ -2083,7 +2083,7 @@
       "purchasedInfo(rich)": "$num 人已購買此帖子",
       "failedPurchase": "購買失敗",
       "failedParsingPurchase": "解析購買資訊時失敗",
-      "failedPurchaseMessage": "購買失敗: $message",
+      "failedPurchaseMessage": "購買失敗：$message",
       "failedParsingConfirmInfo": "解析購買確認資訊時失敗",
       "confirmPurchase": "確認購買",
       "confirmInfo": "從 $author 處以 $price 個天使幣的價格購買帖子。\n作者會得到 $authorProfit 個天使幣。\n購買後你還有 $coinsLast 個天使幣。",
@@ -2104,16 +2104,16 @@
       "title": "部分內容已隱藏"
     },
     "blocked": {
-      "title": "內容被屏蔽",
-      "detail": "此樓層已被管理員或版主封鎖"
+      "title": "內容已遮蔽",
+      "detail": "此樓層已被管理員或版主遮蔽"
     },
     "sale": {
       "title": "已有內容出售",
-      "detail": "價格： ${price: String} tsb。\n已有 ${count: String} 人購買。",
+      "detail": "價格：${price: String} 天使幣。\n已有 ${count: String} 人購買。",
       "viewLog": "查看出售記錄",
       "dialog": {
         "title": "出售記錄",
-        "price": "${price: String} tsb"
+        "price": "${price: String} 天使幣"
       }
     },
     "exchange": {
@@ -2128,8 +2128,8 @@
     }
   },
   "rateCard": {
-    "title": "評分記錄（$userCount）",
-    "total": "總計: $total",
+    "title": "評分紀錄（$userCount）",
+    "total": "總計：$total",
     "user": "使用者",
     "viewAll": "查看全部評分"
   },
@@ -2155,7 +2155,7 @@
         "title": "簡單"
       },
       "advanced": {
-        "title": "高級",
+        "title": "進階",
         "selectColor": "選擇顏色",
         "selectColorShade": "選擇顏色色調"
       },
@@ -2206,7 +2206,7 @@
     "lastEditInfo": "本帖最後由 $username 於 $time 編輯",
     "profileDialog": {
       "tabName": {
-        "info": "訊息",
+        "info": "資訊",
         "medalsAndBadges": "勳章&牌子",
         "signature": "簽名",
         "pokemonAndCheckin": "寵物&簽到"
@@ -2223,7 +2223,7 @@
       "checkin": "簽到",
       "noMedal": "沒有勳章",
       "noSig": "沒有簽名",
-      "noCheckin": "沒有簽到訊息",
+      "noCheckin": "沒有簽到資訊",
       "noPokemon": "沒有寵物資訊",
       "group": "使用者群組",
       "title": "頭銜",
@@ -2233,14 +2233,14 @@
       "post": "帖子",
       "famous": "威望",
       "coins": "天使幣",
-      "publicity": "宣傳度",
+      "publicity": "宣傳",
       "natural": "天然",
       "scheming": "腹黑",
       "spirit": "精靈",
       "cp": "CP",
       "privilege": "閱讀權限",
-      "registration": "注冊時間",
-      "from": " 來自:",
+      "registration": "註冊時間",
+      "from": "來自",
       "status": {
         "title": "狀態",
         "online": "線上",
@@ -2252,14 +2252,14 @@
     "openInBrowser": "在瀏覽器中開啟",
     "copyText": "複製文字",
     "copyPid": "複製pid（${pid: String}）",
-    "avatarBlocked": "頭像被屏蔽",
+    "avatarBlocked": "頭像已遮蔽",
     "hotReply": "推薦",
     "jumpToHotFloor": "跳到該樓",
     "shareAndCopy": "分享與複製"
   },
   "netdisk": {
     "extractCode": "提取碼",
-    "unzipPassword": "解壓密碼",
+    "unzipPassword": "解壓縮密碼",
     "open": "開啟",
     "copyAll": "複製全部網盤資訊"
   },
@@ -2373,13 +2373,13 @@
     "noForums": "沒有可管理的版塊",
     "switchForum": "切換版塊",
     "keyword": "關鍵字",
-    "members": "用戶管理",
+    "members": "使用者管理",
     "memberReview": "新會員審核",
     "rules": "版規",
     "announcements": "公告",
-    "byName": "用戶名",
+    "byName": "使用者名稱",
     "byUid": "UID",
-    "search": "查找",
+    "search": "搜尋",
     "lift": "解除禁止",
     "editMember": "編輯資料",
     "bio": "自我介紹",
@@ -2392,7 +2392,7 @@
     "add": "新增",
     "delete": "刪除",
     "reject": "否決",
-    "reviewEmpty": "沒有待審核的用戶",
+    "reviewEmpty": "沒有待審核的會員",
     "save": "儲存",
     "subject": "標題",
     "typeText": "文字",
@@ -2406,11 +2406,11 @@
     "required": "必填",
     "invalidUid": "UID 須為數字",
     "validUntil": "有效期至 $date",
-    "memberNotFound": "該用戶不存在或被凍結，請重新輸入",
+    "memberNotFound": "該使用者不存在或被凍結，請重新輸入",
     "noPermission": "沒有權限",
-    "memberIsStaff": "管理面板無權操作該用戶",
+    "memberIsStaff": "管理面板無權操作該使用者",
     "ipBanFormat": "請輸入標準 IP 位址",
-    "ipBanCidr": "只有管理員可以禁止 IP 段",
+    "ipBanCidr": "只有管理員可以禁止 IP 區段",
     "ipBanExists": "這個 IP 已在禁止範圍內，或包含您目前的 IP",
     "rulesLocked": "抱歉，您所在的用戶組不允許修改版規！"
   },
@@ -2418,7 +2418,7 @@
     "notes": "版主留言",
     "threads": "主題管理",
     "posts": "帖子管理",
-    "access": "版塊用戶權限",
+    "access": "版塊使用者權限",
     "pending": "待審核",
     "notesCount": "留言",
     "forumsCount": "版塊",
@@ -2447,7 +2447,7 @@
     "errorCondition": "作者、關鍵字、IP 至少填一個",
     "errorRange": "時間範圍不能超過 $days 天",
     "errorKeyword": "關鍵字至少 $bytes 個位元組",
-    "errorNoPerm": "沒有批量刪帖的權限",
+    "errorNoPerm": "沒有批次刪帖的權限",
     "postsEmpty": "沒有帖子",
     "deletePosts": "刪除帖子",
     "keepCredits": "不扣積分",
@@ -2463,10 +2463,10 @@
     "setAccess": "設定權限",
     "deny": "禁止",
     "restore": "恢復預設",
-    "accessEmpty": "沒有設定特殊權限的用戶",
+    "accessEmpty": "沒有設定特殊權限的使用者",
     "accessDone": "已設定",
     "accessRestored": "已恢復預設",
-    "accessNoUser": "找不到該用戶",
+    "accessNoUser": "找不到該使用者",
     "accessStaff": "對方是管理人員，只有管理員能設定",
     "accessWhitelist": "該權限由管理中心設定，版主不能修改"
   },
@@ -2475,7 +2475,7 @@
     "stick": "置頂",
     "digest": "精華",
     "close": "關閉主題",
-    "open": "打開主題",
+    "open": "開啟主題",
     "move": "移動",
     "delete": "刪除主題",
     "expiration": "有效期",
@@ -2490,8 +2490,8 @@
     "unconfirmed": "無法確認操作結果，請到版塊確認",
     "warn": "警告",
     "unwarn": "解除警告",
-    "ban": "屏蔽",
-    "unban": "解除屏蔽",
+    "ban": "遮蔽",
+    "unban": "取消遮蔽",
     "deletePost": "刪除回覆",
     "banMember": "禁言",
     "unbanMember": "解除禁言",
@@ -2559,7 +2559,7 @@
     "title": "紅包",
     "detail": "你找到一個紅包了！",
     "open": "開啟",
-    "failedToOpen": "打開失敗",
+    "failedToOpen": "開啟失敗",
     "allTakenAway": "紅包都領完了",
     "viewReceiveHistory": "查看領取記錄"
   },
@@ -2579,18 +2579,18 @@
     "removeRate": "撤銷評分",
     "attachments": "附件",
     "deleteAttachment": "刪除附件",
-    "formExpired": "頁面可能已過期，請重試或重新打開編輯",
+    "formExpired": "頁面可能已過期，請重試或重新開啟編輯",
     "viewIp": "查看 IP"
   },
   "bbcodeEditor": {
-    "experimentalInfo": "實驗性bbcode編輯器",
-    "experimentalInfoTitle": "實驗性bbcode編輯器",
-    "experimentalInfoDetail": "此bbcode編輯器支援所見即所得，可以方便地添加文字樣式和其他bbcode元件。\n但處於實驗階段：已經經過測試，但可能有bug。",
+    "experimentalInfo": "實驗性 BBCode 編輯器",
+    "experimentalInfoTitle": "實驗性 BBCode 編輯器",
+    "experimentalInfoDetail": "此 BBCode 編輯器支援所見即所得，可以方便地新增文字樣式和其他 BBCode 元件。\n但處於實驗階段：已經經過測試，但可能有 bug。",
     "expandToolbar": "展開工具列",
     "collapsedToolbar": "收起工具列",
     "toolbar": "工具列",
     "additionalOptions": "附加選項",
-    "readPerm": "讀取權限",
+    "readPerm": "閱讀權限",
     "emoji": {
       "title": "表情",
       "recent": "最近使用",
@@ -2609,7 +2609,7 @@
       }
     },
     "foregroundColor": {
-      "title": "字體顏色"
+      "title": "字型顏色"
     },
     "backgroundColor": {
       "title": "背景顏色"
@@ -2628,10 +2628,10 @@
       "autoSingleDirectionSize": "如果想根據圖片大小比例自動設定圖片的長或寬，勾選長或寬右邊的方框"
     },
     "userMention": {
-      "title": "提醒使用者（@）",
+      "title": "提及使用者（@）",
       "username": "使用者名稱",
       "errorEmpty": "不能為空",
-      "visitUserSpace": "存取TA的主頁",
+      "visitUserSpace": "查看TA的個人資料",
       "search": "搜尋",
       "searchResult": "結果",
       "randomFriend": "好友",
@@ -2639,9 +2639,9 @@
       "refreshRecommendTip": "重新載入好友名單",
       "noFriends": "@ 名單裡還沒有好友，可直接輸入使用者名稱",
       "noMatch": "好友裡沒有符合的使用者",
-      "filterHint": "篩選、搜尋用戶名或 UID",
+      "filterHint": "篩選、搜尋使用者名稱或 UID",
       "others": "其他 @ 名單",
-      "useTyped": "提醒「${name}」",
+      "useTyped": "提及「${name}」",
       "friendsUnavailable": "無法讀取好友名單：${message}",
       "recent": "最近 @ 過",
       "siteSearch": "全站搜尋",
@@ -2653,7 +2653,7 @@
       "empty": "還沒有常用語",
       "add": "新增常用語",
       "edit": "編輯常用語",
-      "full": "最多 ${count: int} 條",
+      "full": "最多 ${count: int} 則",
       "deleted": "已刪除",
       "undo": "復原"
     },
@@ -2661,7 +2661,7 @@
       "tab": "我的圖片",
       "add": "新增圖片",
       "addTitle": "儲存圖片",
-      "urlHint": "圖片網址或 [img] 圖床代碼",
+      "urlHint": "圖片網址或 [img] 圖床程式碼",
       "nameHint": "名稱（選填）",
       "invalidUrl": "不是 http(s) 圖片網址",
       "delete": "刪除圖片",
@@ -2708,7 +2708,7 @@
   "mediaCard": {
     "title": "影音",
     "titleOf": "影音：$site",
-    "open": "點擊在瀏覽器中開啟"
+    "open": "點一下在瀏覽器中開啟"
   },
   "musicCard": {
     "title": "音樂",
@@ -2743,7 +2743,7 @@
     "showAllAccounts": "顯示全部帳號",
     "entryTooltip": "貼文瀏覽紀錄",
     "title": "貼文瀏覽紀錄",
-    "localOnlyTip": "僅記錄本機的瀏覽記錄，在網頁端或其他機器上可能會有所不同",
+    "localOnlyTip": "僅記錄這台裝置上的瀏覽紀錄，在網頁或其他裝置上可能會有所不同",
     "readTo": "看到第 ${floor: int} 樓"
   },
   "openInAppPage": {
@@ -2751,12 +2751,12 @@
     "entryTooltip": "在應用程式中開啟頁面",
     "url": {
       "title": "連結",
-      "detail": "輸入一個本應用程式支援的論壇頁面鏈接，在應用程式內打開它",
+      "detail": "輸入一個本應用程式支援的論壇頁面連結，在應用程式內開啟它",
       "unsupportedUrl": "不支援的連結"
     },
     "uid": {
-      "title": "用戶id（uid）",
-      "detail": "查看使用者資料。許多地方可在使用者資料頁等找到uid",
+      "title": "使用者id（uid）",
+      "detail": "查看使用者資料。可在使用者資料頁等許多地方找到uid",
       "invalidUid": "無效的uid"
     },
     "username": {
@@ -2766,7 +2766,7 @@
     },
     "fid": {
       "title": "分區id（fid）",
-      "detail": "前往指定分割區。可在分割頁面和分割區網頁連結中找到fid",
+      "detail": "前往指定分區。可在分區頁面和分區網頁連結中找到fid",
       "invalidFid": "無效的fid"
     },
     "tid": {
@@ -2822,7 +2822,7 @@
       "skip": "略過",
       "upload": "上傳",
       "crop": "裁切",
-      "mosaic": "打碼",
+      "mosaic": "馬賽克",
       "rotate": "旋轉",
       "undo": "復原",
       "free": "自由",
@@ -2856,7 +2856,7 @@
   },
   "autoCheckinPage": {
     "title": "自動簽到",
-    "detail": "為所有已登記的使用者自動簽到",
+    "detail": "為本機保存的所有帳號自動簽到",
     "running": "進行中…",
     "checkinRemaining": "為今日未簽到的帳號簽到",
     "user": {
@@ -2873,7 +2873,7 @@
       "mention": "@提到我",
       "rate": "評分／點評",
       "pm": "私訊",
-      "system": "系統通知",
+      "system": "系統提醒",
       "followedThread": "追蹤的帖子",
       "forumNewThread": "版塊新帖",
       "keywordAlert": "關鍵字提醒"
@@ -2895,29 +2895,29 @@
       "title": "新訊息",
       "titleOf": "[${username}] 新訊息",
       "detail": {
-        "notice": "收到了${noticeCount: int}條提醒，${pmCount: int}條私信，${bmCount: int}條公用訊息\n[提醒]${msg: String}",
-        "pm": "收到了${noticeCount: int}條提醒，${pmCount: int}條私信，${bmCount: int}條公用訊息\n[私訊]${user: String}：${msg: String}",
-        "bm": "收到了${noticeCount: int}條提醒，${pmCount: int}條私信，${bmCount: int}條公用訊息\n[公用訊息]${msg: String}"
+        "notice": "收到了${noticeCount: int}則提醒，${pmCount: int}則私訊，${bmCount: int}則公共訊息\n[提醒]${msg: String}",
+        "pm": "收到了${noticeCount: int}則提醒，${pmCount: int}則私訊，${bmCount: int}則公共訊息\n[私訊]${user: String}：${msg: String}",
+        "bm": "收到了${noticeCount: int}則提醒，${pmCount: int}則私訊，${bmCount: int}則公共訊息\n[公共訊息]${msg: String}"
       },
       "noticeTitle": "新提醒",
       "pmFrom": "${user} 傳來私訊",
-      "bmTitle": "公用訊息",
+      "bmTitle": "公共訊息",
       "noticeCount": "${n} 則提醒",
       "pmCount": "${n} 則私訊",
-      "bmCount": "${n} 則公用訊息",
+      "bmCount": "${n} 則公共訊息",
       "pmLine": "${user}：${msg}",
-      "bmLine": "[公用訊息] ${msg}",
+      "bmLine": "[公共訊息] ${msg}",
       "more": "還有 ${n} 則",
       "threadTitle": "《$title》"
     }
   },
   "backgroundService": {
-    "channelName": "後台訊息服務",
-    "channelDesc": "常駐通知：App 在後台按自動同步的間隔檢查新訊息",
+    "channelName": "背景訊息服務",
+    "channelDesc": "常駐通知：App 在背景按自動同步的間隔檢查新訊息",
     "title": "天使動漫",
-    "content": "正在後台接收論壇訊息",
-    "startFailed": "後台訊息服務啟動失敗，請檢查通知權限與電池最佳化設定",
-    "stoppedBySystem": "後台訊息接收已被系統停止"
+    "content": "正在背景接收論壇訊息",
+    "startFailed": "背景訊息服務啟動失敗，請檢查通知權限與電池最佳化設定",
+    "stoppedBySystem": "背景訊息接收已被系統停止"
   },
   "debugLogPage": {
     "title": "日誌",
@@ -2925,11 +2925,11 @@
   },
   "packetDetailPage": {
     "title": "紅包詳情",
-    "statistics": "在 ${time: String} 中有 ${users: int} 名用戶獲得共 ${coins: int} 個天使幣",
+    "statistics": "在 ${time: String} 中有 ${users: int} 名使用者獲得共 ${coins: int} 個天使幣",
     "sort": {
-      "sortByMostCoins": "依tsb由多到少排序",
-      "sortByLeastCoins": "依tsb由少到多排序",
-      "sortByTime": "按時間排序"
+      "sortByMostCoins": "依天使幣由多到少排序",
+      "sortByLeastCoins": "依天使幣由少到多排序",
+      "sortByTime": "依時間排序"
     }
   },
   "pollVoting": {
@@ -2951,9 +2951,9 @@
     "myChoice": "我的選擇"
   },
   "manageAccountPage": {
-    "title": "管理帳戶",
+    "title": "管理帳號",
     "switchAccount": {
-      "title": "切換帳戶",
+      "title": "切換帳號",
       "dialog": {
         "switchAccount": "切換到這個帳號",
         "deleteAccount": {
@@ -2967,16 +2967,16 @@
         }
       }
     },
-    "allUsers": "所有使用者",
-    "addUser": "新增使用者",
+    "allUsers": "所有帳號",
+    "addUser": "新增帳號",
     "logoutDetail": "登出論壇，並清除本機保存的登入狀態",
     "removeFromDevice": {
       "title": "從本機移除",
-      "detail": "刪除本機保存的登入記錄但不向論壇登出，本機將退出登入狀態",
-      "confirm": "要從本機移除 ${username} 嗎？不會向論壇要求登出，本機將退出登入狀態。"
+      "detail": "刪除本機保存的登入記錄但不向論壇登出，這台裝置會變成未登入狀態",
+      "confirm": "要從本機移除 ${username} 嗎？不會向論壇要求登出，這台裝置會變成未登入狀態。"
     },
     "loginAnother": "登入其他帳號",
-    "logout": "退出登入",
+    "logout": "登出",
     "online": "線上",
     "checkin": {
       "today": "今日已簽到",
@@ -2988,7 +2988,7 @@
       "selectAll": "全選",
       "delete": "刪除帳號",
       "confirm": "要從本機刪除 ${count} 個帳號嗎？只會刪除本機保存的登入記錄，不會向論壇要求登出。",
-      "currentHint": "包含目前帳號：刪除後本機將退出登入狀態。",
+      "currentHint": "包含目前帳號：刪除後這台裝置會變成未登入狀態。",
       "deleted": "已刪除 ${count} 個帳號"
     },
     "syncAll": {
@@ -3018,7 +3018,7 @@
   "editAvatarPage": {
     "title": "編輯頭像",
     "currentAvatar": "目前頭像",
-    "avatarUrl": "頭像外鏈",
+    "avatarUrl": "頭像外部連結",
     "noAvatar": "沒有頭像",
     "preview": "預覽",
     "submit": "提交",
@@ -3026,21 +3026,21 @@
     "avatarUpdated": "頭像已更新",
     "viewSharedAvatars": "在找好看頭像？點我看公共頭像",
     "uploadImage": "上傳圖片",
-    "cropTitle": "裁剪頭像",
+    "cropTitle": "裁切頭像",
     "uploadFailed": "上傳失敗",
     "imageUnreadable": "無法讀取這張圖片"
   },
   "updatePage": {
     "title": "取得更新",
     "announcementThread": "公告帖",
-    "checkLatest": "偵測最新版本",
+    "checkLatest": "檢查最新版本",
     "required": {
       "title": "需要更新",
       "detail": "論壇已不再支援這個版本，更新後才能繼續使用。",
       "action": "前往更新"
     },
     "channel": {
-      "title": "偵測通道",
+      "title": "更新通道",
       "auto": "自動",
       "mirror": "愛麗絲盤",
       "github": "GitHub"
@@ -3048,7 +3048,7 @@
     "download": {
       "title": "Android APK · ${version: String}",
       "downloadApk": "下載 APK（${version: String}）",
-      "universalApk": "點選下載後，才會下載 Android 安裝包（APK）。安裝時仍需在 Android 系統安裝程式中確認。",
+      "universalApk": "點選下載後，才會下載 Android 安裝檔（APK）。安裝時仍需在 Android 系統安裝程式中確認。",
       "resolving": "正在尋找此版本的更新檔…",
       "downloading": "正在下載更新檔…",
       "verifying": "正在驗證下載的更新檔…",
@@ -3061,7 +3061,7 @@
       "retryInstall": "重試安裝",
       "openPermissionSettings": "開啟安裝權限設定",
       "retryDownload": "重試下載（${version: String}）",
-      "checkToRetry": "請再次偵測最新版本，然後重試下載。",
+      "checkToRetry": "請再次檢查最新版本，然後重試下載。",
       "bytes": "${count: String} 位元組",
       "progress": "${received: String} / ${total: String}（${percent: String}%）",
       "received": "已下載 ${bytes: String}",
@@ -3091,10 +3091,10 @@
       "version": "版本：${version: String}",
       "versionUpgrade": "${oldVersion: String} -> ${newVersion: String}",
       "skipVersion": "略過此版本",
-      "changelog": "更新日誌"
+      "changelog": "變更記錄"
     },
     "alreadyLatest": "已是最新版本",
-    "failed": "偵測更新失敗"
+    "failed": "檢查更新失敗"
   },
   "pointsChangesDialog": {
     "sep": "，",
@@ -3112,7 +3112,7 @@
   "fastRateTemplate": {
     "title": "評分範本",
     "details": "評分時可用來填入分數數值的範本",
-    "choose": "選擇一個模板，將數值填入",
+    "choose": "選擇一個範本，將數值填入",
     "name": "範本名稱",
     "ww": "威望",
     "tsb": "天使幣",
@@ -3126,8 +3126,8 @@
     "empty": "沒有可用的評分範本",
     "delete": "刪除評分範本",
     "edit": "編輯範本",
-    "pick": "選擇模板",
-    "deleteConfirm(rich)": "確定要刪除評分範本「${name: String}」？此操作不可被撤銷",
+    "pick": "選擇範本",
+    "deleteConfirm(rich)": "確定要刪除評分範本「${name: String}」？此操作無法復原",
     "editPageTitle": "新評分範本",
     "editPageAlreadyExists": "同名的評分範本已存在",
     "editPageOverride": "覆蓋同名的評分範本",
@@ -3138,19 +3138,19 @@
     }
   },
   "fastReplyTemplate": {
-    "title": "回覆模板",
+    "title": "回覆範本",
     "details": "回覆時可以使用的範本",
-    "choose": "選擇一個模板，填滿內容",
+    "choose": "選擇一個範本，填入內容",
     "name": "範本名稱",
     "content": "內容",
     "empty": "沒有可用的回覆範本",
-    "delete": "刪除回應模板",
+    "delete": "刪除回覆範本",
     "edit": "編輯範本",
-    "pick": "選擇模板",
-    "deleteConfirm(rich)": "確定要刪除回覆範本「${name: String}」？此動作無法撤銷",
-    "editPageTitle": "新建回應範本",
+    "pick": "選擇範本",
+    "deleteConfirm(rich)": "確定要刪除回覆範本「${name: String}」？此操作無法復原",
+    "editPageTitle": "新增回覆範本",
     "editPageAlreadyExists": "已存在同名的回覆範本",
-    "editPageOverride": "覆蓋同名的回覆模板",
+    "editPageOverride": "覆蓋同名的回覆範本",
     "editPageTemplateAdded": "回覆範本已儲存",
     "editPageNameNotEmpty": "名稱不能為空白",
     "editPageSaveTemplate": "儲存範本"
@@ -3341,15 +3341,15 @@
     "skillNotLearnable": "該寵物無法學習此技能",
     "skillAlreadyLearned": "已經學會該技能",
     "replaceSkillTitle": "技能槽已滿，選擇要遺忘的技能",
-    "refreshBadge": "重新整理徽章",
-    "badgeRefreshed": "徽章已重新整理",
-    "statusBarPet": "狀態欄寵物",
-    "statusBarHidePet": "隱藏狀態欄寵物",
-    "statusBarShowPet": "顯示狀態欄寵物",
-    "statusBarPetHiddenDone": "已隱藏狀態欄寵物",
-    "statusBarPetShownDone": "已顯示狀態欄寵物",
+    "refreshBadge": "重新整理勳章",
+    "badgeRefreshed": "勳章已重新整理",
+    "statusBarPet": "狀態列寵物",
+    "statusBarHidePet": "隱藏狀態列寵物",
+    "statusBarShowPet": "顯示狀態列寵物",
+    "statusBarPetHiddenDone": "已隱藏狀態列寵物",
+    "statusBarPetShownDone": "已顯示狀態列寵物",
     "statusBarNeedLogin": "請先登入後再操作",
-    "statusBarNotApplied": "狀態欄操作未生效，請重試",
+    "statusBarNotApplied": "狀態列操作未生效，請重試",
     "formHashFailed": "登入驗證已失效，請重試",
     "actionUnsupported": "該功能目前無法使用：伺服器外掛版本不支援",
     "unequipItem": "卸下「$name」"
@@ -3379,7 +3379,7 @@
     "adviceRisky": "可以挑戰（你的寵物最高 Lv.$level）",
     "adviceDanger": "危險（你的寵物最高 Lv.$level）",
     "adviceLowReward": "等級過高，經驗收益較低",
-    "adviceUnknown": "還沒有寶可夢，先去獲得一隻吧",
+    "adviceUnknown": "還沒有寵物，先去獲得一隻吧",
     "classicMode": "經典模式",
     "regionMode": "地區模式"
   },
@@ -3397,12 +3397,12 @@
     "flee": "逃跑",
     "normalAttack": "普通攻擊",
     "again": "再戰",
-    "noSwitchable": "沒有可換的寶可夢",
+    "noSwitchable": "沒有可換的寵物",
     "confirmFlee": "確定要逃跑嗎？",
     "useOnSkill": "要對哪個技能使用？",
     "boss": "Boss",
     "victory": "勝利！",
-    "defeat": "戰敗了...",
+    "defeat": "戰敗了…",
     "fled": "成功逃脫了！",
     "captured": "捕捉成功！",
     "rewards": "獲得經驗 +$exp，金幣 +$money",
@@ -3411,40 +3411,40 @@
     "resynced": "已重新同步戰況",
     "endedWhileAway": "戰鬥已結束",
     "fleeFailed": "逃跑失敗！",
-    "partyHealed": "已治療 $count 隻寶可夢",
+    "partyHealed": "已治療 $count 隻寵物",
     "goToCenter": "前往寵物中心",
     "backToMap": "返回地圖"
   },
   "myTitlesPage": {
-    "title": "我的頭銜",
+    "title": "我的稱號",
     "current": "使用中",
     "unset": "摘下",
-    "openTitleShop": "頭銜商店",
-    "noneActivated": "目前尚未啟動任何頭銜",
+    "openTitleShop": "稱號商店",
+    "noneActivated": "目前沒有使用任何稱號",
     "activated": "使用中：${name: String}",
-    "empty": "目前還沒有擁有任何頭銜",
-    "tapToUse": "點一下頭銜即可使用"
+    "empty": "目前還沒有擁有任何稱號",
+    "tapToUse": "點一下稱號即可使用"
   },
   "titleShop": {
-    "title": "頭銜商店",
+    "title": "稱號商店",
     "refresh": "重新整理",
     "openBrowser": "在瀏覽器開啟",
     "previous": "上一頁",
     "next": "下一頁",
     "page": "第 ${number} 頁",
-    "loginRequired": "請登入後使用頭銜商店。",
-    "unsupported": "論壇未提供可辨識的頭銜列表，請用瀏覽器查看。",
-    "empty": "此頁暫無頭銜。",
+    "loginRequired": "請登入後使用稱號商店。",
+    "unsupported": "論壇未提供可辨識的稱號列表，請用瀏覽器查看。",
+    "empty": "此頁暫無稱號。",
     "idAndPrice": "ID ${id} · 價格 ${price}",
     "purchase": "購買",
-    "purchaseTitle": "購買頭銜",
-    "purchaseConfirm": "確定花費 ${price} 購買這個頭銜嗎？",
-    "notEquipped": "購買的頭銜會加入「我的頭銜」，不會自動佩戴。",
+    "purchaseTitle": "購買稱號",
+    "purchaseConfirm": "確定花費 ${price} 購買這個稱號嗎？",
+    "notEquipped": "購買的稱號會加入「我的稱號」，不會自動佩戴。",
     "owned": "已擁有",
     "unavailable": "暫不可購買",
-    "purchased": "已購買「${name}」，可隨時在「我的頭銜」中佩戴。",
+    "purchased": "已購買「${name}」，可隨時在「我的稱號」中佩戴。",
     "rejected": "論壇未完成「${name}」的購買。",
-    "unconfirmed": "已送出「${name}」的購買，但無法確認結果。再次購買前請先查看「我的頭銜」。",
+    "unconfirmed": "已送出「${name}」的購買，但無法確認結果。再次購買前請先查看「我的稱號」。",
     "termsChanged": "「${name}」在購買前已變更，未進行購買；請確認價格後重新操作。",
     "unavailableNow": "「${name}」已無法購買，未進行購買。"
   },
@@ -3568,7 +3568,7 @@
   "editUserProfilePage": {
     "title": "編輯資料",
     "save": "儲存資料",
-    "saveSuccess": "保存成功",
+    "saveSuccess": "儲存成功",
     "saveFailed": "儲存失敗",
     "saveFailedReason": "儲存失敗：$reason",
     "fieldRefused": "論壇不接受「$field」的內容",
@@ -3594,7 +3594,7 @@
     },
     "qq": {
       "title": "QQ",
-      "invalidQQ": "無效的qq號碼"
+      "invalidQQ": "無效的 QQ 號碼"
     },
     "msn": "MSN",
     "homepage": "首頁",
@@ -3607,7 +3607,7 @@
     "favoriteBangumi": "最喜歡的動漫",
     "pageStyle": {
       "title": "網頁風格",
-      "tip": "對app無影響"
+      "tip": "對 App 無影響"
     },
     "customTitle": "自訂頭銜",
     "signature": "個人簽名",
@@ -3619,12 +3619,12 @@
       "forum": "論壇顯示"
     },
     "uploadHint": "修改只保留在本頁，按右上角的上傳按鈕才會送到論壇。",
-    "signatureUnavailable": "目前使用者組不能使用個人簽名"
+    "signatureUnavailable": "目前使用者群組不能使用個人簽名"
   },
   "urlInfoBottomSheet": {
-    "title": "連結訊息",
+    "title": "連結資訊",
     "recognizeResult": "辨識結果",
-    "target": "這個連結導航至：",
+    "target": "這個連結會前往：",
     "urlTypes": {
       "external": {
         "title": "外部連結",
@@ -3672,7 +3672,7 @@
     "logs": "理財日誌",
     "ownLogs": "我的交易",
     "receivedLogs": "收到的交易",
-    "emptyLogs": "暫無交易記錄",
+    "emptyLogs": "暫無交易紀錄",
     "previous": "上一頁",
     "next": "下一頁",
     "backToBanks": "返回銀行列表",
@@ -3715,36 +3715,36 @@
     "loadFailed": "無法載入銀行資料，請重新整理或前往論壇網頁查看。"
   },
   "userBlock": {
-    "title": "屏蔽管理",
-    "manageEntry": "屏蔽管理",
-    "localHint": "已屏蔽用戶（本機）：只對這台裝置上的目前帳號生效，不會通知對方。對方的主題、回覆與可辨識來源的提醒會被隱藏；私人訊息仍會照常接收，也可以手動開啟閱讀，但本機不再為此人的訊息跳出提醒或顯示未讀角標。好友關係與論壇權限不變。無法判斷作者的內容仍可能顯示，例如首頁導讀、收藏與瀏覽紀錄裡的主題標題、更新前收到的提醒，以及引用其他頁樓層的內容。例：帳號 A 屏蔽了 X，同一裝置上的帳號 B 不會繼承；切回帳號 A 時名單仍在。",
-    "localTitle": "已屏蔽用戶（本機）",
-    "block": "屏蔽此用戶（本機）",
-    "unblock": "解除屏蔽",
-    "blockConfirmTitle": "屏蔽 ${name}？",
-    "blockConfirmContent": "只在這台裝置為目前帳號隱藏對方的內容，並靜音此人私人訊息的本機提醒與未讀角標；訊息仍會接收、歷史紀錄保留，好友關係不變，不會通知對方。",
-    "blocked": "已屏蔽 ${name}（本機）",
-    "unblocked": "已解除屏蔽 ${name}",
-    "selfBlock": "不能屏蔽自己",
+    "title": "封鎖管理",
+    "manageEntry": "封鎖管理",
+    "localHint": "已封鎖的使用者（本機）：只對這台裝置上的目前帳號生效，不會通知對方。對方的主題、回覆與可辨識來源的提醒會被隱藏；私人訊息仍會照常接收，也可以手動開啟閱讀，但本機不再為此人的訊息跳出提醒或顯示未讀小圓點。好友關係與論壇權限不變。無法判斷作者的內容仍可能顯示，例如首頁導讀、收藏與瀏覽紀錄裡的主題標題、更新前收到的提醒，以及引用其他頁樓層的內容。例：帳號 A 封鎖了 X，同一裝置上的帳號 B 不會繼承；切回帳號 A 時名單仍在。",
+    "localTitle": "已封鎖的使用者（本機）",
+    "block": "封鎖此使用者（本機）",
+    "unblock": "解除封鎖",
+    "blockConfirmTitle": "封鎖 ${name}？",
+    "blockConfirmContent": "只在這台裝置為目前帳號隱藏對方的內容，並靜音此人私人訊息的本機提醒與未讀小圓點；訊息仍會接收、歷史紀錄保留，好友關係不變，不會通知對方。",
+    "blocked": "已封鎖 ${name}（本機）",
+    "unblocked": "已解除封鎖 ${name}",
+    "selfBlock": "不能封鎖自己",
     "invalid": "請先登入",
     "accountChanged": "帳號已切換，未做任何修改",
-    "storageError": "無法讀寫屏蔽名單，未做任何修改",
-    "loadFailed": "無法讀取屏蔽名單",
-    "loadFailedHint": "無法讀取屏蔽名單。讀取成功前，可辨識作者的主題、回覆與提醒暫不顯示。",
-    "listPending": "正在讀取屏蔽名單…",
-    "empty": "沒有已屏蔽的用戶",
-    "postPlaceholder": "已隱藏：來自已屏蔽用戶的內容",
-    "quotePlaceholder": "[已隱藏來自已屏蔽用戶的引用]",
+    "storageError": "無法讀寫封鎖名單，未做任何修改",
+    "loadFailed": "無法讀取封鎖名單",
+    "loadFailedHint": "無法讀取封鎖名單。讀取成功前，可辨識作者的主題、回覆與提醒暫不顯示。",
+    "listPending": "正在讀取封鎖名單…",
+    "empty": "沒有已封鎖的使用者",
+    "postPlaceholder": "已隱藏：來自已封鎖使用者的內容",
+    "quotePlaceholder": "[已隱藏來自已封鎖使用者的引用]",
     "threadHiddenTitle": "已隱藏的主題",
-    "threadHidden": "這個主題的作者已被你屏蔽，內容不顯示。",
+    "threadHidden": "這個主題的作者已被你封鎖，內容不顯示。",
     "goBack": "返回",
-    "blockedAt": "屏蔽於 ${time}",
-    "noticeHidden": "已隱藏：來自已屏蔽用戶的提醒",
+    "blockedAt": "封鎖於 ${time}",
+    "noticeHidden": "已隱藏：來自已封鎖使用者的提醒",
     "website": {
       "entry": "網站黑名單（論壇）",
       "entryHint": "論壇自己的黑名單，儲存在論壇帳號中；在獨立頁面管理。",
       "title": "網站黑名單",
-      "hint": "由論壇的黑名單功能儲存在論壇帳號中，在網站上生效。它不是好友黑名單，也不是屏蔽提醒。「匯入到本機」只會把單一用戶複製到本機屏蔽名單；本機名單不會上傳，兩邊都不會自動刪除任何人。",
+      "hint": "由論壇的黑名單功能儲存在論壇帳號中，在網站上生效。它不是好友黑名單，也不是封鎖提醒。「匯入到本機」只會把單一使用者複製到本機封鎖名單；本機名單不會上傳，兩邊都不會自動刪除任何人。",
       "load": "載入網站黑名單",
       "reload": "重新載入",
       "notLoaded": "尚未載入網站黑名單。",
@@ -3755,7 +3755,7 @@
       "quotaLimit": "上限 ${limit} 人",
       "quotaUnknown": "論壇頁面未顯示上限",
       "incomplete": "這份名單可能不完整（例如分成多頁，或人數對不上），暫不能匯入；請到網站查看完整名單。",
-      "addTitle": "新增用戶",
+      "addTitle": "新增使用者",
       "inputLabel": "UID 或個人資料連結",
       "inputHint": "例如 12345 或論壇個人資料連結",
       "lookup": "查詢",
@@ -3767,21 +3767,21 @@
       "addConfirmTitle": "把 ${name} 加入網站黑名單？",
       "addConfirmContent": "會修改你的論壇帳號，並在網站上生效。請求只送出一次，之後會重新載入名單確認結果。",
       "added": "已把 ${name} 加入網站黑名單",
-      "cannotAdd": "論壇頁面沒有提供本應用能識別的新增表單，可以到網站上新增。",
+      "cannotAdd": "論壇頁面沒有提供本 App 能辨識的新增表單，可以到網站上新增。",
       "remove": "從網站移除",
       "removeConfirmTitle": "把 ${name} 從網站黑名單移除？",
-      "removeConfirmContent": "會修改你的論壇帳號，本機屏蔽名單不變。",
+      "removeConfirmContent": "會修改你的論壇帳號，本機封鎖名單不變。",
       "removed": "已把 ${name} 從網站黑名單移除",
       "cannotRemove": "請到網站上移除",
       "alreadyApplied": "網站上已經是這個狀態，未送出任何請求",
       "import": "匯入到本機",
-      "imported": "已在本機屏蔽 ${name}",
-      "alreadyLocal": "本機已屏蔽此人，未做任何修改",
-      "importUnavailable": "暫不能匯入：網站名單可能不完整，或暫時無法讀取本機屏蔽名單",
-      "localUnknown": "暫時無法讀取本機屏蔽名單，因此不知道哪些用戶在本機也已屏蔽。",
-      "stateBoth": "本機也已屏蔽",
+      "imported": "已在本機封鎖 ${name}",
+      "alreadyLocal": "本機已封鎖此人，未做任何修改",
+      "importUnavailable": "暫不能匯入：網站名單可能不完整，或暫時無法讀取本機封鎖名單",
+      "localUnknown": "暫時無法讀取本機封鎖名單，因此不知道哪些使用者在本機也已封鎖。",
+      "stateBoth": "本機也已封鎖",
       "stateWebsiteOnly": "僅網站",
-      "localOnly": "僅在本機屏蔽（不會上傳）：${count} 人",
+      "localOnly": "僅在本機封鎖（不會上傳）：${count} 人",
       "openInBrowser": "在網站開啟",
       "browserFailed": "無法開啟瀏覽器",
       "busy": "另一項網站黑名單操作仍在進行中，請稍候",
@@ -3794,17 +3794,17 @@
         "challenge": "被網站防護攔截，請稍後再試或使用網頁版",
         "forumError": "論壇拒絕了請求",
         "forumErrorWith": "論壇拒絕了請求：${message}",
-        "unsupported": "本應用無法識別這個論壇頁面，未做任何修改；請使用網頁版。",
-        "targetMismatch": "論壇頁面顯示的用戶與你選擇的不同，未做任何修改。",
-        "notFound": "找不到這個 UID 的用戶，可以到網站上確認。",
-        "notListed": "此用戶已不在網站黑名單中，請重新載入",
+        "unsupported": "本 App 無法辨識這個論壇頁面，未做任何修改；請使用網頁版。",
+        "targetMismatch": "論壇頁面顯示的使用者與你選擇的不同，未做任何修改。",
+        "notFound": "找不到這個 UID 的使用者，可以到網站上確認。",
+        "notListed": "此使用者已不在網站黑名單中，請重新載入",
         "unknownAfterSubmit": "已送出但無法確認結果，請先重新載入確認，不要直接重試。"
       }
     },
     "serverRules": {
-      "title": "屏蔽提醒（論壇）",
-      "hint": "儲存在論壇帳號中，網頁版與其他裝置也會生效；只影響之後的提醒，與本機屏蔽無關。",
-      "entry": "屏蔽此類提醒（論壇）…",
+      "title": "封鎖提醒（論壇）",
+      "hint": "儲存在論壇帳號中，網頁版與其他裝置也會生效；只影響之後的提醒，與本機封鎖無關。",
+      "entry": "封鎖此類提醒（論壇）…",
       "ignoreThisUser": "不再接收此人的「${type}」提醒",
       "ignoreEverybody": "不再接收所有人的「${type}」提醒",
       "confirmTitle": "修改論壇設定？",
@@ -3826,18 +3826,18 @@
         "system": "系統"
       },
       "everybody": "所有人",
-      "userUid": "用戶 UID ${uid}",
+      "userUid": "使用者 UID ${uid}",
       "remove": "恢復",
-      "empty": "沒有屏蔽的提醒",
+      "empty": "沒有封鎖的提醒",
       "success": "論壇設定已更新",
       "alreadyApplied": "論壇上已有這條規則，未做任何修改",
       "submitting": "正在修改論壇設定…",
       "busy": "上一項論壇設定還在送出中，請稍後再試",
       "load": "載入論壇設定",
       "reload": "重新載入",
-      "notLoaded": "尚未載入論壇屏蔽設定，請點上方按鈕。",
-      "entryHelp": "新增規則：通知 → 提醒 → 單則提醒右上角的 ⋮ → 屏蔽此類提醒（論壇）。入口在「提醒」，不在「私人訊息」；更新前收到的提醒沒有這個入口。這裡用於查看和解除已有規則。",
-      "notAvailable": "這則提醒沒有來源資料（例如更新前收到的提醒），無法在這裡屏蔽。之後收到的提醒才有這些選項；要在本機屏蔽對方，也可以到對方的個人資料頁。",
+      "notLoaded": "尚未載入論壇封鎖設定，請點上方按鈕。",
+      "entryHelp": "新增規則：通知 → 提醒 → 單則提醒右上角的 ⋮ → 封鎖此類提醒（論壇）。入口在「提醒」，不在「私人訊息」；更新前收到的提醒沒有這個入口。這裡用於查看和解除已有規則。",
+      "notAvailable": "這則提醒沒有來源資料（例如更新前收到的提醒），無法在這裡封鎖。之後收到的提醒才有這些選項；要在本機封鎖對方，也可以到對方的個人資料頁。",
       "failure": {
         "network": "網路錯誤，未做任何修改",
         "notLoggedIn": "登入已過期，未做任何修改",
@@ -3850,11 +3850,11 @@
       }
     },
     "filter": {
-      "keywords": "屏蔽關鍵字",
+      "keywords": "過濾關鍵字",
       "keyword": "關鍵字",
       "add": "新增",
       "keywordExists": "已有這個關鍵字",
-      "forums": "屏蔽版塊",
+      "forums": "過濾版塊",
       "pickForums": "選擇",
       "limitReached": "已達上限"
     }
@@ -3871,7 +3871,7 @@
     "days": "${n} 天",
     "done": "完成",
     "unconfirmed": "已送出，但無法確認結果，請重新整理查看。",
-    "exchangeTitle": "頭銜兌換",
+    "exchangeTitle": "稱號兌換",
     "exchangeFilterAll": "全部",
     "exchangeFilterReady": "可兌換",
     "exchangeFilterShort": "還差勳章",
@@ -3880,11 +3880,11 @@
     "exchangeConsume": "兌換後會收走所需勳章",
     "exchangeButton": "兌換",
     "exchangeOwned": "已擁有",
-    "exchangeConfirmTitle": "兌換頭銜",
+    "exchangeConfirmTitle": "兌換稱號",
     "exchangeConfirm": "確定用勳章兌換「${name}」嗎？",
     "exchangeConsumeConfirm": "兌換後會收走這些勳章：${medals}",
-    "exchangeNotEquipped": "兌換的頭銜要到「我的頭銜」裡使用才會顯示。",
-    "exchangeEmpty": "沒有符合的頭銜。",
+    "exchangeNotEquipped": "兌換的稱號要到「我的稱號」裡使用才會顯示。",
+    "exchangeEmpty": "沒有符合的稱號。",
     "myMedalsTitle": "我的勳章",
     "myMedalsPreview": "帖子裡最多顯示 ${n} 枚勳章，一行 5 枚；隱藏的不算。",
     "myMedalsPreviewAll": "帖子裡會顯示全部沒隱藏的勳章。",
@@ -3895,7 +3895,7 @@
     "myMedalsHideConfirmTitle": "隱藏勳章",
     "myMedalsHideConfirm": "這次會隱藏：${names}",
     "myMedalsEmpty": "你還沒有勳章。",
-    "myMedalsRecord": "獲取紀錄",
+    "myMedalsRecord": "取得紀錄",
     "myMedalsRecordEmpty": "還沒有紀錄。",
     "kindGrant": "獲得",
     "kindClaim": "領取",
@@ -3953,21 +3953,21 @@
     "grantRevokeBatchConfirm": "確定撤回這一批嗎？會收回其中還沒撤回的 ${n} 筆，並通知對方。",
     "grantRecordsEmpty": "還沒有發送紀錄。",
     "grantDetails": "明細 ${n} 筆",
-    "issueTitle": "頭銜頒發",
+    "issueTitle": "稱號頒發",
     "issueGrant": "發放",
     "issueRevoke": "回收",
-    "issueMembers": "會員（UID 或用戶名）",
+    "issueMembers": "會員（UID 或使用者名稱）",
     "issueMembersHint": "一行一個或用逗號分隔，最多 ${n} 位",
-    "issueTitles": "頭銜（已選 ${n} 個，最多 ${max} 個）",
+    "issueTitles": "稱號（已選 ${n} 個，最多 ${max} 個）",
     "issueDisabled": "停用",
     "issueDays": "有效天數（0 為永久）",
     "issueNote": "備註（選填）",
     "issueSubmit": "${op}",
     "issueConfirmTitle": "確認${op}",
-    "issueConfirm": "${op} ${titles} 個頭銜給 ${users} 位會員（${duration}）。",
-    "issueConfirmRevoke": "從 ${users} 位會員身上回收 ${titles} 個頭銜。",
+    "issueConfirm": "${op} ${titles} 個稱號給 ${users} 位會員（${duration}）。",
+    "issueConfirmRevoke": "從 ${users} 位會員身上回收 ${titles} 個稱號。",
     "issueNeedMembers": "請先填會員",
-    "issueNeedTitles": "請先選頭銜",
+    "issueNeedTitles": "請先選稱號",
     "issueRecords": "最近頒發紀錄",
     "issueRecordsEmpty": "還沒有頒發紀錄。",
     "issueLogLine": "${by} → ${to}"
@@ -4114,7 +4114,7 @@
       "genderAny": "不限",
       "genderMale": "男",
       "genderFemale": "女",
-      "cost": "每人花銷",
+      "cost": "每人花費",
       "costValue": "$cost 元",
       "places": "名額",
       "placesUnlimited": "不限",
@@ -4128,9 +4128,9 @@
       "closed": "活動已截止報名。",
       "statusWaiting": "你已報名，等待發起者審核。",
       "statusAccepted": "你的報名已通過。",
-      "statusComplete": "發起者要求你完善報名資料。",
+      "statusComplete": "發起者要求你補齊報名資料。",
       "join": "我要參加",
-      "complete": "完善資料",
+      "complete": "補齊資料",
       "cancel": "取消報名",
       "cancelTitle": "取消報名",
       "cancelReason": "取消理由（選填）",
@@ -4190,7 +4190,7 @@
       "price": "$price 元",
       "credit": "$credit $unit",
       "manage": "商品排序",
-      "add": "添加商品",
+      "add": "新增商品",
       "buy": "購買",
       "buyInBrowser": "在瀏覽器購買",
       "soldOut": "已售完",
@@ -4241,7 +4241,7 @@
   },
   "localDraft": {
     "title": "本機草稿",
-    "details": "還沒送出的回覆、私信、新帖與編輯，保存在這台裝置上",
+    "details": "還沒送出的回覆、私訊、新帖與編輯，保存在這台裝置上",
     "offer": "有未送出的草稿（${time}）",
     "restore": "恢復",
     "discard": "捨棄",
@@ -4259,7 +4259,7 @@
     "kind": {
       "threadReply": "回覆主題",
       "floorReply": "回覆樓層",
-      "message": "私信",
+      "message": "私訊",
       "newThread": "發新帖",
       "edit": "編輯"
     },
@@ -4267,12 +4267,12 @@
     "forum": "版塊 ${fid}",
     "member": "會員 ${uid}",
     "post": "帖子 ${pid}",
-    "savedAt": "保存於 ${time}",
+    "savedAt": "儲存於 ${time}",
     "offerMaybeSent": "可能已送出，請先確認（${time}）",
     "maybeSent": "可能已送出，請先確認",
-    "restorePermPriceDropped": "這份草稿的讀取權限或售價在這裡已不能使用，保留了目前的設定",
+    "restorePermPriceDropped": "這份草稿的閱讀權限或售價在這裡已不能使用，保留了目前的設定",
     "restoreEditTitle": "恢復這份草稿？",
-    "restoreEditMessage": "草稿保存於 ${time}。恢復會取代現在載入的帖子內容，之後若在論壇上改過，送出時較新的內容會被蓋掉。"
+    "restoreEditMessage": "草稿儲存於 ${time}。恢復會取代現在載入的帖子內容，之後若在論壇上改過，送出時較新的內容會被蓋掉。"
   },
   "secCheck": {
     "title": "請完成驗證",
@@ -4282,7 +4282,7 @@
     "refresh": "換一個",
     "question": "問題",
     "answer": "答案",
-    "loadFailed": "載入失敗，點擊重試",
+    "loadFailed": "載入失敗，點一下重試",
     "unsupported": "App 無法顯示這種驗證，請在瀏覽器中繼續。",
     "wrongAnswer": "論壇沒有接受剛才的答案，請重新輸入。",
     "invalidCaptcha": "驗證碼不正確，已換一張",
@@ -4304,7 +4304,7 @@
   "quickOpen": {
     "hint": "ID、連結或關鍵字",
     "search": "搜尋：$text",
-    "title": "快速跳轉"
+    "title": "快速開啟"
   },
   "keyboardShortcutsPage": {
     "title": "鍵盤快捷鍵",
@@ -4317,10 +4317,10 @@
     },
     "commands": {
       "search": "搜尋",
-      "quickOpen": "快速跳轉",
+      "quickOpen": "快速開啟",
       "settings": "設定",
       "back": "關閉對話框、返回",
-      "refresh": "重新整理（首頁、版塊、帖子、通知，以及頂欄有重新整理按鈕的頁面）",
+      "refresh": "重新整理（首頁、版塊、帖子、通知，以及頂端列有重新整理按鈕的頁面）",
       "nextFloor": "下一樓",
       "previousFloor": "上一樓",
       "nextPage": "下一頁",
@@ -4346,12 +4346,12 @@
     "title": "追蹤的帖子",
     "empty": "還沒有追蹤的帖子",
     "needLogin": "登入後可以追蹤帖子",
-    "newReplies": "${n} 條新回覆",
+    "newReplies": "${n} 則新回覆",
     "unfollowed": "已取消追蹤",
     "undo": "復原",
     "notice": {
-      "body": "《${title}》有 ${n} 條新回覆",
-      "hidden": "追蹤的帖子有 ${n} 條新回覆"
+      "body": "《${title}》有 ${n} 則新回覆",
+      "hidden": "追蹤的帖子有 ${n} 則新回覆"
     }
   },
   "forumWatch": {
@@ -4435,12 +4435,12 @@
     "tabs": {
       "credit": "積分",
       "post": "發帖",
-      "online": "在線",
+      "online": "線上",
       "thread": "熱帖"
     },
     "threadViews": {
       "replies": "回覆",
-      "views": "檢視",
+      "views": "查看",
       "favtimes": "收藏",
       "heats": "熱度"
     },
@@ -4449,16 +4449,16 @@
     "updated": "更新於 $last · 下次 $next"
   },
   "siteStatsPage": {
-    "title": "站點統計",
+    "title": "網站統計",
     "empty": "沒有統計資料"
   },
   "spacePage": {
     "blogs": "日誌",
-    "albums": "相冊",
+    "albums": "相簿",
     "comments": "評論",
     "emptyBlogs": "還沒有日誌",
-    "emptyAlbums": "還沒有相冊",
-    "emptyPhotos": "相冊裡還沒有圖片",
+    "emptyAlbums": "還沒有相簿",
+    "emptyPhotos": "相簿裡還沒有圖片",
     "newBlog": "發表日誌",
     "upload": "上傳圖片",
     "blogEdit": {
@@ -4466,7 +4466,7 @@
       "message": "內容",
       "category": "分類",
       "noCategory": "不分類",
-      "newCategory": "新建分類",
+      "newCategory": "新增分類",
       "newCategoryName": "分類名稱",
       "systemCategory": "系統分類",
       "privacy": "隱私",
@@ -4479,21 +4479,21 @@
     },
     "albumUpload": {
       "pick": "選擇圖片",
-      "album": "相冊",
-      "newAlbum": "新建相冊",
-      "albumName": "相冊名稱",
+      "album": "相簿",
+      "newAlbum": "建立相簿",
+      "albumName": "相簿名稱",
       "privacy": "隱私",
       "password": "密碼",
       "send": "上傳",
       "sending": "正在上傳 ${sent: int} / ${total: int}",
-      "filing": "正在存入相冊…",
+      "filing": "正在存入相簿…",
       "done": "已上傳 ${count: int} 張",
       "refusedType": "格式不支援",
       "refusedSize": "檔案太大",
       "refusedRejected": "論壇未接收",
       "refusedFailed": "上傳失敗",
       "noneTaken": "沒有圖片上傳成功",
-      "emptyAlbumName": "請填寫相冊名稱"
+      "emptyAlbumName": "請填寫相簿名稱"
     },
     "unconfirmed": "無法確認結果，請先到列表查看，不要重複送出",
     "sendFailed": "送出失敗",
@@ -4525,26 +4525,26 @@
       "loadFailed": "無法開啟招呼"
     },
     "follow": {
-      "action": "關注",
+      "action": "追蹤",
       "feed": "動態",
       "broadcasts": "廣播",
-      "following": "關注",
+      "following": "追蹤中",
       "followers": "粉絲",
-      "members": "關注與粉絲",
+      "members": "追蹤與粉絲",
       "hall": "廣場",
       "emptyFeed": "還沒有動態",
-      "emptyFollowing": "還沒有關注任何人",
+      "emptyFollowing": "還沒有追蹤任何人",
       "emptyFollowers": "還沒有粉絲",
-      "follow": "關注",
-      "unfollow": "取消關注",
-      "followed": "已關注",
-      "unfollowed": "已取消關注",
-      "mutual": "互相關注",
-      "followsYou": "關注了你",
+      "follow": "追蹤",
+      "unfollow": "取消追蹤",
+      "followed": "已追蹤",
+      "unfollowed": "已取消追蹤",
+      "mutual": "互相追蹤",
+      "followsYou": "追蹤了你",
       "remark": "備註",
       "remarkSaved": "備註已儲存",
-      "loadFailed": "無法讀取關注狀態",
-      "counts": "粉絲 ${followers: int} · 關注 ${following: int}",
+      "loadFailed": "無法讀取追蹤狀態",
+      "counts": "粉絲 ${followers: int} · 追蹤中 ${following: int}",
       "relay": "轉播",
       "relayNote": "轉播理由",
       "relayReply": "同時回覆主題",
@@ -4555,7 +4555,7 @@
     "doing": {
       "title": "記錄",
       "all": "全站",
-      "follow": "關注",
+      "follow": "追蹤中",
       "friends": "好友",
       "mine": "我的",
       "empty": "還沒有記錄",
@@ -4605,8 +4605,8 @@
     "unknown": "未能確認結果，請重新整理帖子查看。"
   },
   "batchRate": {
-    "title": "批量評分",
-    "batches": "批量評分紀錄",
+    "title": "批次評分",
+    "batches": "批次評分紀錄",
     "byRange": "按樓層範圍",
     "byPick": "勾選樓層",
     "floors": "樓層",
@@ -4624,7 +4624,7 @@
     "atLeast": "$title ≥",
     "reason": "理由",
     "notify": "通知作者",
-    "exclude": "排除用戶名",
+    "exclude": "排除使用者名稱",
     "skipRated": "已在本主題拿過分的人跳過",
     "skipSame": "同一人在這批只評最早一樓",
     "recalc": "重新計算",
@@ -4641,7 +4641,7 @@
     "running": "執行中 $done／$total",
     "stopped": "執行中斷",
     "resume": "繼續執行",
-    "unconfirmed": "無法確認結果，請到批量評分紀錄查看",
+    "unconfirmed": "無法確認結果，請到批次評分紀錄查看",
     "result": "結果",
     "counts": "已評 $applied · 跳過 $skipped",
     "countsPending": "已評 $applied · 跳過 $skipped · 待評 $pending",
@@ -4673,7 +4673,7 @@
     "tabSlot": "背景倉庫",
     "tabExchange": "背景兌換",
     "content": "正文背景",
-    "sidebar": "邊欄背景",
+    "sidebar": "側邊欄背景",
     "noBackground": "暫無正在使用的背景",
     "save": "儲存",
     "until": "到期 ${date}",
@@ -4688,7 +4688,7 @@
     "forGood": "${price} ${credit}／永久",
     "position": "位置",
     "positionContent": "正文",
-    "positionSidebar": "邊欄",
+    "positionSidebar": "側邊欄",
     "plan": "支付方式",
     "months": "月數",
     "cost": "花費",
@@ -4696,7 +4696,7 @@
     "buy": "購買",
     "inUse": "使用中",
     "useAsContent": "設為正文",
-    "useAsSidebar": "設為邊欄",
+    "useAsSidebar": "設為側邊欄",
     "slotEmpty": "倉庫裡沒有背景",
     "staffImage": "站方發放",
     "medals": "勳章 ${owned}／${need}",
@@ -4718,15 +4718,15 @@
     "exchangeClosed": "兌換活動已關閉",
     "medalsMissing": "論壇缺少勳章資料",
     "creditInvalid": "論壇的購買積分設定有誤",
-    "formExpired": "頁面已過期，請重新讀取",
+    "formExpired": "頁面已過期，請重新載入",
     "notDone": "沒有完成，可以再試一次",
     "refresh": "重新整理"
   },
   "reportHandling": {
-    "title": "舉報處理",
-    "empty": "沒有待處理的舉報",
+    "title": "檢舉處理",
+    "empty": "沒有待處理的檢舉",
     "noReward": "不獎懲",
-    "message": "給舉報人的留言",
+    "message": "給檢舉人的留言",
     "resolve": "處理 ${n} 則",
     "done": "處理成功",
     "wholeForum": "全站",
@@ -4739,7 +4739,7 @@
     "openLink": "開啟連結",
     "errorCredits": "獎懲值要在 ${min} 到 ${max} 之間",
     "errorMessage": "留言太長",
-    "errorIds": "沒有選擇舉報，或一次選得太多"
+    "errorIds": "沒有選擇檢舉，或一次選得太多"
   },
   "attachmentDownload": {
     "title": "下載管理",
@@ -4755,7 +4755,7 @@
     "downloadFailedReason": "「$name」下載失敗：$reason",
     "open": "開啟",
     "share": "分享",
-    "saveAs": "另存",
+    "saveAs": "另存新檔",
     "showInFolder": "開啟資料夾",
     "delete": "刪除",
     "retry": "重試",
@@ -4809,7 +4809,7 @@
     "expGroup": "到期後的用戶組",
     "expAdmin": "到期後的管理級別",
     "extGroups": "擴展用戶組",
-    "ordinaryMember": "普通用戶",
+    "ordinaryMember": "普通會員",
     "admin1": "管理員",
     "admin2": "超級版主",
     "admin3": "版主",
@@ -4893,7 +4893,7 @@
     "export": "匯出診斷",
     "saved": "已儲存至 ${path: String}",
     "failed": "匯出失敗",
-    "feedback": "回饋問題",
+    "feedback": "回報問題",
     "shareBundle": "分享診斷包",
     "replyFeedbackThread": "到回饋帖回覆",
     "abnormalExit": "上次異常結束",
@@ -4933,13 +4933,13 @@
     "mirrorsClosed": "該主題目前未開放分流",
     "submitMirror": "提交分流",
     "updateMirror": "更新分流",
-    "mirrorUrl": "下載地址",
+    "mirrorUrl": "下載連結",
     "mirrorNote": "提取碼或說明",
-    "mirrorUrlInvalid": "請輸入完整的 http:// 或 https:// 地址",
+    "mirrorUrlInvalid": "請輸入完整的 http:// 或 https:// 連結",
     "tooLong": "太長了",
     "send": "送出",
     "reportDeadLink": "失效提醒",
-    "reportOriginalConfirm": "告訴作者下載地址已失效？",
+    "reportOriginalConfirm": "告訴作者下載連結已失效？",
     "reportMirrorConfirm": "告訴 $name 這個分流已失效？",
     "received": "收到的分流",
     "receivedEmpty": "暫未收到分流",
@@ -4983,7 +4983,7 @@
       "alreadyConfirmed": "這個分流已經確認過了",
       "alreadyCancelled": "這個分流已經取消了",
       "reasonRequired": "請選擇原因",
-      "repaired": "已保存，相關失效提醒已標記為處理完成",
+      "repaired": "已儲存，相關失效提醒已標記為處理完成",
       "revoked": "已取消分流並扣回獎勵",
       "alertNotFound": "無權處理或提醒不存在",
       "alertMirrorGone": "只能修正自己已確認的分流",
@@ -5009,7 +5009,7 @@
       "resolved": "已處理",
       "kindMirror": "你的分流",
       "kindOriginal": "原內容",
-      "repairMirror": "修正分流地址",
+      "repairMirror": "修正分流連結",
       "markRepaired": "已修復，標記處理完成"
     },
     "ranking": {
@@ -5054,8 +5054,8 @@
     }
   },
   "formPost": {
-    "templatePicker": "模板",
-    "switchTemplate": "換模板？",
+    "templatePicker": "範本",
+    "switchTemplate": "換範本？",
     "switchTemplateMessage": "已填的內容會清空。",
     "fetchUrl": "商品網址",
     "fetchButton": "讀取",
@@ -5080,7 +5080,7 @@
     "tooLong": "「$label」最多 $max 個字（目前 $count 個）",
     "noImageField": "表單裡沒有可以放圖片的欄位",
     "draftNotPlaced": "標題和內文放不進這個表單，已另存到本機草稿",
-    "draftTemplateGone": "這份草稿的模板已不再提供，內容已套用到目前的模板",
+    "draftTemplateGone": "這份草稿的範本已不再提供，內容已套用到目前的範本",
     "draftValuesKeptAside": "有些內容在這個表單裡已沒有對應的欄位，已把整份另存到本機草稿",
     "checkFields": "請檢查標出的欄位",
     "problemCount": "$count 個問題",
@@ -5100,13 +5100,13 @@
     "addGroup": "新增一組",
     "removeGroup": "刪除這一組",
     "userTemplates": {
-      "title": "我的模板",
-      "save": "存成模板",
+      "title": "我的範本",
+      "save": "存成範本",
       "name": "名稱",
       "rename": "改名",
       "delete": "刪除",
       "deleteConfirm": "刪除「$name」？",
-      "empty": "還沒有模板",
+      "empty": "還沒有範本",
       "fieldEmpty": "欄位是空的",
       "applyTitle": "欄位已有內容",
       "replace": "取代",

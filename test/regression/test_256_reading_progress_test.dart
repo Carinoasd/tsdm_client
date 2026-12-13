@@ -7,7 +7,7 @@
 /// * "跳到樓層…" asks a floor, loads its page and brings it to the top;
 /// * the lists dim the threads read before and tell the replies posted since ("+N"); the visit history tells how far
 ///   the reading went;
-/// * the setting "打開看過的貼文時".
+/// * the setting "開啟看過的貼文時".
 library;
 
 import 'dart:async';

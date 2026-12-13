@@ -927,7 +927,7 @@ void main() {
     for (final (locale, text) in [
       (AppLocale.en, 'Refresh (home, forums, threads, notifications and pages with a refresh button in the app bar)'),
       (AppLocale.zhCn, '刷新（主页、版块、帖子、通知，以及顶栏有刷新按钮的页面）'),
-      (AppLocale.zhTw, '重新整理（首頁、版塊、帖子、通知，以及頂欄有重新整理按鈕的頁面）'),
+      (AppLocale.zhTw, '重新整理（首頁、版塊、帖子、通知，以及頂端列有重新整理按鈕的頁面）'),
     ]) {
       testWidgets('says which pages answer them (${locale.languageTag})', (tester) async {
         // A language other than English loads in real time.

@@ -1170,7 +1170,7 @@ void main() {
       );
       for (final (locale, lines) in [
         (AppLocale.zhCn, ['10 人在线', '8 会员（1 隐身），2 位游客', '最高记录 24（2026-9-24）']),
-        (AppLocale.zhTw, ['10 人在線', '8 會員（1 隱身），2 位遊客', '最高紀錄 24（2026-9-24）']),
+        (AppLocale.zhTw, ['線上 10 人', '8 會員（1 隱身），2 位遊客', '最高紀錄 24（2026-9-24）']),
         (AppLocale.en, ['10 online', '8 members (1 invisible), 2 guests', 'Record 24 on 2026-9-24']),
       ]) {
         await tester.runAsync(() => LocaleSettings.setLocale(locale));
