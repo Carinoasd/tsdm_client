@@ -43,22 +43,29 @@ Future<bool> attachmentDownloadNeedsConfirm(int? size) async {
   return NetworkUsage.isMetered();
 }
 
-/// Download the attachment at [url] the user tapped in the app, as the post shows it ([filename], [sizeText]), and
-/// show its progress. The thread is the one of the page when there is one. A download still going when its sheet is
-/// closed, or when the page went before its sheet showed, tells its end by a snack bar.
+/// Download the attachment at [url] the user tapped in the app, as the post shows it ([filename], [sizeText]; [size]
+/// in bytes instead where it is known exactly, as for a download a web page started), and show its progress. The
+/// thread is the one of the page when there is one. A download still going when its sheet is closed, or when the page
+/// went before its sheet showed, tells its end by a snack bar.
 ///
 /// Without a manager (tests of other pages) the link opens as before.
-Future<void> downloadAttachment(BuildContext context, String url, {String? filename, String? sizeText}) async {
+Future<void> downloadAttachment(
+  BuildContext context,
+  String url, {
+  String? filename,
+  String? sizeText,
+  int? size,
+}) async {
   final manager = AttachmentDownloadManager.app;
   final absolute = canonicalAttachmentUrl(url);
   if (manager == null) {
     await context.dispatchAsUrl(absolute);
     return;
   }
-  final size = attachmentSizeOf(sizeText);
+  final bytes = size ?? attachmentSizeOf(sizeText);
   final typed = displayDownloadName(filename ?? '');
   final name = typed.isNotEmpty ? typed : 'attachment-${aidOfAttachmentUrl(absolute) ?? 0}';
-  if (await attachmentDownloadNeedsConfirm(size)) {
+  if (await attachmentDownloadNeedsConfirm(bytes)) {
     if (!context.mounted) {
       return;
     }
@@ -66,7 +73,7 @@ Future<void> downloadAttachment(BuildContext context, String url, {String? filen
     final ok = await showQuestionDialog(
       context: context,
       title: tr.largeTitle,
-      message: tr.largeMessage(name: name, size: formatDownloadSize(size!)),
+      message: tr.largeMessage(name: name, size: formatDownloadSize(bytes!)),
     );
     if (!(ok ?? false)) {
       return;
@@ -80,7 +87,7 @@ Future<void> downloadAttachment(BuildContext context, String url, {String? filen
     uid: currentDownloadUid(),
     url: absolute,
     filename: name,
-    size: size,
+    size: bytes,
     tid: thread?.tid,
     threadTitle: thread?.title,
   );

@@ -716,6 +716,53 @@ void main() {
       NetworkUsage.check = () async => true;
       expect(await attachmentDownloadNeedsConfirm(large), isFalse);
     });
+
+    testWidgets('a size known in bytes (the length a web page sent with its download) asks first as well', (
+      tester,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('tsdm_844_saver');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final fetcher = _FakeFetcher({
+        _urlOf(36): [_file('zip bytes')],
+      });
+      final manager = AttachmentDownloadManager(
+        fetcher: fetcher,
+        store: AttachmentDownloadStore.memory(),
+        directory: () async => dir,
+        partDirectory: () async => Directory('${dir.path}/parts'),
+      );
+      getIt.registerSingleton<AttachmentDownloadManager>(manager);
+      NetworkUsage.check = () async => false;
+      await tester.runAsync(() => settings.setValue(SettingsKeys.dataSaverMode, DataSaverMode.meteredOnly.index));
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async => downloadAttachment(
+                  context,
+                  _urlOf(36),
+                  filename: 'acc_note.zip',
+                  size: attachmentLargeDownloadBytes,
+                ),
+                child: const Text('download'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('download'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(t.attachmentDownload.largeTitle), findsOneWidget);
+
+      await tester.tap(find.text(t.general.cancel));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(t.attachmentDownload.largeTitle), findsNothing);
+      expect(manager.itemsOf(0), isEmpty);
+      expect(fetcher.requests, isEmpty);
+    });
   });
 
   group('the downloads page', () {

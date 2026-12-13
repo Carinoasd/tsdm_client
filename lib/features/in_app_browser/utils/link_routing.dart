@@ -3,6 +3,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/extensions/uri.dart';
+import 'package:tsdm_client/features/attachment_download/utils/attachment_protocol.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/instance.dart';
 
@@ -166,6 +167,19 @@ BrowserNavigation browserNavigationOf(Uri uri, {required bool mainFrame, bool in
   }
   return const BrowserNavigationAllow();
 }
+
+/// Whether a download that a page of the in-app browser started at [url] goes to the app's downloads instead of the
+/// external browser: an attachment of this forum ([isAttachmentDownloadUrl]; not a `findpost` link, not another
+/// forum's) on a page not opened as a guest's ([guest] false: every page but those of the sign up and the lost
+/// password).
+///
+/// The app downloads it with the session of the account in use, as a tap on the attachment in a post does; the
+/// external browser has none, and a forum that limits attachment downloads refuses it as a guest's. With no account
+/// signed in at all the app downloads it as a guest, as that tap does then. A guest page may be signed in as another
+/// account by then (the one a sign up just made): its downloads, and any other file, go to the external browser.
+///
+/// Windows keeps WebView2's own download, because the Windows plugin has no download event: nothing asks this there.
+bool browserDownloadInApp(String url, {required bool guest}) => !guest && isAttachmentDownloadUrl(url);
 
 /// What the in-app browser does with a link of another app ([BrowserNavigationExternal]).
 sealed class ExternalLaunch {

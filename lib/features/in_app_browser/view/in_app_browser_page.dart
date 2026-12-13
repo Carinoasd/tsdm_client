@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
+import 'package:tsdm_client/features/attachment_download/utils/attachment_protocol.dart';
+import 'package:tsdm_client/features/attachment_download/widgets/attachment_download_actions.dart';
 import 'package:tsdm_client/features/in_app_browser/utils/forum_cookies.dart';
 import 'package:tsdm_client/features/in_app_browser/utils/link_routing.dart';
 import 'package:tsdm_client/features/in_app_browser/widgets/browser_host_title.dart';
@@ -268,8 +270,28 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
                     }
                   },
                   onUpdateVisitedHistory: (controller, url, _) async => _updateHistory(controller, url),
-                  // The web view does not save files: downloads (attachments) go to the external browser.
-                  onDownloadStartRequest: (_, request) async => _openExternal(request.url.uriValue),
+                  // The web view does not save files, except on Windows: there WebView2 keeps its own download (signed
+                  // in by the cookies `_prepareCookies` put in, saved to its default folder), because the Windows
+                  // plugin has no download event and this is never called. Elsewhere an attachment of the forum goes
+                  // to the app's downloads, sent with the account's session as a tap on it in a post is: the external
+                  // browser has none. Any other download, and any of a guest page, goes to the external browser
+                  // ([browserDownloadInApp]). On iOS and macOS the request carries the final URL after redirects, so a
+                  // download the forum redirects to a storage host is not recognised and goes to the external browser,
+                  // as before.
+                  // Named by the answer's header first: before Android 14 the platform's guess
+                  // (`URLUtil.guessFileName`) misreads the forum's `filename="%E6…"; filename*=…` as `forum.bin` or
+                  // `forum.php`, or leaves the name percent-encoded. Its length lets the data saver ask first for a
+                  // large one, as for a tap in a post.
+                  onDownloadStartRequest: (_, request) async =>
+                      browserDownloadInApp('${request.url}', guest: widget.guest)
+                      ? downloadAttachment(
+                          context,
+                          '${request.url}',
+                          filename:
+                              filenameOfContentDisposition(request.contentDisposition) ?? request.suggestedFilename,
+                          size: request.contentLength > 0 ? request.contentLength : null,
+                        )
+                      : _openExternal(request.url.uriValue),
                 ),
         ),
       ),
