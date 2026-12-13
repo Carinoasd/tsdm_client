@@ -1128,6 +1128,37 @@ void main() {
       expect(File('${tmp.path}/bad/1031.json.bad').readAsStringSync(), '{not json');
       expect(File('${tmp.path}/bad/1031.json').existsSync(), isTrue);
     });
+
+    test('L8. a file that holds no UTF-8 text is kept aside as well, the next draft kept', () async {
+      final files = LocalDraftStore(directory: () async => Directory('${tmp.path}/bytes'));
+      Directory('${tmp.path}/bytes').createSync(recursive: true);
+      const bytes = [0x7b, 0x22, 0xff, 0xfe, 0x22, 0x7d];
+      File('${tmp.path}/bytes/1031.json').writeAsBytesSync(bytes);
+      expect(await files.list(1031), isEmpty);
+      expect(files.takeSetAside(1031), isTrue, reason: 'told as a file set aside');
+      final key = LocalDraftKey.newThread('7');
+      files.save(1031, LocalDraft(key: key, body: 'x', updatedAt: DateTime(2026)));
+      await files.pendingWrites;
+      expect(File('${tmp.path}/bytes/1031.json.bad').readAsBytesSync(), bytes);
+      // Kept: read back by a new store (the next start).
+      final again = LocalDraftStore(directory: () async => Directory('${tmp.path}/bytes'));
+      expect((await again.load(1031, key))?.body, 'x');
+    });
+
+    test('L9. a file set aside again does not replace the one set aside before', () async {
+      final folder = Directory('${tmp.path}/twice')..createSync(recursive: true);
+      // Set aside at an earlier start, with drafts of its own.
+      File('${folder.path}/1031.json.bad').writeAsStringSync('{"v":1,"drafts":[{"body":"earlier"');
+      File('${folder.path}/1031.json').writeAsBytesSync(const [0x7b, 0xff]);
+      final files = LocalDraftStore(directory: () async => folder);
+      expect(await files.list(1031), isEmpty);
+      expect(files.takeSetAside(1031), isTrue);
+      expect(File('${folder.path}/1031.json.bad').readAsStringSync(), '{"v":1,"drafts":[{"body":"earlier"');
+      final later = folder.listSync().whereType<File>().where((e) => e.path.contains('1031.json.bad-')).toList();
+      expect(later, hasLength(1));
+      expect(later.single.readAsBytesSync(), const [0x7b, 0xff]);
+      expect(File('${folder.path}/1031.json').existsSync(), isFalse);
+    });
   });
 
   group('screenshots', () {

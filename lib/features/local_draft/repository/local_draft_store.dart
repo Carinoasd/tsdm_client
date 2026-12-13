@@ -164,7 +164,15 @@ final class LocalDraftStore with LoggerMixin {
       return drafts;
     }
     final drafts = <String, LocalDraft>{};
-    final text = await _files.read(uid);
+    final String? text;
+    try {
+      text = await _files.read(uid);
+    } on FormatException catch (e) {
+      // No UTF-8 text: no draft either, as a file that does not parse. An error of the disk is not caught here: the
+      // file is read again at the next use.
+      await _keepUnreadable(uid, e);
+      return _accounts[uid] = drafts;
+    }
     if (text != null) {
       try {
         final saved = jsonDecode(text);
@@ -190,13 +198,17 @@ final class LocalDraftStore with LoggerMixin {
           _setAside.add(uid);
         }
       } on Object catch (e) {
-        warning('local drafts: file of uid ${"$uid".obscured(4)} unreadable: ${errorWithoutQuote(e)}');
-        // Kept beside, not written over by the next draft.
-        await _files.keepAside(uid);
-        _setAside.add(uid);
+        await _keepUnreadable(uid, e);
       }
     }
     return _accounts[uid] = drafts;
+  }
+
+  /// Keep the file of [uid] beside, unreadable for [error]: not written over by the next draft.
+  Future<void> _keepUnreadable(int uid, Object error) async {
+    warning('local drafts: file of uid ${"$uid".obscured(4)} unreadable: ${errorWithoutQuote(error)}');
+    await _files.keepAside(uid);
+    _setAside.add(uid);
   }
 
   /// Write the drafts of [uid] to its file (delete it when there are none) and tell [changes].
@@ -440,13 +452,14 @@ String _logged(LocalDraftKey key) =>
 
 /// Where the file of each account is kept.
 abstract interface class _DraftFiles {
+  /// The text of the file of [uid], null when there is none; a [FormatException] when it holds no UTF-8 text.
   Future<String?> read(int uid);
 
   Future<void> write(int uid, String text);
 
   Future<void> delete(int uid);
 
-  /// Keep the file of [uid] aside (`.bad`): it could not be read.
+  /// Keep the file of [uid] aside (`.bad`, `.bad-<time>` beside a file set aside before): it could not be read.
   Future<void> keepAside(int uid);
 }
 
@@ -464,7 +477,9 @@ final class _DirectoryDraftFiles implements _DraftFiles {
   @override
   Future<String?> read(int uid) async {
     final file = await _fileOf(uid);
-    return file.existsSync() ? file.readAsString() : null;
+    // Decoded here, not by readAsString: bytes that are no UTF-8 text are then a FormatException, not the
+    // FileSystemException an error of the disk is (a file damaged for good, not one to read again later).
+    return file.existsSync() ? utf8.decode(await file.readAsBytes()) : null;
   }
 
   @override
@@ -488,7 +503,10 @@ final class _DirectoryDraftFiles implements _DraftFiles {
   Future<void> keepAside(int uid) async {
     final file = await _fileOf(uid);
     if (file.existsSync()) {
-      await file.rename('${file.path}.bad');
+      // Not over a file set aside before, which a rename would replace: that one holds drafts of its own, kept for
+      // the user to take back by hand.
+      final aside = '${file.path}.bad';
+      await file.rename(File(aside).existsSync() ? '$aside-${DateTime.now().millisecondsSinceEpoch}' : aside);
     }
   }
 }
