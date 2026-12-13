@@ -1331,6 +1331,7 @@
     },
     "resume": {
       "message": "Last read: floor ${floor: int}",
+      "messageInFloor": "Last read: floor ${floor: int}, about ${percent: int}% in",
       "action": "Continue",
       "close": "Dismiss"
     },

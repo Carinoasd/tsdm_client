@@ -689,5 +689,5 @@ final class _SlowStore implements ReadingProgressStore {
   Stream<Map<int, ReadingProgress>> watch(int uid) => _records.stream;
 
   @override
-  Future<void> save(int uid, int tid, ReadingProgress progress) async {}
+  Future<void> save(int uid, int tid, ReadingProgress progress, {bool placeOnly = false}) async {}
 }

@@ -32,7 +32,9 @@ class ThreadVisitHistoryCard extends StatelessWidget {
         progress = live;
       }
     }
-    return progress.pastFirstScreen ? progress.floor : null;
+    // Past the first screen by its floor or page, not by a place inside the first floor ([ReadingProgress.permille]):
+    // that one tells no floor read to, and another account's record (kept without the place) would not tell it either.
+    return (progress.floor ?? 1) > 1 || (progress.page ?? 1) > 1 ? progress.floor : null;
   }
 
   @override

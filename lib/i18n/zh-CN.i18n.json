@@ -1331,6 +1331,7 @@
     },
     "resume": {
       "message": "上次看到第 ${floor: int} 楼",
+      "messageInFloor": "上次看到第 ${floor: int} 楼约 ${percent: int}% 处",
       "action": "继续",
       "close": "关闭"
     },

@@ -258,10 +258,19 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   /// Where the reading stopped last time, gone on with right away (the "continue where I stopped" setting).
   ReadingProgress? _resumeAt;
 
-  /// Where the reading stopped last time while the page opened at the start of the thread (not gone on with right
-  /// away): kept as the reading position until the user scrolls, goes on with it or jumps to a floor, so a page opened
-  /// and left again does not put the bookmark back to the first floor.
+  /// Where the reading stopped last time, kept as the reading position until the user scrolls ([_onUserScroll]) or
+  /// jumps to a floor: while the page opened at the start of the thread (not gone on with right away), and once going on
+  /// with it landed on its floor ([_goingOnFrom]). A page opened and left again does not put the bookmark back to the
+  /// first floor, nor to the top of a floor whose place the list could not show.
   ReadingProgress? _heldPosition;
+
+  /// Where the reading stopped last time, gone on with by a jump to its floor: the place inside that floor is gone to
+  /// once the jump lands on that very floor ([_targetPlace]), not on the closest one.
+  ReadingProgress? _goingOnFrom;
+
+  /// The place inside the floor scrolled to last ([PostList.scrollTargetPermille]), see [_goingOnFrom]; gone with a
+  /// load that ends without a jump, so no list built for other floors takes it.
+  int? _targetPlace;
 
   /// Whether the user scrolled the list (not only the page doing it).
   bool _userScrolled = false;
@@ -986,6 +995,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
         _resumeOffer.value = progress;
         _heldPosition = progress;
       case ThreadOpenPosition.resume:
+        _goingOnFrom = progress;
         if (atOpen) {
           _resumeAt = progress;
         } else {
@@ -1075,6 +1085,9 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
       _ttsRevealedPid = null;
     } else if (pid != _ttsRevealedPid) {
       _ttsRevealedPid = pid;
+      // The floor read aloud is where the reading is, as a search hit gone to ([_revealHit]); the list moving there is
+      // not the member's scroll, which would let the reading position held go ([_onUserScroll]).
+      _heldPosition = null;
       _postListKey.currentState?.revealPost(pid);
     }
   }
@@ -1123,7 +1136,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   /// Kept once the list stays still for a second, and when the page is left. Only for an account, for every author's
   /// floors (one author's floors are not where the thread is), floors from the forum (not an offline copy), and a
   /// thread whose visit is kept ([_mayKeepVisit]).
-  void _onTopFloorChanged(Post post, {required bool atThreadTop}) {
+  void _onTopFloorChanged(Post post, {required bool atThreadTop, int? permille}) {
     _topPid = post.postID;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -1131,7 +1144,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
       }
     });
     final offer = _resumeOffer.value;
-    if (offer != null && (!atThreadTop || (post.shownFloor ?? 0) >= (offer.floor ?? 0))) {
+    if (offer != null && (!atThreadTop || offer.isReachedAt(floor: post.shownFloor, permille: permille))) {
       // Read on from the start, or got there: nothing to offer any more.
       _resumeOffer.value = null;
     }
@@ -1155,7 +1168,13 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     final ReadingProgress progress;
     if (_heldPosition case final held?) {
       // Not scrolled yet: where the reading stopped stays, the replies seen are the thread's now.
-      progress = ReadingProgress(page: held.page, pid: held.pid, floor: held.floor, seenReplies: seenReplies);
+      progress = ReadingProgress(
+        page: held.page,
+        pid: held.pid,
+        floor: held.floor,
+        seenReplies: seenReplies,
+        permille: held.permille,
+      );
     } else if (atThreadTop) {
       progress = ReadingProgress(page: 1, floor: 1, seenReplies: seenReplies);
     } else {
@@ -1170,6 +1189,8 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
         pid: int.tryParse(read.postID),
         floor: floor,
         seenReplies: seenReplies,
+        // Not the place inside a hot reply at the top: the floor read on to is another one.
+        permille: identical(read, post) ? permille : null,
       );
     }
     final pending = (uid: uid, tid: tid, progress: progress);
@@ -1277,8 +1298,22 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     if (pending == null || pending == _keptProgress) {
       return;
     }
+    final kept = _keptProgress;
     _keptProgress = pending;
-    unawaited(_progressCubit?.save(uid: pending.uid, tid: pending.tid, progress: pending.progress));
+    unawaited(
+      _progressCubit?.save(
+        uid: pending.uid,
+        tid: pending.tid,
+        progress: pending.progress,
+        // Only the place inside the floor moved: the record keeps the time it was written at, so a reading position
+        // written on another device meanwhile wins at the next sync and resets this place. Accepted, rather than the
+        // record written (and synced) again every time the list rests.
+        placeOnly:
+            kept != null &&
+            (kept.uid, kept.tid) == (pending.uid, pending.tid) &&
+            kept.progress.sameRecordAs(pending.progress),
+      ),
+    );
   }
 
   /// Show the title in the app bar when the title heading the floors is scrolled past (its end above the top of the
@@ -1324,10 +1359,16 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     if (notification is UserScrollNotification &&
         notification.direction != ScrollDirection.idle &&
         notification.metrics.axis == Axis.vertical) {
-      _heldPosition = null;
-      _userScrolled = true;
+      _onUserScroll();
     }
     return _appBarCollapser.onNotification(notification);
+  }
+
+  /// The member scrolled the list, by any means ([PostList.onUserScroll]: the keys too, which tell no direction): the
+  /// reading position held lets go ([_heldPosition]).
+  void _onUserScroll() {
+    _heldPosition = null;
+    _userScrolled = true;
   }
 
   /// Hide the bars for immersive reading ([hidden]), or show them again. Never hidden while searching: the search bar
@@ -1905,6 +1946,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     if (offer == null) {
       return;
     }
+    _goingOnFrom = offer;
     _readOn.continueFrom(_threadBloc?.state.generation ?? 0);
     _threadBloc?.add(ThreadJumpToFloorRequested(offer.floor ?? 1, pid: offer.pid?.toString(), page: offer.page));
   }
@@ -2124,6 +2166,8 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     final tr = context.t.threadPage;
     final swipePaging = context.select<SettingsBloc, bool>((bloc) => bloc.state.settingsMap.threadSwipePaging);
     final searchHits = {for (final post in hits) floorKeyOf(post)};
+    // The app's, not the floors' own ([_threadContentScaler]): for what floats over the floors.
+    final globalTextScaler = MediaQuery.textScalerOf(context);
     if (_scrollToPidOnReload != null) {
       // Consumed by the PostList created in this build.
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToPidOnReload = null);
@@ -2247,7 +2291,9 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                               previousStatus: state.previousStatus,
                               scrollTargetPid: state.scrollTargetPid,
                               scrollTargetSerial: state.scrollTargetSerial,
+                              scrollTargetPermille: _targetPlace,
                               onTopFloorChanged: _onTopFloorChanged,
+                              onUserScroll: _onUserScroll,
                               newestFirst: state.shownNewestFirst,
                               endOfThread: ThreadEndCard(
                                 floors: _floorCountOf(state),
@@ -2279,6 +2325,8 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                                           constraints: const BoxConstraints(maxWidth: 560),
                                           child: _ResumeBanner(
                                             floor: offer.floor ?? 1,
+                                            permille: offer.permille,
+                                            textScaler: globalTextScaler,
                                             onResume: _resume,
                                             onClose: () => _resumeOffer.value = null,
                                           ),
@@ -2650,10 +2698,33 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
             ),
           ),
           // A jump to a floor (asked, a hot reply going to its floor) goes from where the reading stopped: the floor
-          // jumped to is where it is now, not scrolled to by the user's own hand ([_heldPosition]).
+          // jumped to is where it is now, not scrolled to by the user's own hand ([_heldPosition]). Heard before the
+          // list is built with the jump: it takes the place inside the floor gone on with ([_goingOnFrom]).
           BlocListener<ThreadBloc, ThreadState>(
             listenWhen: (prev, curr) => prev.scrollTargetSerial != curr.scrollTargetSerial,
-            listener: (context, state) => _heldPosition = null,
+            listener: (context, state) {
+              final from = _goingOnFrom;
+              _goingOnFrom = null;
+              final landed = from?.pid != null && '${from!.pid}' == state.scrollTargetPid ? from : null;
+              // Landed on the floor gone on with: where the reading stopped stays the reading position until the member
+              // scrolls, also while the list cannot show the place inside the floor (a floor that fits the list: a tall
+              // window, pictures not loaded yet, a spoiler folded), as when the page opens at the start.
+              _heldPosition = landed;
+              _targetPlace = landed?.permille;
+            },
+          ),
+          // A load that ended without a jump: the jump gone on with failed (its retry loads the page on screen) or
+          // another load replaced it (a refresh, a reply landing). A later jump to that floor (a floor bookmark, "go to
+          // floor") goes to its top, and so does the list built for the floors loaded ([_targetPlace]).
+          BlocListener<ThreadBloc, ThreadState>(
+            listenWhen: (prev, curr) =>
+                prev.status == ThreadStatus.loading &&
+                curr.status != ThreadStatus.loading &&
+                prev.scrollTargetSerial == curr.scrollTargetSerial,
+            listener: (context, state) {
+              _goingOnFrom = null;
+              _targetPlace = null;
+            },
           ),
           // A jump to a floor the thread does not have went to the closest one.
           BlocListener<ThreadBloc, ThreadState>(

@@ -67,7 +67,8 @@ final class _CountingStore implements ReadingProgressStore {
   }
 
   @override
-  Future<void> save(int uid, int tid, ReadingProgress progress) => _inner.save(uid, tid, progress);
+  Future<void> save(int uid, int tid, ReadingProgress progress, {bool placeOnly = false}) =>
+      _inner.save(uid, tid, progress, placeOnly: placeOnly);
 }
 
 /// No image is loaded: the avatars fail at once, nothing goes to the network.

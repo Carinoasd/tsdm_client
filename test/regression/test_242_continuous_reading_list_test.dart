@@ -119,7 +119,7 @@ class _HostState extends State<_Host> {
             previous = ThreadEdgeStatus.loading;
           }),
           onRefresh: () => refreshCalls++,
-          onTopFloorChanged: (post, {required atThreadTop}) =>
+          onTopFloorChanged: (post, {required atThreadTop, permille}) =>
               tops.add((floor: post.postFloor!, atThreadTop: atThreadTop)),
         ),
       ),

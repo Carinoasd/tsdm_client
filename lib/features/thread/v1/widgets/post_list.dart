@@ -10,6 +10,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/jump_page/cubit/jump_page_cubit.dart';
 import 'package:tsdm_client/features/thread/v1/bloc/thread_bloc.dart';
 import 'package:tsdm_client/features/thread/v1/widgets/floor_layout.dart';
+import 'package:tsdm_client/features/thread/v1/widgets/floor_place.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/themes/app_surfaces.dart';
@@ -30,8 +31,9 @@ const threadPrefetchFloors = 6;
 const _estimatedFloorExtent = 240.0;
 
 /// Told the floor at the top of the list ([post]) whenever it changes or the list settles; [atThreadTop] when the
-/// list shows the start of the thread (its first page, scrolled less than a screen into it).
-typedef TopFloorCallback = void Function(Post post, {required bool atThreadTop});
+/// list shows the start of the thread (its first page, scrolled less than a screen into it); [permille] how far the
+/// top of the list is into that floor, for a floor taller than the list ([floorPlaceOf]).
+typedef TopFloorCallback = void Function(Post post, {required bool atThreadTop, int? permille});
 
 /// The floors of a thread, read on and on: the page after the last one is asked for before the end is reached, the
 /// page before the first one when scrolled up to it, and either is put in place without moving what is on screen.
@@ -60,9 +62,11 @@ class PostList extends StatefulWidget {
     this.previousStatus = ThreadEdgeStatus.idle,
     this.scrollTargetPid,
     this.scrollTargetSerial = 0,
+    this.scrollTargetPermille,
     this.endOfThread,
     this.newestFirst = false,
     this.onTopFloorChanged,
+    this.onUserScroll,
     this.onLoadNext,
     this.onLoadPrevious,
     this.onRefresh,
@@ -127,6 +131,10 @@ class PostList extends StatefulWidget {
   /// See [scrollTargetPid].
   final int scrollTargetSerial;
 
+  /// How far into the floor of [scrollTargetPid] to go, in thousandths of its height (where the reading stopped inside
+  /// it, [floorPlaceOf]); its top when null. Taken with the floor, once per [scrollTargetSerial].
+  final int? scrollTargetPermille;
+
   /// Shown after the last floor of the thread ([canLoadMore] false): "the last floor" by default.
   final Widget? endOfThread;
 
@@ -135,6 +143,12 @@ class PostList extends StatefulWidget {
 
   /// See [TopFloorCallback].
   final TopFloorCallback? onTopFloorChanged;
+
+  /// The member started to scroll the list, in any way: a drag or a fling, a mouse wheel or a trackpad, a key (the
+  /// framework's scroll keys, J and K, Home and End), a screen reader. Not the list placing itself: a jump to a floor
+  /// and its hold ([scrollTargetPid]), the start of the floors shown, the list put back into its range once floors were
+  /// laid out.
+  final VoidCallback? onUserScroll;
 
   /// Ask for the page after the last one; the thread page's [ThreadBloc] above by default.
   final VoidCallback? onLoadNext;
@@ -180,10 +194,14 @@ class PostListState extends State<PostList> with LoggerMixin {
 
   /// Key of the slot of the floor scrolled to.
   String? _targetKey;
+
+  /// The place inside the floor scrolled to ([PostList.scrollTargetPermille]).
+  int? _targetPermille;
   Timer? _holdTimer;
   int _holdCorrections = 0;
 
-  /// The list is being moved by the hold of [_scrollToTarget] itself: the scroll it starts is not the member's.
+  /// The list is being moved by itself (the jump of [_scrollToTarget] and its hold, the start shown): the scroll it
+  /// starts is not the member's.
   bool _aligning = false;
 
   int _targetSerial = 0;
@@ -209,6 +227,7 @@ class PostListState extends State<PostList> with LoggerMixin {
     _targetSerial = widget.scrollTargetSerial;
     final target = widget.scrollTargetPid ?? widget.initialPostID?.toString();
     _targetKey = target == null ? null : _keyOfPid(target);
+    _targetPermille = widget.scrollTargetPid == null ? null : widget.scrollTargetPermille;
     if (_targetKey != null) {
       // Scroll to post, if any.
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToTarget());
@@ -236,6 +255,7 @@ class PostListState extends State<PostList> with LoggerMixin {
       final target = widget.scrollTargetPid;
       if (target != null) {
         _targetKey = _keyOfPid(target);
+        _targetPermille = widget.scrollTargetPermille;
         WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToTarget());
       }
     }
@@ -250,6 +270,7 @@ class PostListState extends State<PostList> with LoggerMixin {
       return;
     }
     _targetKey = key;
+    _targetPermille = null;
     unawaited(_scrollToTarget());
   }
 
@@ -334,7 +355,12 @@ class PostListState extends State<PostList> with LoggerMixin {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && controller.hasClients && controller.position.hasContentDimensions) {
-        controller.jumpTo(controller.position.minScrollExtent);
+        _aligning = true;
+        try {
+          controller.jumpTo(controller.position.minScrollExtent);
+        } finally {
+          _aligning = false;
+        }
       }
     });
   }
@@ -397,9 +423,18 @@ class PostListState extends State<PostList> with LoggerMixin {
       }
       _alignInitialPost();
     });
+    if (_targetPermille != null) {
+      // Into the floor once it is laid out, not a tick later: its top is not shown for long.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _holdTimer != null && _listScrollController.hasClients) {
+          _alignInitialPost();
+        }
+      });
+    }
   }
 
-  /// Put the card of the target post at the top of the viewport (or as close as the ends of the list allow).
+  /// Put the card of the target post at the top of the viewport (or as close as the ends of the list allow), or the
+  /// place inside it ([_targetPermille]).
   void _alignInitialPost() {
     final key = _targetKey;
     final card = key == null ? null : _cards[key];
@@ -409,9 +444,16 @@ class PostListState extends State<PostList> with LoggerMixin {
       return;
     }
     final position = _listScrollController.position;
-    final target = RenderAbstractViewport.of(
-      renderObject,
-    ).getOffsetToReveal(renderObject, 0).offset.clamp(position.minScrollExtent, position.maxScrollExtent);
+    // The place inside the floor is a share of the floor's height as laid out now: its pictures still loading change
+    // that height, so the place is approximate. Each tick of the hold takes the share again (a floor that fits the list
+    // gets none, until it grows past the list); after it the list is left where it is, as the top of a floor is.
+    final inside = renderObject is RenderBox && renderObject.hasSize
+        ? floorPlaceOffset(renderObject.size.height, _targetPermille, viewport: position.viewportDimension)
+        : 0.0;
+    final target = (RenderAbstractViewport.of(renderObject).getOffsetToReveal(renderObject, 0).offset + inside).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
     if ((position.pixels - target).abs() > 2) {
       _holdCorrections++;
       _aligning = true;
@@ -463,15 +505,14 @@ class PostListState extends State<PostList> with LoggerMixin {
     if (notification.depth != 0) {
       return false;
     }
-    // A scroll the member started in a way no pointer down tells ends the hold of [_scrollToTarget]: a key (the
-    // framework's scroll keys and J/K animate the list, and so do Home and the reader's other ways to scroll it), a
-    // screen reader's scroll. Not the hold's own jumps, nor the list put back into its range once floors were laid
-    // out (a scroll that starts out of range); the corrections of the extents while floors are laid out start none.
-    if (notification is ScrollStartNotification &&
-        _holdTimer != null &&
-        !_aligning &&
-        !notification.metrics.outOfRange) {
+    // A scroll the member started ([PostList.onUserScroll]), also in a way no pointer down tells, ends the hold of
+    // [_scrollToTarget]: a key (the framework's scroll keys and J/K animate the list, and so do Home and the reader's
+    // other ways to scroll it), a screen reader's scroll. Not the list's own jumps (the hold's, the start shown), nor
+    // the list put back into its range once floors were laid out (a scroll that starts out of range); the corrections
+    // of the extents while floors are laid out start none.
+    if (notification is ScrollStartNotification && !_aligning && !notification.metrics.outOfRange) {
       _stopHold();
+      widget.onUserScroll?.call();
     }
     // The user scrolling towards the start of the floors (a drag, a fling, a mouse wheel), not the list placing itself.
     if (notification is UserScrollNotification && notification.direction == ScrollDirection.forward) {
@@ -563,11 +604,13 @@ class PostListState extends State<PostList> with LoggerMixin {
   /// Tell the floor at the top of the list (the page indicator, the reading position).
   void _reportTopFloor() {
     Post? top;
+    String? topKey;
     final above = _aboveController.isAttached ? _aboveController.visibleRange : null;
     if (above != null) {
       for (var i = math.min(above.$2, _layout.above.length - 1); i >= above.$1 && i >= 0; i--) {
         if (_layout.aboveItem(i).post case final post?) {
           top = post;
+          topKey = _layout.aboveItem(i).key;
           break;
         }
       }
@@ -577,11 +620,12 @@ class PostListState extends State<PostList> with LoggerMixin {
       for (var i = math.max(below.$1, 0); i <= below.$2 && i < _layout.below.length; i++) {
         if (_layout.below[i].post case final post?) {
           top = post;
+          topKey = _layout.below[i].key;
           break;
         }
       }
     }
-    if (top == null) {
+    if (top == null || topKey == null) {
       return;
     }
     if (top.page != pageNumber) {
@@ -596,7 +640,26 @@ class PostListState extends State<PostList> with LoggerMixin {
         position.hasViewportDimension &&
         position.hasContentDimensions &&
         position.extentBefore < position.viewportDimension;
-    widget.onTopFloorChanged?.call(top, atThreadTop: atThreadTop);
+    widget.onTopFloorChanged?.call(top, atThreadTop: atThreadTop, permille: _placeIn(topKey));
+  }
+
+  /// How far the top of the list is into the card of the slot [key] ([floorPlaceOf]); null when it is not laid out.
+  int? _placeIn(String key) {
+    final card = _cards[key];
+    final box = card != null && card.mounted ? card.findRenderObject() : null;
+    if (box is! RenderBox || !box.attached || !box.hasSize || !_listScrollController.hasClients) {
+      return null;
+    }
+    final position = _listScrollController.position;
+    if (!position.hasPixels || !position.hasViewportDimension) {
+      return null;
+    }
+    return floorPlaceOf(
+      floorTop: RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset,
+      floorHeight: box.size.height,
+      scrolled: position.pixels,
+      viewport: position.viewportDimension,
+    );
   }
 
   @override

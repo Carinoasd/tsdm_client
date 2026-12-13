@@ -53,6 +53,11 @@ final class SettingsDao extends DatabaseAccessor<AppDatabase> with _$SettingsDao
     return null;
   }
 
+  /// The [String] stored with name [name], null when there is none; unlike [getValueByName], a missing record is not
+  /// logged: for a record most databases do not hold, read again and again.
+  Future<String?> getStringQuietly(String name) async =>
+      (await (select(settings)..where((e) => e.name.equals(name))).getSingleOrNull())?.stringValue;
+
   /// Save [value] of name [name]
   ///
   /// Supported [T]:
@@ -101,5 +106,10 @@ final class SettingsDao extends DatabaseAccessor<AppDatabase> with _$SettingsDao
   /// Delete record by its [name].
   Future<int> deleteByName(String name) async {
     return (delete(settings)..where((e) => e.name.equals(name))).go();
+  }
+
+  /// Delete the records whose name starts with [prefix] (compared as it is: LIKE would ignore the case).
+  Future<int> deleteByNamePrefix(String prefix) async {
+    return (delete(settings)..where((e) => e.name.substr(1, prefix.runes.length).equals(prefix))).go();
   }
 }
