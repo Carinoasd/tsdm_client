@@ -15,10 +15,12 @@
 /// a picture going up as the editor collapses still goes into the reply (the box, or an editor opened meanwhile, which
 /// waits for it). While the reply is on its way the image button waits, and a picture picked as a reply started is
 /// dropped: the editor is cleared once the reply is stored. The image editor opens first as the settings say, or from a
-/// long press on the button; left, nothing goes up. A photo goes without its GPS position as the settings say; what
-/// went wrong is told above the keyboard, and on a desktop the editor has the focus again afterwards. The code of an
-/// own upload in a restored draft is bound while the forum keeps it unused, never one bound elsewhere; a picture put in
-/// by an earlier editor is checked again when the editor opens.
+/// long press on the button; left, nothing goes up. The menu works from the keyboard alone (it opens with the focus on
+/// its first source, Escape gives the focus back to the button); a tap leaves the focus in the editor, and on a phone
+/// the menu opens above the on-screen keyboard, which stays up. A photo goes without its GPS position as the settings
+/// say; what went wrong is told above the keyboard, and on a desktop the editor has the focus again afterwards. The
+/// code of an own upload in a restored draft is bound while the forum keeps it unused, never one bound elsewhere; a
+/// picture put in by an earlier editor is checked again when the editor opens.
 ///
 /// Synthetic accounts and forms only (the recorded reply page of test_842, de-identified): nothing reaches a forum.
 library;
@@ -47,6 +49,7 @@ import 'package:tsdm_client/features/custom_emoji/utils/custom_emoji_image.dart'
 import 'package:tsdm_client/features/editor/widgets/rich_editor.dart';
 import 'package:tsdm_client/features/editor/widgets/toolbar.dart';
 import 'package:tsdm_client/features/post/view/image_upload_edit_page.dart';
+import 'package:tsdm_client/features/post/widgets/image_upload_button.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -618,6 +621,138 @@ void main() {
     await tester.pump();
     expect(editorFocus.hasPrimaryFocus, isTrue, reason: 'writing goes on after the picture');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the image menu works from the keyboard alone: it opens with the focus on its first source', (
+    tester,
+  ) async {
+    registerForum(_Forum(_page()));
+    final (controller, _, _) = await pumpBar(tester);
+    await openEditor(tester, controller);
+    inGallery('shot.png', _png());
+    final button = Focus.of(tester.element(find.byIcon(Icons.add_photo_alternate_outlined)));
+    FocusNode itemOf(String label) => Focus.of(tester.element(find.text(label).last));
+
+    // Reached from the keyboard: nothing is tapped.
+    button.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(itemOf(t.imageUpload.gallery).hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(itemOf(t.imageUpload.clipboard).hasPrimaryFocus, isTrue, reason: 'the next source (no camera here)');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text(t.imageUpload.gallery), findsNothing, reason: 'the menu closed');
+    expect(button.hasPrimaryFocus, isTrue, reason: 'back on the button');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(itemOf(t.imageUpload.gallery).hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump();
+    expect(picker.opened, 1);
+    await until(tester, () => editorText(tester).contains('[attachimg]1700[/attachimg]'));
+    expect(forum.uploads, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a tap opens the image menu with the focus left in the editor: the keyboard of a phone stays up', (
+    tester,
+  ) async {
+    registerForum(_Forum(_page()));
+    final (controller, _, _) = await pumpBar(tester);
+    await openEditor(tester, controller);
+    final editorFocus = tester.widget<RichEditor>(find.byType(RichEditor)).editorFocusNode!..requestFocus();
+    await tester.pump();
+    await tester.tap(imageButton);
+    await tester.pumpAndSettle();
+    expect(find.text(t.imageUpload.gallery), findsWidgets, reason: 'the menu opened');
+    expect(editorFocus.hasPrimaryFocus, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  group('the image menu on a phone with the on-screen keyboard', () {
+    const keyboard = 300.0;
+    const keyboardTop = 800 - keyboard;
+
+    /// A page of 400 by 800 with a focused text field and the image button right under it. With [keyboardUp] the
+    /// keyboard takes the bottom of the screen and the page makes room for it, taking the inset out of what its body
+    /// reads (as the form post page does); else a space as tall stands in its place, the button at the same place.
+    Future<FocusNode> pumpPhone(WidgetTester tester, {required bool keyboardUp}) async {
+      tester.view
+        ..physicalSize = const Size(400, 800)
+        ..devicePixelRatio = 1
+        ..viewInsets = FakeViewPadding(bottom: keyboardUp ? keyboard : 0);
+      addTearDown(tester.view.reset);
+      final field = FocusNode();
+      addTearDown(field.dispose);
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  Expanded(child: TextField(focusNode: field, expands: true, maxLines: null)),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ImageUploadButton(editsByDefault: false, onPicked: (_, {required edit}) {}),
+                  ),
+                  if (!keyboardUp) const SizedBox(height: keyboard),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      field.requestFocus();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byType(ImageUploadButton)).bottom, keyboardTop, reason: 'right above the keyboard');
+      return field;
+    }
+
+    /// Where the entries of the open menu are: the sources and the image editor's checkbox.
+    List<Rect> entries(WidgetTester tester) => [
+      for (final label in [t.imageUpload.gallery, t.imageUpload.clipboard, t.imageUpload.editFirst])
+        tester.getRect(
+          find
+              .ancestor(
+                of: find.text(label),
+                matching: find.byWidgetPredicate((w) => w is MenuItemButton || w is CheckboxMenuButton),
+              )
+              .first,
+        ),
+    ];
+
+    testWidgets('a tap opens the menu above the keyboard: all of it is seen, the field keeps the focus', (
+      tester,
+    ) async {
+      final field = await pumpPhone(tester, keyboardUp: true);
+      await tester.tap(find.byType(ImageUploadButton));
+      await tester.pumpAndSettle();
+      for (final rect in entries(tester)) {
+        expect(rect.bottom, lessThanOrEqualTo(keyboardTop), reason: 'not under the keyboard');
+      }
+      expect(field.hasPrimaryFocus, isTrue, reason: 'the keyboard stays up');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('without the keyboard the menu opens below the button, where the menu goes when there is room', (
+      tester,
+    ) async {
+      await pumpPhone(tester, keyboardUp: false);
+      final button = tester.getRect(find.byType(ImageUploadButton));
+      await tester.tap(find.byType(ImageUploadButton));
+      await tester.pumpAndSettle();
+      final rects = entries(tester);
+      expect(rects.first.top, greaterThanOrEqualTo(button.bottom));
+      expect(rects.first.top - button.bottom, lessThan(16), reason: 'right below it');
+      expect(rects.first.left, button.left, reason: 'from its start');
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('a picture going up is told: a progress bar named so at the top, and the send button says so', (
