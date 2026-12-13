@@ -36,7 +36,9 @@ class ThreadRepository {
   /// With [offline], [fetchThreadPage] saves the pages it loads while the setting is on and reads them back when the
   /// forum can not be reached ([fetchThreadFirstPage] only reads them back); without it nothing is saved or read.
   /// With [keepPagesOnce] (the offline batch), a page it saves without an author filter or an exact order replaces the
-  /// same page kept under the other key of the oldest-first order ([otherAscendingOrderType]).
+  /// same page kept under the other key of the oldest-first order ([otherAscendingOrderType]). The two hold the same
+  /// floors except in a thread whose author set newest first: there the page kept without order (0) holds the newest
+  /// floors and goes all the same, and a link to a floor read offline gets the page of the reading order instead.
   ThreadRepository({OfflineThreadRepository? offline, bool keepPagesOnce = false})
     : _offline = offline,
       _keepPagesOnce = keepPagesOnce;

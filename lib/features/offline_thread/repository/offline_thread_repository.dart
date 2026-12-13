@@ -303,6 +303,28 @@ class OfflineThreadRepository with LoggerMixin {
     return _writes;
   }
 
+  /// Delete the pages of thread [tid] of account [uid] kept under [orderType] without an author filter that are kept
+  /// under [keptOrderType] without one as well, after the writes queued before: each page is kept once, as [save] keeps
+  /// it with `replacing`. Completes with the number of pages deleted, 0 when the write failed.
+  Future<int> removePagesKeptTwice({
+    required int uid,
+    required int tid,
+    required int orderType,
+    required int keptOrderType,
+  }) async {
+    var deleted = 0;
+    _queue('delete the pages of $tid kept twice', () async {
+      deleted = await _store.deleteOfflineThreadPagesKeptTwice(
+        uid: uid,
+        tid: tid,
+        orderType: orderType,
+        keptOrderType: keptOrderType,
+      );
+    });
+    await _writes;
+    return deleted;
+  }
+
   /// Completes once every write queued so far is done.
   Future<void> get writesDone => _writes;
 

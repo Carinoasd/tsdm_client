@@ -53,6 +53,11 @@ abstract interface class OfflineBatchSource {
   /// Delete the pages of thread [tid] after page [page]: the thread has fewer pages now.
   Future<void> dropPagesAfter(int tid, int page);
 
+  /// Delete the pages of thread [tid] kept without order (the batch of earlier versions, a link to a floor) that are
+  /// kept in the order threads are read in as well: kept twice, a page takes two of the [pagesPerThread], and the copy
+  /// has less room than it seems. True when a page went: the copy ([copyOf]) is to be read again.
+  Future<bool> dropPagesKeptTwice(int tid);
+
   /// Load page [page] of thread [tid] (in the order threads are read in, nobody's posts only) from the forum; the
   /// thread repository saves it as the copy, where the thread page opened from a list reads it back. Throws
   /// [OfflineFetchFailure] or [OfflineBatchAborted].
@@ -89,8 +94,9 @@ final class AppOfflineBatchSource with LoggerMixin implements OfflineBatchSource
     }
   }
 
-  /// The threads kept, read once (the batch loads each thread once, and what it saves is not asked about again), each
-  /// with the order its pages of the default request are kept under: the order threads are read in
+  /// The threads kept, read once (the batch loads each thread once, and what it saves is not asked about again; read
+  /// again only once pages kept twice are deleted, [dropPagesKeptTwice]), each with the order its pages of the default
+  /// request are kept under: the order threads are read in
   /// ([ThreadRepository.readingOrderType]); for a thread with none kept so but some kept without order by the batch of
   /// earlier versions (the other key of the oldest-first order, [ThreadRepository.otherAscendingOrderType]), that one,
   /// so such a copy is updated too, and the pages loaded again move to the reading order ([fetch]). For a thread kept in
@@ -162,6 +168,25 @@ final class AppOfflineBatchSource with LoggerMixin implements OfflineBatchSource
     for (final orderType in [reading, ?ThreadRepository.otherAscendingOrderType(reading)]) {
       await _offline.removePagesAfter(uid: uid, tid: tid, page: page, orderType: orderType);
     }
+  }
+
+  @override
+  Future<bool> dropPagesKeptTwice(int tid) async {
+    // Only the oldest-first reading order has a key without order for the same pages; newest first has none. Taken for
+    // the same page as the thread repository's keepPagesOnce takes it, with its caveat: not the same floors in a thread
+    // whose author set newest first.
+    final reading = ThreadRepository.readingOrderType;
+    if (ThreadRepository.otherAscendingOrderType(reading) != 0) {
+      return false;
+    }
+    _checkAccount();
+    final deleted = await _offline.removePagesKeptTwice(uid: uid, tid: tid, orderType: 0, keptOrderType: reading);
+    if (deleted == 0) {
+      return false;
+    }
+    // Read again on the next look: the pages counted for the thread are fewer now.
+    _copies = null;
+    return true;
   }
 
   @override

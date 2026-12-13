@@ -1253,6 +1253,17 @@ class StorageProvider with LoggerMixin {
     _db,
   ).deletePageKeptTwice(uid: uid, tid: tid, page: page, orderType: orderType, keptOrderType: keptOrderType);
 
+  /// Delete every page of thread [tid] for user [uid] kept under [orderType] that is kept under [keptOrderType] as well
+  /// ([OfflineThreadDao.deletePagesKeptTwice]).
+  Future<int> deleteOfflineThreadPagesKeptTwice({
+    required int uid,
+    required int tid,
+    required int orderType,
+    required int keptOrderType,
+  }) async => OfflineThreadDao(
+    _db,
+  ).deletePagesKeptTwice(uid: uid, tid: tid, orderType: orderType, keptOrderType: keptOrderType);
+
   /// Delete every saved page of user [uid].
   Future<int> deleteOfflineThreadsByUid(int uid) async => OfflineThreadDao(_db).deleteByUid(uid);
 

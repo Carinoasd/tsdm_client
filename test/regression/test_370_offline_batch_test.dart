@@ -61,6 +61,10 @@ final class _FakeSource implements OfflineBatchSource {
   @override
   Future<void> dropPagesAfter(int tid, int page) async => dropped.add((tid, page));
 
+  // The copies here are of the default request only: no page is kept twice.
+  @override
+  Future<bool> dropPagesKeptTwice(int tid) async => false;
+
   @override
   Future<OfflineThreadFacts> fetch(int tid, int page) async {
     onFetch?.call(tid, page);
