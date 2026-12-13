@@ -48,7 +48,7 @@ import 'package:tsdm_client/widgets/card/spoiler_card.dart';
 import 'package:tsdm_client/widgets/munched_html.dart';
 import 'package:universal_html/parsing.dart';
 
-/// The texts of the real samples the fix changed, see `test_228_munch_whitespace_test.dart`.
+/// The texts of the real samples the fix changed, see `test_1546_munch_whitespace_test.dart`.
 const _goldenPath = 'test/data/munch_render_content_x5.json';
 
 /// A widget in the text (a rule, a card, an image).
