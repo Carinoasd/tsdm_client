@@ -224,7 +224,8 @@
       },
       "unknown": {
         "title": "Failed to load",
-        "hint": "Try again; if it keeps failing, the details below help to report it."
+        "hint": "Try again; if it keeps failing, the details below help to report it.",
+        "hintNoDetails": "Try again."
       }
     },
     "details": "Details",
