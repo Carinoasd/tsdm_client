@@ -124,7 +124,13 @@ final class _ReplyDraftSession {
   /// Not when a bar goes ([detach]): the page builds a new bar with the same controller after a reload. What the bar
   /// held was written then; an undo of a discarded offer coming later still stores the draft
   /// ([DraftAutosaver.undoDiscard]).
-  void dispose() => saver.dispose();
+  void dispose() {
+    saver.dispose();
+    // After the last write, which is for the target of now: a move to another target still waiting on the store
+    // ([retarget]) finds none then and takes nothing from the previous target. The disposed saver never writes the text
+    // for the new one, so that target would keep nothing either.
+    _target = null;
+  }
 
   /// The expanded editor opened.
   // A method like detachEditor beside it, not a setter.

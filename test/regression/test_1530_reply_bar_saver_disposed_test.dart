@@ -6,7 +6,9 @@
 /// * once the page is left nothing of it listens to the store, and what the bar held is written all the same, also
 ///   when the page goes within the autosave interval, the editor open;
 /// * the thread page dropping its bar while it loads again keeps it: the bar built then still writes, still listened;
-/// * the "復原" of a discarded draft tapped once the page is gone still stores the draft, and nothing breaks.
+/// * the "復原" of a discarded draft tapped once the page is gone still stores the draft, and nothing breaks;
+/// * a floor picked while the store is still at work, the page left before it answered: the draft of the thread keeps
+///   what was written (the text was moving to the floor, which the page gone never writes).
 ///
 /// Synthetic pages and accounts only: no network.
 library;
@@ -24,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/constants/url.dart';
+import 'package:tsdm_client/extensions/bbcode_editor_controller.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/blocking/cubit/user_block_cubit.dart';
 import 'package:tsdm_client/features/blocking/repository/user_block_repository.dart';
@@ -35,6 +38,7 @@ import 'package:tsdm_client/features/editor/widgets/rich_editor.dart';
 import 'package:tsdm_client/features/favorite/repository/favorite_repository.dart';
 import 'package:tsdm_client/features/local_draft/models/local_draft.dart';
 import 'package:tsdm_client/features/local_draft/repository/local_draft_store.dart';
+import 'package:tsdm_client/features/local_draft/utils/draft_autosaver.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_state_cubit.dart';
 import 'package:tsdm_client/features/notification/models/models.dart';
@@ -59,6 +63,7 @@ import 'package:tsdm_client/shared/providers/providers.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/shared/repositories/fragments_repository/fragments_repository.dart';
+import 'package:tsdm_client/widgets/reply_bar/reply_bar.dart';
 
 Translations get tr => LocaleSettings.instance.currentTranslations;
 
@@ -226,6 +231,24 @@ Future<T> _wait<T>(WidgetTester tester, Future<T> future) async {
     }),
   );
   for (var i = 0; i < 50 && !done; i++) {
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+  expect(done, isTrue, reason: 'the store answered');
+  return value;
+}
+
+/// [future] of a drafts store keeping files: real time for the files in between the frames.
+Future<T> _withFiles<T>(WidgetTester tester, Future<T> future) async {
+  var done = false;
+  late T value;
+  unawaited(
+    future.then((v) {
+      value = v;
+      done = true;
+    }),
+  );
+  for (var i = 0; i < 100 && !done; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 10));
   }
   expect(done, isTrue, reason: 'the store answered');
@@ -524,6 +547,54 @@ void main() {
     await _settle(tester, rounds: 2);
     await _io(tester);
     expect((await stored(tester, _threadKey))?.body, 'reply kept earlier', reason: 'stored again');
+    expect(tester.takeException(), isNull);
+    await _unpump(tester);
+  });
+
+  testWidgets('a floor picked while the store is still at work, then the page left: the draft of the thread keeps '
+      'what was written', (tester) async {
+    // A store keeping files, whose every read and write waits while [gate] is held.
+    Completer<void>? gate;
+    final dir = Directory.systemTemp.createTempSync('reply_bar_saver_disposed_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    drafts = LocalDraftStore(
+      directory: () async {
+        await gate?.future;
+        return dir;
+      },
+    );
+    getIt
+      ..unregister<LocalDraftStore>()
+      ..registerSingleton<LocalDraftStore>(drafts);
+    await pumpPage(tester, '/thread');
+    await write(tester, 'reply being written');
+    await tester.pump(DraftAutosaver.defaultInterval);
+    expect((await _withFiles(tester, drafts.load(_alice.uid!, _threadKey)))?.body, 'reply being written');
+
+    gate = Completer<void>();
+    final editor = tester.widget<RichEditor>(find.byType(RichEditor)).controller
+      ..moveCursorToEnd()
+      ..insertBBCode(', and more');
+    await tester.pump();
+    final text = editor.toForumBBCode();
+    expect(text, contains('and more'));
+    // The text goes with the editor to the floor: written for the thread first, then looked for a draft of the floor,
+    // both waiting on the store.
+    tester.widget<ReplyBar>(find.byType(ReplyBar)).controller
+      ..replyAction = _floorAction
+      ..setHintText('回覆 Bob #2');
+    await tester.pump();
+
+    await tester.pumpWidget(const SizedBox());
+    expect(drafts.arrivedListened, isFalse, reason: 'the page went: its draft stopped');
+    gate.complete();
+    gate = null;
+    await _withFiles(tester, drafts.pendingWrites);
+    expect(
+      (await _withFiles(tester, drafts.load(_alice.uid!, _threadKey)))?.body,
+      text,
+      reason: 'the move to the floor, not finished, takes nothing from the thread',
+    );
     expect(tester.takeException(), isNull);
     await _unpump(tester);
   });
