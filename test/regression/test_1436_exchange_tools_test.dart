@@ -521,9 +521,9 @@ void main() {
       expect(TsdmAppApi.knowsExchangeMirrors, isTrue);
     });
 
-    test('the version the app is written against is 4.6.0', () {
-      expect(expectedTsdmAppVersion, '4.6.0');
-      expect(TsdmAppPluginInfo.fromAnswer({..._status(), 'version': '4.6.0'})!.olderThanExpected, isFalse);
+    test('the version the app is written against is 4.7.0', () {
+      expect(expectedTsdmAppVersion, '4.7.0');
+      expect(TsdmAppPluginInfo.fromAnswer({..._status(), 'version': '4.7.0'})!.olderThanExpected, isFalse);
       expect(TsdmAppPluginInfo.fromAnswer(_status())!.olderThanExpected, isTrue);
       expect(TsdmAppPluginInfo.fromAnswer({..._status(), 'version': '4.4.0'})!.olderThanExpected, isTrue);
     });
