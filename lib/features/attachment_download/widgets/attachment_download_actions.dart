@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
+import 'package:tsdm_client/extensions/string.dart';
+import 'package:tsdm_client/features/app_lock/cubit/app_lock_cubit.dart';
 import 'package:tsdm_client/features/attachment_download/models/attachment_download.dart';
 import 'package:tsdm_client/features/attachment_download/repository/attachment_download_manager.dart';
 import 'package:tsdm_client/features/attachment_download/utils/attachment_protocol.dart';
 import 'package:tsdm_client/features/attachment_download/utils/download_location.dart';
 import 'package:tsdm_client/features/audio_player/utils/audio_attachment.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
+import 'package:tsdm_client/features/share_receive/share_dispatcher.dart';
 import 'package:tsdm_client/features/thread/v1/bloc/thread_bloc.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
@@ -41,7 +44,8 @@ Future<bool> attachmentDownloadNeedsConfirm(int? size) async {
 }
 
 /// Download the attachment at [url] the user tapped in the app, as the post shows it ([filename], [sizeText]), and
-/// show its progress. The thread is the one of the page when there is one.
+/// show its progress. The thread is the one of the page when there is one. A download still going when its sheet is
+/// closed, or when the page went before its sheet showed, tells its end by a snack bar.
 ///
 /// Without a manager (tests of other pages) the link opens as before.
 Future<void> downloadAttachment(BuildContext context, String url, {String? filename, String? sizeText}) async {
@@ -81,9 +85,209 @@ Future<void> downloadAttachment(BuildContext context, String url, {String? filen
     threadTitle: thread?.title,
   );
   if (!context.mounted) {
+    // The page went while the download was set up: no sheet shows it.
+    _tellEndOf(manager, item);
     return;
   }
   await showAttachmentDownloadSheet(context, item);
+  _tellEndOf(manager, item);
+}
+
+/// How many sheets of each download are open, by [_keyOf]: an open sheet shows the end of its download itself.
+final _openSheets = <String, int>{};
+
+/// The downloads whose end [_tellEndOf] waits for, by [_keyOf]: one watch for each, however many times the
+/// attachment was tapped and its sheet closed.
+final _watched = <String>{};
+
+/// The ends that came while something covered the bars ([_endsCovered]), by [_keyOf]: a bar shown then is drawn under
+/// it and times out unseen. Told once nothing covers them ([_tellPendingEnds]).
+final _pendingEnds = <String, (AttachmentDownloadManager, AttachmentDownload)>{};
+
+/// Watches what covers the bars while an end is held ([_pendingEnds]), none otherwise.
+_EndCoverWatch? _coverWatch;
+
+String _keyOf(AttachmentDownload item) => '${item.uid}/${item.id}';
+
+/// Forget the open sheets, the watched downloads and the held ends: a test that failed half-way leaves them behind.
+@visibleForTesting
+void resetAttachmentDownloadEnds() {
+  _openSheets.clear();
+  _watched.clear();
+  _pendingEnds.clear();
+  _stopCoverWatch();
+}
+
+/// Whether a bar shown now would not be seen: drawn under the modal sheet of another download, under the keyboard of a
+/// page that does not resize for it (the thread while replying, chat; the root can not tell which page that is, so any
+/// keyboard counts), or under the app lock.
+bool _endsCovered() => _openSheets.isNotEmpty || _keyboardShown() || _appLockCovering();
+
+/// Whether the keyboard is up, read from the window: the root's MediaQuery is built again only after the change is
+/// told ([_EndCoverWatch.didChangeMetrics]), and still has the inset before it.
+bool _keyboardShown() {
+  final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+  return view != null && view.viewInsets.bottom / view.devicePixelRatio > 0;
+}
+
+AppLockCubit? get _appLock => getIt.isRegistered<AppLockCubit>() ? getIt.get<AppLockCubit>() : null;
+
+bool _appLockCovering() => _appLock?.state.covering ?? false;
+
+/// Tells the held ends ([_tellPendingEnds]) once the keyboard goes or the app lock is lifted; a closed sheet tells them
+/// itself.
+final class _EndCoverWatch with WidgetsBindingObserver {
+  _EndCoverWatch() {
+    WidgetsBinding.instance.addObserver(this);
+    _lock = _appLock?.stream.listen((_) => _tellPendingEnds());
+  }
+
+  StreamSubscription<AppLockState>? _lock;
+
+  @override
+  void didChangeMetrics() => _tellPendingEnds();
+
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_lock?.cancel());
+  }
+}
+
+/// Stop watching what covers the bars once no end is held.
+void _stopCoverWatch() {
+  if (_pendingEnds.isEmpty) {
+    _coverWatch?.dispose();
+    _coverWatch = null;
+  }
+}
+
+/// Tell by a snack bar how the download [item] ends, when it is still going ([_showEndOf]; a retry from the bar is
+/// told the same way). Nothing while a sheet of the download is open, nor when it is cancelled, removed or its account
+/// forgotten; while something else covers the bars ([_endsCovered]), once nothing does.
+void _tellEndOf(AttachmentDownloadManager manager, AttachmentDownload item) {
+  final key = _keyOf(item);
+  if (!(manager.find(item.uid, item.id)?.status.active ?? false) || !_watched.add(key)) {
+    return;
+  }
+  void look() {
+    final current = manager.find(item.uid, item.id);
+    if (current != null && current.status.active) {
+      return;
+    }
+    manager.removeListener(look);
+    _watched.remove(key);
+    if (current == null || (_openSheets[key] ?? 0) > 0) {
+      return;
+    }
+    if (_endsCovered()) {
+      _pendingEnds[key] = (manager, current);
+      _coverWatch ??= _EndCoverWatch();
+      return;
+    }
+    _showEndOf(manager, current);
+  }
+
+  manager.addListener(look);
+}
+
+/// Tell the ends held while something covered the bars ([_pendingEnds]) once nothing does, each as its download is
+/// now: not one removed or started again meanwhile. One whose own sheet was opened meanwhile is no longer held: that
+/// sheet showed its end.
+void _tellPendingEnds() {
+  if (_endsCovered()) {
+    return;
+  }
+  final pending = [..._pendingEnds.values];
+  _pendingEnds.clear();
+  _stopCoverWatch();
+  for (final (manager, item) in pending) {
+    final current = manager.find(item.uid, item.id);
+    if (current != null && !current.status.active) {
+      _showEndOf(manager, current);
+    }
+  }
+}
+
+/// Where the end of a download is told from, the page that started it may be gone by then: under the app's router
+/// (the purchase opens a page from there, and the forum's words are shown there in the script the user chose), else
+/// the app's messenger, which is above the router.
+BuildContext? _endContext() => rootNavigatorContext() ?? snackbarKey.currentContext;
+
+/// The name of [item] in a bar of its failure, some forty characters of it: the forum's words follow, whole, and a long
+/// name made a bar of many lines.
+String _failedName(AttachmentDownload item) => item.shownName.truncate(40, ellipsis: true);
+
+/// Show on the app's messenger how [item] ended: the name and "open" once saved; once failed, the name, the forum's
+/// words when it gave any, and "retry", or "buy" when the forum asks for the price first (a retry fails the same way
+/// until it is paid).
+void _showEndOf(AttachmentDownloadManager manager, AttachmentDownload item) {
+  final context = _endContext();
+  if (context == null || !context.mounted) {
+    return;
+  }
+  final tr = context.t.attachmentDownload;
+  final reason = item.message;
+  final (message, kind) = switch (item.status) {
+    AttachmentDownloadStatus.completed => (tr.downloaded(name: item.shownName), AttachmentDownloadActionKind.open),
+    AttachmentDownloadStatus.failed => (
+      reason == null || reason.isEmpty
+          ? tr.downloadFailed(name: _failedName(item))
+          : tr.downloadFailedReason(name: _failedName(item), reason: context.displayText(reason)),
+      attachmentDownloadActionsOf(item).first.kind == AttachmentDownloadActionKind.purchase
+          ? AttachmentDownloadActionKind.purchase
+          : AttachmentDownloadActionKind.retry,
+    ),
+    _ => (null, null),
+  };
+  if (message == null || kind == null) {
+    return;
+  }
+  // A download of an account other than the one in use (switched since): it is only sent as the account in use, so its
+  // retry fails again on every tap, and its purchase would be made by the other account. A saved file is on the
+  // device and opens all the same.
+  final offered = kind == AttachmentDownloadActionKind.open || item.uid == currentDownloadUid();
+  showSnackBar(
+    context: context,
+    message: message,
+    action: offered
+        ? SnackBarAction(
+            label: kind.label(context),
+            onPressed: () => unawaited(_runFromSnackBar(manager, item, kind)),
+          )
+        : null,
+  );
+}
+
+/// Do [kind] with [item] from the snack bar of its end; a retry is watched again. Nothing waits for the bar's action:
+/// what it throws (a system refusing the file, a link that does not open) is logged and told on the app's messenger.
+Future<void> _runFromSnackBar(
+  AttachmentDownloadManager manager,
+  AttachmentDownload item,
+  AttachmentDownloadActionKind kind,
+) async {
+  final context = _endContext();
+  final current = manager.find(item.uid, item.id);
+  if (context == null || !context.mounted || current == null) {
+    return;
+  }
+  final tr = context.t.attachmentDownload;
+  final failed = switch (kind) {
+    AttachmentDownloadActionKind.open => tr.openFailed,
+    AttachmentDownloadActionKind.purchase => context.t.openInAppPage.browserLaunchFailed,
+    _ => tr.downloadFailed(name: _failedName(current)),
+  };
+  try {
+    await runAttachmentDownloadAction(context, current, kind);
+  } on Object catch (e) {
+    talker.warning('failed to ${kind.name} a download from its snack bar: $e');
+    if (context.mounted) {
+      showSnackBar(context: context, message: failed);
+    }
+    return;
+  }
+  if (kind == AttachmentDownloadActionKind.retry) {
+    _tellEndOf(manager, current);
+  }
 }
 
 /// Show the download [item] as it goes, with what can be done with it.
@@ -92,6 +296,11 @@ Future<void> showAttachmentDownloadSheet(BuildContext context, AttachmentDownloa
   if (manager == null) {
     return;
   }
+  final key = _keyOf(item);
+  _openSheets[key] = (_openSheets[key] ?? 0) + 1;
+  // This sheet shows the end held while something covered the bars.
+  _pendingEnds.remove(key);
+  _stopCoverWatch();
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -108,7 +317,15 @@ Future<void> showAttachmentDownloadSheet(BuildContext context, AttachmentDownloa
         },
       ),
     ),
-  );
+  ).whenComplete(() {
+    final left = (_openSheets[key] ?? 1) - 1;
+    if (left > 0) {
+      _openSheets[key] = left;
+    } else {
+      _openSheets.remove(key);
+    }
+    _tellPendingEnds();
+  });
 }
 
 /// The download [item]: its name, progress or result, and the actions it has. [inSheet] adds the way to the
@@ -297,8 +514,13 @@ Future<void> runAttachmentDownloadAction(
     case AttachmentDownloadActionKind.retry:
       await manager?.retry(item.uid, item.id);
     case AttachmentDownloadActionKind.purchase:
-      // The forum's purchase, as the link of the post goes.
-      await context.dispatchAsUrl(item.purchaseUrl!);
+      // The forum's purchase, as the link of the post goes. None once the download started again elsewhere: the bar
+      // of its failure may still be on screen.
+      final url = item.purchaseUrl;
+      if (url == null) {
+        return;
+      }
+      await context.dispatchAsUrl(url);
     case AttachmentDownloadActionKind.open:
       final origin = _originOf(context);
       final opened = path != null && await openDownloadedFile(path, origin: origin);
