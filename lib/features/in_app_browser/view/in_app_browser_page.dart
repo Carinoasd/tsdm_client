@@ -8,6 +8,7 @@ import 'package:tsdm_client/features/attachment_download/widgets/attachment_down
 import 'package:tsdm_client/features/in_app_browser/utils/forum_cookies.dart';
 import 'package:tsdm_client/features/in_app_browser/utils/link_routing.dart';
 import 'package:tsdm_client/features/in_app_browser/widgets/browser_host_title.dart';
+import 'package:tsdm_client/features/keyboard/utils/focus_through_reload.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
@@ -52,8 +53,23 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
   bool _canGoBack = false;
   bool _canGoForward = false;
 
+  /// The focus of the app bar's history buttons and of its refresh, for [_keepHistoryFocus]. Held here, a focused one
+  /// keeps the focus when the progress bar of a load comes or goes: the app bar builds its buttons anew then, and the
+  /// focus node a button makes for itself goes with it.
+  final _backFocus = FocusNode(debugLabel: 'in-app browser back');
+  final _forwardFocus = FocusNode(debugLabel: 'in-app browser forward');
+  final _refreshFocus = FocusNode(debugLabel: 'in-app browser refresh');
+
   /// The page the browser was opened with has not loaded yet: its navigation (and redirects) is not taken to the app.
   bool _initialPending = true;
+
+  @override
+  void dispose() {
+    _backFocus.dispose();
+    _forwardFocus.dispose();
+    _refreshFocus.dispose();
+    super.dispose();
+  }
 
   /// Replace the forum cookies of the web view with the session of the account in use, none for a [InAppBrowserPage.guest]
   /// page.
@@ -143,12 +159,50 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
     if (!mounted) {
       return;
     }
+    _keepHistoryFocus(back: back, forward: forward);
     setState(() {
       if (url != null) {
         _url = url.uriValue;
       }
       _canGoBack = back;
       _canGoForward = forward;
+    });
+  }
+
+  /// Called ahead of a history update, [back] and [forward] as it leaves the web view: Back (at the first page) or
+  /// Forward (at the last) it turns off while that one holds the keyboard focus hands the focus, once the buttons are
+  /// rebuilt, to the other one when that one is on, else to Refresh, so the next Enter goes on through the history, or
+  /// reloads.
+  ///
+  /// Left to Flutter, a button turned off hands its focus to the control focused before it, often Close, where the
+  /// next Enter closes the page. A click or a tap focuses none of the buttons: nothing changes then.
+  void _keepHistoryFocus({required bool back, required bool forward}) {
+    final FocusNode from;
+    if (_canGoBack && !back && _backFocus.hasPrimaryFocus) {
+      from = _backFocus;
+    } else if (_canGoForward && !forward && _forwardFocus.hasPrimaryFocus) {
+      from = _forwardFocus;
+    } else {
+      return;
+    }
+    final page = from.enclosingScope;
+    if (page == null) {
+      return;
+    }
+    final other = from == _backFocus ? _forwardFocus : _backFocus;
+    // The page forgets the controls focused before, so the button turned off hands its focus to the page itself. Found
+    // on the page after the rebuild, the focus is the button's to hand on; found anywhere else, the user moved it
+    // meanwhile (a Tab before the rebuild) and it is left there.
+    forgetEarlierFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // After the rebuild's own focus change, applied in a microtask scheduled during the build, before this one.
+      scheduleMicrotask(() {
+        if (!mounted || !page.hasPrimaryFocus) {
+          return;
+        }
+        // The other one only when it is built and on: a button turned off cannot take the focus.
+        (other.parent != null && other.canRequestFocus ? other : _refreshFocus).requestFocus();
+      });
     });
   }
 
@@ -220,16 +274,19 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
               IconButton(
                 icon: const Icon(Icons.arrow_back),
                 tooltip: tr.back,
+                focusNode: _backFocus,
                 onPressed: _canGoBack ? () async => _controller?.goBack() : null,
               ),
               IconButton(
                 icon: const Icon(Icons.arrow_forward),
                 tooltip: tr.forward,
+                focusNode: _forwardFocus,
                 onPressed: _canGoForward ? () async => _controller?.goForward() : null,
               ),
               IconButton(
                 icon: const Icon(Icons.refresh),
                 tooltip: tr.refresh,
+                focusNode: _refreshFocus,
                 onPressed: _reload,
               ),
               PopupMenuButton<_MenuAction>(
