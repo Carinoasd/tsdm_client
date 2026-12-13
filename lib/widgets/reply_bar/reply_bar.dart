@@ -765,6 +765,10 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
   /// Custom emojis going up as attachments.
   int _sendingCustomEmoji = 0;
 
+  /// Where the focus was when a custom emoji was tapped last in the emoji panel of this bar ([_sendCustomEmoji]), see
+  /// [_insertPicked]. A tap in the emoji sheet of the toolbar leaves it: the sheet puts its emoji in itself.
+  FocusNode? _focusAtCustomEmojiTap;
+
   /// See [ReplyBarController._addingImages].
   bool get _addingImages => widget.controller._addingImages;
 
@@ -1217,17 +1221,48 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
 
   /// Insert what the emoji panel gave: an emoji, or a saved image as BBCode. The panel stays open.
   void _insertPicked(String code) {
-    if (isCustomImageBBCode(code)) {
-      _replyRichController.insertBBCodeAtCursor(code);
-    } else if (isCustomEmojiBBCode(code)) {
-      // An attachment: its code goes in as text, as in the post editor.
-      _replyRichController.insertTextAtCursor(code);
-    } else {
-      _replyRichController.insertEmoji(code);
+    // A custom emoji comes once it went up, maybe seconds after its tap: the focus is taken only from this bar or from
+    // where it was at the tap, not from where it moved on meanwhile (the list beside the thread, a page opened on top).
+    final customEmoji = isCustomEmojiBBCode(code);
+    final takeFocus =
+        !customEmoji || _focusInBar() || identical(FocusManager.instance.primaryFocus, _focusAtCustomEmojiTap);
+    void insert() {
+      if (isCustomImageBBCode(code)) {
+        _replyRichController.insertBBCodeAtCursor(code);
+      } else if (customEmoji) {
+        // An attachment: its code goes in as text, as in the post editor.
+        _replyRichController.insertTextAtCursor(code);
+      } else {
+        _replyRichController.insertEmoji(code);
+      }
     }
-    if (!isMobile) {
+
+    if (takeFocus) {
+      insert();
+    } else {
+      // On a phone with the keyboard down, each change would ask for it, taking the focus back to the editor.
+      _replyRichController.editWithoutKeyboard(insert);
+    }
+    // On a desktop the editor has the focus again, to type on.
+    if (!isMobile && takeFocus) {
       focusNode.requestFocus();
     }
+  }
+
+  /// Whether the focus is in this bar: its editor, or a widget under it (the emoji panel, a button of its toolbar).
+  bool _focusInBar() {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused == null) {
+      return false;
+    }
+    var inBar = identical(focused, context);
+    if (!inBar) {
+      focused.visitAncestorElements((element) {
+        inBar = identical(element, context);
+        return !inBar;
+      });
+    }
+    return inBar;
   }
 
   /// The custom emojis of the reply written now: of the account replying, to this thread, made the first time they are
@@ -1331,16 +1366,20 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
   }
 
   /// Puts a custom emoji into the reply ([sendCustomEmojiAttachment]); null when the reply cannot take one (the forum
-  /// offers no image upload here, a chat page).
-  CustomEmojiSender? get _customEmojiSender {
+  /// offers no image upload here, a chat page). [inPanel]: for the emoji panel of this bar, whose emoji goes in with
+  /// [_insertPicked]; not for the emoji sheet of the toolbar, which may be open while one of the panel goes up.
+  CustomEmojiSender? _customEmojiSender({required bool inPanel}) {
     final reply = _customEmojiReplyOf();
     if (reply == null || !(reply.upload?.image ?? false)) {
       return null;
     }
-    return (emoji) => _sendCustomEmoji(reply, emoji);
+    return (emoji) => _sendCustomEmoji(reply, emoji, inPanel: inPanel);
   }
 
-  Future<String?> _sendCustomEmoji(_CustomEmojiReply reply, CustomEmoji emoji) async {
+  Future<String?> _sendCustomEmoji(_CustomEmojiReply reply, CustomEmoji emoji, {required bool inPanel}) async {
+    if (inPanel) {
+      _focusAtCustomEmojiTap = FocusManager.instance.primaryFocus;
+    }
     setState(() => _sendingCustomEmoji++);
     try {
       return await sendCustomEmojiAttachment(
@@ -1422,8 +1461,26 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
         repo.isCurrent && controller._writes(reply) && (!mounted || identical(_customEmojiReplyOf(), reply));
     setState(() => controller._addingImages = true);
     var discard = const <String>[];
+    // On a desktop the menu and the file dialog took the focus, also when nothing was picked: the editor gets it back
+    // once the picker answered, as after an emoji ([_insertPicked]). Not once the pictures went up, seconds later: the
+    // focus may have moved on meanwhile (the list beside the thread, a page opened on top), and it stays there. Nor
+    // under a page opened on top while the picker was open: the chooser of Linux leaves the app usable
+    // ([pickUploadImages]). Where the focus was at the click is no guide here, as it is for a custom emoji: a dialog
+    // holding the window (Windows, macOS) makes the app inactive, and the focus manager parks the focus on its root
+    // meanwhile, which may stay there.
+    var refocused = false;
+    void refocus() {
+      if (!refocused && mounted && !isMobile) {
+        refocused = true;
+        if (ModalRoute.isCurrentOf(context) ?? true) {
+          focusNode.requestFocus();
+        }
+      }
+    }
+
     try {
       final picked = await pickUploadImages(context, source, ClipboardImageReader.platform());
+      refocus();
       if (picked == null) {
         return;
       }
@@ -1454,11 +1511,8 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
       controller._addingImages = false;
       // This editor, or one opened after it closed, waits no more.
       controller._state?._imagesSettled();
-      // On a desktop the menu and the file dialog took the focus, also when nothing was picked: the editor gets it
-      // back, as after an emoji ([_insertPicked]).
-      if (mounted && !isMobile) {
-        focusNode.requestFocus();
-      }
+      // A picker that failed (on a desktop: a file dialog that could not open) took the focus all the same.
+      refocus();
     }
   }
 
@@ -1757,7 +1811,7 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
         bbcodeController: _replyRichController,
         disabledFeatures: fullScreen ? widget.fullScreenDisabledEditorFeatures : widget.disabledEditorFeatures,
         editorFocusNode: focusNode,
-        sendCustomEmoji: _customEmojiSender,
+        sendCustomEmoji: _customEmojiSender(inPanel: false),
       ),
     );
   }
@@ -1785,7 +1839,7 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
                 bbcodeController: _replyRichController,
                 disabledFeatures: fullScreen ? widget.fullScreenDisabledEditorFeatures : widget.disabledEditorFeatures,
                 editorFocusNode: focusNode,
-                sendCustomEmoji: _customEmojiSender,
+                sendCustomEmoji: _customEmojiSender(inPanel: false),
               ),
             ),
           ),
@@ -1798,7 +1852,7 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
             child: EmojiPanel(
               height: panelController.keyboardHeight > 120 ? panelController.keyboardHeight : 280,
               onPicked: _insertPicked,
-              sendCustomEmoji: _customEmojiSender,
+              sendCustomEmoji: _customEmojiSender(inPanel: true),
             ),
           ),
         };
@@ -1961,7 +2015,11 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
             padding: horizontal.add(edgeInsetsL12R12),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(appInnerRadius),
-              child: EmojiPanel(height: 240, onPicked: _insertPicked, sendCustomEmoji: _customEmojiSender),
+              child: EmojiPanel(
+                height: 240,
+                onPicked: _insertPicked,
+                sendCustomEmoji: _customEmojiSender(inPanel: true),
+              ),
             ),
           ),
         Padding(padding: horizontal, child: _buildDesktopToolbar(context, state)),

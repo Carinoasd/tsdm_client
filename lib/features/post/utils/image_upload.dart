@@ -92,7 +92,8 @@ Future<({UploadImagePrepare prepare, List<String> discard})?> pickUploadImages(
 ) async {
   switch (source) {
     case ImageUploadSource.gallery:
-      // A dialog of the window on Windows and Linux too (a sheet of it on macOS, a page of its own on a phone).
+      // A dialog holding the window on Windows (a sheet of it on macOS, a page of its own on a phone). Not on Linux:
+      // the portal's chooser opens without a parent window, and the app can be used while it is open.
       final picked = await FilePicker.platform.pickFiles(
         type: FileType.image,
         allowMultiple: true,
@@ -232,14 +233,21 @@ Future<void> uploadImageBatch(
 /// was selected while it went up stays, a line break goes before the code when the cursor is not at the start of a
 /// line, one after it as the post editor puts it; the cursor after it. At the end of the document while the editor has
 /// no cursor.
+///
+/// It goes in seconds after it was picked, without asking for the keyboard: on a phone with the keyboard down, each
+/// change of the document would, taking the focus back to the editor, also from a page opened on top meanwhile, where
+/// what is typed next would go into the reply ([BBCodeEditorControllerForum.editWithoutKeyboard]). The keyboard comes
+/// when the editor is tapped.
 void insertUploadedImage(BBCodeEditorController editor, int aid) {
   final end = editor.document.length - 1;
   final selection = editor.selection;
   final at = selection.isValid ? min(selection.end, end) : end;
   final lineStart = editor.document.queryChild(at).offset == 0;
-  editor
-    ..moveCursorToPosition(at)
-    ..insertTextAtCursor('${lineStart ? '' : '\n'}${attachmentImageBBCode(aid)}\n');
+  editor.editWithoutKeyboard(
+    () => editor
+      ..moveCursorToPosition(at)
+      ..insertTextAtCursor('${lineStart ? '' : '\n'}${attachmentImageBBCode(aid)}\n'),
+  );
 }
 
 /// [file] as it goes up: edited in the image editor when [edit] (null when the editor was left: not uploaded), else

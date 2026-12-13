@@ -37,7 +37,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_quill/flutter_quill.dart' show ChangeSource;
+import 'package:flutter_quill/flutter_quill.dart' show Attribute, ChangeSource;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:talker_flutter/talker_flutter.dart';
@@ -48,6 +48,7 @@ import 'package:tsdm_client/features/custom_emoji/repository/custom_emoji_store.
 import 'package:tsdm_client/features/custom_emoji/utils/custom_emoji_image.dart';
 import 'package:tsdm_client/features/editor/widgets/rich_editor.dart';
 import 'package:tsdm_client/features/editor/widgets/toolbar.dart';
+import 'package:tsdm_client/features/post/utils/image_upload.dart';
 import 'package:tsdm_client/features/post/view/image_upload_edit_page.dart';
 import 'package:tsdm_client/features/post/widgets/image_upload_button.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
@@ -138,6 +139,9 @@ final class _Picker extends FilePicker {
 
   Completer<void>? gate;
 
+  /// Thrown once by the next pick instead of an answer, when set.
+  Exception? throwNext;
+
   /// Times the gallery was opened.
   int opened = 0;
 
@@ -158,6 +162,10 @@ final class _Picker extends FilePicker {
   }) async {
     opened++;
     await gate?.future;
+    if (throwNext case final error?) {
+      throwNext = null;
+      throw error;
+    }
     return FilePickerResult([
       for (final path in paths) PlatformFile(path: path, name: path.split('/').last, size: File(path).lengthSync()),
     ]);
@@ -621,6 +629,152 @@ void main() {
     await tester.pump();
     expect(editorFocus.hasPrimaryFocus, isTrue, reason: 'writing goes on after the picture');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on a desktop a picture going up a while leaves the focus where it was moved meanwhile', (tester) async {
+    registerForum(_Forum(_page())..uploadGate = Completer<void>());
+    final (controller, _, _) = await pumpBar(tester);
+    await openEditor(tester, controller);
+    final editorFocus = tester.widget<RichEditor>(find.byType(RichEditor)).editorFocusNode!;
+    inGallery('shot.png', _png());
+    await tester.tap(imageButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.imageUpload.gallery).last, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await tester.pump();
+    await until(tester, () => forum.uploads.isNotEmpty);
+    await tester.pump();
+    expect(editorFocus.hasPrimaryFocus, isTrue, reason: 'back in the editor once the picker answered');
+
+    // The keys go elsewhere while it goes up (a click on the list beside the thread, a page opened on top).
+    editorFocus.unfocus();
+    await tester.pump();
+    expect(editorFocus.hasFocus, isFalse);
+
+    forum.uploadGate!.complete();
+    await until(tester, () => editorText(tester).contains('[attachimg]1700[/attachimg]'));
+    await tester.pump();
+    expect(editorText(tester), contains('[attachimg]1700[/attachimg]'), reason: 'checked once the picture is in');
+    expect(editorFocus.hasFocus, isFalse, reason: 'what is typed next goes where the focus went, not into the reply');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on a desktop a picker that fails hands the focus back to the editor all the same', (tester) async {
+    registerForum(_Forum(_page()));
+    final (controller, _, _) = await pumpBar(tester);
+    await openEditor(tester, controller);
+    final editorFocus = tester.widget<RichEditor>(find.byType(RichEditor)).editorFocusNode!;
+    inGallery('shot.png', _png());
+    picker.throwNext = PlatformException(code: 'portal', message: 'no file chooser');
+    await tester.tap(imageButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.imageUpload.gallery).last, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await tester.pump();
+    await settle(tester);
+    expect(picker.opened, 1);
+    expect(editorFocus.hasPrimaryFocus, isTrue, reason: 'the click on the menu took it, the failure gives it back');
+    expect(forum.uploads, isEmpty);
+    expect(imageIconButton(tester).onPressed, isNotNull, reason: 'the button waits no more');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on a desktop a page opened on top while the picker is open keeps the focus (the chooser of Linux)', (
+    tester,
+  ) async {
+    registerForum(_Forum(_page()));
+    final (controller, _, _) = await pumpBar(tester);
+    await openEditor(tester, controller);
+    final editorFocus = tester.widget<RichEditor>(find.byType(RichEditor)).editorFocusNode!;
+    picker
+      ..paths = const []
+      ..gate = Completer<void>();
+    await tester.tap(imageButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.imageUpload.gallery).last, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await tester.pump();
+    expect(picker.opened, 1);
+
+    // The app is usable while the chooser is open: another page opened over the thread, its field focused. A spinner
+    // turns on the image button meanwhile: no pumpAndSettle.
+    final field = FocusNode(debugLabel: 'a field of the page on top');
+    addTearDown(field.dispose);
+    unawaited(
+      Navigator.of(tester.element(find.text('thread page'))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(body: TextField(focusNode: field)),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    field.requestFocus();
+    await tester.pump();
+    expect(field.hasPrimaryFocus, isTrue);
+
+    // Left without a picture.
+    picker.gate!.complete();
+    await settle(tester);
+    expect(field.hasPrimaryFocus, isTrue, reason: 'what is typed next goes into the page on top, not into the reply');
+    expect(editorFocus.hasFocus, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  group('a picture goes in without asking for the keyboard, which on a phone would take the focus back', () {
+    /// What flutter_quill's editor does at each change of the document while the keyboard is down (a phone; in tests
+    /// it takes the keyboard as up and asks for nothing): asks for the keyboard (counted), unless the change ignores
+    /// the focus or a skip is armed, which that one request uses up. Listening before the edit, as the editor does.
+    int Function() phoneEditor(BBCodeEditorController editor) {
+      var requests = 0;
+      editor.addListener(() {
+        if (editor.ignoreFocusOnTextChange) {
+          return;
+        }
+        if (editor.skipRequestKeyboard) {
+          editor.skipRequestKeyboard = false;
+          return;
+        }
+        requests++;
+      });
+      return () => requests;
+    }
+
+    test('what the phone would do without it: a request at a change of an insert', () {
+      final editor = BBCodeEditorController.basic();
+      addTearDown(editor.dispose);
+      final requests = phoneEditor(editor);
+      editor.insertTextAtCursor('[attachimg]1700[/attachimg]');
+      expect(requests(), greaterThan(0));
+    });
+
+    test('none of the changes of the insert asks, also with a style toggled; the skip is not left set', () {
+      final editor = BBCodeEditorController.basic();
+      addTearDown(editor.dispose);
+      final requests = phoneEditor(editor);
+      insertUploadedImage(editor, 1700);
+      expect(requests(), 0, reason: 'the cursor moved, the code put in, the cursor after it');
+      expect(editor.skipRequestKeyboard, isFalse, reason: 'not left set for the next tap on the editor');
+
+      editor.formatSelection(Attribute.bold);
+      final before = requests();
+      editor.editWithoutKeyboard(() => editor.insertTextAtCursor('x'));
+      expect(requests(), before, reason: 'the toggled style put on what went in is a change too');
+      expect(editor.toForumBBCode(), allOf(contains('[attachimg]1700[/attachimg]'), contains('[b]x[/b]')));
+      expect(editor.skipRequestKeyboard, isFalse);
+    });
+
+    test('with the keyboard up no request is made: no skip left set; nor after an edit that failed', () {
+      final editor = BBCodeEditorController.basic();
+      addTearDown(editor.dispose);
+      insertUploadedImage(editor, 1700);
+      expect(editor.skipRequestKeyboard, isFalse);
+      expect(() => editor.editWithoutKeyboard(() => throw StateError('edit')), throwsStateError);
+      expect(editor.skipRequestKeyboard, isFalse);
+      final requests = phoneEditor(editor);
+      editor.insertTextAtCursor('x');
+      expect(requests(), greaterThan(0), reason: 'the next edit asks again: no skip is armed after a change any more');
+    });
   });
 
   testWidgets('the image menu works from the keyboard alone: it opens with the focus on its first source', (

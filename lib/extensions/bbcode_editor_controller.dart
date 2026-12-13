@@ -54,6 +54,26 @@ extension BBCodeEditorControllerForum on BBCodeEditorController {
     moveCursorToPosition(position + 1);
   }
 
+  /// Run [edit] with none of its changes of the document asking for the keyboard.
+  ///
+  /// On a phone with the keyboard down flutter_quill's editor asks for it at each change (its `requestKeyboard`), and
+  /// that takes the focus back to the editor when it has not got it: from a page opened on top, where what is typed
+  /// next would go into the editor under it. [skipRequestKeyboard] skips one such request, so it is armed again after
+  /// each change: an edit makes several (the cursor moved, the text put in, a toggled style put on it, the cursor after
+  /// it). Taken down at the end, not left for the next request (a tap on the editor): with the keyboard up none was
+  /// made.
+  void editWithoutKeyboard(void Function() edit) {
+    void armAgain() => skipRequestKeyboard = true;
+    skipRequestKeyboard = true;
+    addListener(armAgain);
+    try {
+      edit();
+    } finally {
+      removeListener(armAgain);
+      skipRequestKeyboard = false;
+    }
+  }
+
   /// Insert [text] as it is (no BBCode is read from it) at the cursor, replacing the selection, and put the cursor
   /// after it; at the end of the document when the editor has no cursor yet.
   void insertTextAtCursor(String text) {
