@@ -146,6 +146,9 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
   final _previousFocus = FocusNode(debugLabel: 'image gallery previous');
   final _nextFocus = FocusNode(debugLabel: 'image gallery next');
 
+  /// Around the bar on top: one of its buttons has the focus when this node has it, for [_toggleChrome].
+  final _topBarFocus = FocusNode(debugLabel: 'image gallery top bar', canRequestFocus: false, skipTraversal: true);
+
   _PageZoom _zoomOf(int index) => _zooms.putIfAbsent(index, _PageZoom.new);
 
   @override
@@ -221,6 +224,7 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
     _pagingKeysFocus.dispose();
     _previousFocus.dispose();
     _nextFocus.dispose();
+    _topBarFocus.dispose();
     super.dispose();
   }
 
@@ -264,6 +268,19 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
     } else if (index == 0 && _previousFocus.hasPrimaryFocus) {
       (_index < last ? _nextFocus : _pagingKeysFocus).requestFocus();
     }
+  }
+
+  /// Show or hide the bar on top and the previous and next buttons, as a tap on the picture asks.
+  ///
+  /// Hidden, they are out of the focus and of the Tab order: an unseen button would take Tab and Enter. One of them
+  /// focused hands the focus to the node taking the paging keys before they go, so the keys keep turning the pages and
+  /// Enter presses nothing; left to Flutter, the focus would fall back to whatever had it before. Shown again, the
+  /// focus stays where it is.
+  void _toggleChrome() {
+    if (_chromeVisible && (_topBarFocus.hasFocus || _previousFocus.hasFocus || _nextFocus.hasFocus)) {
+      _pagingKeysFocus.requestFocus();
+    }
+    setState(() => _chromeVisible = !_chromeVisible);
   }
 
   /// Turn to the picture [delta] pages away from the one shown, when there is one: past an end the pages would
@@ -385,19 +402,23 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
       top: 0,
       bottom: 0,
       child: Center(
-        child: IgnorePointer(
-          ignoring: !_chromeVisible || dragging,
-          child: AnimatedOpacity(
-            opacity: _chromeVisible && !dragging ? 1 : 0,
-            duration: duration100,
-            child: IconButton(
-              key: ValueKey(next ? 'image-gallery-next' : 'image-gallery-previous'),
-              focusNode: next ? _nextFocus : _previousFocus,
-              // Dark enough to stand out over a white picture at 3:1, hovered too.
-              style: IconButton.styleFrom(backgroundColor: const Color(0x99000000), foregroundColor: Colors.white),
-              icon: Icon(next ? Icons.chevron_right : Icons.chevron_left),
-              tooltip: next ? tr.next : tr.previous,
-              onPressed: () => _turnPage(next ? 1 : -1),
+        // Hidden with the bar on top, out of the focus as its buttons ([_toggleChrome]).
+        child: ExcludeFocus(
+          excluding: !_chromeVisible,
+          child: IgnorePointer(
+            ignoring: !_chromeVisible || dragging,
+            child: AnimatedOpacity(
+              opacity: _chromeVisible && !dragging ? 1 : 0,
+              duration: duration100,
+              child: IconButton(
+                key: ValueKey(next ? 'image-gallery-next' : 'image-gallery-previous'),
+                focusNode: next ? _nextFocus : _previousFocus,
+                // Dark enough to stand out over a white picture at 3:1, hovered too.
+                style: IconButton.styleFrom(backgroundColor: const Color(0x99000000), foregroundColor: Colors.white),
+                icon: Icon(next ? Icons.chevron_right : Icons.chevron_left),
+                tooltip: next ? tr.next : tr.previous,
+                onPressed: () => _turnPage(next ? 1 : -1),
+              ),
             ),
           ),
         ),
@@ -510,7 +531,7 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
         key: ValueKey('image-gallery-page-$index'),
         image: widget.images[index],
         zoom: _zoomOf(index),
-        onTap: () => setState(() => _chromeVisible = !_chromeVisible),
+        onTap: _toggleChrome,
       ),
     );
 
@@ -556,12 +577,19 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
                   left: 0,
                   right: 0,
                   top: 0,
-                  child: IgnorePointer(
-                    ignoring: !_chromeVisible || dragging,
-                    child: AnimatedOpacity(
-                      opacity: _chromeVisible && !dragging ? 1 : 0,
-                      duration: duration100,
-                      child: _buildTopBar(context),
+                  // Hidden, its buttons are out of the focus ([_toggleChrome]).
+                  child: Focus(
+                    focusNode: _topBarFocus,
+                    includeSemantics: false,
+                    descendantsAreFocusable: _chromeVisible,
+                    descendantsAreTraversable: _chromeVisible,
+                    child: IgnorePointer(
+                      ignoring: !_chromeVisible || dragging,
+                      child: AnimatedOpacity(
+                        opacity: _chromeVisible && !dragging ? 1 : 0,
+                        duration: duration100,
+                        child: _buildTopBar(context),
+                      ),
                     ),
                   ),
                 ),
