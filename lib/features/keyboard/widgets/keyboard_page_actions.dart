@@ -77,14 +77,41 @@ class KeyboardPageActions extends StatefulWidget {
   /// Ctrl+Shift+C.
   final VoidCallback? onCopyLink;
 
+  /// The reloads asked with the keys of the page around [context] (F5, Ctrl+R), null outside a page: one notification
+  /// each, sent before the page's [onRefresh] runs. The caller depends on the page: moved to another one, it is told to
+  /// ask again ([State.didChangeDependencies]).
+  ///
+  /// Read by the failure views of the page (`FailureView`), which take the failure handed to them next for the
+  /// reload's, as after their own retry. Kept here with the keys rather than with the failure view in `lib/widgets`:
+  /// the keys need not know who listens, and the widgets there that answer the keys (the two panes, the reply bar)
+  /// already depend on this feature.
+  static Listenable? reloadsOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PageReloads>()?.reloads;
+
   @override
   State<KeyboardPageActions> createState() => _KeyboardPageActionsState();
+}
+
+/// The reloads asked with the keys of a page, for the widgets below it ([KeyboardPageActions.reloadsOf]).
+///
+/// Built inside the page's global key, in both builds of the actions (with the keys and without): it moves with the
+/// page when a hardware keyboard comes or goes, and what listens to it keeps listening.
+class _PageReloads extends InheritedWidget {
+  const _PageReloads({required this.reloads, required super.child});
+
+  final Listenable reloads;
+
+  @override
+  bool updateShouldNotify(_PageReloads oldWidget) => reloads != oldWidget.reloads;
 }
 
 class _KeyboardPageActionsState extends State<KeyboardPageActions> {
   /// The scope of the page, so a text input giving the focus up (a click outside it) leaves it on the page, below its
   /// actions, rather than on the route above them.
   final _scopeNode = FocusScopeNode(debugLabel: 'KeyboardPageActions');
+
+  /// Counts the reloads asked with the keys, each heard by what listens ([KeyboardPageActions.reloadsOf]).
+  final _reloads = ValueNotifier<int>(0);
 
   /// Keeps the state of the page when the actions are put around it.
   final GlobalKey _childKey = GlobalKey(debugLabel: 'KeyboardPageActions.child');
@@ -121,6 +148,7 @@ class _KeyboardPageActionsState extends State<KeyboardPageActions> {
   void dispose() {
     HardwareKeyboardPresence.seen.removeListener(_onKeyboardSeen);
     _scopeNode.dispose();
+    _reloads.dispose();
     super.dispose();
   }
 
@@ -154,8 +182,12 @@ class _KeyboardPageActionsState extends State<KeyboardPageActions> {
   /// [onRefresh] (F5, Ctrl+R), once the page forgot the controls focused before the one with the focus: the content a
   /// reload replaces would take the focused control with it and hand the focus back to one of them, often the app bar's
   /// "Open in browser" ([forgetEarlierFocus]).
+  ///
+  /// What listens to the page's reloads hears of it first ([KeyboardPageActions.reloadsOf]): a reload failing at once,
+  /// or before a frame showed the page loading (offline), hands the page's failure view its failure as the reload's.
   void _refresh(VoidCallback onRefresh) {
     forgetEarlierFocus();
+    _reloads.value++;
     onRefresh();
   }
 
@@ -174,7 +206,10 @@ class _KeyboardPageActionsState extends State<KeyboardPageActions> {
   @override
   Widget build(BuildContext context) {
     final widget = this.widget;
-    final child = KeyedSubtree(key: _childKey, child: widget.child);
+    final child = KeyedSubtree(
+      key: _childKey,
+      child: _PageReloads(reloads: _reloads, child: widget.child),
+    );
     if (!keyboardShortcutsEnabled) {
       return child;
     }

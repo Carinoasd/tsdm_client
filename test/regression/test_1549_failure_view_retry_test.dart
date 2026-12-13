@@ -3,13 +3,20 @@
 /// only built again): its failure, its details folded, the wait of a rate limit counted again, the view fading back in
 /// and its title a new live region for screen readers, so a retry failing the same way is seen and heard to have run.
 /// The same goes for a load after the login or the site check, and from the retry beside their buttons. Only a load
-/// the view started is read again: a request failing later does not change what the page says, and a page with no
-/// retry starts none when back from the login. A failure the app has no details of does not point at details below.
+/// the view (or the page's keys, below) started is read again: a request failing later does not change what the page
+/// says, and a page with no retry starts none when back from the login. A failure the app has no details of does not
+/// point at details below.
 ///
 /// A retry pressed from the keyboard, of the view or of a card with the page's words ([buildRetryButton]), hands the
 /// focus to the page: while the page loads Enter does nothing, rather than press the button focused before it (open in
 /// the browser, Back), and a retry failing before a frame gives the focus back to the retry button. A click leaves the
 /// focus on the page, whose keys (F5) still work.
+///
+/// F5 and Ctrl+R of the page around the view ([KeyboardPageActions]) count as its retry: a reload failing before a
+/// frame is told (the last failed request read again, or the page's own failure handed again, the same one), the view
+/// fading back in and its title read out again, then kept through later builds. A view outside the page, or in a page
+/// with no reload of its own, is left as it was; a view built before a hardware keyboard came (a tablet) answers the
+/// keys once it came.
 library;
 
 import 'dart:async';
@@ -24,6 +31,7 @@ import 'package:go_router/go_router.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
+import 'package:tsdm_client/features/keyboard/utils/hardware_keyboard_presence.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -192,15 +200,15 @@ void main() {
     return rebuild;
   }
 
-  /// What makes the view opaque.
-  Animation<double> fade(WidgetTester tester) => tester
+  /// What makes the view opaque, the one in [of] when given.
+  Animation<double> fade(WidgetTester tester, {Finder? of}) => tester
       .widget<FadeTransition>(
-        find.descendant(of: find.byType(FailureView), matching: find.byType(FadeTransition)).first,
+        find.descendant(of: of ?? find.byType(FailureView), matching: find.byType(FadeTransition)).first,
       )
       .opacity;
 
-  /// How opaque the view is.
-  double opacity(WidgetTester tester) => fade(tester).value;
+  /// How opaque the view is, the one in [of] when given.
+  double opacity(WidgetTester tester, {Finder? of}) => fade(tester, of: of).value;
 
   /// A router showing [page] first, and the login page a "log in" button opens.
   GoRouter loginRouter(Widget Function() page) {
@@ -588,5 +596,218 @@ void main() {
         });
       });
     }
+  });
+
+  group('F5 and Ctrl+R of the page around the view', () {
+    setUp(() => KeyboardShortcutsHost.enabledOverride = true);
+    tearDown(() => KeyboardShortcutsHost.enabledOverride = null);
+
+    /// [app] with the keys of the app on: F5 and Ctrl+R reach the page around the focus.
+    Widget keysApp(Widget body) => TranslationProvider(
+      child: MaterialApp(
+        builder: (context, child) => KeyboardShortcutsHost(onSearch: () {}, onSettings: () {}, child: child!),
+        home: Scaffold(body: body),
+      ),
+    );
+
+    Future<void> pressF5(WidgetTester tester) async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await tester.pump();
+    }
+
+    Future<void> pressCtrlR(WidgetTester tester) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    /// Loads the page again: it fails at once with [next], the last failed request, before a frame showed the page
+    /// loading (offline), and the page is built again ([rebuild]), as a bloc builder is.
+    VoidCallback failingLoad(ValueNotifier<int> rebuild, AppException Function() next) => () {
+      final failure = next();
+      saver().save(failure.message, failure: failure);
+      rebuild.value++;
+    };
+
+    /// A page whose load failed, telling the last failed request ([buildRetryButton]), loaded again by its keys
+    /// ([KeyboardPageActions]) or its retry with [failingLoad]. The page is built again without a load each time the
+    /// notifier returned changes.
+    Future<ValueNotifier<int>> pumpKeysPage(WidgetTester tester, AppException Function() next) async {
+      final rebuild = ValueNotifier(0);
+      addTearDown(rebuild.dispose);
+      final load = failingLoad(rebuild, next);
+      await tester.pumpWidget(
+        keysApp(
+          KeyboardPageActions(
+            onRefresh: load,
+            child: ValueListenableBuilder(
+              valueListenable: rebuild,
+              builder: (context, _, _) => buildRetryButton(context, load),
+            ),
+          ),
+        ),
+      );
+      // The page takes the focus once built: its keys work.
+      await tester.pump();
+      return rebuild;
+    }
+
+    for (final (keys, press) in [('F5', pressF5), ('Ctrl+R', pressCtrlR)]) {
+      testWidgets('$keys failing before a frame: its failure, the view fading back in; a plain build keeps it', (
+        tester,
+      ) async {
+        saver().save('Failed host lookup', failure: _offline());
+        final rebuild = await pumpKeysPage(tester, _timeout);
+        expect(find.text(t.loadState.failure.noNetwork.title), findsOneWidget);
+        final view = tester.element(find.byType(FailureView));
+
+        // Another page's request fails and this page is built again: nothing loaded it, what it says stays.
+        saver().save('raw message of the request', failure: _rejected(403));
+        rebuild.value++;
+        await tester.pump();
+        expect(find.text(t.loadState.failure.noNetwork.title), findsOneWidget);
+        expect(opacity(tester), 1);
+
+        await press(tester);
+        expect(tester.element(find.byType(FailureView)), same(view), reason: 'the same view, built again');
+        expect(find.text(t.loadState.failure.timeout.title), findsOneWidget);
+        expect(find.text(t.loadState.failure.noNetwork.title), findsNothing);
+        expect(opacity(tester), lessThan(1));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(opacity(tester), 1);
+
+        // Read once, as the reload's: a build after it keeps what it says.
+        saver().save('raw message of the request', failure: _rejected(403));
+        rebuild.value++;
+        await tester.pump();
+        expect(find.text(t.loadState.failure.timeout.title), findsOneWidget);
+        expect(opacity(tester), 1);
+      });
+    }
+
+    testWidgets('F5 on a page handing its own failure again, the same one: the view fades back in, read out again', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final failure = LoadFailure(LoadFailureKind.noNetwork);
+      final rebuild = ValueNotifier(0);
+      addTearDown(rebuild.dispose);
+      await tester.pumpWidget(
+        keysApp(
+          KeyboardPageActions(
+            // Loaded again, failing at once the same way: the page keeps its failure.
+            onRefresh: () => rebuild.value++,
+            child: ValueListenableBuilder(
+              valueListenable: rebuild,
+              builder: (_, _, _) => FailureView(failure: failure, onRetry: () => rebuild.value++),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final title = find.text(t.loadState.failure.noNetwork.title);
+      final first = tester.getSemantics(title);
+
+      await pressF5(tester);
+      expect(title, findsOneWidget);
+      expect(opacity(tester), lessThan(1));
+      expect(tester.getSemantics(title).id, isNot(first.id), reason: 'a live region showing up is read out');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(opacity(tester), 1);
+      semantics.dispose();
+    });
+
+    testWidgets("a failure view outside the page, built again by the page's reload: F5 leaves it as it was", (
+      tester,
+    ) async {
+      saver().save('Failed host lookup', failure: _offline());
+      final rebuild = ValueNotifier(0);
+      addTearDown(rebuild.dispose);
+      final load = failingLoad(rebuild, _timeout);
+      // Both tell the last failed request, both are built again by the reload.
+      Widget view(Key key) => KeyedSubtree(
+        key: key,
+        child: ValueListenableBuilder(
+          valueListenable: rebuild,
+          builder: (context, _, _) => buildRetryButton(context, load),
+        ),
+      );
+      const inside = Key('inside');
+      const outside = Key('outside');
+      await tester.pumpWidget(
+        keysApp(
+          Column(
+            children: [
+              Expanded(
+                child: KeyboardPageActions(onRefresh: load, child: view(inside)),
+              ),
+              Expanded(child: view(outside)),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+      Finder titleIn(Key key, String title) => find.descendant(of: find.byKey(key), matching: find.text(title));
+
+      await pressF5(tester);
+      expect(titleIn(inside, t.loadState.failure.timeout.title), findsOneWidget);
+      expect(opacity(tester, of: find.byKey(inside)), lessThan(1));
+      expect(titleIn(outside, t.loadState.failure.noNetwork.title), findsOneWidget);
+      expect(opacity(tester, of: find.byKey(outside)), 1);
+    });
+
+    testWidgets('a page with no reload of its own: F5 loads nothing, a later build keeps what the view says', (
+      tester,
+    ) async {
+      saver().save('Failed host lookup', failure: _offline());
+      final rebuild = ValueNotifier(0);
+      addTearDown(rebuild.dispose);
+      await tester.pumpWidget(
+        keysApp(
+          KeyboardPageActions(
+            child: ValueListenableBuilder(
+              valueListenable: rebuild,
+              builder: (context, _, _) => buildRetryButton(context, failingLoad(rebuild, _timeout)),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await pressF5(tester);
+      saver().save('raw message of the request', failure: _rejected(403));
+      rebuild.value++;
+      await tester.pump();
+      expect(find.text(t.loadState.failure.noNetwork.title), findsOneWidget);
+      expect(opacity(tester), 1);
+    });
+
+    testWidgets('a view built before a hardware keyboard came (a tablet): F5 once it came reads the reload too', (
+      tester,
+    ) async {
+      // A touch platform: the keys are off until a key of a hardware keyboard is pressed (test_956).
+      KeyboardShortcutsHost.enabledOverride = null;
+      HardwareKeyboardPresence.reset();
+      HardwareKeyboardPresence.touchPlatformOverride = true;
+      addTearDown(() {
+        HardwareKeyboardPresence.reset();
+        HardwareKeyboardPresence.touchPlatformOverride = null;
+      });
+      saver().save('Failed host lookup', failure: _offline());
+      await pumpKeysPage(tester, _timeout);
+      expect(keyboardShortcutsEnabled, isFalse);
+      final view = tester.element(find.byType(FailureView));
+
+      // The first key turns the keys on: the page moves below them, its state kept.
+      await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(keyboardShortcutsEnabled, isTrue);
+      expect(tester.element(find.byType(FailureView)), same(view));
+
+      await pressF5(tester);
+      expect(find.text(t.loadState.failure.timeout.title), findsOneWidget);
+      expect(opacity(tester), lessThan(1));
+    });
   });
 }

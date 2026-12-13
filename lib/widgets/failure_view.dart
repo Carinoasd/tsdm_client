@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/site_check.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
@@ -192,19 +193,28 @@ class _FailureViewState extends State<FailureView> with SingleTickerProviderStat
   Timer? _timer;
   int _waitLeft = 0;
 
-  /// A load was started from this view (its retry, or one after the login or the site check): the failure it is handed
-  /// next is read again, even the same one or none ([LoadFailure.lastRequest]), as that load's.
+  /// A load was started from this view (its retry, or one after the login or the site check), or by the keys of the
+  /// page around it ([_pageReloads]): the failure it is handed next is read again, even the same one or none
+  /// ([LoadFailure.lastRequest]), as that load's.
   bool _reloaded = false;
 
-  /// Failures of loads started from this view read so far: the title is a live region of its own for each.
+  /// Failures of those loads read so far: the title is a live region of its own for each.
   int _reloads = 0;
+
+  /// The reloads asked with the keys of the page around the view (F5, Ctrl+R; [KeyboardPageActions.reloadsOf]), null
+  /// outside one: each marks the view as its retry does ([markReloaded]), as the page loads again what failed.
+  ///
+  /// A reload leaving the view untouched (skipped by the page, or for another part of it) leaves the mark until the
+  /// view is next built by its page, read then as that reload's, as after a retry that started nothing. It is not
+  /// dropped after a frame: a page's reload may hand the view its failure only a few frames later.
+  Listenable? _pageReloads;
 
   /// The focus of the retry button, whichever is built ([runRetry]).
   final _retryFocus = FocusNode(debugLabel: 'FailureView.retry');
 
-  /// Shows the view fading back in once a load started from it failed again. One that fails before a frame showed the
-  /// page loading (offline, in a few milliseconds) changes nothing else on screen when it fails the same way, and the
-  /// retry would look dead.
+  /// Shows the view fading back in once a load started from it (or by the keys of its page) failed again. One that
+  /// fails before a frame showed the page loading (offline, in a few milliseconds) changes nothing else on screen when
+  /// it fails the same way, and the retry would look dead.
   late final AnimationController _shown;
 
   void _startCountdown() {
@@ -236,6 +246,17 @@ class _FailureViewState extends State<FailureView> with SingleTickerProviderStat
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final pageReloads = KeyboardPageActions.reloadsOf(context);
+    if (pageReloads != _pageReloads) {
+      _pageReloads?.removeListener(markReloaded);
+      pageReloads?.addListener(markReloaded);
+      _pageReloads = pageReloads;
+    }
+  }
+
+  @override
   void didUpdateWidget(FailureView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_reloaded || !identical(oldWidget.failure, widget.failure)) {
@@ -252,13 +273,14 @@ class _FailureViewState extends State<FailureView> with SingleTickerProviderStat
 
   @override
   void dispose() {
+    _pageReloads?.removeListener(markReloaded);
     _timer?.cancel();
     _shown.dispose();
     _retryFocus.dispose();
     super.dispose();
   }
 
-  /// Marks that a load was started from this view ([_reloaded]).
+  /// Marks that a load was started from this view, or by the keys of its page ([_reloaded]).
   void markReloaded() => _reloaded = true;
 
   /// Load again ([FailureView.onRetry]). A page without one loads nothing, so nothing is marked to be read again: the
