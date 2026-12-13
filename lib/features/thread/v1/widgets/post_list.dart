@@ -390,39 +390,20 @@ class PostListState extends State<PostList> with LoggerMixin {
     if (!mounted || key == null || !_listScrollController.hasClients) {
       return;
     }
-    final below = _layout.belowItemIndexOf(key);
-    final above = _layout.aboveItemIndexOf(key);
-    debug('scroll to $key: below=$below above=$above');
-    final ListController controller;
-    final int index;
-    if (below != null && _belowController.isAttached) {
-      (controller, index) = (_belowController, below);
-    } else if (above != null && _aboveController.isAttached) {
-      (controller, index) = (_aboveController, above);
-    } else {
+    debug('scroll to $key: below=${_layout.belowItemIndexOf(key)} above=${_layout.aboveItemIndexOf(key)}');
+    if (_itemOf(key) == null) {
       return;
     }
-    _aligning = true;
-    try {
-      // A jump, not the list's `animateToItem`: its animation is nobody's to stop and kept ticking on a list already
-      // gone (the page left right after opening at a floor), throwing on every frame (GitHub #235). The hold below
-      // keeps the floor in place from here.
-      controller.jumpToItem(index: index, scrollController: _listScrollController, alignment: 0);
-      // The offset of the item is its raw one, past the end for the last floors: kept within the scroll range in the
-      // same frame, so nothing past the end (a blank) is ever painted. (`ListController.getOffsetToReveal` would give
-      // it first, but is only for tests.)
-      if (_listScrollController.hasClients) {
-        final position = _listScrollController.position;
-        if (position.hasContentDimensions) {
-          final clamped = position.pixels.clamp(position.minScrollExtent, position.maxScrollExtent);
-          if (clamped != position.pixels) {
-            position.jumpTo(clamped);
-          }
-        }
-      }
-    } finally {
-      _aligning = false;
-    }
+    // A jump, not the list's `animateToItem`: its animation is nobody's to stop and kept ticking on a list already
+    // gone (the page left right after opening at a floor), throwing on every frame (GitHub #235). The hold below
+    // keeps the floor in place from here.
+    //
+    // Nor the list's `jumpToItem`: on the next layout it corrects the offset it jumped to as if the list started at its
+    // zero offset (super_sliver_list 0.4.1 counts what is above it, the title and the pages put above, as before the
+    // floors, and keeps the offset from going under zero). A floor below was shown the title's height low until the
+    // hold caught it; one on a page put above sent the list past the start of the thread, which it sprang back to, the
+    // floor never shown. The jump is to where the list's own extents put the floor.
+    _jumpByExtents();
     _holdCorrections = 0;
     _holdTimer?.cancel();
     var ticks = 0;
@@ -433,25 +414,79 @@ class PostListState extends State<PostList> with LoggerMixin {
       }
       _alignInitialPost();
     });
-    if (_targetPermille != null) {
-      // Into the floor once it is laid out, not a tick later: its top is not shown for long.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _holdTimer != null && _listScrollController.hasClients) {
-          _alignInitialPost();
-        }
-      });
+    // At its exact place (into the floor) once it is laid out, not a tick later: the extents of the floors not laid out
+    // before are estimates, and the top of a floor read into is not shown for long. Not laid out where they put it (on
+    // a page put above, the floors below it far taller than estimated push it off the list): again by the extents
+    // measured on the way, as long as they move the list.
+    void settle(Duration _) {
+      if (!mounted || _holdTimer == null || !_listScrollController.hasClients) {
+        return;
+      }
+      if (_alignInitialPost()) {
+        // The floor on top told as laid out there: the check the jump asked for may have run before that layout, and
+        // a floor the extents put exactly in place moves the list no further.
+        _scheduleCheck();
+        WidgetsBinding.instance.ensureVisualUpdate();
+      } else if (_jumpByExtents()) {
+        WidgetsBinding.instance.addPostFrameCallback(settle);
+      }
     }
+
+    WidgetsBinding.instance.addPostFrameCallback(settle);
+  }
+
+  /// The list holding the slot of [key] and its index there; null when no attached list does.
+  (ListController, int)? _itemOf(String key) {
+    if (_layout.belowItemIndexOf(key) case final index? when _belowController.isAttached) {
+      return (_belowController, index);
+    }
+    if (_layout.aboveItemIndexOf(key) case final index? when _aboveController.isAttached) {
+      return (_aboveController, index);
+    }
+    return null;
+  }
+
+  /// Jump to where the extents the list knows (measured, else estimated) put the top of the floor of [_targetKey],
+  /// within the scroll range (nothing past the end, a blank, is painted). False when that does not move the list.
+  bool _jumpByExtents() {
+    final key = _targetKey;
+    final item = key == null ? null : _itemOf(key);
+    if (item == null || !_listScrollController.hasClients || !_listScrollController.position.hasContentDimensions) {
+      return false;
+    }
+    final position = _listScrollController.position;
+    final (controller, index) = item;
+    if (index >= controller.numberOfItems) {
+      // Not laid out with this slot yet: no extent for it.
+      return false;
+    }
+    var before = 0.0;
+    for (var i = 0; i < index; i++) {
+      before += controller.extentForIndex(i).$1;
+    }
+    // The floors below grow down from the zero offset, those above up from it.
+    final top = identical(controller, _belowController) ? before : -(before + controller.extentForIndex(index).$1);
+    final offset = top.clamp(position.minScrollExtent, position.maxScrollExtent);
+    if ((offset - position.pixels).abs() <= 0.5) {
+      return false;
+    }
+    _aligning = true;
+    try {
+      position.jumpTo(offset);
+    } finally {
+      _aligning = false;
+    }
+    return true;
   }
 
   /// Put the card of the target post at the top of the viewport (or as close as the ends of the list allow), or the
-  /// place inside it ([_targetPermille]).
-  void _alignInitialPost() {
+  /// place inside it ([_targetPermille]). False when the card is not laid out.
+  bool _alignInitialPost() {
     final key = _targetKey;
     final card = key == null ? null : _cards[key];
     final renderObject = card != null && card.mounted ? card.findRenderObject() : null;
     if (renderObject == null || !renderObject.attached) {
-      // Not built yet: the approach animation is still on its way.
-      return;
+      return false;
     }
     final position = _listScrollController.position;
     // The place inside the floor is a share of the floor's height as laid out now: its pictures still loading change
@@ -473,6 +508,7 @@ class PostListState extends State<PostList> with LoggerMixin {
         _aligning = false;
       }
     }
+    return true;
   }
 
   /// End the hold started by [_scrollToTarget]: the settle window passed or the user took over.

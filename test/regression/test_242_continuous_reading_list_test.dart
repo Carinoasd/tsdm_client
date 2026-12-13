@@ -5,7 +5,8 @@
 /// * a page put above (scrolled up to it) and the pages dropped at the top while reading on never move what is on
 ///   screen;
 /// * "page N" between the pages; the end of the thread tells the floors and offers a reply and the new replies;
-/// * a floor asked for is brought to the top; the floor at the top is told (page indicator, reading position);
+/// * a floor asked for is brought to the top, from the first frame laid out there; on a page put above too, the list
+///   never past the start of the thread on the way; the floor at the top is told (page indicator, reading position);
 /// * pulled down at the start of the thread it refreshes, above a page in the middle it does not.
 library;
 
@@ -291,6 +292,80 @@ void main() {
     expect(cubit.state.currentPage, 3);
     expect(host.tops.last, (floor: 25, atThreadTop: false));
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('the floor asked for is at the top from the first frame laid out there, not a title height below', (
+    tester,
+  ) async {
+    final (_, key) = await pump(tester, _pages(1, 3));
+    key.currentState!.scrollTo(25);
+    // The frame it is asked in (the jump after it), then the first frame laid out there.
+    await tester.pump();
+    await tester.pump();
+    expect(topOf(tester, 25), closeTo(0, 1));
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  /// Opened at page 2, then scrolled up to page 1, put above it.
+  Future<(ThreadScrollController, _HostState)> pumpPutAbove(WidgetTester tester, {double floorHeight = 200}) async {
+    final (controller, key) = await pump(tester, _pages(2, 2), firstPage: 2, floorHeight: floorHeight);
+    final host = key.currentState!;
+    await drag(tester, -300);
+    await drag(tester, 100);
+    host.show(_pages(1, 2), firstPage: 1);
+    await tester.pump();
+    await tester.pump();
+    return (controller, host);
+  }
+
+  /// Every frame of the jump to [target] within the ends of the list (not past the start of the thread, to spring back
+  /// there), the floor at the top from frame [from] on and once the hold is over.
+  Future<void> expectJump(
+    WidgetTester tester,
+    ThreadScrollController controller,
+    int target, {
+    required int from,
+  }) async {
+    for (var frame = 0; frame < 10; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final position = controller.position;
+      expect(
+        position.pixels,
+        inInclusiveRange(position.minScrollExtent, position.maxScrollExtent),
+        reason: 'frame $frame',
+      );
+      if (frame >= from) {
+        expect(floor(target), findsOneWidget, reason: 'frame $frame');
+        expect(topOf(tester, target), closeTo(0, 1), reason: 'frame $frame');
+      }
+    }
+    await tester.pump(const Duration(seconds: 3));
+    expect(topOf(tester, target), closeTo(0, 1), reason: 'once the hold is over');
+  }
+
+  testWidgets('a floor of the page put above is brought to the top, the list never past the start of the thread', (
+    tester,
+  ) async {
+    final (controller, host) = await pumpPutAbove(tester);
+    host.scrollTo(5);
+    // Laid out up from the bottom of the list by the heights estimated for its page: at its exact place a frame later.
+    await expectJump(tester, controller, 5, from: 2);
+  });
+
+  testWidgets('a floor below the page put above is brought to the top from the first frame laid out there', (
+    tester,
+  ) async {
+    final (controller, host) = await pumpPutAbove(tester);
+    host.scrollTo(15);
+    await expectJump(tester, controller, 15, from: 1);
+  });
+
+  testWidgets('a floor of the page put above is reached when the floors below it are far taller than estimated', (
+    tester,
+  ) async {
+    final (controller, host) = await pumpPutAbove(tester, floorHeight: 2000);
+    host.scrollTo(5);
+    await expectJump(tester, controller, 5, from: 6);
   });
 
   testWidgets('pulled down at the start of the thread it refreshes; above a page in the middle it does not', (
