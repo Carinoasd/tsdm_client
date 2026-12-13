@@ -1527,11 +1527,16 @@ void main() {
         '{"data":"${'a' * 300000}"}',
         '{message: "${'a' * 300000}"}',
       ];
-      final watch = Stopwatch()..start();
-      final outputs = [
-        for (final input in inputs) ...[redactLogText(input), redactUserText(input)],
-      ];
-      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      // Each pass is timed on its own: the 26 passes take about 3.5 s together, over 5 s beside other test files, while
+      // a pass that scans the rest of the input again from each of its braces or quotes takes 17 s to a minute on them.
+      final outputs = <String>[];
+      for (final input in inputs) {
+        for (final redact in [redactLogText, redactUserText]) {
+          final watch = Stopwatch()..start();
+          outputs.add(redact(input));
+          expect(watch.elapsed, lessThan(const Duration(seconds: 5)), reason: input.substring(0, 24));
+        }
+      }
       // Redacted, not withheld: no pass failed on them.
       for (final output in outputs) {
         expect(output, isNot(startsWith('<withheld:')));
