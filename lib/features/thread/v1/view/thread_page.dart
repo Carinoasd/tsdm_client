@@ -505,6 +505,9 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     if (!mounted || bloc == null || bloc.isClosed) {
       return;
     }
+    // Also under another page: the floor at the top still changes there (pictures loading), and is kept for the new
+    // account from now on.
+    _takeAccountProgress();
     if (!_onTop) {
       _reloadWhenShown = true;
       return;
@@ -519,6 +522,27 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     } else {
       bloc.add(_refreshEvent());
     }
+  }
+
+  /// The account changed ([_reloadForAccount]): where the previous account stopped reading is not the new one's, as
+  /// the reading position held, as the offer, as the floor and the place gone on with. Where the new account stopped
+  /// is held instead once read for it, and offered when the setting asks and the page reloads at the start of the
+  /// thread (an offer withdraws further on, see [_onTopFloorChanged]); the page is not moved there.
+  void _takeAccountProgress() {
+    _heldPosition = null;
+    _resumeOffer.value = null;
+    _goingOnFrom = null;
+    _targetPlace = null;
+    _userScrolled = false;
+    _whenProgressRead(() {
+      if (_savedProgress() case final progress? when !_userScrolled) {
+        _heldPosition = progress;
+        if (getIt.get<SettingsRepository>().currentSettings.openPosition == ThreadOpenPosition.ask &&
+            (_jumpPageCubit?.state.currentPage ?? 1) == 1) {
+          _resumeOffer.value = progress;
+        }
+      }
+    });
   }
 
   void _onTopChanged({required bool onTop}) {
@@ -984,6 +1008,25 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     final cubit = _progressCubit;
     final uid = context.read<AuthenticationRepository>().currentUser?.uid;
     return cubit != null && uid != null && !(cubit.state.uid == uid && cubit.state.loaded);
+  }
+
+  /// Run [then] once where the reading stopped is read for the account in use ([_progressLoading]), at once when it is;
+  /// a wait still running for an account before is dropped.
+  void _whenProgressRead(VoidCallback then) {
+    unawaited(_progressWait?.cancel());
+    _progressWait = null;
+    if (!_progressLoading()) {
+      then();
+      return;
+    }
+    _progressWait = _progressCubit?.stream.listen((_) {
+      if (!mounted || _progressLoading()) {
+        return;
+      }
+      unawaited(_progressWait?.cancel());
+      _progressWait = null;
+      then();
+    });
   }
 
   /// Go with where the reading stopped ([progress]) as the setting says, as the page opens ([atOpen]) or once read.
@@ -2491,12 +2534,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
       _takeSavedProgress(progress, atOpen: true);
     } else if (_opensFromList() != null && _progressLoading()) {
       // Read in a moment: offered (or gone on with) then, unless the user scrolled already.
-      _progressWait = _progressCubit?.stream.listen((_) {
-        if (!mounted || _progressLoading()) {
-          return;
-        }
-        unawaited(_progressWait?.cancel());
-        _progressWait = null;
+      _whenProgressRead(() {
         if (_savedProgress() case final progress? when !_userScrolled) {
           setState(() => _takeSavedProgress(progress, atOpen: false));
         }

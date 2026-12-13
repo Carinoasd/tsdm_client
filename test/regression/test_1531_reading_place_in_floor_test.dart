@@ -23,6 +23,7 @@ import 'package:go_router/go_router.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
+import 'package:tsdm_client/features/authentication/repository/models/models.dart' show AuthStatus, AuthStatusAuthed;
 import 'package:tsdm_client/features/blocking/cubit/user_block_cubit.dart';
 import 'package:tsdm_client/features/blocking/repository/user_block_repository.dart';
 import 'package:tsdm_client/features/blocking/utils/thread_author_cache.dart';
@@ -61,6 +62,7 @@ import 'package:tsdm_client/shared/repositories/fragments_repository/fragments_r
 import 'package:tsdm_client/widgets/failure_view.dart';
 
 const _alice = UserLoginInfo(username: 'Alice', uid: 1000);
+const _bob = UserLoginInfo(username: 'Bob', uid: 1001);
 const _tid = 7531;
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -277,6 +279,34 @@ final class _RecordingStore implements ReadingProgressStore {
   Future<void> save(int uid, int tid, ReadingProgress progress, {bool placeOnly = false}) {
     saves.add((tid: tid, progress: progress, placeOnly: placeOnly));
     return memory.save(uid, tid, progress, placeOnly: placeOnly);
+  }
+}
+
+/// The account in use, changed by [switchTo] as the quick account switch does (without its cookies and rows).
+final class _SwitchableAuth extends AuthenticationRepository {
+  _SwitchableAuth(this._user);
+
+  UserLoginInfo _user;
+  final _statuses = StreamController<AuthStatus>.broadcast();
+
+  @override
+  UserLoginInfo? get currentUser => _user;
+
+  @override
+  int? get effectiveCurrentUid => _user.uid;
+
+  @override
+  Stream<AuthStatus> get status => _statuses.stream;
+
+  void switchTo(UserLoginInfo user) {
+    _user = user;
+    _statuses.add(AuthStatusAuthed(user));
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _statuses.close();
+    await super.dispose();
   }
 }
 
@@ -501,14 +531,17 @@ void main() {
       }
     }
 
-    /// The thread page as a list opens it (no page, no floor), under the providers of the app.
-    Future<ReadingProgressCubit> pumpThread(WidgetTester tester) async {
-      final auth = AuthenticationRepository(user: _alice);
+    /// The thread page as a list opens it (no page, no floor), under the providers of the app; for Alice, or for the
+    /// account of [switchable], followed by where the reading stopped as in the app.
+    Future<ReadingProgressCubit> pumpThread(WidgetTester tester, {_SwitchableAuth? switchable}) async {
+      final auth = switchable ?? AuthenticationRepository(user: _alice);
       final blocks = UserBlockRepository(storage);
       final info = NotificationInfoRepository();
       final counts = NotificationStateCubit(info);
       final cubit = UserBlockCubit(repository: blocks, currentUid: () => _alice.uid, authStatus: auth.status);
-      final progress = ReadingProgressCubit(store: store, uid: _alice.uid);
+      final progress = switchable == null
+          ? ReadingProgressCubit(store: store, uid: _alice.uid)
+          : ReadingProgressCubit(store: store, authenticationRepository: switchable);
       final router = GoRouter(
         routes: [
           GoRoute(
@@ -917,6 +950,74 @@ void main() {
         await leave(tester);
       });
     }
+
+    testWidgets('another account taken while the thread is open: where it stopped reading is offered and kept, not '
+        'where the account before did', (tester) async {
+      final auth = _SwitchableAuth(_alice);
+      final alice = ReadingProgress(page: 3, pid: _pidOf(25), floor: 25, seenReplies: 29, permille: 500);
+      final bob = ReadingProgress(page: 2, pid: _pidOf(12), floor: 12, seenReplies: 29);
+      await remember(alice);
+      await store.memory.save(_bob.uid!, _tid, bob);
+      final progress = await pumpThread(tester, switchable: auth);
+      expect(find.text('上次看到第 25 樓約 50% 處'), findsOneWidget);
+
+      auth.switchTo(_bob);
+      await settle(tester);
+      expect(forum.pages, [1, 1], reason: 'loaded again for the account');
+      expect(find.text('上次看到第 25 樓約 50% 處'), findsNothing);
+      expect(find.text('上次看到第 12 樓'), findsOneWidget);
+      await rest(tester);
+      await leave(tester);
+      expect(progress.state.uid, _bob.uid);
+      expect(progress.state.of(_tid), bob, reason: 'left without scrolling');
+      expect((await tester.runAsync(() => store.memory.watch(_alice.uid!).first))![_tid], alice);
+    });
+
+    testWidgets('another account that never read the thread taken while the offer is shown: nothing is offered, and '
+        'the start of the thread on screen is kept for it, not where the account before stopped', (tester) async {
+      final auth = _SwitchableAuth(_alice);
+      final alice = ReadingProgress(page: 3, pid: _pidOf(25), floor: 25, seenReplies: 29, permille: 500);
+      await remember(alice);
+      final progress = await pumpThread(tester, switchable: auth);
+      expect(banner(), findsOneWidget);
+
+      auth.switchTo(_bob);
+      await settle(tester);
+      expect(forum.pages, [1, 1], reason: 'loaded again for the account');
+      expect(banner(), findsNothing);
+      await rest(tester);
+      await leave(tester);
+      final kept = progress.state.of(_tid)!;
+      expect((kept.page, kept.pid, kept.floor, kept.permille), (1, null, 1, null));
+      expect((await tester.runAsync(() => store.memory.watch(_alice.uid!).first))![_tid], alice);
+    });
+
+    testWidgets('another account that never read the thread taken after going on with a floor the list cannot show the '
+        'place of: the floor on screen is kept for it, without the place the account before stopped at', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(800, 4224)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.runAsync(() => settings.setValue(SettingsKeys.threadOpenPosition, ThreadOpenPosition.resume.index));
+      final auth = _SwitchableAuth(_alice);
+      final alice = ReadingProgress(page: 3, pid: _pidOf(25), floor: 25, seenReplies: 29, permille: 500);
+      await remember(alice);
+      final progress = await pumpThread(tester, switchable: auth);
+      expect(topOfFloor(tester, 25), inInclusiveRange(0, 200));
+      await rest(tester);
+
+      auth.switchTo(_bob);
+      await settle(tester);
+      expect(forum.pages, [3, 3], reason: 'the page being read, loaded again for the account');
+      expect(topOfFloor(tester, 25), inInclusiveRange(0, 200));
+      await rest(tester);
+      await leave(tester);
+      final kept = progress.state.of(_tid)!;
+      expect((kept.page, kept.pid, kept.floor, kept.permille), (3, _pidOf(25), 25, null));
+      expect((await tester.runAsync(() => store.memory.watch(_alice.uid!).first))![_tid], alice);
+    });
 
     testWidgets('"from the start" offers nothing; left without scrolling, the place stays', (tester) async {
       await tester.runAsync(
