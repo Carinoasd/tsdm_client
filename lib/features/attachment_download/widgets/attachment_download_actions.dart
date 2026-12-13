@@ -289,13 +289,9 @@ Future<void> _runFromSnackBar(
     showSnackBar(context: context, message: tr.otherAccount);
     return;
   }
-  final failed = switch (kind) {
-    AttachmentDownloadActionKind.open => tr.openFailed,
-    AttachmentDownloadActionKind.purchase => context.t.openInAppPage.browserLaunchFailed,
-    _ => tr.downloadFailed(name: _failedName(current)),
-  };
+  final failed = _failedText(context, current, kind);
   try {
-    await runAttachmentDownloadAction(context, current, kind);
+    await _runAction(context, current, kind);
   } on Object catch (e) {
     // Not what it names: the file opened (the downloads folder, under the home directory of the user of the device).
     talker.warning('failed to ${kind.name} a download from its snack bar: ${errorWithoutQuote(e)}');
@@ -529,8 +525,38 @@ Future<void> _tell(BuildContext context, String title, String message) async {
   showSnackBar(context: context, message: message);
 }
 
-/// Do [kind] with [item].
+/// What is told when doing [kind] with [item] threw.
+String _failedText(BuildContext context, AttachmentDownload item, AttachmentDownloadActionKind kind) {
+  final tr = context.t.attachmentDownload;
+  return switch (kind) {
+    AttachmentDownloadActionKind.open => tr.openFailed,
+    AttachmentDownloadActionKind.purchase => context.t.openInAppPage.browserLaunchFailed,
+    AttachmentDownloadActionKind.retry => tr.downloadFailed(name: _failedName(item)),
+    _ => tr.actionFailed(action: kind.label(context)),
+  };
+}
+
+/// Do [kind] with [item], from a button of its sheet or of the downloads page. What it throws (the system refusing to
+/// open or share the file, a copy that could not be written) is logged without what it names and told, not left
+/// uncaught: logged whole then (the path of the file under the home directory of the user of the device), and the next
+/// start asked whether the app ended abnormally.
 Future<void> runAttachmentDownloadAction(
+  BuildContext context,
+  AttachmentDownload item,
+  AttachmentDownloadActionKind kind,
+) async {
+  try {
+    await _runAction(context, item, kind);
+  } on Object catch (e) {
+    talker.warning('failed to ${kind.name} a download: ${errorWithoutQuote(e)}');
+    if (context.mounted) {
+      await _tell(context, kind.label(context), _failedText(context, item, kind));
+    }
+  }
+}
+
+/// Do [kind] with [item]; what it throws is left to the caller ([runAttachmentDownloadAction], [_runFromSnackBar]).
+Future<void> _runAction(
   BuildContext context,
   AttachmentDownload item,
   AttachmentDownloadActionKind kind,
@@ -560,7 +586,7 @@ Future<void> runAttachmentDownloadAction(
       final origin = _originOf(context);
       final opened = path != null && await openDownloadedFile(path, origin: origin);
       if (!opened && context.mounted) {
-        showSnackBar(context: context, message: tr.openFailed);
+        await _tell(context, kind.label(context), tr.openFailed);
       }
     case AttachmentDownloadActionKind.share:
       if (path != null) {
@@ -572,10 +598,7 @@ Future<void> runAttachmentDownloadAction(
       }
       final saved = await saveDownloadedFileAs(path, item.shownName);
       if (saved != null && context.mounted) {
-        showSnackBar(
-          context: context,
-          message: tr.saved(path: saved),
-        );
+        await _tell(context, kind.label(context), tr.saved(path: saved));
       }
     case AttachmentDownloadActionKind.showInFolder:
       if (path != null) {

@@ -4769,6 +4769,7 @@
     "saved": "已保存到 $path",
     "openFailed": "没有可以打开此文件的应用",
     "otherAccount": "这个下载属于切换前的账号，切回该账号才能重试或购买。",
+    "actionFailed": "无法完成「$action」",
     "threadFallback": "帖子 $tid"
   },
   "adminTools": {

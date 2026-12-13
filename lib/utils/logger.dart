@@ -67,12 +67,16 @@ mixin LoggerMixin {
 /// to have. What went wrong stays: its message, where in the text, the error of the system.
 ///
 /// A [PlatformException] (the system refusing to open or share a file) keeps its code alone: its message and details
-/// may name the file. Any other error is named by its type: what read a document or opened a file may quote it.
+/// may name the file. A [ProcessException] (a program of the system that did not start, the one showing a file in its
+/// folder) keeps its message and the name of the program, not the arguments it was given: the file. Any other error is
+/// named by its type: what read a document or opened a file may quote it.
 String errorWithoutQuote(Object error) => switch (error) {
   FormatException(:final message, :final offset) => 'FormatException: $message${offset == null ? '' : ' (at $offset)'}',
   FileSystemException(:final message, :final path, :final osError) =>
     'FileSystemException: ${_withoutPaths(message, path)}${osError == null ? '' : ' ($osError)'}',
   PlatformException(:final code) => 'PlatformException($code)',
+  ProcessException(:final executable, :final message, :final errorCode) =>
+    'ProcessException: $message (${executable.split(RegExp(r'[/\\]')).last}, error $errorCode)',
   _ => '${error.runtimeType}',
 };
 
