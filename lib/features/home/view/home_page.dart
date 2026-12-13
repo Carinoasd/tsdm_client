@@ -77,7 +77,7 @@ class _HomePageState extends State<HomePage> with LoggerMixin {
   void _onLocalNoticeStreamEvent(String? payload) {
     final open = LocalNoticeKeys.parseOpenNotification(payload);
     if (open == null) {
-      warning('ignore local notification with unknown payload: $payload');
+      warning('ignore local notification with unknown payload: ${LocalNoticeKeys.loggable(payload)}');
       return;
     }
     unawaited(
@@ -89,8 +89,9 @@ class _HomePageState extends State<HomePage> with LoggerMixin {
   /// in use ([openNoticePageOfAccount]), on the [tab] it names; the page of its [target] instead when it names one.
   ///
   /// Asks the router which page is really on top instead of the location stack, which drifted and refused taps on the
-  /// homepage as "already in the notice page" (#14). Both answers stay in the log for the next report. A notice page
-  /// already open under the pages on top is shown again instead of pushing another one (#117).
+  /// homepage as "already in the notice page" (#14). Both answers stay in the log for the next report, the router's as
+  /// the template of the route ([routerTopPattern]): its parameters name a member or a thread. A notice page already
+  /// open under the pages on top is shown again instead of pushing another one (#117).
   Future<void> _openNoticeOf(int? uid, {LocalNoticeTarget? target, NoticePageTab? tab}) async {
     final (:step, :top, :action) = await openNoticePageOfAccount(context, uid: uid, target: target, tab: tab);
     if (!mounted) {

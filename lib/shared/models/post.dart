@@ -673,7 +673,10 @@ class Post with PostMappable {
     );
 
     if (postAuthor.isNotValid()) {
-      talker.error('failed to build post: invalid author: $postAuthor');
+      talker.error(
+        'failed to build post $postID: invalid author: hasName=${postAuthor.name.isNotEmpty}, '
+        'hasUrl=${postAuthor.url.isNotEmpty}',
+      );
       return null;
     }
     final postPublishTimeNode = postDataNode?.querySelector('#authorposton$postID');

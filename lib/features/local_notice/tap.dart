@@ -88,10 +88,10 @@ LocalNoticeTapAction decideLocalNoticeTap({
 
 /// Carry out a tap on the auto sync notification on [router].
 ///
-/// Returns the page that was on top before and what was done: [LocalNoticeTapAction.openNoticePage] also when going
-/// back to the open notice page stopped early (a page refused to close) and the notice page was pushed above it
-/// instead. [hasPopup] tells whether a dialog or sheet is open, the pages under it are then never
-/// closed.
+/// Returns the route of the page that was on top before ([routerTopPattern], for the logs) and what was done:
+/// [LocalNoticeTapAction.openNoticePage] also when going back to the open notice page stopped early (a page refused to
+/// close) and the notice page was pushed above it instead. [hasPopup] tells whether a dialog or sheet is open, the
+/// pages under it are then never closed.
 ///
 /// With a [tab] the notice page shown is on that tab, otherwise on the tab it shows. A page pushed for the tap is told
 /// by its route ([noticePageTabKey]); a notice page that is built already (the one on top, the one returned to, the
@@ -103,10 +103,10 @@ LocalNoticeTapAction decideLocalNoticeTap({
   required bool hasPopup,
   NoticePageTab? tab,
 }) {
-  final top = routerTopLocation(router);
+  final top = routerTopPattern(router);
   var action = decideLocalNoticeTap(
     loggedIn: loggedIn,
-    topLocation: top,
+    topLocation: routerTopLocation(router),
     canReturnToNoticePage: canReturnToPage(router, ScreenPaths.rootNotice, hasPopup: hasPopup),
     canShowNoticeTab: isOnShell(router, hasPopup: hasPopup),
   );
@@ -213,9 +213,10 @@ Future<SwitchAccountResult> _switchLikeTheMenu(BuildContext context, UserLoginIn
 ///   open nothing.
 /// * An account no longer on this device: nothing is opened, a toast says so.
 ///
-/// Returns what was done about the account, and, when the notice page was asked for, the page that was on top before
-/// and what was done ([openNoticePageForTap]). [popups] is the observer of the app's dialogs and menus
-/// ([popupRouteObserver] by default). The notice page is shown on [tab] when given ([LocalNoticeKeys.parseTab]).
+/// Returns what was done about the account, and, when the notice page was asked for, the route of the page that was on
+/// top before ([routerTopPattern]) and what was done ([openNoticePageForTap]); the route of the page opened for a
+/// [target]. [popups] is the observer of the app's dialogs and menus ([popupRouteObserver] by default). The notice page
+/// is shown on [tab] when given ([LocalNoticeKeys.parseTab]).
 Future<({LocalNoticeAccountStep step, String? top, LocalNoticeTapAction? action})> openNoticePageOfAccount(
   BuildContext context, {
   required int? uid,
@@ -231,7 +232,7 @@ Future<({LocalNoticeAccountStep step, String? top, LocalNoticeTapAction? action}
     bool direct = true,
   }) {
     if (direct && target != null && loggedIn && openLocalNoticeTarget(context, target)) {
-      return (step: step, top: routerTopLocation(GoRouter.of(context)), action: LocalNoticeTapAction.openTarget);
+      return (step: step, top: routerTopPattern(GoRouter.of(context)), action: LocalNoticeTapAction.openTarget);
     }
     final (:top, :action) = openNoticePageForTap(
       GoRouter.of(context),
@@ -372,6 +373,21 @@ Future<void> _noticesReloadedFor(
 /// page opened with `pushNamed` reports itself. Dialogs and bottom sheets are not routes of the router: the page
 /// under them is reported, which is what a tap wants to know.
 String? routerTopLocation(GoRouter router) => router.routerDelegate.currentConfiguration.lastOrNull?.matchedLocation;
+
+/// The route of the page on top of [router] as its template (`/chat/history/:uid`), `null` before the first route
+/// matched: what the logs say about it. [routerTopLocation] holds the values of the route's parameters, the member of a
+/// conversation or a thread being read, which logs going into bug reports leave out.
+///
+/// The same page as [routerTopLocation]: inside the home shell its own route, a page opened with `pushNamed` itself.
+String? routerTopPattern(GoRouter router) {
+  final matches = router.routerDelegate.currentConfiguration;
+  final top = matches.lastOrNull;
+  if (top == null) {
+    return null;
+  }
+  // The full path of the matches leaves out the pages pushed on them: such a page tells its route by its own matches.
+  return top is ImperativeRouteMatch ? top.matches.fullPath : matches.fullPath;
+}
 
 /// Open the page [target] names from [context], a page under the app's providers, for the account in use: the floor
 /// of the notice (the thread when only that is known), the last floor of a followed thread, the conversation, a watched

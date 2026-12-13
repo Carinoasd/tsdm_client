@@ -44,7 +44,7 @@ final class PacketDetailModel with PacketDetailModelMappable {
     if (id == null || uid == null || username.isEmpty || coins == null || time == null) {
       talker.error(
         'failed to build packet detail from tr node: '
-        'id=$id, uid=$uid, username=$username, coins=$coins, time=$time',
+        'id=$id, hasUid=${uid != null}, hasUsername=${username.isNotEmpty}, coins=$coins, time=$time',
       );
       return null;
     }

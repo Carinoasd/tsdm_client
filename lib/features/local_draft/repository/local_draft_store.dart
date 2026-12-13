@@ -172,7 +172,7 @@ final class LocalDraftStore with LoggerMixin {
             final draft = draftKey == null ? null : LocalDraft.fromJson(draftKey, value);
             if (draft != null && isReplyBoxHint(draft.body)) {
               // The hint of a closed thread written as a draft by 1.47.0 (GitHub #235): no draft.
-              debug('local drafts: dropped the reply box hint kept as the draft ${draftKey!.value}');
+              debug('local drafts: dropped the reply box hint kept as the draft ${_logged(draftKey!)}');
               continue;
             }
             if (draft != null) {
@@ -253,7 +253,7 @@ final class LocalDraftStore with LoggerMixin {
       return;
     }
     unawaited(
-      _run('save ${draft.key.value}', null, () async {
+      _run('save ${_logged(draft.key)}', null, () async {
         final drafts = await _draftsOf(uid);
         drafts[draft.key.value] = draft;
         _dropOldest(drafts, keep: draft.key);
@@ -272,7 +272,7 @@ final class LocalDraftStore with LoggerMixin {
     }
     final same = List.of(sameAs);
     unawaited(
-      _run('keep ${key.value} aside', null, () async {
+      _run('keep ${_logged(key)} aside', null, () async {
         final drafts = await _draftsOf(uid);
         final live = drafts[key.value];
         if (live == null || same.any(live.sameContent)) {
@@ -309,7 +309,7 @@ final class LocalDraftStore with LoggerMixin {
       return;
     }
     unawaited(
-      _run('delete ${key.value}', null, () async {
+      _run('delete ${_logged(key)}', null, () async {
         final drafts = await _draftsOf(uid);
         if (drafts.remove(key.value) != null) {
           await _write(uid, drafts);
@@ -327,7 +327,7 @@ final class LocalDraftStore with LoggerMixin {
     if (!_writable(uid)) {
       return Future.value();
     }
-    return _run<LocalDraft?>('restore ${draft.key.value}', null, () async {
+    return _run<LocalDraft?>('restore ${_logged(draft.key)}', null, () async {
       final drafts = await _draftsOf(uid);
       final live = drafts[draft.key.value];
       if (live != null && live.sameContent(draft)) {
@@ -357,7 +357,7 @@ final class LocalDraftStore with LoggerMixin {
       return;
     }
     unawaited(
-      _run('mark ${key.value}', null, () async {
+      _run('mark ${_logged(key)}', null, () async {
         final drafts = await _draftsOf(uid);
         final draft = drafts[key.value];
         if (draft != null && !draft.maybeSent) {
@@ -427,6 +427,11 @@ final class LocalDraftStore with LoggerMixin {
     await _arrived.close();
   }
 }
+
+/// [key] as the logs name it: the member a message is for left out (logs go into bug reports); the thread, the floor,
+/// the forum or the post of the other kinds kept, as is the stamp of a draft moved aside.
+String _logged(LocalDraftKey key) =>
+    key.kind == LocalDraftKind.message ? '${key.kind.prefix}:…${key.isBackup ? '~${key.backup}' : ''}' : key.value;
 
 /// Where the file of each account is kept.
 abstract interface class _DraftFiles {

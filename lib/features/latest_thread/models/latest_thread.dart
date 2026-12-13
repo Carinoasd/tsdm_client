@@ -289,10 +289,10 @@ failed to parse LatestThread node: {
   forumUrl=$forumUrl,
   replyCount=$replyCount;
   viewCount=$viewCount;
-  latestReplyAuthorName=$username,
-  latestReplyAuthorUrl=$userUrl,
+  hasLatestReplyAuthorName=${username != null},
+  hasLatestReplyAuthorUrl=${userUrl != null},
   latestReplyTime=$publishTime,
-  quotedMessage=$quotedMessage,
+  hasQuotedMessage=${quotedMessage != null},
 }
 ''');
       return null;

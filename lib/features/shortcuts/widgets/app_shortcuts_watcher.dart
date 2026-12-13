@@ -163,7 +163,7 @@ Future<void> runAppShortcut(
   final uid = context.repo<AuthenticationRepository>().effectiveCurrentUid;
   final action = decideAppShortcut(shortcut, loggedIn: uid != null, external: external);
   talker.info(
-    'app shortcut ${shortcut.id}${external ? ' (link)' : ''}: ${action.runtimeType}, top=${routerTopLocation(router)}',
+    'app shortcut ${shortcut.id}${external ? ' (link)' : ''}: ${action.runtimeType}, top=${routerTopPattern(router)}',
   );
   NoticePageTab? noticeTab;
   if (action is AppShortcutNotice) {

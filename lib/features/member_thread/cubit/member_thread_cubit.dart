@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/member_thread/utils/member_thread_url.dart';
 import 'package:tsdm_client/features/my_thread/models/models.dart';
 import 'package:tsdm_client/features/my_thread/repository/my_thread_repository.dart';
@@ -285,7 +286,7 @@ final class MemberThreadCubit extends Cubit<MemberThreadState> with LoggerMixin,
       return;
     }
     if (_servedToAnother(answer, session)) {
-      error('member thread: the $tab list was served to another account than ${session.uid}');
+      error('member thread: the $tab list was served to another account than ${"${session.uid}".obscured(4)}');
       emit(
         state._with(
           tab,

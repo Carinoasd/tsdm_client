@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/blocking/models/thread_filter.dart';
 import 'package:tsdm_client/features/editor/utils/custom_image_sync.dart';
 import 'package:tsdm_client/features/floor_bookmark/models/floor_bookmark.dart';
@@ -363,12 +364,14 @@ final class SyncRepository with LoggerMixin {
   /// Whether account [uid] is still the one in use (and the one the forum answered for, [answeredUid]).
   bool _stillCurrent(int uid, [int? answeredUid]) {
     if (answeredUid != null && answeredUid != uid) {
-      info('sync: the forum answered for account $answeredUid, not $uid: nothing done');
+      info(
+        'sync: the forum answered for account ${"$answeredUid".obscured(4)}, not ${"$uid".obscured(4)}: nothing done',
+      );
       return false;
     }
     final current = _currentUid?.call();
     if (_currentUid != null && current != uid) {
-      info('sync: the account in use is now $current, not $uid: nothing done');
+      info('sync: the account in use is now ${"$current".obscured(4)}, not ${"$uid".obscured(4)}: nothing done');
       return false;
     }
     return true;

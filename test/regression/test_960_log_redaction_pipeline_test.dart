@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:talker/talker.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
@@ -749,7 +750,7 @@ void main() {
           expect(output, isNot(contains(secret)), reason: '$name leaked "$secret"');
         }
         for (final kept in [
-          '{username: Alice, password: $redactionMask, tid: 5}',
+          '{username: $redactionMask, password: $redactionMask, tid: 5}',
           '{password: $redactionMask, tid: 5}',
           'POST member.php password=$redactionMask&answer=$redactionMask',
           'saved password: $redactionMask and more',
@@ -1538,10 +1539,75 @@ void main() {
     });
   });
 
+  group('a statement SQLite refused', () {
+    /// What SQLite throws when a trigger refuses a row of a member's draft, its text on two lines.
+    (SqliteException, StackTrace) refusedInsert() {
+      final db = sqlite3.openInMemory();
+      addTearDown(db.dispose);
+      db
+        ..execute('CREATE TABLE draft (uid INTEGER, peer TEXT, text TEXT)')
+        ..execute(
+          "CREATE TRIGGER refuse BEFORE INSERT ON draft BEGIN SELECT RAISE(ABORT, 'drafts are read only'); END",
+        );
+      try {
+        db.execute('INSERT INTO draft (uid, peer, text) VALUES (?, ?, ?)', [1001, 'Bob', 'Draft-1a2b\nDraft-3c4d']);
+      } on SqliteException catch (e, st) {
+        return (e, st);
+      }
+      fail('the trigger let the row in');
+    }
+
+    const row = ['1001', 'Bob', 'Draft-1a2b', 'Draft-3c4d'];
+
+    test('its parameters are in no output; the statement, the reason and the stack trace stay', () {
+      final (error, stackTrace) = refusedInsert();
+      expect(error.toString(), contains('parameters: 1001, Bob, Draft-1a2b\nDraft-3c4d'));
+      talker.handle(error, stackTrace, 'saving a draft failed');
+      _Repository().error('saving a draft failed', error, stackTrace);
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (name, output) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final value in row) {
+          expect(output, isNot(contains(value)), reason: '$name leaked "$value"');
+        }
+        for (final kept in [
+          'SqliteException',
+          'drafts are read only',
+          'INSERT INTO draft (uid, peer, text) VALUES (?, ?, ?), parameters: $redactionMask',
+          'test_960_log_redaction_pipeline_test.dart',
+        ]) {
+          expect(output, contains(kept), reason: '$name lost "$kept"');
+        }
+      }
+    });
+
+    test('in a log written before: its parameters redacted, the stack trace and the next entry kept', () {
+      final (error, stackTrace) = refusedInsert();
+      final frames = stackTrace.toString().trimRight();
+      for (final file in [
+        '[exception] | 12:00:00 000ms | saving a draft failed\n$error\nStackTrace: $frames\n[info] | 12:00:01 000ms | next',
+        '[exception] | 12:00:00 000ms | saving a draft failed\n$error\n$frames\n[info] | 12:00:01 000ms | next',
+      ]) {
+        final out = redactLogText(file);
+        for (final value in row) {
+          expect(out, isNot(contains(value)), reason: 'leaked "$value"');
+        }
+        expect(out, contains('parameters: $redactionMask\n'));
+        expect(out, contains(frames.split('\n').first));
+        expect(out, contains('test_960_log_redaction_pipeline_test.dart'));
+        expect(out, endsWith('[info] | 12:00:01 000ms | next'));
+        expect(redactLogText(out), out);
+      }
+    });
+  });
+
   group('what a log is for stays', () {
     test('names, paths, statuses and harmless values are not redacted', () {
       for (final line in [
-        'GET https://www.tsdm39.com/forum.php?mod=viewthread&tid=1264928&authorid=5&page=2 answered 200 in 120 ms',
+        'GET https://www.tsdm39.com/forum.php?mod=viewthread&tid=1264928&page=2 answered 200 in 120 ms',
         'drop request of a previous account or session: GET /forum.php',
         'the forum answered a message: ok',
         'check passed: true',
@@ -1555,6 +1621,63 @@ void main() {
       ]) {
         expect(redactSensitive(line), line);
       }
+    });
+  });
+
+  group('names ending in uid or username', () {
+    const names = [
+      'viewerUid',
+      'targetUid',
+      'authorUid',
+      'servedUid',
+      'fromuid',
+      'touid',
+      'peerUid',
+      'peer_uid',
+      'tousername',
+      'peerUsername',
+    ];
+
+    /// A value of its own for each of [names], telling which one leaked.
+    String valueOf(int i) => 'Member-${i}x9';
+
+    test('their values are in no output, as a form field, a printed model and JSON; tid, pid, fid and prose stay', () {
+      for (final (i, name) in names.indexed) {
+        talker
+          ..debug('GET https://www.example.com/home.php?mod=space&$name=${valueOf(i)}&tid=123')
+          ..info('Target(pid: 123, $name: ${valueOf(i)}, fid: 123)')
+          ..warning('{"$name": "${valueOf(i)}", "tid": 123}');
+      }
+      talker.info('the uid of the account is not known yet, the guest page is shown');
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (output, text) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final (i, name) in names.indexed) {
+          expect(text, isNot(contains(valueOf(i))), reason: '$output leaked $name');
+          for (final masked in ['&$name=$redactionMask&tid=123', '(pid: 123, $name: $redactionMask, fid: 123)']) {
+            expect(text, contains(masked), reason: '$output: $masked');
+          }
+          expect(text, contains('{"$name": $redactionMask, "tid": 123}'), reason: output);
+        }
+        expect(text, contains('the uid of the account is not known yet, the guest page is shown'), reason: output);
+      }
+    });
+
+    test('in a log written before as well, twice changing nothing more', () {
+      final file = [
+        for (final (i, name) in names.indexed) '[debug] | 12:00:00 000ms | GET /home.php?$name=${valueOf(i)}&tid=123',
+      ].join('\n');
+
+      final out = redactLogText(file);
+
+      for (final (i, name) in names.indexed) {
+        expect(out, isNot(contains(valueOf(i))), reason: name);
+        expect(out, contains('?$name=$redactionMask&tid=123'));
+      }
+      expect(redactLogText(out), out);
     });
   });
 }

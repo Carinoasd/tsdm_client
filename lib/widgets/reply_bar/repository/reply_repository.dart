@@ -271,11 +271,11 @@ final class ReplyRepository with LoggerMixin {
           : replyWindowDoc.querySelector('div.alert_error')?.innerText.trim();
       error(
         'failed to fetch reply to post parameters: formHash=$formHash, '
-        'handleKey=$handleKey, noticeAuthor=$noticeAuthor, error=$errorText',
+        'handleKey=$handleKey, hasNoticeAuthor=${noticeAuthor != null}, error=$errorText',
       );
       error(
         'failed to fetch reply to post parameters: '
-        'noticeAuthorMsg=$noticeAuthorMsg, replyuid=$replyUid, '
+        'hasNoticeAuthorMsg=${noticeAuthorMsg != null}, hasReplyUid=${replyUid != null}, '
         'reppid=$repPid, reppost=$repPost',
       );
       return left(ReplyToPostFetchParameterFailedException());

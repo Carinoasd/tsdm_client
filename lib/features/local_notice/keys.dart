@@ -115,12 +115,14 @@ class LocalNoticeKeys {
     return (uid: uid);
   }
 
-  /// [payload] for a log line: the text of a reply that was not sent ([LocalNoticeTarget.draft]) left out.
+  /// [payload] for a log line: the text of a reply that was not sent ([LocalNoticeTarget.draft]) left out, and so are
+  /// the other member of a conversation ([LocalNoticeTarget.peerUid]) and the title, that member's name for a
+  /// conversation ([LocalNoticeTarget.title]): logs go into bug reports. The keys stay, telling what the tap opens.
   static String? loggable(String? payload) {
     if (payload == null) {
       return null;
     }
-    return payload.replaceAllMapped(RegExp('((?:^|[#&])draft=)[^&]*'), (m) => '${m[1]}…');
+    return payload.replaceAllMapped(RegExp('((?:^|[#&])(?:draft|peer|tt)=)[^&]*'), (m) => '${m[1]}…');
   }
 }
 

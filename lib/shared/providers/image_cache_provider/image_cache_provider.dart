@@ -424,7 +424,7 @@ final class ImageCacheProvider with LoggerMixin {
             imageUrl: req.imageUrl,
           );
           if (cache == null) {
-            debug('save unrecorded user avatar for user ${req.username}');
+            debug('save unrecorded user avatar');
             await _saveCache(imageUrl, imageData, usage: ImageUsageInfoUserAvatar(req.username));
           }
         }

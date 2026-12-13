@@ -2019,9 +2019,8 @@ final class _Muncher with LoggerMixin {
     final answer = element.querySelector('div.pstl > div.psti > div.mtn')?.innerText.trim();
     if (userAvatarUrl == null || username == null || userSpaceUrl == null || answer == null) {
       error(
-        'failed to parse bounty answer: '
-        'avatar=$userAvatarUrl, username=$username, '
-        'userSpaceUrl=$userSpaceUrl, answer=$answer',
+        'bounty answer not parsed (hasAvatar=${userAvatarUrl != null}, hasUsername=${username != null}, '
+        'hasUserSpaceUrl=${userSpaceUrl != null}, hasText=${answer != null})',
       );
       return null;
     }

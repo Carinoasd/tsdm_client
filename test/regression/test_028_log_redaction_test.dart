@@ -42,7 +42,7 @@ void main() {
       );
       expect(
         redactSensitive('formhash=abcd1234&password=p%40ss&username=Alice&loginsubmit=true'),
-        'formhash=<redacted>&password=<redacted>&username=Alice&loginsubmit=true',
+        'formhash=<redacted>&password=<redacted>&username=<redacted>&loginsubmit=true',
       );
       // The cookie of the site in front of the forum, kept by the app outside of the forum's cookies.
       expect(redactSensitive('cf_clearance=aBc.1-2_3; path=/'), 'cf_clearance=<redacted>; path=/');
@@ -523,7 +523,9 @@ void main() {
           'parameters: localNoticePosted.0, {"uid":1000,"at":1797000000000}';
       final redacted = redactSensitive(text);
       expect(redacted, isNot(contains('1000')));
-      expect(redacted, contains('{"uid":$redactionMask'));
+      // The parameters of a statement SQLite refused are redacted whole, the record with them: any value of the row
+      // may be private.
+      expect(redacted, endsWith('parameters: $redactionMask'));
       expect(containsSensitive(text), isTrue);
     });
   });
@@ -548,7 +550,7 @@ void main() {
       expectRedacted('{password: abc}, next: {tid: 5}', '{password: $redactionMask}, next: {tid: 5}');
       expectRedacted(
         'login {username: Alice, password: abc}\nnext line',
-        'login {username: Alice, password: $redactionMask}\nnext line',
+        'login {username: $redactionMask, password: $redactionMask}\nnext line',
       );
     });
 
@@ -613,6 +615,192 @@ void main() {
       expectRedacted(
         'GET {url: https://example.com/a}b\nhhalert_repair=1&url=https://example.com/s/Fix-1',
         'GET {url: https://example.com/a}b\nhhalert_repair=1&url=$redactionMask',
+      );
+    });
+  });
+
+  group('who other members are', () {
+    /// [text] redacted to [redacted], which a second redaction leaves as it is.
+    void expectRedacted(String text, String redacted) {
+      final once = redactSensitive(text);
+      expect(once, redacted, reason: text);
+      expect(redactSensitive(once), once, reason: 'again: $text');
+    }
+
+    test('names and uids in urls, printed models and JSON', () {
+      expectRedacted(
+        'dispatch url: https://www.example.com/home.php?mod=space&username=Alice',
+        'dispatch url: https://www.example.com/home.php?mod=space&username=$redactionMask',
+      );
+      // A name in another script, url-encoded.
+      expectRedacted(
+        'dispatch url: https://www.example.com/home.php?mod=space&username=%E7%88%B1%E4%B8%BD%E4%B8%9D',
+        'dispatch url: https://www.example.com/home.php?mod=space&username=$redactionMask',
+      );
+      expectRedacted(
+        'GET https://www.example.com/forum.php?mod=viewthread&tid=5&authorid=1001&page=2 answered 503',
+        'GET https://www.example.com/forum.php?mod=viewthread&tid=5&authorid=$redactionMask&page=2 answered 503',
+      );
+      // The value of a field runs to the end of its word, as a secret's does: the `)` closing the model goes with it.
+      expectRedacted(
+        'offline page kept: OfflineThreadKey(tid=5, page=2, ordertype=1, authorid=1001)',
+        'offline page kept: OfflineThreadKey(tid=5, page=2, ordertype=1, authorid=$redactionMask',
+      );
+      expectRedacted('Filter(tid: 5, authorId: 1001, page: 2)', 'Filter(tid: 5, authorId: $redactionMask, page: 2)');
+      expectRedacted(
+        'mark notice: RecordMarkPersonalMessage(uid: 1000, peerUid: 1001, alreadyRead: false)',
+        'mark notice: RecordMarkPersonalMessage(uid: $redactionMask, peerUid: $redactionMask, alreadyRead: false)',
+      );
+      expectRedacted('{peer_uid: 1001, peerUsername: Bob}', '{peer_uid: $redactionMask, peerUsername: $redactionMask}');
+      expectRedacted(
+        '{"touid":"1001","tousername":"Bob","username":"Alice","tid":5}',
+        '{"touid":$redactionMask,"tousername":$redactionMask,"username":$redactionMask,"tid":5}',
+      );
+    });
+
+    test('any name ending in uid or username, as a form field, a printed model and JSON', () {
+      for (final name in [
+        'viewerUid',
+        'targetUid',
+        'authorUid',
+        'servedUid',
+        'fromuid',
+        'touid',
+        'peerUid',
+        'peer_uid',
+        'tousername',
+        'peerUsername',
+        'UID',
+      ]) {
+        final value = name.toLowerCase().endsWith('username') ? 'Bob' : '1001';
+        expectRedacted('$name=$value', '$name=$redactionMask');
+        expectRedacted('$name: $value', '$name: $redactionMask');
+        expectRedacted('"$name": "$value"', '"$name": $redactionMask');
+        expectRedacted('Target(tid: 5, $name: $value, page: 2)', 'Target(tid: 5, $name: $redactionMask, page: 2)');
+      }
+    });
+
+    test('the author of a search by name: srchuname in the url of a failed search', () {
+      expectRedacted(
+        'GET https://www.example.com/search.php?mod=forum&srchuname=Alice&page=2 answered 503',
+        'GET https://www.example.com/search.php?mod=forum&srchuname=$redactionMask&page=2 answered 503',
+      );
+      // A name in another script, url-encoded.
+      expectRedacted(
+        'GET https://www.example.com/search.php?mod=forum&srchuname=%E7%88%B1%E4%B8%BD%E4%B8%9D&page=2 answered 503',
+        'GET https://www.example.com/search.php?mod=forum&srchuname=$redactionMask&page=2 answered 503',
+      );
+    });
+
+    test('tid, pid, fid, the cookie prefix and prose about a uid as before', () {
+      for (final line in [
+        'tid=123&pid=123&fid=123',
+        'Post(tid: 123, pid: 123, fid: 123)',
+        '{"tid": 123, "pid": 123, "fid": 123}',
+        'the uid of the account is not known yet, the guest page is shown',
+      ]) {
+        expect(redactSensitive(line), line);
+      }
+      expectRedacted('served to uid: 1000', 'served to uid: $redactionMask');
+      expectRedacted(
+        '{Ystv_2132_sid: S1d, Ystv_2132_uid: 1001, Ystv_2132_lastvisit: 1}',
+        '{Ystv_2132_sid: $redactionMask, Ystv_2132_uid: $redactionMask, Ystv_2132_lastvisit: 1}',
+      );
+    });
+
+    test('the encrypted author of the floor a reply quotes, and the quote', () {
+      expectRedacted(
+        [
+          'reply form: formhash=XXXXXXXX',
+          'noticeauthor=Code-9z8y',
+          'noticetrimstr=%5Bquote%5DBob+said%5B%2Fquote%5D',
+          'noticeauthormsg=Excerpt-1a2b',
+          'reppid=7',
+        ].join('&'),
+        [
+          'reply form: formhash=$redactionMask',
+          'noticeauthor=$redactionMask',
+          'noticetrimstr=$redactionMask',
+          'noticeauthormsg=$redactionMask',
+          'reppid=7',
+        ].join('&'),
+      );
+      expectRedacted(
+        '<input type="hidden" name="noticeauthor" value="Code-9z8y">',
+        '<input type="hidden" name="noticeauthor" value="$redactionMask">',
+      );
+      expectRedacted(
+        '{noticeAuthor: Code-9z8y, noticetrimstr: Bob said hello, noticeauthormsg: Excerpt-1a2b, reppid: 7}',
+        '{noticeAuthor: $redactionMask, noticetrimstr: $redactionMask, noticeauthormsg: $redactionMask, reppid: 7}',
+      );
+      expectRedacted(
+        '{"noticeauthor":"Code-9z8y","noticetrimstr":"[quote]Bob[/quote]","noticeauthormsg":"Excerpt-1a2b","reppid":7}',
+        '{"noticeauthor":$redactionMask,"noticetrimstr":$redactionMask,"noticeauthormsg":$redactionMask,"reppid":7}',
+      );
+    });
+
+    test('the flags and the prose about them stay', () {
+      for (final line in [
+        'failed to build personal message v2: hasPeerUid=true, hasPeerUsername=false, time=1',
+        'warning when build UserBriefProfile: username or avatarUrl not found',
+        'rate row skipped: hasUsername=true, hasUid=false',
+        'failed to fetch reply to post parameters: handleKey=null, hasNoticeAuthor=true, error=null',
+        'failed to fetch reply to post parameters: hasNoticeAuthorMsg=true, hasReplyUid=false, reppid=7, reppost=7',
+        'search with args: keyword=x, hasAuthorUid=false, hasAuthorName=false, fid=2, filter=null, page=1',
+        'failed to build chat state: hasTouid=false',
+        'failed to build chat message: author not found',
+        'GET https://www.example.com/uc_server/images/noavatar_middle.gif answered 404',
+      ]) {
+        expect(redactSensitive(line), line);
+      }
+    });
+
+    test('the uid in the path of an avatar', () {
+      expectRedacted(
+        'https://www.example.com/data/avatar/000/00/10/01_avatar_middle.jpg image: status code: 404',
+        'https://www.example.com/data/avatar/…_avatar_middle.jpg image: status code: 404',
+      );
+      expectRedacted(
+        'src="./data/avatar/000/00/10/01_real_avatar_small.jpg"',
+        'src="./data/avatar/…_real_avatar_small.jpg"',
+      );
+      expectRedacted(
+        'url=https%3A%2F%2Fwww.example.com%2Fuc_server%2Fdata%2Favatar%2F000%2F00%2F10%2F01_avatar_big.jpg',
+        'url=https%3A%2F%2Fwww.example.com%2Fuc_server%2Fdata%2Favatar%2F…_avatar_big.jpg',
+      );
+    });
+
+    test('the parameters of a statement SQLite refused, over their lines; a stack trace or the next entry stays', () {
+      const error =
+          'SqliteException(1811): while executing statement, refused, constraint failed (code 1811)\n'
+          '  Causing statement: INSERT INTO draft (uid, peer, text) VALUES (?, ?, ?), parameters: 1001, Bob, '
+          'Draft-1a2b\nDraft-3c4d';
+      const redacted =
+          'SqliteException(1811): while executing statement, refused, constraint failed (code 1811)\n'
+          '  Causing statement: INSERT INTO draft (uid, peer, text) VALUES (?, ?, ?), parameters: $redactionMask';
+      expectRedacted(error, redacted);
+      expectRedacted('$error\n', '$redacted\n');
+      for (final after in [
+        'StackTrace: #0      main (file:///draft_test.dart:1:1)',
+        '#0      main (package:tsdm_client/main.dart:1:1)\n#1      run (dart:async/zone.dart:2:2)',
+        '[debug] | 12:00:00 000ms | next entry',
+      ]) {
+        expectRedacted('$error\n$after', '$redacted\n$after');
+        expectRedacted('$error\r\n$after', '$redacted\r\n$after');
+      }
+      // A line of the member's text that only begins like a frame does not end them.
+      expectRedacted('$error\n#1 is mine\nDraft-5e6f', redacted);
+      // Without parameters, or with none, nothing to redact.
+      for (final line in [
+        'SqliteException(1): while preparing statement, no such table: draft\n  Causing statement: SELECT * FROM draft',
+        'SqliteException(19): constraint failed\n  Causing statement (at position 7): DELETE FROM draft, parameters: ',
+      ]) {
+        expectRedacted(line, line);
+      }
+      // A statement without parameters is not given those of a later entry.
+      expectRedacted(
+        '[error] | 1 | Causing statement: SELECT 1\n[error] | 2 | Causing statement: SELECT ?, parameters: Bob',
+        '[error] | 1 | Causing statement: SELECT 1\n[error] | 2 | Causing statement: SELECT ?, parameters: $redactionMask',
       );
     });
   });

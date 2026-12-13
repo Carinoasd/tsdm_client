@@ -103,7 +103,7 @@ class SearchedThread with SearchedThreadMappable {
         forumName == null ||
         forumUrl == null) {
       talker.error(
-        'invalid searched thread: $title, $url, $tid, $username, $userUrl, '
+        'invalid searched thread: $title, $url, $tid, hasUsername=${username != null}, hasUserUrl=${userUrl != null}, '
         '$publishTime, $forumName, $forumUrl',
       );
       return null;
@@ -156,7 +156,7 @@ class SearchedThread with SearchedThreadMappable {
         forumName == null ||
         forumUrl == null) {
       talker.error(
-        'invalid searched thread: $title, $url, $username, $userUrl, '
+        'invalid searched thread: $title, $url, hasUsername=${username != null}, hasUserUrl=${userUrl != null}, '
         '$publishTime, $forumName, $forumUrl',
       );
       return null;

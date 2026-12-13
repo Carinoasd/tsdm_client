@@ -27,11 +27,11 @@ final class ShareThreadRepository with LoggerMixin {
         if (info == null && document.querySelector('form[name="login"]') != null) {
           // The login prompt instead of the dialog (the session expired): the forum's words.
           final prompt = document.querySelector('[id^="returnmessage"]')?.text?.trim() ?? '';
-          error('share thread: chat dialog of $uid asks for a login');
+          error('share thread: the chat dialog asks for a login');
           return AsyncVoidEither.left(ReplyPersonalMessageFailedException(prompt));
         }
         if (info == null) {
-          error('share thread: chat dialog of $uid has no send form');
+          error('share thread: the chat dialog has no send form');
           return AsyncVoidEither.left(ChatDataDocumentNotFoundException());
         }
         final target = info.sendTarget;

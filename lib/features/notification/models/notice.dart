@@ -420,7 +420,7 @@ class Notice with NoticeMappable {
     if (noticeType == NoticeType.mention) {
       if (username == null || userSpaceUrl == null || redirectUrl == null) {
         talker.error(
-          'failed to parse mention notice: $username, $userSpaceUrl, '
+          'failed to parse mention notice: hasUsername=${username != null}, hasUserSpaceUrl=${userSpaceUrl != null}, '
           '$noticeTime, $redirectUrl',
         );
         return null;
@@ -428,8 +428,8 @@ class Notice with NoticeMappable {
     } else if (noticeType == NoticeType.newFriend) {
       if (username == null || userSpaceUrl == null) {
         talker.error(
-          'failed to parse new friend notice:'
-          '$username, $userSpaceUrl',
+          'failed to parse new friend notice: '
+          'hasUsername=${username != null}, hasUserSpaceUrl=${userSpaceUrl != null}',
         );
         return null;
       }
@@ -437,7 +437,7 @@ class Notice with NoticeMappable {
       if (username == null || userSpaceUrl == null || taskId == null) {
         talker.error(
           'failed to parse batch rate notice: '
-          '$username, $userSpaceUrl, $taskId',
+          'hasUsername=${username != null}, hasUserSpaceUrl=${userSpaceUrl != null}, $taskId',
         );
         return null;
       }
@@ -447,7 +447,7 @@ class Notice with NoticeMappable {
         noticeThreadTitle == null ||
         redirectUrl == null) {
       talker.error(
-        'failed to parse $noticeType notice: $username, $userSpaceUrl, '
+        'failed to parse $noticeType notice: hasUsername=${username != null}, hasUserSpaceUrl=${userSpaceUrl != null}, '
         '$noticeTime, $noticeThreadUrl, $noticeThreadTitle, $redirectUrl',
       );
       return null;
