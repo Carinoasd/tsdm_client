@@ -29,10 +29,11 @@ typedef PostedReply = ({String? pid, int? page});
 const _replyFormWindowSuffix = '&infloat=yes&handlekey=reply';
 
 /// What the reply window of a thread or a floor tells before anything is written ([ReplyRepository.fetchReplyFormInfo]):
-/// the size limits of the message (plugin 2.9.0 only), the checks the forum asks for and the quote of the floor.
+/// the size limits of the message (plugin 2.9.0 only), the checks the forum asks for, the quote of the floor and the
+/// image upload.
 final class ReplyFormInfo {
   /// Constructor.
-  const ReplyFormInfo({this.limits, this.secCheck, this.quote});
+  const ReplyFormInfo({this.limits, this.secCheck, this.quote, this.upload});
 
   /// The forum's size limits of the message, null when the window does not tell them (the forum's own window).
   final MessageLimits? limits;
@@ -42,6 +43,10 @@ final class ReplyFormInfo {
 
   /// The quote of the floor the forum puts in front of the reply (`noticetrimstr`, BBCode), null without one.
   final String? quote;
+
+  /// The upload of images into the reply for the account the page was served to ([PostForm.attachmentUpload]), null
+  /// when the page offers none: the forum's own window, a plugin whose form has no upload, no upload allowed here.
+  final AttachmentUpload? upload;
 }
 
 /// Repository of reply.
@@ -471,11 +476,14 @@ final class ReplyRepository with LoggerMixin {
   }
 
   /// What the reply window of [replyAction] (the reply link of a floor, or the reply page of a thread) tells before a
-  /// reply is written: the message's size limits, the checks the forum asks for and the quote of the floor.
+  /// reply is written: the message's size limits, the checks the forum asks for, the quote of the floor and the image
+  /// upload.
   ///
-  /// Asked as the post form of the forum's app API when the plugin is known to answer it (plugin 2.9.0, the limits are
-  /// only known then), else as the forum's own window. Only a GET: nothing is posted, and the reply still asks the
-  /// window again when it is sent. Null when the window could not be read (offline, the forum's message instead).
+  /// Asked as the post form of the forum's app API when the plugin is known to answer it (plugin 2.9.0, the limits and
+  /// the upload are only known then), else as the forum's own window. The form is asked as the reply page, not as the
+  /// floating window the reply is sent from: the floating window tells the same but no upload. Only a GET: nothing is
+  /// posted, and the reply still asks the window again when it is sent. Null when the window could not be read
+  /// (offline, the forum's message instead).
   Future<ReplyFormInfo?> fetchReplyFormInfo(String replyAction) async {
     try {
       return await _fetchReplyFormInfo(replyAction);
@@ -490,7 +498,7 @@ final class ReplyRepository with LoggerMixin {
   Future<ReplyFormInfo?> _fetchReplyFormInfo(String replyAction) async {
     final netClient = _netClient;
     if (_postForm || TsdmAppApi.knowsPostForm) {
-      final resp = await netClient.get(withTsdmAppJson('${replyAction.prependHost()}$_replyFormWindowSuffix')).run();
+      final resp = await netClient.get(withTsdmAppJson(replyAction.prependHost())).run();
       switch (resp) {
         case Left():
           return null;
@@ -510,6 +518,7 @@ final class ReplyRepository with LoggerMixin {
               limits: MessageLimits.of(form),
               secCheck: form.secCheck,
               quote: quote == null || quote.trim().isEmpty ? null : quote,
+              upload: form.attachmentUpload,
             );
           }
       }

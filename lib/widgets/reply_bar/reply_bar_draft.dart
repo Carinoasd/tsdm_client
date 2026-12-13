@@ -60,7 +60,7 @@ String? _withoutQuote(String? action) =>
 ///
 /// It lives as long as the controller, across the bars a page builds with it (the thread page drops its bar while it
 /// reloads), and writes while a bar is on screen ([attach]). It also keeps what the reply window of each reply link
-/// told ([prefetch]): the quote of a floor and the forum's size limits.
+/// told ([prefetch]): the quote of a floor, the forum's size limits and the image upload ([uploadOf]).
 final class _ReplyDraftSession {
   _ReplyDraftSession(this._controller);
 
@@ -97,6 +97,10 @@ final class _ReplyDraftSession {
   final _asked = <String>{};
   final _infos = <String, ReplyFormInfo?>{};
   final _failedAt = <String, DateTime>{};
+
+  /// The account of the target the window infos were asked for: a target of another account clears them, also after a
+  /// logout and a login in between (no target meanwhile).
+  int? _infosUid;
 
   /// Bumped when something the editor shows changed: a window info came, the target changed.
   final revision = ValueNotifier<int>(0);
@@ -213,12 +217,15 @@ final class _ReplyDraftSession {
     _target = next;
     revision.value++;
     if (previous != null && previous.uid != next.uid) {
-      // Another account: the text written for the previous one stays shown, it is not this account's draft; what the
-      // reply windows told the previous account is not this one's either.
+      // Another account: the text written for the previous one stays shown, it is not this account's draft.
       _ignoredBody = content.body;
+    }
+    if (next.uid != _infosUid) {
+      // What the reply windows told another account is not this one's (its image upload is of that account).
       _asked.clear();
       _infos.clear();
       _failedAt.clear();
+      _infosUid = next.uid;
     }
     if (previous != null && !next.sameDraft(previous)) {
       _maybeSent = false;
@@ -255,10 +262,17 @@ final class _ReplyDraftSession {
     if (!_asked.add(url)) {
       return;
     }
+    final uid = _infosUid;
     unawaited(
       repository.fetchReplyFormInfo(url).then((info) {
+        if (uid != _infosUid) {
+          // Asked for another account than the one now (switched while it came, which cleared what was asked).
+          return;
+        }
         if (info == null) {
           _failedAt[url] = DateTime.now();
+          // No longer waited for ([pendingOf]).
+          revision.value++;
           return;
         }
         _infos[url] = info;
@@ -270,6 +284,9 @@ final class _ReplyDraftSession {
   /// What the reply window of [url] told, null when it did not come (yet).
   ReplyFormInfo? infoOf(String url) => _infos[url];
 
+  /// The reply window of [url] was asked and has not answered yet.
+  bool pendingOf(String url) => _asked.contains(url) && !_infos.containsKey(url) && !_failedAt.containsKey(url);
+
   /// The size limits known for the thread [tid]: any reply window of the forum tells the same.
   MessageLimits? limitsOf(String? tid) {
     if (tid == null) {
@@ -278,6 +295,18 @@ final class _ReplyDraftSession {
     for (final MapEntry(:key, :value) in _infos.entries) {
       if (value?.limits != null && key.tryParseAsUri()?.queryParameters['tid'] == tid) {
         return value!.limits;
+      }
+    }
+    return null;
+  }
+
+  /// The image upload a reply window of the thread [tid] offered the account [uid] ([ReplyFormInfo.upload]): each of
+  /// them offers the same. Never one of another account: the forum would take a picture sent with it as that account's.
+  AttachmentUpload? uploadOf(String tid, int uid) {
+    for (final MapEntry(:key, :value) in _infos.entries) {
+      final upload = value?.upload;
+      if (upload != null && upload.uid == uid && key.tryParseAsUri()?.queryParameters['tid'] == tid) {
+        return upload;
       }
     }
     return null;

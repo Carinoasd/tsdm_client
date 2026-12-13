@@ -19,13 +19,16 @@ enum ImageUploadSource {
 /// long press. [onPicked] gets the choice.
 class ImageUploadButton extends StatefulWidget {
   /// Constructor.
-  const ImageUploadButton({required this.editsByDefault, required this.onPicked, super.key});
+  const ImageUploadButton({required this.editsByDefault, required this.onPicked, this.enabled = true, super.key});
 
   /// Whether images open the editor before every upload (the setting).
   final bool editsByDefault;
 
   /// Called with the source picked and whether to edit first.
   final void Function(ImageUploadSource source, {required bool edit}) onPicked;
+
+  /// Whether the button takes a tap or a long press: not while what the images would go into is being sent.
+  final bool enabled;
 
   @override
   State<ImageUploadButton> createState() => _ImageUploadButtonState();
@@ -69,10 +72,12 @@ class _ImageUploadButtonState extends State<ImageUploadButton> {
           message: tr.button,
           triggerMode: TooltipTriggerMode.manual,
           child: GestureDetector(
-            onLongPress: () => _open(edit: true),
+            onLongPress: widget.enabled ? () => _open(edit: true) : null,
             child: IconButton(
               icon: const Icon(Icons.add_photo_alternate_outlined),
-              onPressed: () => controller.isOpen ? controller.close() : _open(edit: widget.editsByDefault),
+              onPressed: widget.enabled
+                  ? () => controller.isOpen ? controller.close() : _open(edit: widget.editsByDefault)
+                  : null,
             ),
           ),
         ),

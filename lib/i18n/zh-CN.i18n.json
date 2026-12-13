@@ -3193,7 +3193,8 @@
     "lengthCountNoMax": "${count: int} 字节",
     "tooShort": "太短：至少 ${min: int} 字节，引用不计（目前 ${count: int}）",
     "tooLong": "太长：最多 ${max: int} 字节（目前 ${count: int}）",
-    "floodWait": "论坛要再等 ${seconds: int} 秒才接受下一次发表"
+    "floodWait": "论坛要再等 ${seconds: int} 秒才接受下一次发表",
+    "uploadingPicture": "正在上传图片…"
   },
   "workaroundRedirect": "查看对话",
   "threadCard": {

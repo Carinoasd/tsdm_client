@@ -1,19 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:chat_bottom_container/chat_bottom_container.dart';
 import 'package:collection/collection.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:tsdm_client/constants/constants.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/constants/url.dart';
@@ -56,9 +52,8 @@ import 'package:tsdm_client/features/post/utils/attachment_upload.dart';
 import 'package:tsdm_client/features/post/utils/discuz_text.dart';
 import 'package:tsdm_client/features/post/utils/edit_attachments.dart';
 import 'package:tsdm_client/features/post/utils/flood_control.dart';
-import 'package:tsdm_client/features/post/utils/image_edits.dart';
+import 'package:tsdm_client/features/post/utils/image_upload.dart';
 import 'package:tsdm_client/features/post/utils/pasted_image.dart';
-import 'package:tsdm_client/features/post/view/image_upload_edit_page.dart';
 import 'package:tsdm_client/features/post/widgets/activity_dialog.dart';
 import 'package:tsdm_client/features/post/widgets/cron_publish_dialog.dart';
 import 'package:tsdm_client/features/post/widgets/debate_dialog.dart';
@@ -1246,27 +1241,10 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     return true;
   }
 
-  /// Upload what [images] took from the clipboard: the copied files as [_uploadImageFiles], a picture written to a
-  /// temporary file ([writeUploadImage]); through the image editor when [edit] (null: as the settings say), into the
-  /// multi-line field [field] of the form when given ([_queueImageUpload]).
-  void _uploadClipboardImages(ClipboardImages images, {bool? edit, _ImageField? field}) {
-    switch (images) {
-      case ClipboardImagePaths(:final paths):
-        _uploadImageFiles(paths, edit: edit, field: field);
-      case ClipboardImageBytes(:final bytes):
-        _queueImageUpload(edit: edit, field: field, (upload) async {
-          final stem = 'paste_${DateTime.now().millisecondsSinceEpoch}';
-          UploadImageFile? file;
-          try {
-            file = await writeUploadImage(bytes, dir: await _uploadTempDir(), stem: stem, accepts: upload.acceptsImage);
-          } on Object catch (e, st) {
-            handleRaw(e, st);
-          }
-          // Told as the file it would have been.
-          return (files: [?file], refused: [if (file == null) '$stem.${sniffImageExtension(bytes) ?? 'bin'}']);
-        });
-    }
-  }
+  /// Upload what [images] took from the clipboard ([uploadClipboardImages]); through the image editor when [edit]
+  /// (null: as the settings say), into the multi-line field [field] of the form when given ([_queueImageUpload]).
+  void _uploadClipboardImages(ClipboardImages images, {bool? edit, _ImageField? field}) =>
+      _queueImageUpload(uploadClipboardImages(images), edit: edit, field: field);
 
   /// Images to upload from [source] (the image button), through the image editor when [edit]; into the multi-line
   /// field [field] of the form when the button is that field's.
@@ -1277,7 +1255,10 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   Future<void> _pickImages(ImageUploadSource source, {required bool edit, _ImageField? field}) async {
     setState(() => _picking++);
     try {
-      await _pickImagesFrom(source, edit: edit, field: field);
+      final picked = await pickUploadImages(context, source, _clipboardImages);
+      if (picked != null && mounted) {
+        _queueImageUpload(picked.prepare, discard: picked.discard, edit: edit, field: field);
+      }
     } on Object catch (e, st) {
       // A picker refused (no camera permission) or failed: nothing picked.
       handleRaw(e, st);
@@ -1287,67 +1268,15 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     }
   }
 
-  Future<void> _pickImagesFrom(ImageUploadSource source, {required bool edit, _ImageField? field}) async {
-    switch (source) {
-      case ImageUploadSource.gallery:
-        // A dialog of the window on Windows and Linux too (a sheet of it on macOS, a page of its own on a phone).
-        final picked = await FilePicker.platform.pickFiles(
-          type: FileType.image,
-          allowMultiple: true,
-          lockParentWindow: true,
-        );
-        final paths = picked?.files.map((e) => e.path).nonNulls.toList() ?? const <String>[];
-        if (paths.isNotEmpty && mounted) _uploadImageFiles(paths, edit: edit, field: field);
-      case ImageUploadSource.camera:
-        final photo = await ImagePicker().pickImage(source: ImageSource.camera);
-        // The photo is a copy the picker wrote for the app: gone once it went up.
-        if (photo != null && mounted) _uploadImageFiles([photo.path], edit: edit, temporary: true, field: field);
-      case ImageUploadSource.clipboard:
-        // Asked for: text beside the picture does not keep it.
-        final images = await _clipboardImages.read(textWins: false);
-        if (!mounted) return;
-        if (images == null) {
-          showSnackBar(context: context, message: context.t.imageUpload.noClipboardImage);
-        } else {
-          _uploadClipboardImages(images, edit: edit, field: field);
-        }
-    }
-  }
-
-  /// Upload the image files at [paths] (dropped, copied in the file manager, picked), each as it is when the forum
-  /// takes its type, else as a PNG copy ([prepareImageFile]); through the image editor when [edit] (null: as the
-  /// settings say), into the multi-line field [field] of the form when given ([_queueImageUpload]). The member's files
-  /// are kept, [temporary] ones deleted.
+  /// Upload the image files at [paths] (dropped, copied in the file manager, picked, [uploadImagePaths]); through the
+  /// image editor when [edit] (null: as the settings say), into the multi-line field [field] of the form when given
+  /// ([_queueImageUpload]). The member's files are kept, [temporary] ones deleted.
   void _uploadImageFiles(List<String> paths, {bool? edit, bool temporary = false, _ImageField? field}) =>
-      _queueImageUpload(edit: edit, field: field, discard: temporary ? paths : const [], (upload) async {
-        final dir = await _uploadTempDir();
-        final stamp = DateTime.now().millisecondsSinceEpoch;
-        final files = <UploadImageFile>[];
-        final refused = <String>[];
-        for (final (i, path) in paths.indexed) {
-          UploadImageFile? file;
-          try {
-            file = await prepareImageFile(path, dir: dir, stem: 'image_${stamp}_$i', accepts: upload.acceptsImage);
-          } on Object catch (e, st) {
-            // A copy that could not be written: this one is refused, the copies written before still go up and away.
-            handleRaw(e, st);
-          }
-          if (file != null) {
-            files.add(file);
-          } else {
-            refused.add(path.split(RegExp(r'[/\\]')).last);
-          }
-        }
-        return (files: files, refused: refused);
-      });
+      _queueImageUpload(uploadImagePaths(paths), edit: edit, field: field, discard: temporary ? paths : const []);
 
-  /// Where the images written for an upload go until they went up.
-  static Future<Directory> _uploadTempDir() async =>
-      Directory('${(await getTemporaryDirectory()).path}${Platform.pathSeparator}image_upload');
-
-  /// Upload a batch of images as attachments of this post, after the batches before it: [prepare] gets the upload
-  /// of the form and returns the files to send (writing the temporary ones) and the names of those the forum takes
-  /// in no form. Each image is shown in the post at the cursor as the website's image list inserts it
+  /// Upload a batch of images as attachments of this post, after the batches before it ([uploadImageBatch]): [prepare]
+  /// gets the upload of the form and returns the files to send (writing the temporary ones) and the names of those the
+  /// forum takes in no form. Each image is shown in the post at the cursor as the website's image list inserts it
   /// (`[attachimg]aid[/attachimg]`) and bound to the post when it is published or the edit saved
   /// ([PostFormEdits.attachNew]); the temporary files are deleted once tried.
   ///
@@ -1356,10 +1285,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// deleted.
   ///
   /// With [edit] (null: as the settings say, [SettingsMap.editImageBeforeUpload]) each image opens the image editor
-  /// first ([ImageUploadEditPage]); leaving it uploads nothing of that image. Otherwise an image larger than the
-  /// size set ([SettingsMap.uploadImageMaxSide]) is scaled down ([writeEditedImage]). With
-  /// [SettingsMap.removeImageLocation] a JPEG goes without its GPS position ([uploadWithoutLocation]), told once for
-  /// the batch when one held a position; one that cannot is not uploaded.
+  /// first; [uploadImageBatch] tells how the others are scaled down and lose their GPS position.
   ///
   /// The images of a batch asked from the image button of a multi-line field of the form go into that [field] alone
   /// (a proof of purchase only moderators see must not land in a part everyone sees): even when another field was
@@ -1368,7 +1294,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// it was asked in is no longer chosen. The others (shared, pasted, dropped) go into
   /// [FormPostController.uploadTarget] in the form, else at the cursor of the forum's editor.
   void _queueImageUpload(
-    Future<({List<UploadImageFile> files, List<String> refused})> Function(AttachmentUpload upload) prepare, {
+    UploadImagePrepare prepare, {
     List<String> discard = const [],
     bool? edit,
     _ImageField? field,
@@ -1388,7 +1314,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   }
 
   Future<void> _runImageUpload(
-    Future<({List<UploadImageFile> files, List<String> refused})> Function(AttachmentUpload upload) prepare,
+    UploadImagePrepare prepare,
     List<String> discard, {
     required bool? edit,
     required _ImageField? field,
@@ -1398,7 +1324,6 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       discardSharedFiles(discard);
       return;
     }
-    final tr = context.t.shareReceive;
     final state = below.read<PostEditBloc>().state;
     if (state.status == PostEditStatus.uploading || state.status == PostEditStatus.success) {
       // The post is on its way or gone: an image now would be bound to nothing.
@@ -1408,102 +1333,44 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     final upload = state.content?.form?.attachmentUpload;
     if (upload == null || !upload.image) {
       discardSharedFiles(discard);
-      showSnackBar(context: context, message: tr.uploadUnavailable);
+      showSnackBar(context: context, message: context.t.shareReceive.uploadUnavailable);
       return;
     }
-    final repo = below.read<PostEditRepository>();
-    // Read before the files are written: once they are, only the try below deletes them.
-    final settings = context.read<SettingsBloc>().state.settingsMap;
-    final (:files, :refused) = await prepare(upload);
-    // What went wrong, told once at the end: one failure with its reason, several as their count.
-    final failures = [for (final name in refused) tr.uploadRefusedType(name: name)];
-    final edits = edit ?? settings.editImageBeforeUpload;
-    // The edited copies, deleted with the other temporary files.
-    final written = <String>[];
-    // A position was taken out of an image that went up: told once at the end.
-    var locationRemoved = false;
-    try {
-      for (final picked in files) {
-        if (!mounted || !repo.isCurrent) {
-          break;
+    await uploadImageBatch(
+      context,
+      upload: upload,
+      repo: below.read<PostEditRepository>(),
+      // Read before the files are written: once they are, only the batch deletes them.
+      settings: context.read<SettingsBloc>().state.settingsMap,
+      prepare: prepare,
+      discard: discard,
+      edit: edit,
+      stillHere: () => mounted,
+      onUploaded: (aid) {
+        _attachNew.add(aid);
+        final form = _formPost;
+        final image = '${attachmentImageBBCode(aid)}\n';
+        if (field != null) {
+          // Asked from a field's button: into that field of the template it was asked in, whatever is shown now.
+          if (form != null && form.template?.id == field.template && form.template?.field(field.key) != null) {
+            form.insertInto(field.key, image);
+          } else if (mounted) {
+            showSnackBar(context: context, message: context.t.formPost.noImageField);
+          }
+        } else if (form != null && form.usesForm) {
+          // Into the multi-line field worked in last (the first one shown); never into the forum's editor, which is
+          // not shown then.
+          final area = form.uploadTarget;
+          if (area != null) {
+            form.insertInto(area, image);
+          } else if (mounted) {
+            showSnackBar(context: context, message: context.t.formPost.noImageField);
+          }
+        } else {
+          bbcodeController.insertTextAtCursor(image);
         }
-        final prepared = await _editedForUpload(picked, upload, settings, edit: edits, failures: failures, tr: tr);
-        if (prepared == null) {
-          continue;
-        }
-        final file = prepared.file;
-        // Before anything else: a copy written for a page gone meanwhile is deleted too.
-        if (file != picked) written.add(file.path);
-        if (!mounted || !repo.isCurrent) {
-          continue;
-        }
-        final result = await repo.uploadImage(upload, file.path).run();
-        if (!mounted) {
-          break;
-        }
-        result.match(
-          (e) {
-            handle(e);
-            // The name the member knows it by: a copy written for the upload has a name of the app's.
-            final name = picked.path.split(RegExp(r'[/\\]')).last;
-            failures.add(switch (e) {
-              AttachmentUploadFailedException(reason: AttachmentUploadRefusal.type) => tr.uploadRefusedType(name: name),
-              AttachmentUploadFailedException(reason: AttachmentUploadRefusal.size) => tr.uploadRefusedSize(
-                name: name,
-                limit: upload.maxKb ?? 0,
-              ),
-              AttachmentUploadFailedException(:final code?) => tr.uploadFailed(code: '$code'),
-              _ => tr.uploadFailed(code: ''),
-            });
-          },
-          (aid) {
-            if (prepared.locationRemoved) locationRemoved = true;
-            _attachNew.add(aid);
-            final form = _formPost;
-            final image = '${attachmentImageBBCode(aid)}\n';
-            if (field != null) {
-              // Asked from a field's button: into that field of the template it was asked in, whatever is shown now.
-              if (form != null && form.template?.id == field.template && form.template?.field(field.key) != null) {
-                form.insertInto(field.key, image);
-              } else if (mounted) {
-                showSnackBar(context: context, message: context.t.formPost.noImageField);
-              }
-            } else if (form != null && form.usesForm) {
-              // Into the multi-line field worked in last (the first one shown); never into the forum's editor, which is
-              // not shown then.
-              final area = form.uploadTarget;
-              if (area != null) {
-                form.insertInto(area, image);
-              } else if (mounted) {
-                showSnackBar(context: context, message: context.t.formPost.noImageField);
-              }
-            } else {
-              bbcodeController.insertTextAtCursor(image);
-            }
-          },
-        );
-      }
-    } finally {
-      discardSharedFiles({
-        ...discard,
-        ...written,
-        for (final file in files)
-          if (file.temporary) file.path,
-      });
-      if (mounted) {
-        if (failures.length == 1) {
-          showSnackBar(context: context, message: failures.single);
-        } else if (failures.length > 1) {
-          showSnackBar(
-            context: context,
-            message: tr.uploadFailedCount(count: failures.length),
-          );
-        }
-        if (locationRemoved) {
-          showSnackBar(context: context, message: tr.uploadLocationRemoved);
-        }
-      }
-    }
+      },
+    );
   }
 
   /// Whether the custom emoji packs are offered: the form of the forum's app API lets the member upload images here.
@@ -1533,72 +1400,6 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     } finally {
       if (mounted) setState(() => _uploadingCustomEmoji--);
     }
-  }
-
-  /// [file] as it goes up: edited in the image editor when [edit] (null when the editor was left: not uploaded),
-  /// else scaled down to the size of [settings]; [file] itself when nothing changes or it can not be edited. With
-  /// [SettingsMap.removeImageLocation], never as a JPEG still carrying where it was taken ([uploadWithoutLocation]):
-  /// null when that cannot be made sure of, the reason added to [failures] in the words of [tr].
-  Future<PreparedUploadImage?> _editedForUpload(
-    UploadImageFile file,
-    AttachmentUpload upload,
-    SettingsMap settings, {
-    required bool edit,
-    required List<String> failures,
-    required TranslationsShareReceiveEn tr,
-  }) async {
-    var edits = ImageEdits(maxSide: settings.uploadImageMaxSide, quality: settings.uploadImageQuality);
-    Uint8List? bytes;
-    if (edit || settings.removeImageLocation) {
-      try {
-        bytes = await File(file.path).readAsBytes();
-      } on Object {
-        // Unreadable: it goes as it is where its location may go along (the upload tells what is wrong), else not
-        // at all.
-        bytes = null;
-      }
-    }
-    if (edit && bytes != null && isEditableImage(bytes)) {
-      if (!mounted) return null;
-      final chosen = await ImageUploadEditPage.show(context, bytes, maxSide: edits.maxSide, quality: edits.quality);
-      if (chosen == null) return null;
-      edits = chosen;
-    }
-    final stem = 'edited_${DateTime.now().microsecondsSinceEpoch}';
-    var edited = file;
-    try {
-      edited = await writeEditedImage(
-        file,
-        edits,
-        dir: await _uploadTempDir(),
-        stem: stem,
-        accepts: upload.acceptsImage,
-        bytes: bytes,
-      );
-    } on Object catch (e, st) {
-      handleRaw(e, st);
-    }
-    if (!settings.removeImageLocation) return (file: edited, locationRemoved: false);
-    try {
-      final prepared = bytes == null
-          ? null
-          : await uploadWithoutLocation(
-              file,
-              edited,
-              edits,
-              bytes: bytes,
-              dir: await _uploadTempDir(),
-              stem: stem,
-              accepts: upload.acceptsImage,
-            );
-      if (prepared != null) return prepared;
-    } on Object catch (e, st) {
-      handleRaw(e, st);
-    }
-    // Written from its pixels by the edits, a copy carries nothing of the metadata of the file.
-    if (edited != file) return (file: edited, locationRemoved: false);
-    failures.add(tr.uploadLocationNotRemoved(name: file.path.split(RegExp(r'[/\\]')).last));
-    return null;
   }
 
   /// Continue this new thread or this edit on the website.

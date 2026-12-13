@@ -3193,7 +3193,8 @@
     "lengthCountNoMax": "${count: int} bytes",
     "tooShort": "Too short: at least ${min: int} bytes, quotes not counted (now ${count: int})",
     "tooLong": "Too long: up to ${max: int} bytes (now ${count: int})",
-    "floodWait": "The forum accepts the next post in ${seconds: int} s"
+    "floodWait": "The forum accepts the next post in ${seconds: int} s",
+    "uploadingPicture": "Uploading picture…"
   },
   "workaroundRedirect": "View conversation",
   "threadCard": {

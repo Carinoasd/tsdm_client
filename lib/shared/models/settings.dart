@@ -512,7 +512,7 @@ enum SettingsKeys<T> implements Comparable<SettingsKeys<T>> {
   /// One value for every account; it lives in the settings table, so a backup carries it.
   editorQuickPhrases<String>(name: 'editorQuickPhrases', type: String, defaultValue: ''),
 
-  /// Every image uploaded in the post editor opens the image editor first; off, only when asked for.
+  /// Every image uploaded in the post editor or the reply bar opens the image editor first; off, only when asked for.
   editImageBeforeUpload<bool>(name: 'editImageBeforeUpload', type: bool, defaultValue: false),
 
   /// The longest side an image is scaled down to before it is uploaded (one of `uploadImageMaxSides`), 0 for its size.
@@ -521,8 +521,8 @@ enum SettingsKeys<T> implements Comparable<SettingsKeys<T>> {
   /// The JPEG quality an edited or scaled image is uploaded with.
   uploadImageQuality<int>(name: 'uploadImageQuality', type: int, defaultValue: 90),
 
-  /// A JPEG photo uploaded in the post editor goes without its GPS position (`uploadWithoutLocation`): a browser uploads
-  /// the file as it is and the forum keeps it.
+  /// A JPEG photo uploaded in the post editor or the reply bar goes without its GPS position (`uploadWithoutLocation`):
+  /// a browser uploads the file as it is and the forum keeps it.
   removeImageLocation<bool>(name: 'removeImageLocation', type: bool, defaultValue: true),
 
   /// The pinned and recently visited forums of every account (a JSON object keyed by uid), see `decodeFrequentForums`.

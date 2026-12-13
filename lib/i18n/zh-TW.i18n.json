@@ -3193,7 +3193,8 @@
     "lengthCountNoMax": "${count: int} 位元組",
     "tooShort": "太短：至少 ${min: int} 位元組，引用不計（目前 ${count: int}）",
     "tooLong": "太長：最多 ${max: int} 位元組（目前 ${count: int}）",
-    "floodWait": "論壇要再等 ${seconds: int} 秒才接受下一次發表"
+    "floodWait": "論壇要再等 ${seconds: int} 秒才接受下一次發表",
+    "uploadingPicture": "正在上傳圖片…"
   },
   "workaroundRedirect": "查看對話",
   "threadCard": {
