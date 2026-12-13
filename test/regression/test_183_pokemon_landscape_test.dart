@@ -36,7 +36,7 @@ final class _PetApiAdapter implements HttpClientAdapter {
     final uri = options.uri;
     // The page the client reads the session formhash from.
     if (uri.queryParameters['id'] == 'pokemon:game') {
-      return body('<input type="hidden" name="formhash" value="deadbeef">');
+      return body('<input type="hidden" name="formhash" value="XXXXXXXX">');
     }
     if (uri.queryParameters['action'] == null) {
       // Every plugin call carries an action; the rest are images.

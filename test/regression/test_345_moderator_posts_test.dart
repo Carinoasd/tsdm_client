@@ -29,7 +29,7 @@ const _dir = 'test/data/moderate';
 const _tid = '1234567';
 const _pid = '7654321';
 const _fid = 10;
-const _uid = 31;
+const _uid = 1031;
 
 String _text(String name) => File('$_dir/$name').readAsStringSync();
 
@@ -69,7 +69,7 @@ void main() {
       final form = _window('posts_window_warn.json', FloorModerateAction.warn);
       expect(form.uid, _uid);
       expect(form.fields, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'fid': '10',
         'tid': _tid,
         'handlekey': 'mods',
@@ -93,7 +93,7 @@ void main() {
       expect(form.undo, isFalse);
       final body = form.body(reason: ' 重复发帖 ', notify: true);
       expect(body, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'fid': '10',
         'tid': _tid,
         'handlekey': 'mods',
@@ -210,12 +210,12 @@ void main() {
     test('threads: the waiting threads and the fields of the list', () {
       final list = _queue('queue_threads.html', ModerateQueueKind.threads);
       expect(list.uid, _uid);
-      expect(list.fields, {'formhash': 'f1f2f3f4', 'fid': '10', 'filter': '0', 'posttableid': ''});
+      expect(list.fields, {'formhash': 'XXXXXXXX', 'fid': '10', 'filter': '0', 'posttableid': ''});
       expect(list.items.map((e) => e.id), ['1234572', '1234571']);
       final item = list.items.first;
       expect(item.subject, '测试待审主題 2');
       expect(item.author, '测试会员');
-      expect(item.authorUid, 32);
+      expect(item.authorUid, 1032);
       expect(item.time, '2026-11-7 22:26');
       expect(item.message, '待審核主題 2 的內容，用來測試審核隊列。');
       expect(list.hasNext, isFalse);
@@ -287,7 +287,7 @@ void main() {
         isA<Right<AppException, ModerateQueueAnswer>>().having(
           (e) => (e.value as ModerateQueueNeedsLogin).formHash,
           'formHash',
-          'f1f2f3f4',
+          'XXXXXXXX',
         ),
       );
     });
@@ -311,7 +311,7 @@ void main() {
       final list = _queue('queue_threads.html', ModerateQueueKind.threads);
       expect(list.submitUrl, contains('mod=modcp&action=moderate&op=threads&fid=10'));
       expect(list.body(ModerateQueueAction.ignore, list.items.first, reason: ' 忽略 '), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'fid': '10',
         'filter': '0',
         'posttableid': '',
@@ -421,11 +421,11 @@ void main() {
         },
         currentUid: () => _uid,
       );
-      final answer = await repo.loginPanel(formHash: 'f1f2f3f4', fid: _fid, password: 'secret').run();
+      final answer = await repo.loginPanel(formHash: 'XXXXXXXX', fid: _fid, password: 'secret').run();
       expect(answer.getRight().toNullable(), isA<ModeratePanelLoggedIn>());
       expect(posts.single.$1, endsWith('forum.php?mod=modcp&action=login'));
       expect(posts.single.$2, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'fid': '10',
         'submit': 'yes',
         'login_panel': 'yes',

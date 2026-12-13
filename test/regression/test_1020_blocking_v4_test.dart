@@ -27,7 +27,7 @@ import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 const _repo = NoticeIgnoreRepository();
 const _blocklist = WebsiteBlocklistRepository();
@@ -47,7 +47,7 @@ Map<String, dynamic> _result({
   'api': 1,
   'time': 1700000000,
   'uid': uid,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': kind,
@@ -61,8 +61,8 @@ Map<String, dynamic> _result({
 };
 
 /// The recorded privacy page answer with the rules [notices] (`type|uid`, uid 0 for every friend), the feed rule
-/// `doing|35` and friend groups 2 and 3 checked.
-Map<String, dynamic> _privacy({List<String> notices = const ['post|35', 'friend|0']}) {
+/// `doing|1035` and friend groups 2 and 3 checked.
+Map<String, dynamic> _privacy({List<String> notices = const ['post|1035', 'friend|0']}) {
   final json = v4Json('g3_privacy_filter_v55.json');
   for (final g in json['groups'] as List) {
     (g as Map)['checked'] = g['gid'] == 2 || g['gid'] == 3 ? 1 : 0;
@@ -74,14 +74,14 @@ Map<String, dynamic> _privacy({List<String> notices = const ['post|35', 'friend|
       'type': key.split('|')[0],
       'name': key.startsWith('post') ? '话题回复' : key.split('|')[0],
       'uid': uid,
-      'username': uid == 0 ? '' : 'ag_low2',
-      'target': uid == 0 ? '全部好友' : 'ag_low2',
+      'username': uid == 0 ? '' : 'Trudy',
+      'target': uid == 0 ? '全部好友' : 'Trudy',
       'field': 'privacy[$field][$key]',
       'value': '1',
     };
   }
 
-  json['feeds'] = [row('doing|35', 'filter_icon')];
+  json['feeds'] = [row('doing|1035', 'filter_icon')];
   json['notices'] = [for (final k in notices) row(k, 'filter_note')];
   return json;
 }
@@ -120,7 +120,7 @@ void main() {
     test('the rules carry the type, the member and the text the page prints', () {
       final form = privacyFilterFormFromApi(_privacy());
       expect(form.noteRules.map((e) => (e.key, e.label)), [
-        ('post|35', '话题回复 (ag_low2)'),
+        ('post|1035', '话题回复 (Trudy)'),
         ('friend|0', 'friend (全部好友)'),
       ]);
       expect(
@@ -128,7 +128,7 @@ void main() {
         containsAll([
           (PrivacyFilterCategory.gid, '2'),
           (PrivacyFilterCategory.gid, '3'),
-          (PrivacyFilterCategory.icon, 'doing|35'),
+          (PrivacyFilterCategory.icon, 'doing|1035'),
         ]),
       );
     });
@@ -138,8 +138,8 @@ void main() {
         (j) => (j['submit'] as Map)['url'] = 'https://evil.test/home.php?mod=spacecp&ac=privacy&op=filter',
         (j) => ((j['submit'] as Map)['fields'] as Map).remove('formhash'),
         (j) => ((j['submit'] as Map)['fields'] as Map).remove('privacy2submit'),
-        (j) => ((j['notices'] as List).first as Map)['field'] = 'privacy[other][post|35]',
-        (j) => ((j['notices'] as List).first as Map)['field'] = 'privacy[filter_icon][post|35]',
+        (j) => ((j['notices'] as List).first as Map)['field'] = 'privacy[other][post|1035]',
+        (j) => ((j['notices'] as List).first as Map)['field'] = 'privacy[filter_icon][post|1035]',
       ]) {
         final json = _privacy()..also(change);
         expect(() => privacyFilterFormFromApi(json), throwsA(anything));
@@ -154,7 +154,7 @@ void main() {
       final forum = V4Forum((o) => _isPrivacy(o.uri) && _v4(o.uri) ? V4Reply(_privacy()) : null);
       final result = await fetch(forum);
       expect(result.isSuccess, isTrue);
-      expect(result.rules!.map((e) => e.key), ['post|35', 'friend|0']);
+      expect(result.rules!.map((e) => e.key), ['post|1035', 'friend|0']);
       expect(forum.requests, hasLength(1));
       expect(forum.requests.single.uri.queryParameters, allOf(containsPair('nodoc', '1'), isNot(contains('inajax'))));
     });
@@ -183,7 +183,7 @@ void main() {
       knowV4Status();
       final guest = V4Forum((o) => V4Reply(v4Json('g3_privacy_filter_guest.json')));
       expect((await fetch(guest)).failure, NoticeIgnoreFailure.notLoggedIn);
-      final other = V4Forum((o) => V4Reply({..._privacy(), 'uid': 35}));
+      final other = V4Forum((o) => V4Reply({..._privacy(), 'uid': 1035}));
       expect((await fetch(other)).failure, NoticeIgnoreFailure.accountMismatch);
     });
 
@@ -207,12 +207,12 @@ void main() {
           saved = true;
           return V4Reply(_result(kind: 'message', messageKey: 'do_success', message: '操作成功', alert: 'right'));
         }
-        return V4Reply(_privacy(notices: saved ? ['friend|0'] : ['post|35', 'friend|0']));
+        return V4Reply(_privacy(notices: saved ? ['friend|0'] : ['post|1035', 'friend|0']));
       });
       final result = await _repo.removeRule(
         v4Client(forum),
         uid: _uid,
-        rule: const NoticeIgnoreRule(type: 'post', authorId: 35),
+        rule: const NoticeIgnoreRule(type: 'post', authorId: 1035),
       );
       expect(result.isSuccess, isTrue);
       expect(result.rules!.map((e) => e.key), ['friend|0']);
@@ -225,11 +225,11 @@ void main() {
       expect(_v4(request.uri), isTrue);
       expect(request.uri.queryParameters, isNot(contains('nodoc')));
       expect(_form(body), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'privacy2submit': 'true',
         'privacy[filter_gid][2]': '2',
         'privacy[filter_gid][3]': '3',
-        'privacy[filter_icon][doing|35]': '1',
+        'privacy[filter_icon][doing|1035]': '1',
         'privacy[filter_note][friend|0]': '1',
       });
     });
@@ -247,7 +247,7 @@ void main() {
       final result = await _repo.removeRule(
         v4Client(forum),
         uid: _uid,
-        rule: const NoticeIgnoreRule(type: 'post', authorId: 35),
+        rule: const NoticeIgnoreRule(type: 'post', authorId: 1035),
       );
       expect(result.failure, NoticeIgnoreFailure.forumError);
       expect(forum.requests.where((r) => r.method == 'POST'), hasLength(1));
@@ -261,14 +261,14 @@ void main() {
       final result = await _repo.removeRule(
         v4Client(forum),
         uid: _uid,
-        rule: const NoticeIgnoreRule(type: 'post', authorId: 35),
+        rule: const NoticeIgnoreRule(type: 'post', authorId: 1035),
       );
       expect(result.failure, NoticeIgnoreFailure.unknownAfterSubmit);
     });
   });
 
   group('notice ignore window (small form ignore)', () {
-    const target = NoticeIgnoreTarget(type: 'post', authorId: 35);
+    const target = NoticeIgnoreTarget(type: 'post', authorId: 1035);
 
     test('the answer and the window give the same form, plus the button the website sends', () {
       final answer = smallFormAnswerOfIgnore(v4Json('g3_ignore_form_v4.json'));
@@ -289,7 +289,7 @@ void main() {
       expect(
         () => noticeIgnoreFormFromApi(
           smallFormAnswerOfIgnore(json),
-          target: const NoticeIgnoreTarget(type: 'at', authorId: 35),
+          target: const NoticeIgnoreTarget(type: 'at', authorId: 1035),
         ),
         throwsA(anything),
       );
@@ -338,7 +338,7 @@ void main() {
       }
 
       expect(await add(v4Json('g3_ignore_form_guest.json')), NoticeIgnoreFailure.notLoggedIn);
-      expect(await add({...v4Json('g3_ignore_form_v4.json'), 'uid': 35}), NoticeIgnoreFailure.accountMismatch);
+      expect(await add({...v4Json('g3_ignore_form_v4.json'), 'uid': 1035}), NoticeIgnoreFailure.accountMismatch);
       expect(
         await add({
           'ok': 0,
@@ -372,7 +372,7 @@ void main() {
       expect(windows.last.uri.queryParameters, isNot(contains('tsdmform')));
       final i = forum.requests.indexWhere((r) => r.method == 'POST');
       expect(_v4(forum.requests[i].uri), isFalse, reason: 'a form of the web window goes back as before');
-      expect(_form(forum.bodies[i]), containsPair('authorid', '35'));
+      expect(_form(forum.bodies[i]), containsPair('authorid', '1035'));
     });
 
     test('ignore not listed in forms: the web window as before', () async {
@@ -395,12 +395,12 @@ void main() {
   });
 
   group('website blacklist (blockuser, schema 56)', () {
-    Map<String, dynamic> list({List<int> uids = const [35]}) {
+    Map<String, dynamic> list({List<int> uids = const [1035]}) {
       final json = v4Json('g3_blockuser_v56_empty.json');
       json['count'] = uids.length;
       json['list'] = [
         for (final uid in uids)
-          {'uid': uid, 'username': uid == 77 ? '' : 'ag_low2', 'gone': uid == 77 ? 1 : 0, 'dateline': 1700000000},
+          {'uid': uid, 'username': uid == 1077 ? '' : 'Trudy', 'gone': uid == 1077 ? 1 : 0, 'dateline': 1700000000},
       ];
       return json;
     }
@@ -419,28 +419,28 @@ void main() {
       final api = websiteBlocklistDocumentFromApi(
         v4Json('g3_blockuser_v56_lookup.json'),
         expectedUid: _uid,
-        lookupUid: 35,
+        lookupUid: 1035,
       );
       final web = parseWebsiteBlocklistDocument(
         v4Raw('g3_blockuser_web_lookup.html'),
         expectedUid: _uid,
-        lookupUid: 35,
+        lookupUid: 1035,
       );
       final a = api.lookup!;
       final w = web.lookup!;
       expect((a.uid, a.username, a.alreadyListed, a.canAdd), (w.uid, w.username, w.alreadyListed, w.canAdd));
       expect(a.canAdd, isTrue);
-      expect(api.addPayload(35), web.addPayload(35));
-      expect(api.actionOf(add: true, uid: 35), web.actionOf(add: true, uid: 35));
+      expect(api.addPayload(1035), web.addPayload(1035));
+      expect(api.actionOf(add: true, uid: 1035), web.actionOf(add: true, uid: 1035));
     });
 
     test('the rows: a member gone is shown by uid, each removable with its own form', () {
-      final doc = websiteBlocklistDocumentFromApi(list(uids: [35, 77]), expectedUid: _uid);
+      final doc = websiteBlocklistDocumentFromApi(list(uids: [1035, 1077]), expectedUid: _uid);
       expect(doc.list.rows.map((e) => (e.uid, e.displayName, e.removable)), [
-        (35, 'ag_low2', true),
-        (77, 'UID 77', true),
+        (1035, 'Trudy', true),
+        (1077, 'UID 1077', true),
       ]);
-      expect(doc.removePayload(77), {'formhash': 'f1f2f3f4', 'blockuserdel': 'yes', 'buid': '77'});
+      expect(doc.removePayload(1077), {'formhash': 'XXXXXXXX', 'blockuserdel': 'yes', 'buid': '1077'});
       expect(doc.list.complete, isTrue);
       expect(websiteBlocklistDocumentFromApi({...list(), 'pages': 2}, expectedUid: _uid).list.complete, isFalse);
       expect(websiteBlocklistDocumentFromApi({...list(), 'count': 3}, expectedUid: _uid).list.complete, isFalse);
@@ -452,7 +452,7 @@ void main() {
         throwsA(isA<WebsiteBlocklistRejected>()),
       );
       expect(
-        () => websiteBlocklistDocumentFromApi(list(uids: [35, 35]), expectedUid: _uid),
+        () => websiteBlocklistDocumentFromApi(list(uids: [1035, 1035]), expectedUid: _uid),
         throwsA(isA<WebsiteBlocklistRejected>()),
       );
       final elsewhere = list();
@@ -461,8 +461,8 @@ void main() {
       final more = list();
       ((more['remove'] as Map)['fields'] as Map)['handlekey'] = 'bu';
       expect(
-        websiteBlocklistDocumentFromApi(more, expectedUid: _uid).removePayload(35),
-        {'formhash': 'f1f2f3f4', 'blockuserdel': 'yes', 'handlekey': 'bu', 'buid': '35'},
+        websiteBlocklistDocumentFromApi(more, expectedUid: _uid).removePayload(1035),
+        {'formhash': 'XXXXXXXX', 'blockuserdel': 'yes', 'handlekey': 'bu', 'buid': '1035'},
         reason: 'a field a later plugin adds goes back as served',
       );
     });
@@ -485,8 +485,8 @@ void main() {
       expect(failureOf('g3_blockuser_v56_bad.json', 1), WebsiteBlocklistFailure.targetMismatch);
       expect(failureOf('g3_blockuser_v56_notfound.json', 999999), WebsiteBlocklistFailure.notFound);
       expect(
-        failureOf('g3_blockuser_v56_empty.json', 35, {
-          'error': {'code': 'full', 'uid': 35, 'username': 'ag_low2'},
+        failureOf('g3_blockuser_v56_empty.json', 1035, {
+          'error': {'code': 'full', 'uid': 1035, 'username': 'Trudy'},
           'can_add': 0,
         }),
         WebsiteBlocklistFailure.forumError,
@@ -494,18 +494,18 @@ void main() {
       final dup = websiteBlocklistDocumentFromApi(
         {
           ...list(),
-          'error': {'code': 'dup', 'uid': 35, 'username': 'ag_low2'},
+          'error': {'code': 'dup', 'uid': 1035, 'username': 'Trudy'},
         },
         expectedUid: _uid,
-        lookupUid: 35,
+        lookupUid: 1035,
       );
-      expect((dup.lookup!.alreadyListed, dup.lookup!.canAdd, dup.addPayload(35)), (true, false, null));
+      expect((dup.lookup!.alreadyListed, dup.lookup!.canAdd, dup.addPayload(1035)), (true, false, null));
       final confirmOther = {
         ...v4Json('g3_blockuser_v56_lookup.json'),
         'confirm': {'uid': 36, 'username': 'x', 'avatar': ''},
       };
       expect(
-        () => websiteBlocklistDocumentFromApi(confirmOther, expectedUid: _uid, lookupUid: 35),
+        () => websiteBlocklistDocumentFromApi(confirmOther, expectedUid: _uid, lookupUid: 1035),
         throwsA(isA<WebsiteBlocklistRejected>()),
       );
     });
@@ -519,7 +519,7 @@ void main() {
           return V4Reply(
             _result(
               kind: 'redirect',
-              url: 'home.php?mod=spacecp&ac=plugin&id=blockuser:spacecp&bu_msg=added&bu_uid=35',
+              url: 'home.php?mod=spacecp&ac=plugin&id=blockuser:spacecp&bu_msg=added&bu_uid=1035',
             ),
           );
         }
@@ -528,13 +528,13 @@ void main() {
         }
         return V4Reply(added ? list() : v4Json('g3_blockuser_v56_empty.json'));
       });
-      final result = await _blocklist.add(v4Client(forum), uid: _uid, target: 35, expectedName: 'ag_low2');
+      final result = await _blocklist.add(v4Client(forum), uid: _uid, target: 1035, expectedName: 'Trudy');
       expect(result.isSuccess, isTrue, reason: '${result.error}');
-      expect(result.list!.contains(35), isTrue);
+      expect(result.list!.contains(1035), isTrue);
       final i = forum.requests.indexWhere((r) => r.method == 'POST');
       expect(forum.requests.where((r) => r.method == 'POST'), hasLength(1));
       expect(_v4(forum.requests[i].uri), isTrue);
-      expect(_form(forum.bodies[i]), {'formhash': 'f1f2f3f4', 'blockuseradd': 'yes', 'buid': '35'});
+      expect(_form(forum.bodies[i]), {'formhash': 'XXXXXXXX', 'blockuseradd': 'yes', 'buid': '1035'});
       expect(forum.requests.every((r) => _isBlocklist(r.uri)), isTrue);
     });
 
@@ -545,7 +545,7 @@ void main() {
           return V4Reply({
             ...v4Json('g3_blockuser_v56_empty.json'),
             'message_key': '',
-            'error': {'code': 'full', 'uid': 35, 'username': 'ag_low2'},
+            'error': {'code': 'full', 'uid': 1035, 'username': 'Trudy'},
           });
         }
         if (o.uri.queryParameters.containsKey('bu_q')) {
@@ -553,7 +553,7 @@ void main() {
         }
         return V4Reply(v4Json('g3_blockuser_v56_empty.json'));
       });
-      final result = await _blocklist.add(v4Client(forum), uid: _uid, target: 35);
+      final result = await _blocklist.add(v4Client(forum), uid: _uid, target: 1035);
       expect(result.error?.failure, WebsiteBlocklistFailure.forumError);
       expect(result.sent, isTrue);
       expect(forum.requests.where((r) => r.method == 'POST'), hasLength(1));
@@ -571,15 +571,15 @@ void main() {
         }
         return V4Reply(removed ? v4Json('g3_blockuser_v56_empty.json') : list());
       });
-      final result = await _blocklist.remove(v4Client(forum), uid: _uid, target: 35);
+      final result = await _blocklist.remove(v4Client(forum), uid: _uid, target: 1035);
       expect(result.isSuccess, isTrue, reason: '${result.error}');
       final i = forum.requests.indexWhere((r) => r.method == 'POST');
-      expect(_form(forum.bodies[i]), {'formhash': 'f1f2f3f4', 'blockuserdel': 'yes', 'buid': '35'});
+      expect(_form(forum.bodies[i]), {'formhash': 'XXXXXXXX', 'blockuserdel': 'yes', 'buid': '1035'});
     });
 
     test('the answer of the write of another account is refused', () {
       expect(
-        websiteBlocklistWriteErrorOf(_result(kind: 'redirect', uid: 35), uid: _uid)?.failure,
+        websiteBlocklistWriteErrorOf(_result(kind: 'redirect', uid: 1035), uid: _uid)?.failure,
         WebsiteBlocklistFailure.accountMismatch,
       );
       expect(websiteBlocklistWriteErrorOf(_result(kind: 'redirect'), uid: _uid), isNull);

@@ -3,7 +3,7 @@
  "api": 1,
  "time": 1700000000,
  "uid": 96,
- "formhash": "f1f2f3f4",
+ "formhash": "XXXXXXXX",
  "type": "adminban",
  "schema": 30,
  "session": {
@@ -15,7 +15,7 @@
  },
  "timeoffset": 8,
  "member": {
-  "uid": 33,
+  "uid": 1033,
   "username": "member33",
   "groupid": 2,
   "group": "超级版主",

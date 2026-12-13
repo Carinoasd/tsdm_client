@@ -32,7 +32,7 @@ final class _Harness {
   /// The POST fails at the transport.
   final bool fail;
 
-  int uid = 31;
+  int uid = 1031;
   final gets = <String>[];
   final windows = <String>[];
   final posts = <(String, Map<String, String>)>[];
@@ -217,7 +217,7 @@ void main() {
     final form = await h.cubit.openWindow(item, buy: false);
     final pending = h.cubit.submit(form!, {'tid': '1000'}, name: item.name);
     await Future<void>.delayed(Duration.zero);
-    h.uid = 32;
+    h.uid = 1032;
     answer.complete(jsonDecode(_fixture('use_sofa_ok.json')));
     expect(await pending, isNull);
     expect(h.posts, hasLength(1));

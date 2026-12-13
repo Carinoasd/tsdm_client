@@ -10,7 +10,7 @@
 /// url of a page opened right before, and the answer (`postMessage('success'|'failure')`, `<message value="-1">`)
 /// read.
 ///
-/// Fixtures: `test/data/profile_edit/`, taken from the test forum (ag_low2) and scrubbed.
+/// Fixtures: `test/data/profile_edit/`, taken from the test forum (Trudy) and scrubbed.
 library;
 
 import 'dart:convert';
@@ -61,8 +61,8 @@ Map<String, dynamic> _result(String document, {int ok = 1}) => {
   'ok': ok,
   'api': 1,
   'time': 1700000000,
-  'uid': 31,
-  'formhash': 'f1f2f3f4',
+  'uid': 1031,
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': 'page',
@@ -196,7 +196,7 @@ void main() {
   group('B. the signature form', () {
     test('of the app API: the 个人信息 tab prints it, the base tab does not', () {
       final form = SignatureForm.fromApi(_fields(_json('signature_info_v17.json')))!;
-      expect(form.uid, 31);
+      expect(form.uid, 1031);
       expect(form.value, '[b]测试签名[/b] 第二行\n[color=Red]红字[/color]');
       expect(form.max, 200);
       expect(form.bbcode, isTrue);
@@ -210,7 +210,7 @@ void main() {
     test("posted with the form's own fields and the signature, nothing else of the tab", () {
       final form = SignatureForm.fromApi(_fields(_json('signature_info_v17.json')))!;
       expect(form.bodyWith('[b]x[/b]'), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'profilesubmit': 'true',
         'profilesubmitbtn': 'true',
         'sightml': '[b]x[/b]',
@@ -225,7 +225,7 @@ void main() {
       expect(form.imgcode, isFalse);
       expect(form.submitUrl, '$baseUrl/home.php?mod=spacecp&ac=profile&op=info');
       expect(form.bodyWith('x'), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'profilesubmit': 'true',
         'profilesubmitbtn': 'true',
         'sightml': 'x',
@@ -245,7 +245,7 @@ void main() {
             : _api(_json('signature_base_v17.json'));
       });
       _use(forum);
-      final repo = EditUserProfileRepository(currentUid: () => 31);
+      final repo = EditUserProfileRepository(currentUid: () => 1031);
       final form = _right(await repo.loadSignature().run());
       expect(form.value, startsWith('[b]测试签名'));
       expect(forum.requests, hasLength(2));
@@ -258,7 +258,7 @@ void main() {
       expect(post.method, 'POST');
       expect(_query(post), {'mod': 'spacecp', 'ac': 'profile', 'op': 'info', 'tsdmapp': 'json'});
       expect(_multipart(post), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'profilesubmit': 'true',
         'profilesubmitbtn': 'true',
         'sightml': '[b]新签名[/b]',
@@ -270,7 +270,7 @@ void main() {
       final forum = _Forum((r) => _api(_asTab(base, _query(r)['op'] ?? 'base')));
       _use(forum);
       expect(
-        _left(await EditUserProfileRepository(currentUid: () => 31).loadSignature().run()),
+        _left(await EditUserProfileRepository(currentUid: () => 1031).loadSignature().run()),
         isA<EditUserProfileFormNotFound>().having(
           (e) => e.reason,
           'reason',
@@ -286,7 +286,7 @@ void main() {
       final info = _read('signature_info_x5.html');
       final forum = _Forum((r) => _html(_query(r)['op'] == 'info' ? info : other));
       _use(forum);
-      final form = _right(await EditUserProfileRepository(currentUid: () => 31).loadSignature().run());
+      final form = _right(await EditUserProfileRepository(currentUid: () => 1031).loadSignature().run());
       expect(form.value, startsWith('[b]测试签名'));
       expect(form.submitUrl, '$baseUrl/home.php?mod=spacecp&ac=profile&op=info');
       expect(_query(forum.requests.last)['op'], 'info');
@@ -295,10 +295,10 @@ void main() {
     test('a tab the plugin could not tell: asked again as the web page', () async {
       final info = _read('signature_info_x5.html');
       final forum = _Forum(
-        (r) => _asksForm(r) ? _api({'ok': 0, 'error': 'unknown', 'form': 'profile', 'uid': 31}) : _html(info),
+        (r) => _asksForm(r) ? _api({'ok': 0, 'error': 'unknown', 'form': 'profile', 'uid': 1031}) : _html(info),
       );
       _use(forum);
-      final form = _right(await EditUserProfileRepository(currentUid: () => 31).loadSignature().run());
+      final form = _right(await EditUserProfileRepository(currentUid: () => 1031).loadSignature().run());
       expect(form.value, startsWith('[b]测试签名'));
       expect(forum.requests.map(_asksForm).toList(), [true, false]);
     });
@@ -306,7 +306,7 @@ void main() {
     test('a page of another account is never used; a form of another account is never posted', () async {
       _use(_Forum((_) => _api(_json('signature_info_v17.json'))));
       expect(
-        _left(await EditUserProfileRepository(currentUid: () => 35).loadSignature().run()),
+        _left(await EditUserProfileRepository(currentUid: () => 1035).loadSignature().run()),
         isA<EditUserProfileFormNotFound>().having((e) => e.reason, 'reason', t.general.accountChangedRetry),
       );
       await getIt.unregister<NetClientProvider>();
@@ -315,7 +315,7 @@ void main() {
       _use(forum);
       final form = SignatureForm.fromApi(_fields(_json('signature_info_v17.json')))!;
       expect(
-        _left(await EditUserProfileRepository(currentUid: () => 35).uploadSignature(form, 'x').run()),
+        _left(await EditUserProfileRepository(currentUid: () => 1035).uploadSignature(form, 'x').run()),
         isA<IdentityChangedException>(),
       );
       expect(forum.requests, isEmpty);
@@ -332,7 +332,7 @@ void main() {
             : _html(page),
       );
       _use(forum);
-      final repo = EditUserProfileRepository(currentUid: () => 35);
+      final repo = EditUserProfileRepository(currentUid: () => 1035);
       final profile = _right(await repo.loadProfile().run());
       expect(profile.apiKeys, isNull);
       expect(profile.signature, isNull);
@@ -355,7 +355,7 @@ void main() {
       _use(_Forum((_) => _api(_result('<script>parent.show_error("sightml");</script>', ok: 0))));
       final form = SignatureForm.fromApi(_fields(_json('signature_info_v17.json')))!;
       expect(
-        _left(await EditUserProfileRepository(currentUid: () => 31).uploadSignature(form, 'x').run()),
+        _left(await EditUserProfileRepository(currentUid: () => 1031).uploadSignature(form, 'x').run()),
         isA<EditUserProfileUploadFailed>().having(
           (e) => e.reason,
           'reason',
@@ -368,10 +368,10 @@ void main() {
   group('D. the avatar page', () {
     test('the external url form and the avatar editor of X5', () {
       final page = AvatarEditPage.parse(parseHtmlDocument(_read('avatar_x5.html')));
-      expect(page.uid, 31);
+      expect(page.uid, 1031);
       expect(page.hasExternal, isTrue);
       expect(page.externalUrl, '');
-      expect(page.formHash, 'f1f2f3f4');
+      expect(page.formHash, 'XXXXXXXX');
       expect(page.hasUpload, isTrue);
       final upload = Uri.parse(page.uploadUrl!);
       expect(upload.toString(), startsWith('https://forum.test/api/avatar/index.php?'));
@@ -385,7 +385,7 @@ void main() {
         'avatartype': 'virtual',
         'base64': 'yes',
       });
-      expect(page.currentAvatar, '$baseUrl/data/avatar/000/00/00/31_avatar_big.jpg?ts=1700000000');
+      expect(page.currentAvatar, '$baseUrl/data/avatar/000/00/10/31_avatar_big.jpg?ts=1700000000');
     });
 
     test('a page with only one of them; a page with neither', () {
@@ -461,7 +461,7 @@ void main() {
         (r) => r.method == 'POST' ? _html("<script>window.parent.postMessage('success','*');</script>") : _html(page),
       );
       _use(forum);
-      _right(await ProfileRepository(currentUid: () => 31).uploadAvatarImages(images).run());
+      _right(await ProfileRepository(currentUid: () => 1031).uploadAvatarImages(images).run());
       expect(forum.requests.map((r) => r.method).toList(), ['GET', 'POST', 'GET']);
       final post = forum.requests[1];
       expect(post.uri.host, 'forum.test');
@@ -486,7 +486,7 @@ void main() {
         return _html(page);
       });
       _use(forum);
-      _right(await ProfileRepository(currentUid: () => 31).uploadAvatarImages(images).run());
+      _right(await ProfileRepository(currentUid: () => 1031).uploadAvatarImages(images).run());
       expect(forum.requests.map((r) => r.method).toList(), ['GET', 'POST', 'GET']);
     });
 
@@ -501,7 +501,7 @@ void main() {
           return r.method == 'POST' ? _html("<script>window.parent.postMessage('failure','*');</script>") : _html(page);
         }),
       );
-      final bloc = EditAvatarBloc(ProfileRepository(currentUid: () => 31));
+      final bloc = EditAvatarBloc(ProfileRepository(currentUid: () => 1031));
       final states = <EditAvatarState>[];
       final sub = bloc.stream.listen(states.add);
       bloc.add(EditAvatarImageUploadRequested(images));
@@ -525,7 +525,7 @@ void main() {
       ]) {
         _use(_Forum((r) => r.method == 'POST' ? _html(answer) : _html(page)));
         expect(
-          _left(await ProfileRepository(currentUid: () => 31).uploadAvatarImages(images).run()),
+          _left(await ProfileRepository(currentUid: () => 1031).uploadAvatarImages(images).run()),
           isA<EditAvatarUploadFailed>().having((e) => e.answer, 'answer', name),
         );
         await getIt.unregister<NetClientProvider>();
@@ -534,7 +534,7 @@ void main() {
       final forum = _Forum((_) => _html(page));
       _use(forum);
       expect(
-        _left(await ProfileRepository(currentUid: () => 35).uploadAvatarImages(images).run()),
+        _left(await ProfileRepository(currentUid: () => 1035).uploadAvatarImages(images).run()),
         isA<IdentityChangedException>(),
       );
       expect(forum.requests.map((r) => r.method), everyElement('GET'));

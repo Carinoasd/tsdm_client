@@ -22,7 +22,7 @@ import 'package:tsdm_client/instance.dart';
 const _dir = 'test/data/moderate';
 const _tid = '1234567';
 const _fid = 10;
-const _uid = 31;
+const _uid = 1031;
 
 Object? _data(String name) {
   final text = File('$_dir/$name').readAsStringSync();
@@ -58,7 +58,7 @@ void main() {
       expect(stick.currentLevel?.value, '1');
       expect(stick.fields, {
         'frommodcp': '',
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'fid': '10',
         'redirect': 'https://forum.test/./',
         'handlekey': 'mods',
@@ -120,21 +120,33 @@ void main() {
       final form = _window('window_close_ajax.xml', ModerateOperation.close);
       // The account checked around the request.
       expect(form.uid, _uid);
-      expect(form.fields['formhash'], 'f1f2f3f4');
+      expect(form.fields['formhash'], 'XXXXXXXX');
     });
 
     test('a window of another group, thread or forum is not taken', () {
       // The close window (optgroup 4) is not the stick window.
       expect(
-        ModerateRepository.windowOf(_data('window_close.json'), ModerateOperation.stick, tid: _tid, fid: _fid, uid: 31),
+        ModerateRepository.windowOf(
+          _data('window_close.json'),
+          ModerateOperation.stick,
+          tid: _tid,
+          fid: _fid,
+          uid: 1031,
+        ),
         isA<Left<AppException, ModerateWindow>>(),
       );
       expect(
-        ModerateRepository.windowOf(_data('window_close.json'), ModerateOperation.close, tid: '1', fid: _fid, uid: 31),
+        ModerateRepository.windowOf(
+          _data('window_close.json'),
+          ModerateOperation.close,
+          tid: '1',
+          fid: _fid,
+          uid: 1031,
+        ),
         isA<Left<AppException, ModerateWindow>>(),
       );
       expect(
-        ModerateRepository.windowOf(_data('window_close.json'), ModerateOperation.close, tid: _tid, fid: 2, uid: 31),
+        ModerateRepository.windowOf(_data('window_close.json'), ModerateOperation.close, tid: _tid, fid: 2, uid: 1031),
         isA<Left<AppException, ModerateWindow>>(),
       );
     });
@@ -145,7 +157,7 @@ void main() {
         ModerateOperation.close,
         tid: _tid,
         fid: _fid,
-        uid: 32,
+        uid: 1032,
       );
       expect(answer.getLeft().toNullable(), isA<IdentityChangedException>());
     });
@@ -293,7 +305,7 @@ void main() {
       final window = (await repo.fetchWindow(ModerateOperation.close, tid: _tid, fid: _fid).run())
           .getRight()
           .toNullable();
-      uid = 32;
+      uid = 1032;
       final outcome = await repo
           .submit((window! as ModerateWindowReady).form, const ModerateRequest(operation: ModerateOperation.close))
           .run();
@@ -335,7 +347,7 @@ void main() {
         isFalse,
       );
       expect(asked, isEmpty);
-      expect(await repo((_) => _forumPage(uid: 32, fid: _fid, moderates: 1)).isModerator(_fid), isFalse);
+      expect(await repo((_) => _forumPage(uid: 1032, fid: _fid, moderates: 1)).isModerator(_fid), isFalse);
       expect(await repo((_) => _forumPage(uid: _uid, fid: 9, moderates: 1)).isModerator(_fid), isFalse);
       expect(await repo((_) => '<html><body>forum</body></html>').isModerator(_fid), isFalse);
       expect(

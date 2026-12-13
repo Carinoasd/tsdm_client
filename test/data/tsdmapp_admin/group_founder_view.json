@@ -2,8 +2,8 @@
  "ok": 1,
  "api": 1,
  "time": 1700000000,
- "uid": 32,
- "formhash": "f1f2f3f4",
+ "uid": 1032,
+ "formhash": "XXXXXXXX",
  "type": "admingroup",
  "schema": 27,
  "session": {
@@ -14,7 +14,7 @@
   "checkip": 1
  },
  "member": {
-  "uid": 37,
+  "uid": 1037,
   "username": "member37",
   "groupid": 22,
   "group": "字幕组",

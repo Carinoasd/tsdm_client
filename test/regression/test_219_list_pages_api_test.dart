@@ -167,7 +167,7 @@ void main() {
       // The forum's messages: a guest asked for "my" threads, a guest on the "my threads" page, a search refused.
       expect(guideApiAnswerOf(_raw('guide_v7_guest_my.json')), isNotNull);
       expect(myThreadApiAnswerOf(_raw('mythread_v9_guest.json')), isNotNull);
-      final busy = {'ok': 0, 'error': 'message', 'message': '抱歉，您的搜索过于频繁，请稍后再试', 'login': 0, 'uid': 35};
+      final busy = {'ok': 0, 'error': 'message', 'message': '抱歉，您的搜索过于频繁，请稍后再试', 'login': 0, 'uid': 1035};
       expect(searchApiAnswerOf(busy), busy);
       expect(searchApiAnswerOf({'ok': 0, 'error': 'message', 'message': 'x', 'schema': 6}), isNotNull);
       expect(guideApiAnswerOf({'ok': 0, 'error': 'message', 'message': 'x', 'schema': 7}), isNotNull);
@@ -223,9 +223,9 @@ void main() {
       expect(first.threadID, 9199879);
       expect(first.title, '[转载][BD+GD][230201] 测试歌手 - 多网盘36845 [FLAC]', reason: 'the plain subject, not the html');
       expect(first.url, '$baseUrl/forum.php?mod=viewthread&tid=9199879');
-      expect(first.author.name, 'ag_low2');
-      expect(first.author.uid, '35');
-      expect(first.author.url, '$baseUrl/home.php?mod=space&uid=35');
+      expect(first.author.name, 'Trudy');
+      expect(first.author.uid, '1035');
+      expect(first.author.url, '$baseUrl/home.php?mod=space&uid=1035');
       expect(first.author.avatarUrl, isNotNull);
       expect(first.publishTime, _clock(1792293941));
       expect(first.forumName, '主機・PC 遊戲');
@@ -270,9 +270,9 @@ void main() {
       expect(anonymous.author.avatarUrl, isNull);
       // The forum names the author but no uid: linked by name, as the page links such a row.
       final named = SearchedThread.fromApi({...row, 'authorid': 0});
-      expect(named.author.name, 'ag_low2');
+      expect(named.author.name, 'Trudy');
       expect(named.author.uid, isNull);
-      expect(named.author.url, '$baseUrl/home.php?mod=space&username=ag_low2');
+      expect(named.author.url, '$baseUrl/home.php?mod=space&username=Trudy');
       // A moved thread is the row of its target, as the page links its title.
       final moved = SearchedThread.fromApi({...row, 'moved': 9199000});
       expect(moved.tid, 9199000);
@@ -312,14 +312,14 @@ void main() {
       expect(first.forumUrl, '$baseUrl/forum.php?mod=forumdisplay&fid=31');
       expect(first.replyCount, 1);
       expect(first.viewCount, 1);
-      expect(first.latestReplyAuthor?.name, 'ag_t13');
+      expect(first.latestReplyAuthor?.name, 'Pal13');
       expect(first.latestReplyAuthor?.uid, isNull, reason: 'the list pages name no uid for the last replier');
-      expect(first.latestReplyAuthor?.url, '$baseUrl/home.php?mod=space&username=ag_t13');
+      expect(first.latestReplyAuthor?.url, '$baseUrl/home.php?mod=space&username=Pal13');
       expect(first.latestReplyTime, _clock(1792505548));
       expect(first.quotedMessage, isNull);
-      expect(first.threadAuthor?.name, 'ag_t12');
-      expect(first.threadAuthor?.uid, '48');
-      expect(first.threadAuthor?.url, '$baseUrl/home.php?mod=space&uid=48');
+      expect(first.threadAuthor?.name, 'Pal12');
+      expect(first.threadAuthor?.uid, '1048');
+      expect(first.threadAuthor?.url, '$baseUrl/home.php?mod=space&uid=1048');
 
       expect(threads.map((e) => e.threadID).take(4), ['9199961', '9199954', '9199952', '9199950']);
       // A moved thread is the row of its target, as the page links it.
@@ -339,7 +339,7 @@ void main() {
       expect(hot.map((e) => e.threadID).take(4), ['9199670', '9199653', '9199628', '9199611']);
       expect(hot.first.replyCount, 2);
       expect(hot.first.viewCount, 8);
-      expect(hot.first.latestReplyAuthor?.name, 'ag_t09');
+      expect(hot.first.latestReplyAuthor?.name, 'Pal09');
       expect(nextHot, isNull);
 
       final (digest, nextDigest) = latestThreadsFromApi(_json('guide_v7_digest.json'), guideUrl('digest'));
@@ -357,7 +357,7 @@ void main() {
       final (mine, nextMine) = latestThreadsFromApi(my, guideUrl('my'));
       expect(mine, hasLength(50));
       expect(mine.first.threadID, '9199982');
-      expect(mine.first.threadAuthor?.uid, '35');
+      expect(mine.first.threadAuthor?.uid, '1035');
       expect(nextMine, '${guideUrl('my')}&page=2');
     });
 
@@ -419,9 +419,9 @@ void main() {
       final first = threads.first;
       expect(first.threadID, '9199879');
       expect(first.quotedMessage, startsWith('【百度网盘】\n网盘链接 Link：'));
-      expect(first.threadAuthor?.name, 'ag_low2');
-      expect(first.threadAuthor?.uid, '35');
-      expect(first.latestReplyAuthor?.name, 'ag_low2');
+      expect(first.threadAuthor?.name, 'Trudy');
+      expect(first.threadAuthor?.uid, '1035');
+      expect(first.latestReplyAuthor?.name, 'Trudy');
       expect(first.latestReplyTime, _clock(1792293941));
       expect(first.forumName, '主機・PC 遊戲');
       expect(first.forumUrl, '$baseUrl/forum.php?mod=forumdisplay&fid=11');
@@ -432,12 +432,12 @@ void main() {
       expect(row['lastpost'], isNot(row['dateline']));
       final replied = threads.singleWhere((e) => e.threadID == '9199751');
       expect(replied.latestReplyTime, _clock(1792076503), reason: 'the publish time (dateline), not lastpost');
-      expect(replied.latestReplyAuthor?.name, 'ag_low');
-      expect(replied.latestReplyAuthor?.uid, '31');
-      expect(replied.threadAuthor?.name, 'ag_low');
+      expect(replied.latestReplyAuthor?.name, 'Carlos');
+      expect(replied.latestReplyAuthor?.uid, '1031');
+      expect(replied.threadAuthor?.name, 'Carlos');
       expect(replied.replyCount, 7);
       final other = LatestThread.fromSearchApi({...row, 'lastposter': 'someone_else', 'lastpost': 1792300000});
-      expect(other.latestReplyAuthor?.name, 'ag_low', reason: 'the author, not the last poster');
+      expect(other.latestReplyAuthor?.name, 'Carlos', reason: 'the author, not the last poster');
       expect(other.latestReplyTime, _clock(1792076503));
       // The guide builder of the same row would show the last reply.
       final asGuide = LatestThread.fromApi(row);
@@ -562,9 +562,9 @@ void main() {
       expect(draft.forumUrl, '$baseUrl/forum.php?mod=forumdisplay&fid=2');
       expect(draft.replyCount, 0);
       expect(draft.viewCount, 0);
-      expect(draft.latestReplyAuthor?.name, 'ag_low2');
+      expect(draft.latestReplyAuthor?.name, 'Trudy');
       expect(draft.latestReplyAuthor?.uid, isNull);
-      expect(draft.latestReplyAuthor?.url, '$baseUrl/home.php?mod=space&username=ag_low2');
+      expect(draft.latestReplyAuthor?.url, '$baseUrl/home.php?mod=space&username=Trudy');
       expect(draft.latestReplyTime, _at(1700000000), reason: 'the fixture tool pins the fixture-made draft');
       expect(draft.quotedMessage, isNull);
       expect(draft.stateSet, {ThreadStateModel.draft}, reason: 'displayorder -4: the page marks it 草稿箱');
@@ -575,8 +575,8 @@ void main() {
       expect(second.viewCount, 3);
       expect(second.latestReplyTime, _at(1792445974));
 
-      expect(myThreadApiViewerUid(json), 35);
-      expect(myThreadApiOwnerUid(json), 35);
+      expect(myThreadApiViewerUid(json), 1035);
+      expect(myThreadApiOwnerUid(json), 1035);
     });
 
     test('page 2 names page 3', () {
@@ -599,7 +599,7 @@ void main() {
       expect(first.viewCount, 14);
       expect(first.forumName, '繪圖・插畫');
       expect(first.forumUrl, '$baseUrl/forum.php?mod=forumdisplay&fid=12');
-      expect(first.latestReplyAuthor?.name, 'ag_low2');
+      expect(first.latestReplyAuthor?.name, 'Trudy');
       expect(first.latestReplyTime, _at(1790677985));
       expect(first.stateSet, isEmpty);
       expect(replies[1].threadID, '9199341');
@@ -655,17 +655,17 @@ void main() {
 
   group('the draft box: draftPageFromApi and DraftRepository.load', () {
     test('the drafts of the account, no first floor needed; the next page', () {
-      final page = draftPageFromApi(_json('mythread_v9_draft.json'), page: 1, uid: 35);
+      final page = draftPageFromApi(_json('mythread_v9_draft.json'), page: 1, uid: 1035);
       expect(page.entries.map(_view), ['9199982|2|tsdmapp 2.4.0 草稿 00000|📢 公告 & 新手報到']);
       expect(page.entries.single.url, '$baseUrl/forum.php?mod=viewthread&tid=9199982');
       expect(page.nextPage, isNull);
-      expect(draftPageFromApi(_with('mythread_v9_draft.json', {'has_next': 1}), page: 1, uid: 35).nextPage, 2);
+      expect(draftPageFromApi(_with('mythread_v9_draft.json', {'has_next': 1}), page: 1, uid: 1035).nextPage, 2);
       expect(
-        draftPageFromApi(_with('mythread_v9_draft.json', {'has_next': 1, 'page': 2}), page: 2, uid: 35).nextPage,
+        draftPageFromApi(_with('mythread_v9_draft.json', {'has_next': 1, 'page': 2}), page: 2, uid: 1035).nextPage,
         3,
       );
       expect(
-        draftPageFromApi(_with('mythread_v9_draft.json', {'threads': <Object?>[]}), page: 1, uid: 35).entries,
+        draftPageFromApi(_with('mythread_v9_draft.json', {'threads': <Object?>[]}), page: 1, uid: 1035).entries,
         isEmpty,
       );
     });
@@ -673,7 +673,7 @@ void main() {
     test("only the draft filter of the account's own list; a row must name its thread, forum and subject", () {
       final draft = _json('mythread_v9_draft.json');
       expect(
-        () => draftPageFromApi(_json('mythread_v9_thread.json'), page: 1, uid: 35),
+        () => draftPageFromApi(_json('mythread_v9_thread.json'), page: 1, uid: 1035),
         throwsFormatException,
         reason: 'the thread list, not the drafts',
       );
@@ -684,13 +684,13 @@ void main() {
             'owner': {'uid': 36, 'username': 'other'},
           },
           page: 1,
-          uid: 35,
+          uid: 1035,
         ),
         throwsFormatException,
       );
-      expect(() => draftPageFromApi({...draft, 'view': 'we'}, page: 1, uid: 35), throwsFormatException);
-      expect(() => draftPageFromApi({...draft, 'kind': 'thread'}, page: 1, uid: 35), throwsFormatException);
-      expect(() => draftPageFromApi({...draft, 'filter': ''}, page: 1, uid: 35), throwsFormatException);
+      expect(() => draftPageFromApi({...draft, 'view': 'we'}, page: 1, uid: 1035), throwsFormatException);
+      expect(() => draftPageFromApi({...draft, 'kind': 'thread'}, page: 1, uid: 1035), throwsFormatException);
+      expect(() => draftPageFromApi({...draft, 'filter': ''}, page: 1, uid: 1035), throwsFormatException);
       final row = _rows('mythread_v9_draft.json').single;
       for (final bad in [
         {...row, 'tid': 0},
@@ -704,7 +704,7 @@ void main() {
               'threads': [bad],
             },
             page: 1,
-            uid: 35,
+            uid: 1035,
           ),
           throwsFormatException,
         );
@@ -715,28 +715,28 @@ void main() {
       'through the repository: the account checked, a guest or another account expired, the old page as before',
       () async {
         final repo = DraftRepository((_) async => _json('mythread_v9_draft.json'));
-        expect((await repo.load(35)).entries.single.tid, '9199982');
+        expect((await repo.load(1035)).entries.single.tid, '9199982');
         await expectLater(repo.load(36), throwsFormatException);
         await expectLater(repo.load(0), throwsFormatException);
         final guest = DraftRepository((_) async => _raw('mythread_v9_guest.json'));
-        await expectLater(guest.load(35), throwsFormatException);
+        await expectLater(guest.load(1035), throwsFormatException);
         // The answer as text: decoded the same.
-        expect((await DraftRepository((_) async => _raw('mythread_v9_draft.json')).load(35)).entries, hasLength(1));
+        expect((await DraftRepository((_) async => _raw('mythread_v9_draft.json')).load(1035)).entries, hasLength(1));
 
         // The web page of the draft box, and an older plugin's answer carrying it, parse as before.
-        final html = draftList(uid: 35, next: 2);
+        final html = draftList(uid: 1035, next: 2);
         final web = DraftRepository((_) async => html);
         final old = DraftRepository(
           (_) async => jsonEncode({
             'ok': 1,
             'api': 1,
             'type': 'mythread',
-            'head': "<script>var discuz_uid = '35';</script>",
+            'head': "<script>var discuz_uid = '1035';</script>",
             'document': _bodyOf(html),
           }),
         );
         for (final (label, r) in [('the web page', web), ('an older plugin', old)]) {
-          final page = await r.load(35);
+          final page = await r.load(1035);
           expect(page.entries.map(_view), ['123|4|Synthetic draft 123|Test forum'], reason: label);
           expect(page.nextPage, 2, reason: label);
         }
@@ -778,7 +778,7 @@ void main() {
       expect(empty.totalPages, 1);
 
       final refusals = [
-        ('too frequent', {'ok': 0, 'error': 'message', 'message': '抱歉，您的搜索过于频繁，请稍后再试', 'login': 0, 'uid': 35}),
+        ('too frequent', {'ok': 0, 'error': 'message', 'message': '抱歉，您的搜索过于频繁，请稍后再试', 'login': 0, 'uid': 1035}),
         ('expired', {'ok': 0, 'error': 'message', 'message': '抱歉，指定的搜索不存在或已过期', 'schema': 6}),
         ('a guest', {'ok': 0, 'error': 'message', 'message': '请先登录', 'login': 1, 'uid': 0}),
       ];
@@ -795,7 +795,7 @@ void main() {
         );
       }
       // The old rule kept: a "没有找到" message is an empty result still.
-      _use(_Forum.always(_api({'ok': 0, 'error': 'message', 'message': '没有找到匹配结果', 'login': 0, 'uid': 35})));
+      _use(_Forum.always(_api({'ok': 0, 'error': 'message', 'message': '没有找到匹配结果', 'login': 0, 'uid': 1035})));
       final none = _right(
         await SearchRepository().searchWithParameters(keyword: 'x', fid: '0', uid: '0', pageNumber: 1).run(),
       );
@@ -939,7 +939,7 @@ void main() {
       expect(guestState.replyList, isEmpty);
 
       // An older plugin's answer, and the web page: the document parsed as before.
-      final html = draftList(uid: 35);
+      final html = draftList(uid: 1035);
       for (final answer in [
         _html(html),
         _api({'ok': 1, 'api': 1, 'type': 'mythread', 'document': _bodyOf(html)}),
@@ -979,7 +979,7 @@ void main() {
     test('the draft box through the network: the list from the fields, the draft list asked lean', () async {
       final forum = _Forum.always(_api(_raw('mythread_v9_draft.json')));
       _use(forum);
-      final page = await DraftRepository.network(getIt.get<NetClientProvider>()).load(35);
+      final page = await DraftRepository.network(getIt.get<NetClientProvider>()).load(1035);
       expect(page.entries.map(_view), ['9199982|2|tsdmapp 2.4.0 草稿 00000|📢 公告 & 新手報到']);
       expect(forum.requests.single.uri.queryParameters, containsPair('filter', 'save'));
       expect(forum.requests.every(_asksLean), isTrue);

@@ -4,7 +4,7 @@
 /// output (`document`): same permissions and content as the web page, without header, footer and sidebar. The app
 /// parses that with its existing parsers, so everything must come out exactly as from the web page.
 ///
-/// The fixtures are pairs taken from the test forum (Discuz X5.0.2 with the plugin, test account ag_low, 2026-10-06):
+/// The fixtures are pairs taken from the test forum (Discuz X5.0.2 with the plugin, test account Carlos, 2026-10-06):
 /// the web page and the JSON answer of the same address, a few seconds apart.
 library;
 

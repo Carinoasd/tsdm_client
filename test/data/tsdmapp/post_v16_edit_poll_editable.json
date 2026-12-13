@@ -1,8 +1,8 @@
 {
  "ok": 1,
  "api": 1,
- "uid": 31,
- "formhash": "f1f2f3f4",
+ "uid": 1031,
+ "formhash": "XXXXXXXX",
  "checknewpm": "",
  "type": "post",
  "schema": 16,
@@ -24,7 +24,7 @@
   "displayorder": 0,
   "draft": 0,
   "closed": 0,
-  "authorid": 31,
+  "authorid": 1031,
   "anonymous": 0
  },
  "first": 1,
@@ -33,7 +33,7 @@
   "url": "forum.php?mod=post&action=edit&extra=&editsubmit=yes",
   "method": "POST",
   "fields": {
-   "formhash": "f1f2f3f4",
+   "formhash": "XXXXXXXX",
    "posttime": "1700000000",
    "delattachop": "0",
    "wysiwyg": "1",
@@ -397,7 +397,7 @@
   "setperm": 1,
   "upload": {
    "url": "misc.php?mod=swfupload&action=swfupload&operation=upload&fid=7",
-   "uid": 31,
+   "uid": 1031,
    "hash": "0123456789abcdef0123456789abcdef",
    "max_kb": 2000,
    "limit": 0,

@@ -37,28 +37,28 @@ void main() {
         '{Ystv_2132_auth: <redacted>, Ystv_2132_saltkey: <redacted>, Ystv_2132_lastvisit: 1}',
       );
       expect(
-        redactSensitive('member.php?mod=logging&action=logout&formhash=abcd1234&x=1'),
+        redactSensitive('member.php?mod=logging&action=logout&formhash=YYYYYYYY&x=1'),
         'member.php?mod=logging&action=logout&formhash=<redacted>&x=1',
       );
       expect(
-        redactSensitive('formhash=abcd1234&password=p%40ss&username=Alice&loginsubmit=true'),
+        redactSensitive('formhash=YYYYYYYY&password=p%40ss&username=Alice&loginsubmit=true'),
         'formhash=<redacted>&password=<redacted>&username=<redacted>&loginsubmit=true',
       );
       // The cookie of the site in front of the forum, kept by the app outside of the forum's cookies.
       expect(redactSensitive('cf_clearance=aBc.1-2_3; path=/'), 'cf_clearance=<redacted>; path=/');
       expect(redactSensitive('{cf_clearance: aBc.1-2_3, tid: 1}'), '{cf_clearance: <redacted>, tid: 1}');
       expect(redactSensitive('"cf_clearance":"aBc.1-2_3"'), '"cf_clearance":<redacted>');
-      expect(redactSensitive("'formhash': 'abcd1234'"), "'formhash': <redacted>");
-      expect(redactSensitive('formHash: abcd1234, tid: 1'), 'formHash: <redacted>, tid: 1');
+      expect(redactSensitive("'formhash': 'YYYYYYYY'"), "'formhash': <redacted>");
+      expect(redactSensitive('formHash: YYYYYYYY, tid: 1'), 'formHash: <redacted>, tid: 1');
       expect(
-        redactSensitive('<input type="hidden" name="formhash" value="abcd1234" />'),
+        redactSensitive('<input type="hidden" name="formhash" value="YYYYYYYY" />'),
         '<input type="hidden" name="formhash" value="<redacted>" />',
       );
     });
 
     test('private form contents', () {
       expect(
-        redactSensitive('{message: hello there, subject: hi, formhash: abcd1234, tid: 5}'),
+        redactSensitive('{message: hello there, subject: hi, formhash: YYYYYYYY, tid: 5}'),
         '{message: <redacted>, subject: <redacted>, formhash: <redacted>, tid: 5}',
       );
       expect(
@@ -71,7 +71,7 @@ void main() {
       // The mirror of an exchanged thread (the exchange plugin's form): its link and code open the paid content.
       expect(
         redactSensitive(
-          'formhash=abcd1234&tid=5&hhmirror_submit=1&mirror_url=https%3A%2F%2Fexample.com%2Fs%2Fab&mirror_note=code+1234',
+          'formhash=YYYYYYYY&tid=5&hhmirror_submit=1&mirror_url=https%3A%2F%2Fexample.com%2Fs%2Fab&mirror_note=code+1234',
         ),
         'formhash=<redacted>&tid=5&hhmirror_submit=1&mirror_url=<redacted>&mirror_note=<redacted>',
       );
@@ -83,7 +83,7 @@ void main() {
       // a line of that form only, `url` elsewhere is a link the log keeps.
       expect(
         redactSensitive(
-          'formhash=abcd1234&alertid=3&hhalert_repair=1&url=https%3A%2F%2Fexample.com%2Fs%2Fab&note=code+1234',
+          'formhash=YYYYYYYY&alertid=3&hhalert_repair=1&url=https%3A%2F%2Fexample.com%2Fs%2Fab&note=code+1234',
         ),
         'formhash=<redacted>&alertid=3&hhalert_repair=1&url=<redacted>&note=<redacted>',
       );
@@ -512,7 +512,7 @@ void main() {
       expect(redactSensitive(status), status);
       expect(redactSensitive(''), '');
       expect(containsSensitive('nothing here'), isFalse);
-      expect(containsSensitive('formhash=abcd1234'), isTrue);
+      expect(containsSensitive('formhash=YYYYYYYY'), isTrue);
     });
 
     test('the record of what a notification of the auto sync announces, in the text of a database error', () {
@@ -842,12 +842,12 @@ void main() {
     test('messages are redacted before they reach the history', () {
       talker
         ..debug('build cookie: {Ystv_2132_auth: abc123}')
-        ..info('POST forum.php formhash=abcd1234 message=hello')
+        ..info('POST forum.php formhash=YYYYYYYY message=hello')
         ..error('Cookie: a=b', Exception('Cookie: c=d'))
         ..log('token=xyz', logLevel: LogLevel.warning);
       final texts = talker.history.map((e) => e.generateTextMessage()).join('\n');
       expect(texts, isNot(contains('abc123')));
-      expect(texts, isNot(contains('abcd1234')));
+      expect(texts, isNot(contains('YYYYYYYY')));
       expect(texts, isNot(contains('hello')));
       expect(texts, isNot(contains('a=b')));
       expect(texts, isNot(contains('c=d')));
@@ -857,13 +857,13 @@ void main() {
 
     test('handled exceptions keep their type name, lose the secret', () {
       talker.handle(
-        const FormatException('bad formhash=abcd1234'),
+        const FormatException('bad formhash=YYYYYYYY'),
         StackTrace.current,
         'while posting message=zz9secret',
       );
       final data = talker.history.single;
       final text = data.generateTextMessage();
-      expect(text, isNot(contains('abcd1234')));
+      expect(text, isNot(contains('YYYYYYYY')));
       expect(text, isNot(contains('zz9secret')));
       expect(text, contains('FormatException'));
       expect(data.exception, isA<RedactedException>());

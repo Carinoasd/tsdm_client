@@ -28,7 +28,7 @@ import 'package:tsdm_client/i18n/strings.g.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 /// A fake forum answering the API page [api] to a request with `tsdmv=4` and the window [window] to the others.
 V4Forum _forum({Object? api, String? window}) => V4Forum((o) {
@@ -119,7 +119,7 @@ void main() {
       expect(refused.getLeft().toNullable(), isA<ServerRespondedErrorException>());
       expect(refused.getLeft().toNullable()!.message, 'no permission');
       useV4Forum(_forum(api: v4Json('ratings_v48.json')));
-      final other = await RateRepository(currentUid: () => 35).fetchRateLog(tid: '9199193', pid: '3400').run();
+      final other = await RateRepository(currentUid: () => 1035).fetchRateLog(tid: '9199193', pid: '3400').run();
       expect(other.getLeft().toNullable(), isA<IdentityChangedException>());
     });
 
@@ -190,7 +190,7 @@ void main() {
       final another = _forum(api: v4Json('voters_v49.json'));
       await expectLater(repo(another).fetchVoters(votersUrl, '4'), throwsFormatException);
       final otherAccount = _forum(api: v4Json('voters_v49.json'));
-      await expectLater(repo(otherAccount, uid: 35).fetchVoters(votersUrl, '3'), throwsA(isA<AppException>()));
+      await expectLater(repo(otherAccount, uid: 1035).fetchVoters(votersUrl, '3'), throwsA(isA<AppException>()));
     });
   });
 
@@ -233,7 +233,7 @@ void main() {
         'reasons_public': 1,
         'logs': [
           {
-            'operator': {'uid': 32, 'username': 'ag_admin', 'label': 'ag_admin', 'kind': 'user'},
+            'operator': {'uid': 1032, 'username': 'Chuck', 'label': 'Chuck', 'kind': 'user'},
             'dateline': 1792056295,
             'action': 'STK',
             'action_text': 'stick',
@@ -244,7 +244,7 @@ void main() {
             'reason': 'why',
           },
           {
-            'operator': {'uid': 32, 'username': 'ag_admin', 'label': 'ag_admin', 'kind': 'user'},
+            'operator': {'uid': 1032, 'username': 'Chuck', 'label': 'Chuck', 'kind': 'user'},
             'dateline': 1792056295,
             'action': 'REB',
             'action_text': 'recommend',
@@ -371,7 +371,7 @@ void main() {
       );
       expect(await fetchSalesHistory('1', client: v4Client(refused), currentUid: () => _uid), isEmpty);
       final other = _forum(api: v4Json('payments_v51.json'));
-      expect(await fetchSalesHistory('9202665', client: v4Client(other), currentUid: () => 35), isEmpty);
+      expect(await fetchSalesHistory('9202665', client: v4Client(other), currentUid: () => 1035), isEmpty);
     });
   });
 }

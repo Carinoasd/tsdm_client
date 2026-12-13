@@ -27,7 +27,7 @@ import 'package:tsdm_client/i18n/strings.g.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 /// The task being done: the recorded completed page turned into the spec's in-progress one.
 Map<String, dynamic> _doing({num csc = 40}) => v4Json('task_view_v66_done.json')
@@ -42,7 +42,7 @@ Map<String, dynamic> _result(String key, {String message = '', int ok = 1, int u
   'api': 1,
   'time': 1700000000,
   'uid': uid,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': 'message',
@@ -161,7 +161,7 @@ void main() {
 
     test('members who applied (task_parter, schema 67)', () {
       final parters = taskPartersFromApi(v4Json('task_parter_v67.json'));
-      expect(parters.single.uid, 31);
+      expect(parters.single.uid, 1031);
       expect(parters.single.status, TaskParterStatus.done);
       expect(parters.single.avatarUrl, startsWith('https://forum.test/'));
     });
@@ -207,7 +207,7 @@ void main() {
       final detail = await repo.fetchDetail(2, _uid);
       expect(detail.id, 2);
       expect(h.pages.last, '$baseUrl/home.php?mod=task&do=view&id=2');
-      expect((await repo.fetchParters(2, _uid)).single.username, 'ag_low2');
+      expect((await repo.fetchParters(2, _uid)).single.username, 'Trudy');
       expect(h.pages.last, '$baseUrl/home.php?mod=task&do=parter&id=2');
       expect(h.webPages, isEmpty);
     });
@@ -219,7 +219,7 @@ void main() {
         missing.repository().fetchDetail(99, _uid),
         throwsA(isA<TaskDetailMessage>().having((e) => e.message, 'message', '抱歉，该任务不存在或已被删除')),
       );
-      final other = _Harness(page: v4Json('task_view_v66_done.json')..['uid'] = 77);
+      final other = _Harness(page: v4Json('task_view_v66_done.json')..['uid'] = 1077);
       await expectLater(
         other.repository().fetchDetail(2, _uid),
         throwsA(isA<TaskCenterIdentityException>().having((e) => e.guest, 'guest', isFalse)),
@@ -252,7 +252,7 @@ void main() {
       expect(await h.repository().fetchParters(2, _uid), isEmpty);
       expect(h.pages, isEmpty);
       knowV4Status();
-      final other = _Harness(parter: v4Json('task_parter_v67.json')..['uid'] = 77);
+      final other = _Harness(parter: v4Json('task_parter_v67.json')..['uid'] = 1077);
       await expectLater(other.repository().fetchParters(2, _uid), throwsA(isA<TaskCenterIdentityException>()));
     });
 
@@ -390,7 +390,7 @@ void main() {
       final cubit = TaskDetailCubit(taskId: 2, currentUid: () => uid, repository: h.repository);
       addTearDown(cubit.close);
       final loading = cubit.load();
-      uid = 77;
+      uid = 1077;
       await loading;
       expect(cubit.state.detail, isNull);
     });
@@ -441,8 +441,8 @@ void main() {
       await pump(tester, h);
       expect(find.byKey(const ValueKey('task-detail-give-up')), findsNothing);
       expect(find.byKey(const ValueKey('task-detail-apply')), findsNothing);
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('task-parter-31')), 200);
-      expect(find.text('ag_low2'), findsOneWidget);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('task-parter-1031')), 200);
+      expect(find.text('Trudy'), findsOneWidget);
     });
   });
 }

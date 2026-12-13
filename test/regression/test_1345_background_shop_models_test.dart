@@ -1,7 +1,7 @@
 /// The member's background shop of the forum's app API (plugin 4.1.0): `bg_mine` (74), `bg_store` (75), `bg_slot` (76)
 /// and `bg_exchange` (77) read into the app's models, and the background plugin's own forms rebuilt from them.
 ///
-/// * The answers are the test forum's (scrubbed: uid 31, form hash `f1f2f3f4`, `https://forum.test`); the exchange's
+/// * The answers are the test forum's (scrubbed: uid 1031, form hash `XXXXXXXX`, `https://forum.test`); the exchange's
 ///   events there list no medal nor background, so one is filled in by hand for the exchange form.
 /// * A form is used only when it goes to the background plugin of this forum (`ac=my`／`buybg`／`slot`, `background:sp`)
 ///   with plain field names: a tampered answer never sends a write anywhere else.
@@ -42,15 +42,15 @@ void main() {
   group('bg_mine', () {
     test('both positions, their style and the display form of each', () {
       final mine = _page(BackgroundMine.fromJson(_fixture('bg_mine_v74')));
-      expect(mine.uid, 31);
+      expect(mine.uid, 1031);
       final content = mine.content!;
       expect(content.imageUrl, 'https://forum.test/source/plugin/background/background/1209-1.jpg');
       expect(content.display, isTrue);
       expect(content.permanent, isFalse);
       expect(content.expiration, greaterThan(0));
       expect(content.form!.url, '$baseUrl/plugin.php?id=background:memcp&ac=my&p=0');
-      expect(content.form!.fields, {'formhash': 'f1f2f3f4', 'bgconeditsubmit': 'true'});
-      expect(mine.sidebar!.form!.fields, {'formhash': 'f1f2f3f4', 'bgmemeditsubmit': 'true'});
+      expect(content.form!.fields, {'formhash': 'XXXXXXXX', 'bgconeditsubmit': 'true'});
+      expect(mine.sidebar!.form!.fields, {'formhash': 'XXXXXXXX', 'bgmemeditsubmit': 'true'});
       expect(mine.choices[BackgroundStyleFields.display]!.map((c) => c.value), ['1', '0']);
       expect(mine.choices[BackgroundStyleFields.alignX]!.length, 3);
       expect(mine.choices[BackgroundStyleFields.stretch]!.single.value, '1');
@@ -59,7 +59,7 @@ void main() {
     test('the four fields are sent every time, the stretch only when checked', () {
       final form = _page(BackgroundMine.fromJson(_fixture('bg_mine_v74'))).content!.form!;
       expect(form.body(const {'dipbg': '0'}), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'bgconeditsubmit': 'true',
         'dipbg': '0',
         // The rest as the website's form starts with them.
@@ -127,7 +127,7 @@ void main() {
         Uri.parse(buy.target(first, BackgroundPosition.sidebar)).queryParameters,
         {'id': 'background:memcp', 'ac': 'buybg', 'bgid': '1', 'p': '1'},
       );
-      expect(buy.body(first.offers[1], 4), {'formhash': 'f1f2f3f4', 'buysubmit': 'true', 'plan': 'c6', 'buynum': '4'});
+      expect(buy.body(first.offers[1], 4), {'formhash': 'XXXXXXXX', 'buysubmit': 'true', 'plan': 'c6', 'buynum': '4'});
     });
 
     test('the event shop: a year or for good, one plan each, owned for good is not for sale', () {
@@ -194,18 +194,18 @@ void main() {
           'message': '活动商店未开放',
           'message_key': 'bgshop_special_closed',
           'login': 0,
-          'uid': 31,
+          'uid': 1031,
         }),
         isA<BackgroundShopUnavailable<BackgroundStore>>(),
       );
       expect(
-        BackgroundStore.fromJson(const {'ok': 1, 'api': 1, 'uid': 31, 'installed': 0}),
+        BackgroundStore.fromJson(const {'ok': 1, 'api': 1, 'uid': 1031, 'installed': 0}),
         isA<BackgroundShopUnavailable<BackgroundStore>>(),
       );
       expect(
         BackgroundStore.fromJson(const {
           'ok': 1,
-          'uid': 31,
+          'uid': 1031,
           'installed': 1,
           'type': 'bg_store',
           'schema': 75,
@@ -235,7 +235,7 @@ void main() {
         'changesid': '142',
         'bgside': '1',
         'page': '1',
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
       });
     });
 
@@ -268,7 +268,7 @@ void main() {
         'id': 'background:sp',
         'action': 'get20210501_1',
         'getbgid': '96',
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
       });
       // The test forum's own events list nothing to choose.
       expect(exchange.campaigns.skip(1).every((c) => c.backgrounds.isEmpty), isTrue);

@@ -2,15 +2,15 @@
  "ok": 1,
  "api": 1,
  "time": 1700000000,
- "uid": 35,
- "formhash": "f1f2f3f4",
+ "uid": 1035,
+ "formhash": "XXXXXXXX",
  "checknewpm": "",
  "type": "friend",
  "schema": 10,
  "timeoffset": 8,
  "owner": {
-  "uid": 35,
-  "username": "ag_low2"
+  "uid": 1035,
+  "username": "Trudy"
  },
  "self": 1,
  "view": "online",
@@ -25,8 +25,8 @@
  "groups": [],
  "friends": [
   {
-   "uid": 32,
-   "username": "ag_admin",
+   "uid": 1032,
+   "username": "Chuck",
    "anonymous": 0,
    "avatar": "https://forum.test/data/avatar/noavatar.svg",
    "online": 1,
@@ -46,8 +46,8 @@
    "follow": 0
   },
   {
-   "uid": 33,
-   "username": "ag_mid",
+   "uid": 1033,
+   "username": "Craig",
    "anonymous": 0,
    "avatar": "https://forum.test/data/avatar/noavatar.svg",
    "online": 1,
@@ -67,10 +67,10 @@
    "follow": 0
   },
   {
-   "uid": 35,
-   "username": "ag_low2",
+   "uid": 1035,
+   "username": "Trudy",
    "anonymous": 0,
-   "avatar": "https://forum.test/data/avatar/000/00/00/35_avatar_small.jpg?ts=1794060683",
+   "avatar": "https://forum.test/data/avatar/000/00/10/35_avatar_small.jpg?ts=1794060683",
    "online": 1,
    "lastactivity": 1700000000,
    "groupid": 23,
@@ -88,8 +88,8 @@
    "follow": 0
   },
   {
-   "uid": 70,
-   "username": "ag_mod",
+   "uid": 1070,
+   "username": "Vanna",
    "anonymous": 0,
    "avatar": "https://forum.test/data/avatar/noavatar.svg",
    "online": 1,

@@ -32,7 +32,7 @@ import 'package:tsdm_client/i18n/strings.g.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 /// A fake forum answering [api] to a request with `tsdmv=4`, [web] to the web page (`tsdmapp=json` without it).
 V4Forum _forum({Object? api, Object? web}) => V4Forum((o) {
@@ -171,10 +171,10 @@ void main() {
       final hidden = await fetch(const {
         'ok': 0,
         'error': 'privacy',
-        'owner': {'uid': 58, 'username': 'ag_t22'},
+        'owner': {'uid': 1058, 'username': 'Pal22'},
         'uid': _uid,
       });
-      expect(hidden.message, t.spacePage.forumWords.privacy(name: 'ag_t22'));
+      expect(hidden.message, t.spacePage.forumWords.privacy(name: 'Pal22'));
     });
 
     test('a reply to a reply begins with whom it answers; a deleted row is left out', () {
@@ -184,13 +184,13 @@ void main() {
         {
           ...rows[1],
           'id': 90,
-          'reply_to': {'uid': 37, 'username': 'ag_t01'},
+          'reply_to': {'uid': 1037, 'username': 'Pal01'},
         },
         {...rows[1], 'id': 91, 'deleted': 1, 'uid': 0, 'username': ''},
       ];
       final page = doingCommentsFromApi(json, doid: 3, page: 1);
       expect(page.comments.map((c) => c.id), [90]);
-      expect(page.comments.single.message.text, startsWith(t.spacePage.doing.replyTo(name: 'ag_t01')));
+      expect(page.comments.single.message.text, startsWith(t.spacePage.doing.replyTo(name: 'Pal01')));
     });
   });
 
@@ -204,7 +204,7 @@ void main() {
       final page = _ok(await const FollowRepository(currentUid: _current).fetchFeed(url).run());
       expect(_asksV4(api), isTrue);
       expect(page.items, isNotEmpty);
-      expect(page.session?.formHash, 'f1f2f3f4');
+      expect(page.session?.formHash, 'XXXXXXXX');
       final next = Uri.parse(page.nextPageUrl!).queryParameters;
       expect(isFollowMoreFeedUrl(page.nextPageUrl!), isTrue);
       expect(next, containsPair('page', '2'));
@@ -306,7 +306,7 @@ void main() {
 
   group('blog list (blog, 61), album list (album, 62), wall (wall, 63), greetings (poke, 64)', () {
     test('blogs: the same as the web page, the hidden note and the next page', () async {
-      const url = 'https://www.tsdm39.com/home.php?mod=space&uid=35&do=blog&view=me';
+      const url = 'https://www.tsdm39.com/home.php?mod=space&uid=1035&do=blog&view=me';
       knowV4Status();
       final api = _forum(api: v4Json('space_blog_v61.json'));
       useV4Forum(api);
@@ -343,13 +343,13 @@ void main() {
     });
 
     test("albums: the member's own list ends with the default album, as the web page", () async {
-      const url = 'https://www.tsdm39.com/home.php?mod=space&uid=35&do=album&view=me';
+      const url = 'https://www.tsdm39.com/home.php?mod=space&uid=1035&do=album&view=me';
       knowV4Status();
       useV4Forum(_forum(api: v4Json('space_album_v62_own.json')));
-      final fromApi = _ok(await SpaceRepository(currentUid: () => 35).fetchAlbumList(url).run());
+      final fromApi = _ok(await SpaceRepository(currentUid: () => 1035).fetchAlbumList(url).run());
       TsdmAppApi.reset();
       useV4Forum(_forum(web: v4Raw('space_album_own_web.html')));
-      final fromWeb = _ok(await SpaceRepository(currentUid: () => 35).fetchAlbumList(url).run());
+      final fromWeb = _ok(await SpaceRepository(currentUid: () => 1035).fetchAlbumList(url).run());
       List<Object?> rows(SpaceListPage<SpaceAlbum> p) => [
         for (final a in p.items) (a.albumId, a.uid, a.name, _p(a.coverUrl), a.count),
       ];
@@ -358,7 +358,7 @@ void main() {
     });
 
     test('wall: the same messages, the message box and the session', () async {
-      const url = 'https://www.tsdm39.com/home.php?mod=space&uid=35&do=wall';
+      const url = 'https://www.tsdm39.com/home.php?mod=space&uid=1035&do=wall';
       knowV4Status();
       useV4Forum(_forum(api: v4Json('space_wall_v63.json')));
       final fromApi = _ok(await const SpaceRepository(currentUid: _current).fetchWall(url).run());
@@ -401,7 +401,7 @@ void main() {
   });
 
   group('refusals', () {
-    const url = 'https://www.tsdm39.com/home.php?mod=space&uid=58&do=blog&view=me';
+    const url = 'https://www.tsdm39.com/home.php?mod=space&uid=1058&do=blog&view=me';
 
     Future<Either<AppException, SpaceListPage<SpaceBlog>>> fetch(V4Forum forum, {int uid = _uid}) {
       useV4Forum(forum);
@@ -414,15 +414,15 @@ void main() {
         api: const {
           'ok': 0,
           'error': 'privacy',
-          'owner': {'uid': 58, 'username': 'ag_t22'},
+          'owner': {'uid': 1058, 'username': 'Pal22'},
           'api': 1,
           'uid': _uid,
-          'formhash': 'f1f2f3f4',
+          'formhash': 'XXXXXXXX',
         },
       );
       final page = _ok(await fetch(forum));
       expect(page.items, isEmpty);
-      expect(page.message, t.spacePage.forumWords.privacy(name: 'ag_t22'));
+      expect(page.message, t.spacePage.forumWords.privacy(name: 'Pal22'));
       expect(page.needLogin, isFalse);
       expect(_asksV4(forum), isTrue);
     });
@@ -448,7 +448,7 @@ void main() {
 
     test("another account's answer is refused", () async {
       knowV4Status();
-      final result = await fetch(_forum(api: v4Json('space_blog_v61.json')), uid: 32);
+      final result = await fetch(_forum(api: v4Json('space_blog_v61.json')), uid: 1032);
       expect(result.getLeft().toNullable(), isA<IdentityChangedException>());
     });
 

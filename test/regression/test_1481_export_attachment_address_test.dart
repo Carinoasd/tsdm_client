@@ -37,7 +37,7 @@ Translations get tr => LocaleSettings.instance.currentTranslations;
 
 /// The `aid` of the address the forum gives attachment [aid] for the account 1000 in thread 1: the base64 of
 /// `aid|key|time|uid|tid`, as the forum puts it in a query.
-String _token(int aid) => Uri.encodeQueryComponent(base64Encode(utf8.encode('$aid|f1f2f3f4|1700000000|1000|1')));
+String _token(int aid) => Uri.encodeQueryComponent(base64Encode(utf8.encode('$aid|XXXXXXXX|1700000000|1000|1')));
 
 /// The download address of attachment [aid] in html, relative as the forum writes it, or on [host].
 String _download(int aid, {String host = ''}) => '${host}forum.php?mod=attachment&amp;aid=${_token(aid)}';

@@ -45,8 +45,8 @@ const Map<String, Object?> _edited = {
   'ok': 1,
   'api': 1,
   'time': 1792705300,
-  'uid': 31,
-  'formhash': 'f1f2f3f4',
+  'uid': 1031,
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': 'redirect',
@@ -180,7 +180,7 @@ void main() {
   test('the editor posts the title and the post with the poll as served', () async {
     final posts = <Map<String, String>>[];
     final repo = PostEditRepository.withTransport(
-      currentUid: () => 31,
+      currentUid: () => 1031,
       getPage: (url) async => right(_response(_poll())),
       sendForm: (url, body) async {
         posts.add(body);

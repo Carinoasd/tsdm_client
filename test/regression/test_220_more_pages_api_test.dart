@@ -92,7 +92,7 @@ String _creditLogPage({int page = 1}) =>
     '''
 <!DOCTYPE html>
 <html><head><meta charset="utf-8" /><title>积分 - Synthetic - Powered by Discuz!</title>
-<script type="text/javascript">var discuz_uid = '35';</script></head><body>
+<script type="text/javascript">var discuz_uid = '1035';</script></head><body>
 <div id="wp" class="wp">
 <div id="pt" class="bm cl"><div class="z"><a href="./" class="nvhm" title="首页">Synthetic</a></div></div>
 <div id="ct" class="ct2_a wp cl"><div class="mn"><div class="bm bw0">
@@ -128,7 +128,7 @@ _Answer _api(Object answer, {int status = 200}) =>
 
 /// An older plugin's answer of page [type]: the blocks of the web page [html], no schema.
 _Answer _oldApi(String html, String type) =>
-    _api({'ok': 1, 'api': 1, 'uid': 35, 'type': type, 'page': 1, 'document': _bodyOf(html)});
+    _api({'ok': 1, 'api': 1, 'uid': 1035, 'type': type, 'page': 1, 'document': _bodyOf(html)});
 
 /// A forum answering every request with [answer] and recording it.
 final class _Forum implements HttpClientAdapter {
@@ -171,7 +171,7 @@ bool _asksLean(RequestOptions o) => o.uri.queryParameters['tsdmapp'] == 'json' &
 /// The account the favorites page lists for (the fixtures' account).
 final class _Auth extends Fake implements AuthenticationRepository {
   @override
-  UserLoginInfo? get currentUser => const UserLoginInfo(username: 'ag_low2', uid: 35);
+  UserLoginInfo? get currentUser => const UserLoginInfo(username: 'Trudy', uid: 1035);
 }
 
 /// A favorite record as the tests compare it.
@@ -228,7 +228,7 @@ void main() {
       expect(chatApiAnswerOf({'ok': 0, 'error': 'message', 'message': '短消息功能已关闭', 'schema': 11}), isNotNull);
       expect(creditApiAnswerOf({'ok': 0, 'error': 'message', 'message': 'x', 'schema': 12}), isNotNull);
       // A 2.2.x plugin's lean message (login tells the guest apart, no schema) is read from its fields as well.
-      final older = {'ok': 0, 'error': 'message', 'message': '抱歉，您没有权限访问该内容', 'login': 0, 'uid': 35};
+      final older = {'ok': 0, 'error': 'message', 'message': '抱歉，您没有权限访问该内容', 'login': 0, 'uid': 1035};
       for (final of in [favoriteApiAnswerOf, friendApiAnswerOf, chatApiAnswerOf, creditApiAnswerOf]) {
         expect(of(older), older);
       }
@@ -386,21 +386,21 @@ void main() {
   });
 
   group('the friends: friendListPageFromApi', () {
-    final url = FriendRepository.listUrl(uid: '35');
+    final url = FriendRepository.listUrl(uid: '1035');
 
     test('the own list: every field, the total, the owner, the next page; the garbage document is never read', () {
       expect(_raw('friend_v10_me.json'), contains(r'"document":"<div id=\"wp\">nothing</div>"'));
       final page = friendListPageFromApi(_json('friend_v10_me.json'), url);
       expect(page.items, hasLength(24));
       expect(page.totalCount, 25);
-      expect(page.ownerName, 'ag_low2');
+      expect(page.ownerName, 'Trudy');
       expect(page.nextPageUrl, '$url&page=2');
       expect(page.message, isNull);
       expect(page.needLogin, isFalse);
 
       final first = page.items.first;
-      expect(first.uid, '37');
-      expect(first.username, 'ag_t01');
+      expect(first.uid, '1037');
+      expect(first.username, 'Pal01');
       expect(first.avatarUrl, '$baseUrl/data/avatar/noavatar.svg');
       expect(first.groupName, '字幕組', reason: 'the user group, not the recent note');
       expect(first.groupColor, isNull, reason: 'no color set for the group');
@@ -411,13 +411,13 @@ void main() {
         reason: 'plugin 2.6.0 names the group icon; the fixture tool gives that group one',
       );
       expect(first.credits, isNull, reason: 'the own list prints no credits');
-      expect(page.items.map((e) => e.uid).take(3), ['37', '38', '39']);
+      expect(page.items.map((e) => e.uid).take(3), ['1037', '1038', '1039']);
       expect(page.items.map((e) => e.uid), contains('64'));
     });
 
     test("page 2 is the last; another member's list prints the credits; the empty list is a page", () {
       final p2 = friendListPageFromApi(_json('friend_v10_me_p2.json'), '$url&page=2');
-      expect(p2.items.map((e) => e.uid), ['60']);
+      expect(p2.items.map((e) => e.uid), ['1060']);
       expect(p2.totalCount, 25);
       expect(p2.nextPageUrl, isNull);
 
@@ -427,15 +427,15 @@ void main() {
       expect(other.totalCount, 1);
       expect(other.nextPageUrl, isNull);
       final friend = other.items.single;
-      expect(friend.uid, '35');
-      expect(friend.username, 'ag_low2');
+      expect(friend.uid, '1035');
+      expect(friend.username, 'Trudy');
       expect(friend.groupName, 'AG低權組');
       expect(friend.credits, '1032', reason: 'the page prints "积分数: 1032" on another member\'s list');
 
-      final empty = friendListPageFromApi(_json('friend_v10_empty.json'), FriendRepository.listUrl(uid: '31'));
+      final empty = friendListPageFromApi(_json('friend_v10_empty.json'), FriendRepository.listUrl(uid: '1031'));
       expect(empty.items, isEmpty);
       expect(empty.totalCount, 0);
-      expect(empty.ownerName, 'ag_low');
+      expect(empty.ownerName, 'Carlos');
       expect(empty.nextPageUrl, isNull);
       expect(empty.message, isNull);
     });
@@ -495,7 +495,7 @@ void main() {
       () {
         expect(_raw('pm_v11_view.json'), contains(r'"document":"<div id=\"wp\">nothing</div>"'));
         final info = chatHistoryFromApi(_json('pm_v11_view.json'))!;
-        expect(info.username, 'ag_low');
+        expect(info.username, 'Carlos');
         expect(info.messageCount, 8);
         expect(info.previousPage, isNull, reason: 'one page');
         expect(info.nextPage, isNull);
@@ -509,11 +509,11 @@ void main() {
         );
         final newest = info.messages.first;
         expect(newest.dateTime, _wall(1790957118), reason: 'the page parser lists newest first; the forum wall clock');
-        expect(newest.author, 'ag_low');
-        expect(newest.authorUid, '31');
+        expect(newest.author, 'Carlos');
+        expect(newest.authorUid, '1031');
         final oldest = info.messages.last;
-        expect(oldest.author, 'ag_low2', reason: "the member's name, not the page's 您");
-        expect(oldest.authorUid, '35');
+        expect(oldest.author, 'Trudy', reason: "the member's name, not the page's 您");
+        expect(oldest.authorUid, '1035');
         expect(oldest.authorAvatarUrl, '$baseUrl/data/avatar/noavatar.svg');
         expect(oldest.message, 'BU 試用：B 私訊 A（1789151263072）');
         expect(oldest.dateTime, _wall(1789151446));
@@ -524,11 +524,11 @@ void main() {
         expect(
           target.targetUrl,
           '$baseUrl/home.php?mod=spacecp&ac=pm&op=send&pmid=507149&daterange=0&handlekey=pmsend&pmsubmit=yes'
-          '&inajax=1&topmuid=31',
+          '&inajax=1&topmuid=1031',
           reason: "the page's form action with inajax and the hidden topmuid, as the page parser built it",
         );
         expect(target.pmid, '507149');
-        expect(target.formHash, 'f1f2f3f4');
+        expect(target.formHash, 'XXXXXXXX');
       },
     );
 
@@ -567,8 +567,8 @@ void main() {
       expect(chat.username, 'BU pm 群聊 GC1 B 發起（1789176308198）');
       expect(chat.messageCount, 9);
       expect(chat.messages, hasLength(9));
-      expect(chat.messages.map((e) => e.author), contains('ag_mid'));
-      expect(chat.messages.firstWhere((e) => e.author == 'ag_mid').authorUid, '33');
+      expect(chat.messages.map((e) => e.author), contains('Craig'));
+      expect(chat.messages.firstWhere((e) => e.author == 'Craig').authorUid, '1033');
       expect(chat.sendTarget!.targetUrl, isNot(contains('topmuid')), reason: 'no peer in a group');
       expect(chat.sendTarget!.pmid, '507155');
 
@@ -590,7 +590,7 @@ void main() {
       expect(gone.authorUid, isNull);
       final nameless = ChatMessage.fromApi({...row, 'from': '', 'avatar': ''}, timeOffset: 8)!;
       expect(nameless.author, isNull, reason: 'a member who is not there any more');
-      expect(nameless.authorUid, '35');
+      expect(nameless.authorUid, '1035');
       expect(nameless.authorAvatarUrl, isNull);
       expect(
         ChatMessage.fromApi({...row, 'message_html': '', 'message': 'a < b\nc'}, timeOffset: 8)!.message,
@@ -619,7 +619,7 @@ void main() {
       expect(
         chatHistoryFromApi(
           _with('pm_v11_view.json', {
-            'reply': {'action': '', 'pmid': 1, 'topmuid': 31},
+            'reply': {'action': '', 'pmid': 1, 'topmuid': 1031},
           }),
         )!.sendTarget,
         isNull,
@@ -867,13 +867,13 @@ void main() {
         expect(state.items, hasLength(21));
         expect(state.nextPageUrl, isNull);
         await bloc.close();
-        expect(repo.cachedFavid(uid: 35, tid: '9199849'), '251', reason: 'the records seen are remembered');
+        expect(repo.cachedFavid(uid: 1035, tid: '9199849'), '251', reason: 'the records seen are remembered');
 
         // The record of a thread on the last page: the list walked from the fields.
         final found = FavoriteRepository();
-        expect(_right(await found.findFavid(tid: '9199849', uid: 35).run()), '251');
-        expect(_right(await found.findForumFavid(fid: '2', uid: 35).run()), '272');
-        expect(_right(await found.findFavid(tid: '1', uid: 35, maxPages: 2).run()), isNull);
+        expect(_right(await found.findFavid(tid: '9199849', uid: 1035).run()), '251');
+        expect(_right(await found.findForumFavid(fid: '2', uid: 1035).run()), '272');
+        expect(_right(await found.findFavid(tid: '1', uid: 1035, maxPages: 2).run()), isNull);
         await repo.dispose();
         await found.dispose();
       },
@@ -916,11 +916,11 @@ void main() {
           (o) => _api(_raw(o.uri.queryParameters['page'] == '2' ? 'friend_v10_me_p2.json' : 'friend_v10_me.json')),
         );
         _use(forum);
-        final url = FriendRepository.listUrl(uid: '35');
+        final url = FriendRepository.listUrl(uid: '1035');
         final page = _right(await const FriendRepository().fetchPage(url).run());
         expect(page.items, hasLength(24));
         expect(page.totalCount, 25);
-        expect(page.ownerName, 'ag_low2');
+        expect(page.ownerName, 'Trudy');
         expect(page.nextPageUrl, '$url&page=2');
 
         final bloc = FriendBloc(friendRepository: const FriendRepository(), firstPageUrl: url)
@@ -929,7 +929,7 @@ void main() {
         expect(state.status, FriendStatus.success);
         expect(state.items, hasLength(24));
         expect(state.totalCount, 25);
-        expect(state.ownerName, 'ag_low2');
+        expect(state.ownerName, 'Trudy');
         bloc.add(const FriendLoadMoreRequested());
         state = await bloc.stream.firstWhere((s) => s.pageNumber == 2);
         expect(state.items, hasLength(25));
@@ -939,9 +939,9 @@ void main() {
         expect(forum.requests.every(_asksLean), isTrue);
 
         // The `@` candidates walk the own list the same way.
-        final candidates = _right(await MentionRepository().loadOwnFriends(selfUid: '35').run());
+        final candidates = _right(await MentionRepository().loadOwnFriends(selfUid: '1035').run());
         expect(candidates.friends, hasLength(25));
-        expect(candidates.friends.first.username, 'ag_t01');
+        expect(candidates.friends.first.username, 'Pal01');
         expect(candidates.message, isNull);
 
         // The guest: asked to log in.
@@ -995,7 +995,7 @@ void main() {
       expect(state.previousPage, 3);
       expect(state.nextPage, isNull);
       expect(state.sendTarget?.pmid, '507220');
-      expect(state.sendTarget?.formHash, 'f1f2f3f4');
+      expect(state.sendTarget?.formHash, 'XXXXXXXX');
 
       bloc.add(ChatHistoryLoadHistoryRequested(uid: '36', page: state.previousPage));
       state = await bloc.stream.firstWhere((s) => s.status == ChatHistoryStatus.success && s.pageNumber == 3);
@@ -1129,7 +1129,7 @@ void main() {
       expect((await favorites.fetchListPage().run()).getLeft().toNullable(), isA<HttpRequestFailedException>());
       await favorites.dispose();
       expect(
-        (await const FriendRepository().fetchPage(FriendRepository.listUrl(uid: '35')).run()).getLeft().toNullable(),
+        (await const FriendRepository().fetchPage(FriendRepository.listUrl(uid: '1035')).run()).getLeft().toNullable(),
         isA<HttpRequestFailedException>(),
       );
       expect(

@@ -46,7 +46,7 @@ const _saltCookie = 'Sa1tKeyCk8';
 const _sidCookie = 'S1dCookieQ4';
 const _stCookie = 'StSign9a7c';
 const _siteClearance = 'CfClear.7x-Q_9a1c';
-const _formHash = 'f0e1d2c3';
+const _formHash = 'YYYYYYYY';
 const _webdavUser = 'davuser.secret';
 const _webdavPassword = 'DavPass-31x!';
 const _digestResponse = 'DigestResp6629fae4';
@@ -198,7 +198,7 @@ final class _Forum implements HttpClientAdapter {
       case ('/plugin.php', 'tsdmapp', 'admin'):
         return _json({'ok': 0, 'error': 'forbidden', 'token': _adminToken, 'formhash': _formHash}, 403);
       case ('/plugin.php', 'tsdmapp', 'notify'):
-        return _json({'ok': 0, 'error': 'device_revoked', 'uid': 31, 'device': _deviceId}, 200);
+        return _json({'ok': 0, 'error': 'device_revoked', 'uid': 1031, 'device': _deviceId}, 200);
       case ('/plugin.php', 'tsdmapp', 'sync'):
         return _json({'ok': 0, 'error': 'too_large', 'data': _syncDocument, 'formhash': _formHash}, 413);
       case ('/home.php', 'spacecp', 'profile'):
@@ -879,7 +879,7 @@ void main() {
     'device id': (
       request: requestWith('tsdmapp_device', _deviceId, path: '/plugin.php')..headers['X-Tsdmapp-Device'] = _deviceId,
       headers: const {},
-      answer: '{"ok":0,"error":"device_revoked","uid":31,"device":"$_deviceId"}',
+      answer: '{"ok":0,"error":"device_revoked","uid":1031,"device":"$_deviceId"}',
       name: 'tsdmapp_device',
     ),
     'request signature': (

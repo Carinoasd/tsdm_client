@@ -42,7 +42,7 @@ Map<String, Object?> _notify({
   'api': 1,
   'version': '3.5.0',
   'time': _now,
-  'uid': 35,
+  'uid': 1035,
   'counts': {'notice': notices.length, 'pm': pms.length, 'announce': announces.length},
   'notices': notices,
   'pms': pms,
@@ -54,9 +54,9 @@ Map<String, Object?> _notice(int dateline, {int isNew = 1}) => {
   'new': isNew,
   'type': 'post',
   'category': 1,
-  'authorid': 32,
+  'authorid': 1032,
   'author': 'user2',
-  'note': '<a href="home.php?mod=space&uid=32">user2</a> 回复了您的帖子',
+  'note': '<a href="home.php?mod=space&uid=1032">user2</a> 回复了您的帖子',
   'text': 'user2 回复了您的帖子',
   'dateline': dateline,
   'from_id': 9199032,
@@ -137,7 +137,7 @@ NetClientProvider _client(_Forum forum) =>
     NetClientProvider.buildNoCookie(dio: Dio(BaseOptions(baseUrl: baseUrl))..httpClientAdapter = forum);
 
 const _pluginMissing = '<html><body><div id="messagetext"><p>插件不存在或已关闭</p></div></body></html>';
-const _noticePage = '<html><body><div id="um"><a href="home.php?mod=space&amp;uid=35">user1</a></div></body></html>';
+const _noticePage = '<html><body><div id="um"><a href="home.php?mod=space&amp;uid=1035">user1</a></div></body></html>';
 const _emptyPage = '<html><body></body></html>';
 
 void main() {

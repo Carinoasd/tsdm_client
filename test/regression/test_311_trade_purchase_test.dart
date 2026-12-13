@@ -112,10 +112,10 @@ void main() {
   group('A. the goods page', () {
     test('a goods for credit: the details as the page prints them, the seller, the buy button', () {
       final detail = _goods('goods_credit');
-      expect(detail.servedUid, 31);
+      expect(detail.servedUid, 1031);
       expect(detail.removed, isFalse);
       expect(detail.subject, '测试徽章');
-      expect((detail.sellerUid, detail.sellerName), (33, 'seller_a'));
+      expect((detail.sellerUid, detail.sellerName), (1033, 'seller_a'));
       expect(detail.sellerAvatar, '$baseUrl/data/avatar/noavatar.svg');
       expect((detail.thumb, detail.image), (null, null));
       // No time limit: the page prints " 小时", left out.
@@ -148,7 +148,7 @@ void main() {
 
     test('the seller and a guest get no buy button', () {
       final seller = _goods('goods_seller');
-      expect(seller.servedUid, 33);
+      expect(seller.servedUid, 1033);
       expect((seller.buyUrl, seller.soldOut), (null, false));
       final guest = _goods('goods_guest');
       expect(guest.servedUid, isNull);
@@ -169,7 +169,7 @@ void main() {
     test('a deleted goods; the forum message instead of the page', () {
       final removed = TradeGoodsDetail.parse(
         parseHtmlDocument(
-          "<html><head><script>var discuz_uid = '31';</script></head><body> "
+          "<html><head><script>var discuz_uid = '1031';</script></head><body> "
           '<div class="trdb">此商品已被删除</div></body></html>',
         ),
       )!;
@@ -194,16 +194,16 @@ void main() {
   group('B. the order form', () {
     test('a virtual goods for credit: no receiver fields, the body of the order', () {
       final form = _form('buyform_virtual');
-      expect(form.servedUid, 31);
+      expect(form.servedUid, 1031);
       expect(form.action, '$baseUrl/forum.php?mod=trade&action=trade&tid=$_tid&pid=11179');
-      expect(form.formHash, 'f1f2f3f4');
+      expect(form.formHash, 'XXXXXXXX');
       expect(form.creditOnly, isTrue);
       expect((form.price, form.credit, form.balance), (0, 10, 831));
       expect(form.fields, isEmpty);
       expect(form.messageLabel, '备注信息');
       expect(form.total(3), 30);
       expect(form.orderBody(number: 2, message: '留言'), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'number': '2',
         'transport': '3',
         'offline': '1',
@@ -312,8 +312,8 @@ void main() {
     });
 
     test('the body of the payment', () {
-      expect(tradePayBody(formHash: 'f1f2f3f4', password: 'pw'), {
-        'formhash': 'f1f2f3f4',
+      expect(tradePayBody(formHash: 'XXXXXXXX', password: 'pw'), {
+        'formhash': 'XXXXXXXX',
         'password': 'pw',
         'message': '',
         'offlinestatus': '4',
@@ -400,7 +400,7 @@ void main() {
       TradeGoods? goods,
       bool canBuy = true,
       VoidCallback? onBought,
-      int? uid = 31,
+      int? uid = 1031,
     }) async {
       await tester.pumpWidget(
         BlocProvider<SettingsBloc>.value(
@@ -550,7 +550,7 @@ void main() {
       tester,
     ) async {
       final tr = t.specialThread.trade;
-      var uid = 31;
+      var uid = 1031;
       final forum = _Forum(pages: pages('goods_credit', 'buyform_virtual'), answers: [_json('order_created')]);
       final repository = forum.repository;
       final switching = TradeRepository(
@@ -558,7 +558,7 @@ void main() {
         postForm: (url, body) async {
           final answer = await repository.postForm(url, body);
           // Switched while the order was sent.
-          uid = 35;
+          uid = 1035;
           return answer;
         },
       );
@@ -681,7 +681,7 @@ void main() {
     testWidgets('another account than the one the form was served to: nothing sent', (tester) async {
       final tr = t.specialThread.trade;
       final forum = _Forum(pages: pages('goods_credit', 'buyform_virtual'));
-      await pump(tester, forum, pid: 11179, goods: _listed(pid: 11179, subject: '测试徽章', credit: 10), uid: 35);
+      await pump(tester, forum, pid: 11179, goods: _listed(pid: 11179, subject: '测试徽章', credit: 10), uid: 1035);
       await tester.tap(find.widgetWithText(FilledButton, tr.buy));
       await tester.pumpAndSettle();
       expect(find.text(tr.next), findsNothing);
@@ -709,7 +709,7 @@ void main() {
       expect(find.text('测试徽章'), findsWidgets);
       expect(find.text(tr.buy), findsNothing);
 
-      await pump(tester, _Forum(pages: pages('goods_seller', 'buyform_virtual')), pid: 11179, uid: 33);
+      await pump(tester, _Forum(pages: pages('goods_seller', 'buyform_virtual')), pid: 11179, uid: 1033);
       expect(find.text(tr.buy), findsNothing);
     });
 
@@ -717,8 +717,8 @@ void main() {
       final tr = t.specialThread.trade;
       final forum = _Forum(pages: pages('goods_credit', 'buyform_virtual'));
       final trade = TradeSpecial(
-        formHash: 'f1f2f3f4',
-        viewerUid: 31,
+        formHash: 'XXXXXXXX',
+        viewerUid: 1031,
         count: null,
         creditUnit: _unit,
         canManage: false,

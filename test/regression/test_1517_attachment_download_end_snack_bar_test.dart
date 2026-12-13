@@ -40,7 +40,7 @@ import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
 /// The download address of an attachment of thread 2000, as a post links to it.
 final String _url =
-    '$baseUrl/forum.php?mod=attachment&aid=${base64.encode(utf8.encode('36|f1f2f3f4|1700000000|1000|2000'))}';
+    '$baseUrl/forum.php?mod=attachment&aid=${base64.encode(utf8.encode('36|XXXXXXXX|1700000000|1000|2000'))}';
 
 const _name = 'acc_note.zip';
 

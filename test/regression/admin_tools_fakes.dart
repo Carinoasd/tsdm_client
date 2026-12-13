@@ -75,7 +75,7 @@ Map<String, dynamic> adminLoginOk({
   'api': 1,
   'time': 1700000000,
   'uid': uid,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   'type': 'admin',
   'schema': 25,
   'enabled': 1,
@@ -95,6 +95,6 @@ Map<String, dynamic> adminError(String error, [Map<String, Object?> extra = cons
   'ok': 0,
   'error': error,
   'uid': 96,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   ...extra,
 };

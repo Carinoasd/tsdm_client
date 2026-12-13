@@ -2,8 +2,8 @@
  "ok": 1,
  "api": 1,
  "time": 1700000000,
- "uid": 32,
- "formhash": "f1f2f3f4",
+ "uid": 1032,
+ "formhash": "XXXXXXXX",
  "type": "adminban",
  "schema": 30,
  "session": {
@@ -69,7 +69,7 @@
    "action_text": "禁止发言",
    "dateline": 1699990000,
    "reason": "广告",
-   "operatorid": 32,
+   "operatorid": 1032,
    "operator": "admin"
   }
  ]

@@ -253,7 +253,7 @@ void main() {
     ShareDispatcher dispatcher() => ShareDispatcher(
       router: router,
       isLoggedIn: () => loggedIn,
-      currentUid: () => loggedIn ? 31 : null,
+      currentUid: () => loggedIn ? 1031 : null,
       pickForum: () async {
         pickCalls++;
         return picked;
@@ -298,7 +298,7 @@ void main() {
       expect(draft.imagePaths, isEmpty);
       expect(draft.transfer!.subject, 'Title');
       expect(draft.transfer!.body, 'a note');
-      expect(draft.transfer!.appliesTo(uid: 31, fid: '2'), isTrue, reason: 'the editor takes it for this account');
+      expect(draft.transfer!.appliesTo(uid: 1031, fid: '2'), isTrue, reason: 'the editor takes it for this account');
     });
 
     testWidgets('images start a new thread with the images to attach, the files kept for the editor', (tester) async {
@@ -336,7 +336,7 @@ void main() {
       await done;
       await tester.pumpAndSettle();
       expect(opened.map((e) => e.$1), [ScreenPaths.login, ScreenPaths.editPost]);
-      expect((opened.last.$4! as SharedThreadDraft).transfer!.uid, 31);
+      expect((opened.last.$4! as SharedThreadDraft).transfer!.uid, 1031);
     });
 
     testWidgets('login declined: nothing more, the shared files are deleted', (tester) async {
@@ -427,9 +427,9 @@ void main() {
         // The forum answers DISCUZUPLOAD|… only with it, the bare aid otherwise.
         'simple': '2',
       });
-      expect(upload.uid, 31);
+      expect(upload.uid, 1031);
       expect(upload.hash, '00000000000000000000000000000000');
-      expect(upload.fields, {'uid': '31', 'hash': '00000000000000000000000000000000'});
+      expect(upload.fields, {'uid': '1031', 'hash': '00000000000000000000000000000000'});
       expect(upload.maxKb, 2000);
       expect(upload.image, isTrue);
       expect(upload.imageExts, ['jpg', 'jpeg', 'gif', 'png']);
@@ -485,10 +485,10 @@ void main() {
     });
 
     test('the upload script answer: the aid, or its error', () {
-      expect(parseAttachmentUploadAnswer('DISCUZUPLOAD|31|0|4567|1|202611/05/abc.jpg|a.jpg\n').toNullable(), 4567);
-      expect(parseAttachmentUploadAnswer(utf8.encode('DISCUZUPLOAD|31|0|89|1|p|n')).toNullable(), 89);
+      expect(parseAttachmentUploadAnswer('DISCUZUPLOAD|1031|0|4567|1|202611/05/abc.jpg|a.jpg\n').toNullable(), 4567);
+      expect(parseAttachmentUploadAnswer(utf8.encode('DISCUZUPLOAD|1031|0|89|1|p|n')).toNullable(), 89);
       final refused =
-          parseAttachmentUploadAnswer('DISCUZUPLOAD|31|3|0|0|||2048000').getLeft().toNullable()!
+          parseAttachmentUploadAnswer('DISCUZUPLOAD|1031|3|0|0|||2048000').getLeft().toNullable()!
               as AttachmentUploadFailedException;
       expect(refused.code, 3);
       expect(refused.reason, AttachmentUploadRefusal.refused);
@@ -496,7 +496,7 @@ void main() {
           parseAttachmentUploadAnswer('<html>login</html>').getLeft().toNullable()! as AttachmentUploadFailedException;
       expect(page.code, isNull);
       expect(page.reason, AttachmentUploadRefusal.unavailable);
-      expect(parseAttachmentUploadAnswer('DISCUZUPLOAD|31|0|0|1').isLeft(), isTrue, reason: 'no aid');
+      expect(parseAttachmentUploadAnswer('DISCUZUPLOAD|1031|0|0|1').isLeft(), isTrue, reason: 'no aid');
       expect(parseAttachmentUploadAnswer(null).isLeft(), isTrue);
     });
 
@@ -516,14 +516,14 @@ void main() {
 
     test('the repository posts uid, hash and the file as Filedata to the image url, as the account in use', () async {
       final sent = <(String, Map<String, String>, MultipartFilePart)>[];
-      var uid = 31;
+      var uid = 1031;
       final repo = PostEditRepository.withTransport(
         currentUid: () => uid,
         getPage: (_) async => throw StateError('no page'),
         sendForm: (_, _) async => throw StateError('no form'),
         sendFile: (url, fields, file) async {
           sent.add((url, fields, file));
-          return right(_response('DISCUZUPLOAD|31|0|777|1|202611/05/x.jpg|a.jpg'));
+          return right(_response('DISCUZUPLOAD|1031|0|777|1|202611/05/x.jpg|a.jpg'));
         },
       );
       final upload = form.attachmentUpload!;
@@ -531,7 +531,7 @@ void main() {
       expect(aid.toNullable(), 777);
       final (url, fields, file) = sent.single;
       expect(url, upload.imageUrl.toString());
-      expect(fields, {'uid': '31', 'hash': '00000000000000000000000000000000'});
+      expect(fields, {'uid': '1031', 'hash': '00000000000000000000000000000000'});
       expect(file.path, '/cache/shared_images/1_0.jpg');
       expect(file.filename, '1_0.jpg');
       expect(file.contentType, 'image/jpeg');
@@ -560,9 +560,9 @@ void main() {
     });
 
     test('the forum refuses, or answers something else: the failure, no aid', () async {
-      final answers = <Object>['DISCUZUPLOAD|31|4|0|0', '<html>denied</html>'];
+      final answers = <Object>['DISCUZUPLOAD|1031|4|0|0', '<html>denied</html>'];
       final repo = PostEditRepository.withTransport(
-        currentUid: () => 31,
+        currentUid: () => 1031,
         getPage: (_) async => throw StateError('no page'),
         sendForm: (_, _) async => throw StateError('no form'),
         sendFile: (_, _, _) async => right(_response(answers.removeAt(0))),
@@ -577,7 +577,7 @@ void main() {
 
       // Without a file transport (a page without the forum's app API) nothing is offered.
       final none = PostEditRepository.withTransport(
-        currentUid: () => 31,
+        currentUid: () => 1031,
         getPage: (_) async => throw StateError('no page'),
         sendForm: (_, _) async => throw StateError('no form'),
       );

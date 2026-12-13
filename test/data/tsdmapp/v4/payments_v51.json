@@ -2,14 +2,14 @@
  "ok": 1,
  "api": 1,
  "time": 1794534197,
- "uid": 31,
- "formhash": "f1f2f3f4",
+ "uid": 1031,
+ "formhash": "XXXXXXXX",
  "checknewpm": "",
  "timeoffset": 8,
  "type": "payments",
  "schema": 51,
  "tid": 9202665,
- "subject": "CB共同买家测试 ag_mod 售卖帖",
+ "subject": "CB共同买家测试 Vanna 售卖帖",
  "credit": {
   "id": 2,
   "title": "天使币",
@@ -18,20 +18,20 @@
  "count": 7,
  "logs": [
   {
-   "uid": 35,
-   "username": "ag_low2",
+   "uid": 1035,
+   "username": "Trudy",
    "dateline": 1793102024,
    "amount": 5
   },
   {
-   "uid": 44,
-   "username": "ag_t08",
+   "uid": 1044,
+   "username": "Pal08",
    "dateline": 1793102029,
    "amount": 5
   },
   {
-   "uid": 41,
-   "username": "ag_t05",
+   "uid": 1041,
+   "username": "Pal05",
    "dateline": 1793102034,
    "amount": 5
   },
@@ -42,20 +42,20 @@
    "amount": 5
   },
   {
-   "uid": 45,
-   "username": "ag_t09",
+   "uid": 1045,
+   "username": "Pal09",
    "dateline": 1793109102,
    "amount": 5
   },
   {
-   "uid": 46,
-   "username": "ag_t10",
+   "uid": 1046,
+   "username": "Pal10",
    "dateline": 1793109244,
    "amount": 5
   },
   {
-   "uid": 47,
-   "username": "ag_t11",
+   "uid": 1047,
+   "username": "Pal11",
    "dateline": 1793109702,
    "amount": 5
   }

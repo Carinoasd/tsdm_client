@@ -51,7 +51,7 @@ import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.d
 import 'package:tsdm_client/shared/repositories/fragments_repository/fragments_repository.dart';
 import 'package:tsdm_client/widgets/list_app_bar/list_app_bar.dart';
 
-const _alice = UserLoginInfo(username: 'Alice', uid: 31);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1031);
 const _tid = 1264975;
 
 /// The forum: thread pages of 10 floors (3 pages) as web pages; records the pages asked.

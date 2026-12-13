@@ -98,7 +98,7 @@ import 'package:universal_html/parsing.dart';
 
 import 'draft_fixtures.dart';
 
-const _alice = UserLoginInfo(username: 'Alice', uid: 31);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1031);
 
 final _options = RequestOptions(path: '$baseUrl/forum.php');
 
@@ -431,10 +431,10 @@ void main() {
 
     test('the details: the exception and its status, secrets left out', () {
       final failure = LoadFailure.of(
-        HttpHandshakeFailedException('failed: forum.php?formhash=a1b2c3d4&mod=post', statusCode: 502),
+        HttpHandshakeFailedException('failed: forum.php?formhash=XXXXXXXX&mod=post', statusCode: 502),
       );
       expect(failure.details, contains('HttpHandshakeFailedException (HTTP 502)'));
-      expect(failure.details, isNot(contains('a1b2c3d4')));
+      expect(failure.details, isNot(contains('XXXXXXXX')));
     });
 
     test('a page that kept no failure tells the last request that failed', () async {
@@ -811,7 +811,7 @@ void main() {
       forum.answer = (o) => failing ? offline(o) : json('friend_v10_me.json');
       final bloc = FriendBloc(
         friendRepository: const FriendRepository(),
-        firstPageUrl: FriendRepository.listUrl(uid: '35'),
+        firstPageUrl: FriendRepository.listUrl(uid: '1035'),
       )..add(const FriendLoadRequested());
       addTearDown(bloc.close);
       final loaded = await bloc.stream.firstWhere((s) => s.status == FriendStatus.success);
@@ -827,7 +827,7 @@ void main() {
 
     test("another member's lists: the next page failed, or answered the forum's message", () async {
       final repository = _MyThreads();
-      final cubit = MemberThreadCubit(repository: repository, uid: '1103', session: () => (uid: 35, generation: 1));
+      final cubit = MemberThreadCubit(repository: repository, uid: '1103', session: () => (uid: 1035, generation: 1));
       addTearDown(cubit.close);
       await cubit.load(MemberThreadTab.thread);
       final rows = cubit.state.thread.items.length;
@@ -836,7 +836,7 @@ void main() {
       await cubit.loadMore(MemberThreadTab.thread);
       expect((cubit.state.thread.loadMoreFailed, cubit.state.thread.items.length), (true, rows));
       expect(cubit.state.thread.failure?.kind, LoadFailureKind.noNetwork);
-      repository.next = right(const TsdmAppStructuredPage({'ok': 0, 'uid': 35, 'message': '抱歉，您沒有權限訪問'}));
+      repository.next = right(const TsdmAppStructuredPage({'ok': 0, 'uid': 1035, 'message': '抱歉，您沒有權限訪問'}));
       await cubit.loadMore(MemberThreadTab.thread);
       expect(cubit.state.thread.failure?.kind, LoadFailureKind.noPermission);
       expect(cubit.state.thread.items.length, rows);
@@ -1060,7 +1060,7 @@ void main() {
           Headers.contentTypeHeader: ['text/html; charset=utf-8'],
         },
       );
-      await tester.pumpWidget(app(const MaterialApp(home: SearchPage(authorUid: '35'))));
+      await tester.pumpWidget(app(const MaterialApp(home: SearchPage(authorUid: '1035'))));
       await settle(tester);
       expect(find.text(t.searchPage.result.noData), findsOneWidget);
       expect(find.text(t.searchPage.result.noDataFiltered), findsOneWidget);
@@ -1284,7 +1284,10 @@ void main() {
 
     test('the details leave the account ids and activity stamps out', () {
       final failure = LoadFailure.of(
-        HttpHandshakeFailedException('GET forum.php?uid=31&touid=36&hash=abcd ulastactivity=9b1aXYZ', statusCode: 500),
+        HttpHandshakeFailedException(
+          'GET forum.php?uid=1031&touid=36&hash=abcd ulastactivity=9b1aXYZ',
+          statusCode: 500,
+        ),
       );
       expect(failure.details, isNot(contains('31')));
       expect(failure.details, isNot(contains('9b1aXYZ')));

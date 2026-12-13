@@ -68,10 +68,10 @@ void main() {
       final page = parseRanklistPage(parseHtmlDocument(_fixture('member_credit_x5.html')));
       expect(page.threads, isEmpty);
       expect(page.members.map((e) => (e.rank, e.uid, e.username, e.groupName, e.value)), [
-        (1, '31', '测试版主', '区版主', '2085118'),
-        (2, '32', '测试会员甲', '莉莉丝', '1500000'),
-        (3, '33', '测试会员乙', '管理员', '991509'),
-        (4, '34', '测试会员丙', '高级会员', '606'),
+        (1, '1031', '测试版主', '区版主', '2085118'),
+        (2, '1032', '测试会员甲', '莉莉丝', '1500000'),
+        (3, '1033', '测试会员乙', '管理员', '991509'),
+        (4, '1034', '测试会员丙', '高级会员', '606'),
       ]);
       expect(page.lastUpdate, '2026-11-9 00:42');
       expect(page.nextUpdate, '2026-11-9 05:42');
@@ -80,8 +80,8 @@ void main() {
     test('posts: the count inside its link, no group', () {
       final page = parseRanklistPage(parseHtmlDocument(_fixture('member_post_x5.html')));
       expect(page.members.map((e) => (e.rank, e.uid, e.groupName, e.value)), [
-        (1, '31', null, '1041482'),
-        (2, '32', null, '14'),
+        (1, '1031', null, '1041482'),
+        (2, '1032', null, '14'),
       ]);
     });
 
@@ -289,7 +289,7 @@ void main() {
       for (final tab in [tr.tabs.credit, tr.tabs.post, tr.tabs.online, tr.tabs.thread]) {
         expect(find.widgetWithText(Tab, tab), findsOneWidget);
       }
-      expect(find.byKey(const ValueKey('ranklist-member-31')), findsOneWidget);
+      expect(find.byKey(const ValueKey('ranklist-member-1031')), findsOneWidget);
       expect(find.text('2085118'), findsOneWidget);
       expect(find.text('区版主'), findsOneWidget);
       expect(find.text(tr.updated(last: '2026-11-9 00:42', next: '2026-11-9 05:42')), findsOneWidget);

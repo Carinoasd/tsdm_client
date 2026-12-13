@@ -64,19 +64,20 @@ import 'package:tsdm_client/shared/repositories/fragments_repository/fragments_r
 
 String _data(String name) => File('test/data/$name').readAsStringSync();
 
-const _uid = 35;
+const _uid = 1035;
 const _fid = 8;
 const _newTid = 9202876;
 final _now = DateTime(2026, 11, 10, 12);
 
-WatchRow _row(int tid, {int fid = _fid, String title = '', int authorUid = 40, String author = 'someone'}) => WatchRow(
-  tid: tid,
-  fid: fid,
-  title: title.isEmpty ? 'thread $tid' : title,
-  author: author,
-  authorUid: authorUid,
-  forumName: 'forum $fid',
-);
+WatchRow _row(int tid, {int fid = _fid, String title = '', int authorUid = 1040, String author = 'someone'}) =>
+    WatchRow(
+      tid: tid,
+      fid: fid,
+      title: title.isEmpty ? 'thread $tid' : title,
+      author: author,
+      authorUid: authorUid,
+      forumName: 'forum $fid',
+    );
 
 ForumWatchConfig _config({
   List<int> forums = const [_fid],
@@ -136,8 +137,8 @@ void main() {
       expect(before.rows.map((e) => e.tid), isNot(contains(_newTid)));
       final fresh = after.rows.firstWhere((e) => e.tid == _newTid);
       expect(fresh.title, '新帖提醒实测：芙莉莲 第二季讨论');
-      expect(fresh.author, 'ag_low');
-      expect(fresh.authorUid, 31);
+      expect(fresh.author, 'Carlos');
+      expect(fresh.authorUid, 1031);
       expect(fresh.fid, _fid);
       expect(fresh.forumName, '聲優茶話會');
     });
@@ -155,7 +156,7 @@ void main() {
     });
 
     test("the forum's message (the guide switched off) is no reading", () {
-      const off = '{"ok":0,"error":"message","message":"抱歉，导读功能尚未开启","login":0,"uid":35}';
+      const off = '{"ok":0,"error":"message","message":"抱歉，导读功能尚未开启","login":0,"uid":1035}';
       expect(forumWatchRowsOf(forumWatchLatestSource, off), isA<ForumWatchFetchFailed>());
       expect(forumWatchRowsOf(forumWatchForumSource(2), off), isA<ForumWatchFetchFailed>());
     });
@@ -261,7 +262,7 @@ void main() {
       final source = forumWatchForumSource(_fid);
       final blocks = UserBlockList(
         ownerUid: _uid,
-        users: [BlockedUser(uid: 77, username: 'x', blockedAt: _now)],
+        users: [BlockedUser(uid: 1077, username: 'x', blockedAt: _now)],
         filters: ThreadFilters(
           keywordRecords: const [BlockedKeyword(text: '剧透', updated: 1)],
           forumRecords: const [BlockedForum(fid: 3, name: '', updated: 1)],
@@ -269,7 +270,7 @@ void main() {
       );
       final r = _hits(
         source,
-        [_row(15, authorUid: 77), _row(14, title: '第二季剧透'), _row(13)],
+        [_row(15, authorUid: 1077), _row(14, title: '第二季剧透'), _row(13)],
         state: ForumWatchState(marks: {source: 12}),
         blocks: blocks,
       );
@@ -613,7 +614,7 @@ void main() {
       fid: fid,
       forumName: '聲優茶話會',
       title: 'title $tid',
-      author: 'ag_low',
+      author: 'Carlos',
       at: _now,
       keywords: keywords,
     );
@@ -626,7 +627,7 @@ void main() {
         uid: _uid,
       );
       expect(one.title, '聲優茶話會');
-      expect(one.body, 'ag_low：title 1');
+      expect(one.body, 'Carlos：title 1');
       expect(one.lines, isEmpty);
       expect(LocalNoticeKeys.parseOpenNotification(one.payload), (uid: _uid));
       expect(LocalNoticeKeys.parseTarget(one.payload), const LocalNoticeTarget(tid: 1));
@@ -636,7 +637,7 @@ void main() {
         uid: _uid,
       );
       expect(many.body, '2 个新主题');
-      expect(many.lines, ['ag_low：title 1', 'ag_low：title 2']);
+      expect(many.lines, ['Carlos：title 1', 'Carlos：title 2']);
       expect(LocalNoticeKeys.parseTarget(many.payload), const LocalNoticeTarget(fid: _fid));
       expect(many.id, one.id);
       expect(many.id, forumWatchForumNoticeId(_fid));
@@ -778,7 +779,7 @@ void main() {
             fid: _fid,
             forumName: '聲優茶話會',
             title: '芙莉莲 第二季',
-            author: 'ag_low',
+            author: 'Carlos',
             at: _now,
             keywords: const ['芙莉莲'],
           ),

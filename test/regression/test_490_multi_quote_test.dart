@@ -108,7 +108,7 @@ final class _ThreadAdapter implements HttpClientAdapter {
       }
       final quote = _quoteOf(pid - 9000).replaceAll('&', '&amp;').replaceAll('"', '&quot;');
       return ResponseBody.fromString(
-        '<?xml version="1.0" encoding="utf-8"?><root><![CDATA[<form><input name="formhash" value="f1f2f3f4"> '
+        '<?xml version="1.0" encoding="utf-8"?><root><![CDATA[<form><input name="formhash" value="XXXXXXXX"> '
         '<input name="noticetrimstr" value="$quote"></form>]]></root>',
         200,
         headers: headers,
@@ -141,7 +141,7 @@ String _floor(int floor) {
 String _threadPage() =>
     '''
 <html><head><link rel="canonical" href="forum.php?mod=viewthread&tid=1269" /></head><body>
-<input name="srhfid" value="2"><input name="posttime" value="1700000000"><input name="formhash" value="f1f2f3f4">
+<input name="srhfid" value="2"><input name="posttime" value="1700000000"><input name="formhash" value="XXXXXXXX">
 <input name="subject" value="s"><form id="fastpostform" action="forum.php?mod=post&action=reply&fid=2&tid=1269"><textarea name="message"></textarea></form>
 <div id="postlist"><h1 class="ts"><span id="thread_subject">Quote title</span></h1><div class="bm">
 ${[for (var f = 1; f <= 12; f++) _floor(f)].join('\n')}

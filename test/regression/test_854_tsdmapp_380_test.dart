@@ -347,12 +347,20 @@ void main() {
 
       // In the editor: told for the floor of another member only, and only where the page tells.
       final floors = _floors(moderator);
-      expect(floors['3940']!.author.uid, '31');
-      expect(editedFloorAttachmentDeletion(floors['3940']!, viewerUid: 70, perms: moderator.perms), isTrue);
-      expect(editedFloorAttachmentDeletion(floors['3940']!, viewerUid: 35, perms: member.perms), isFalse);
-      expect(editedFloorAttachmentDeletion(floors['3940']!, viewerUid: 31, perms: member.perms), isNull, reason: 'own');
-      expect(editedFloorAttachmentDeletion(floors['3940']!, viewerUid: 33, perms: before), isNull, reason: 'not told');
-      expect(editedFloorAttachmentDeletion(floors['3940']!, viewerUid: 33, perms: null), isNull);
+      expect(floors['3940']!.author.uid, '1031');
+      expect(editedFloorAttachmentDeletion(floors['3940']!, viewerUid: 1070, perms: moderator.perms), isTrue);
+      expect(editedFloorAttachmentDeletion(floors['3940']!, viewerUid: 1035, perms: member.perms), isFalse);
+      expect(
+        editedFloorAttachmentDeletion(floors['3940']!, viewerUid: 1031, perms: member.perms),
+        isNull,
+        reason: 'own',
+      );
+      expect(
+        editedFloorAttachmentDeletion(floors['3940']!, viewerUid: 1033, perms: before),
+        isNull,
+        reason: 'not told',
+      );
+      expect(editedFloorAttachmentDeletion(floors['3940']!, viewerUid: 1033, perms: null), isNull);
       expect(editedFloorAttachmentDeletion(floors['3940']!, viewerUid: null, perms: member.perms), isNull);
       expect(editAttachmentDeletionOf(const {editAttachmentDeletionQuery: '1'}), isTrue);
       expect(editAttachmentDeletionOf(const {editAttachmentDeletionQuery: '0'}), isFalse);
@@ -362,7 +370,7 @@ void main() {
     test('the forum page tells what may be done with several threads; a guest, an older answer do not', () {
       // A super moderator in a forum that recommends threads: everything, sticking up to the forum's group.
       final superMod = _forumPage('forum_perms_supermod.json', '33');
-      expect(superMod.permsUid, 33);
+      expect(superMod.permsUid, 1033);
       expect(superMod.perms!.isModerator, isTrue);
       expect(superMod.perms!.threadOperations(moderateBatchOperations), moderateBatchOperations);
       expect(superMod.perms!.allowsThread(ModerateOperation.recommend), isTrue);
@@ -370,7 +378,7 @@ void main() {
 
       // The forum's moderator: in the forum only; no recommendation in this forum.
       final moderator = _forumPage('forum_perms_moderator.json', '2');
-      expect(moderator.permsUid, 70);
+      expect(moderator.permsUid, 1070);
       expect(moderator.perms!.threadOperations(moderateBatchOperations), moderateBatchOperations);
       expect(moderator.perms!.maxLevelOf(ModerateOperation.stick), 1);
       expect(moderator.perms!.allowsThread(ModerateOperation.recommend), isFalse);
@@ -380,7 +388,7 @@ void main() {
       expect(none.perms!.isModerator, isTrue);
       expect(none.perms!.threadOperations(moderateBatchOperations), isEmpty);
       final member = _forumPage('forum_perms_member.json', '33');
-      expect(member.permsUid, 35);
+      expect(member.permsUid, 1035);
       expect(member.perms!.isModerator, isFalse);
       expect(member.perms!.threadOperations(moderateBatchOperations), isEmpty);
 
@@ -397,7 +405,7 @@ void main() {
       final repository = _ForumPages(_forumPage('forum_perms_supermod.json', '33'));
       final bloc = ForumBloc(fid: '33', forumRepository: repository)..add(const ForumLoadMoreRequested(1));
       await bloc.stream.firstWhere((e) => e.status == ForumStatus.success);
-      expect(bloc.state.permsUid, 33);
+      expect(bloc.state.permsUid, 1033);
       expect(bloc.state.perms!.maxLevelOf(ModerateOperation.stick), 2);
 
       // Asked again and answered by an older plugin: nothing carried over.
@@ -510,7 +518,7 @@ void main() {
       ModerateRepository repository() => ModerateRepository(
         get: (_) async => right((statusCode: 200, data: window)),
         post: (_, _) async => right((statusCode: 200, data: '')),
-        currentUid: () => 31,
+        currentUid: () => 1031,
       );
       await _pumpPage(
         tester,
@@ -553,13 +561,13 @@ void main() {
       expect(floor.comments.map((c) => c.id), [22, 21, 20, 16, 15], reason: "a member's comments have ids too");
       expect(floor.moreComments, isTrue);
       final first = floor.comments.first;
-      expect(first.authorName, 'ag_t08');
-      expect(first.authorUid, 44);
+      expect(first.authorName, 'Pal08');
+      expect(first.authorUid, 1044);
       expect(first.avatarUrl, 'https://forum.test/data/avatar/noavatar.svg');
       expect(first.time, '2026-11-10 10:49');
-      expect(first.content, 'CM測試 ag_t08 第一行\n第二行');
+      expect(first.content, 'CM測試 Pal08 第一行\n第二行');
       expect(first.canDelete, isFalse);
-      expect(floor.comments[3].content, 'CM測試 ag_t04 點評 & <tag> "q"');
+      expect(floor.comments[3].content, 'CM測試 Pal04 點評 & <tag> "q"');
       // Not shown twice: the block the page prints is still cut out of the content.
       expect(floor.data, isNot(contains('id="comment_11263"')));
       expect(floor.data, contains('postmessage_11263'));
@@ -709,8 +717,8 @@ void main() {
         '$baseUrl/forum.php?mod=post&action=reply&comment=yes&tid=9202819&pid=11263&extra=&page=1'
         '&commentsubmit=yes&infloat=yes&inajax=1',
       );
-      expect(form.fields, {'formhash': 'f1f2f3f4', 'handlekey': 'comment', 'commentsubmit': 'true'});
-      expect(form.uid, 31);
+      expect(form.fields, {'formhash': 'XXXXXXXX', 'handlekey': 'comment', 'commentsubmit': 'true'});
+      expect(form.uid, 1031);
       expect(form.maxLength, 200);
 
       expect(await forum.repository.sendComment(form, '好帖'), isA<PostCommentDone>());
@@ -761,11 +769,11 @@ void main() {
       expect(form.fields, {
         'commentitem[画质]': '',
         'commentitem[剧情]': '',
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'handlekey': 'comment',
         'commentsubmit': 'true',
       });
-      expect(form.uid, 56);
+      expect(form.uid, 1056);
       expect(
         form.action,
         '$baseUrl/forum.php?mod=post&action=reply&comment=yes&tid=9199043&pid=3031&extra=&page=1'
@@ -794,14 +802,14 @@ void main() {
       final page = _page('thread_recommend_member.json');
       final recommend = page.postList.single.recommend!;
       expect(recommend.tid, 9202875);
-      expect(recommend.viewerUid, 35);
+      expect(recommend.viewerUid, 1035);
       expect(recommend.guest, isFalse);
       expect(recommend.canEvaluate, isTrue);
       expect(recommend.add, const ThreadRecommendButton(label: '支持', count: 1));
       expect(recommend.subtract, const ThreadRecommendButton(label: '踩踩', count: 2));
       expect(
         recommend.url(ThreadRecommendSide.subtract),
-        '$baseUrl/forum.php?mod=misc&action=recommend&do=subtract&tid=9202875&hash=f1f2f3f4&inajax=1',
+        '$baseUrl/forum.php?mod=misc&action=recommend&do=subtract&tid=9202875&hash=XXXXXXXX&inajax=1',
       );
       // On the first floor only, as the page prints it.
       final stuck = _page('thread_stick_member.json');
@@ -842,7 +850,7 @@ void main() {
       expect(addOnly.add?.count, 1);
       expect(addOnly.subtract, isNull);
       // The answer's form hash when its links name none.
-      expect(of(answer((r) => r.remove('urls')))!.hash, 'f1f2f3f4');
+      expect(of(answer((r) => r.remove('urls')))!.hash, 'XXXXXXXX');
       // Only the forum saying no turns the buttons off: an answer that does not tell leaves them on.
       expect(of(answer((r) => r.remove('can')))!.canEvaluate, isTrue);
       expect(of(answer((r) => r['can'] = 0))!.canEvaluate, isFalse);
@@ -960,17 +968,17 @@ void main() {
 
   group("6. the moderation panel's log", () {
     test('as fields: the lines, the targets and the reason, the next page', () {
-      final page = switch (ModcpRepository.logOf(_json('modcp_log_page1.json'), uid: 33, keyword: 'recyclebin')) {
+      final page = switch (ModcpRepository.logOf(_json('modcp_log_page1.json'), uid: 1033, keyword: 'recyclebin')) {
         Right(value: ModcpReady(:final value)) => value,
         final other => throw StateError('no log: $other'),
       };
-      expect(page.uid, 33);
+      expect(page.uid, 1033);
       expect(page.keyword, 'recyclebin');
       expect(page.page, 1);
       expect(page.hasNext, isTrue, reason: 'page 1 of 4');
       expect(page.entries, hasLength(6));
       final first = page.entries.first;
-      expect(first.operator, 'ag_admin');
+      expect(first.operator, 'Chuck');
       expect(first.group, '论坛管理员');
       expect(first.ip, '192.0.2.1');
       expect(first.action, 'recyclebinpost');
@@ -984,7 +992,7 @@ void main() {
       expect(page.entries[2].targets, isEmpty, reason: 'a page of the panel opened');
       expect(first.other, startsWith('GET={'));
 
-      final byKeyword = ModcpRepository.logOf(_json('modcp_log_keyword.json'), uid: 33).getRight().toNullable();
+      final byKeyword = ModcpRepository.logOf(_json('modcp_log_keyword.json'), uid: 1033).getRight().toNullable();
       final entries = (byKeyword! as ModcpReady<ModcpLogPage>).value.entries;
       expect((byKeyword as ModcpReady<ModcpLogPage>).value.hasNext, isFalse);
       expect(entries.first.action, '用户管理');
@@ -997,7 +1005,7 @@ void main() {
       // The same lines asked by a moderator whose time zone is +9.
       final answer = _json('modcp_log_timeoffset.json');
       expect(answer['timeoffset'], 9);
-      final page = switch (ModcpRepository.logOf(answer, uid: 70, keyword: 'recyclebin')) {
+      final page = switch (ModcpRepository.logOf(answer, uid: 1070, keyword: 'recyclebin')) {
         Right(value: ModcpReady(:final value)) => value,
         final other => throw StateError('no log: $other'),
       };
@@ -1008,13 +1016,13 @@ void main() {
     });
 
     test("the panel's login form, its refusals, another account", () {
-      final login = ModcpRepository.logOf(_json('modcp_log_login.json'), uid: 34).getRight().toNullable();
-      expect((login! as ModcpNeedsLogin<ModcpLogPage>).formHash, 'f1f2f3f4');
+      final login = ModcpRepository.logOf(_json('modcp_log_login.json'), uid: 1034).getRight().toNullable();
+      expect((login! as ModcpNeedsLogin<ModcpLogPage>).formHash, 'XXXXXXXX');
 
-      final noPermission = ModcpRepository.logOf(_json('modcp_log_noperm.json'), uid: 34).getRight().toNullable();
+      final noPermission = ModcpRepository.logOf(_json('modcp_log_noperm.json'), uid: 1034).getRight().toNullable();
       expect((noPermission! as ModcpRefused<ModcpLogPage>).message, startsWith('系统错误\n抱歉，您无此权限'));
 
-      final noAccess = ModcpRepository.logOf(_json('modcp_log_noaccess.json'), uid: 35).getRight().toNullable();
+      final noAccess = ModcpRepository.logOf(_json('modcp_log_noaccess.json'), uid: 1035).getRight().toNullable();
       expect((noAccess! as ModcpRefused<ModcpLogPage>).message, '抱歉，您没有权限访问管理面板，请重新登录站点，然后重试');
 
       // Served to another account, or to a guest (the session expired; the login prompt says `login` 1 since the
@@ -1028,7 +1036,7 @@ void main() {
         'modcp_log_guest_login.json',
       ]) {
         expect(
-          ModcpRepository.logOf(_json(answer), uid: 31),
+          ModcpRepository.logOf(_json(answer), uid: 1031),
           isA<Left<AppException, ModcpAnswer<ModcpLogPage>>>().having(
             (e) => e.value,
             'failure',
@@ -1039,7 +1047,7 @@ void main() {
       }
       // A JSON answer that is none of these is a failed request.
       expect(
-        ModcpRepository.logOf({'ok': 0, 'error': 'internal', 'uid': 31}, uid: 31),
+        ModcpRepository.logOf({'ok': 0, 'error': 'internal', 'uid': 1031}, uid: 1031),
         isA<Left<AppException, ModcpAnswer<ModcpLogPage>>>(),
       );
     });
@@ -1052,7 +1060,7 @@ void main() {
           return right((statusCode: 200, data: _older('modcp/log_entries.html')));
         },
         post: (_, _) async => right((statusCode: 200, data: '')),
-        currentUid: () => 31,
+        currentUid: () => 1031,
       );
       final answer = (await repository.fetchLog(keyword: '回收 站', page: 2).run()).getRight().toNullable();
       expect(
@@ -1079,8 +1087,8 @@ void main() {
             return right((
               statusCode: 200,
               data: login
-                ..['uid'] = 33
-                ..['head'] = (login['head'] as String).replaceFirst("'34'", "'33'"),
+                ..['uid'] = 1033
+                ..['head'] = (login['head'] as String).replaceFirst("'1034'", "'1033'"),
             ));
           }
           return right((
@@ -1093,7 +1101,7 @@ void main() {
           loggedIn = true;
           return right((statusCode: 302, data: ''));
         },
-        currentUid: () => 33,
+        currentUid: () => 1033,
       );
       await _pumpPage(tester, ModeratorLogPage(repository: repository));
       expect(find.text(t.moderate.panelLogin), findsOneWidget);
@@ -1104,7 +1112,7 @@ void main() {
       await tester.tap(find.text(t.general.ok));
       await tester.pumpAndSettle();
       expect(posts.single, containsPair('cppwd', 'secret'));
-      expect(posts.single, containsPair('formhash', 'f1f2f3f4'));
+      expect(posts.single, containsPair('formhash', 'XXXXXXXX'));
 
       expect(find.text('recyclebinpost · delete · GLTEST 子版塊（型別 sub）'), findsOneWidget);
       expect(find.text('pid 11270'), findsOneWidget);
@@ -1121,7 +1129,7 @@ void main() {
     test('the numbers online, and whether the account may see the statistics', () {
       final member = _json('index_online_member.json');
       expect(indexApiAnswerOf(member), isNotNull);
-      final state = homepageStateFromApi(member, 'ag_low2');
+      final state = homepageStateFromApi(member, 'Trudy');
       expect(
         state.online,
         const HomeOnline(total: 10, members: 8, invisible: 0, guests: 2, record: 24, recordDate: '2026-9-24'),
@@ -1130,21 +1138,21 @@ void main() {
 
       expect(ForumHomeApiPage(member).allowsSiteStats, isFalse);
       expect(ForumHomeApiPage(_json('index_online_admin.json')).allowsSiteStats, isTrue);
-      expect(siteStatsAllowedBy(ForumHomeApiPage(member), uid: 35), isFalse);
-      expect(siteStatsAllowedBy(ForumHomeApiPage(_json('index_online_admin.json')), uid: 32), isTrue);
+      expect(siteStatsAllowedBy(ForumHomeApiPage(member), uid: 1035), isFalse);
+      expect(siteStatsAllowedBy(ForumHomeApiPage(_json('index_online_admin.json')), uid: 1032), isTrue);
       // Another account's page, a guest's, none: nothing told.
-      expect(siteStatsAllowedBy(ForumHomeApiPage(member), uid: 32), isNull);
-      expect(siteStatsAllowedBy(ForumHomeApiPage(_json('index_online_guest.json')), uid: 35), isNull);
-      expect(siteStatsAllowedBy(null, uid: 35), isNull);
+      expect(siteStatsAllowedBy(ForumHomeApiPage(member), uid: 1032), isNull);
+      expect(siteStatsAllowedBy(ForumHomeApiPage(_json('index_online_guest.json')), uid: 1035), isNull);
+      expect(siteStatsAllowedBy(null, uid: 1035), isNull);
     });
 
     test('a forum printing no such line (`online` null), an older answer (no such fields): as before', () {
       final off = _json('index_online_member.json')..['online'] = null;
-      expect(homepageStateFromApi(off, 'ag_low2').online, isNull);
+      expect(homepageStateFromApi(off, 'Trudy').online, isNull);
 
       final older = _older('tsdmapp/index_v5_member.json')! as Map<String, dynamic>;
       expect(older, isNot(contains('online')));
-      expect(homepageStateFromApi(older, 'ag_low').online, isNull);
+      expect(homepageStateFromApi(older, 'Carlos').online, isNull);
       expect(ForumHomeApiPage(older).allowsSiteStats, isNull);
       expect(siteStatsAllowedBy(ForumHomeApiPage(older), uid: ForumHomeApiPage(older).servedUid), isNull);
     });
@@ -1222,7 +1230,7 @@ void main() {
       await db.close();
     });
 
-    Future<void> pump(WidgetTester tester, Widget child, {_Comments? forum, int? uid = 31}) async {
+    Future<void> pump(WidgetTester tester, Widget child, {_Comments? forum, int? uid = 1031}) async {
       await tester.pumpWidget(
         MultiRepositoryProvider(
           providers: [
@@ -1289,14 +1297,14 @@ void main() {
       await pump(
         tester,
         onThread(PostCard(rated, onModerate: (_) {}, canRemoveRate: page.perms!.allowRemoveRate)),
-        uid: 70,
+        uid: 1070,
       );
       await openMenu(tester);
       expect(find.text(t.moderateFloorOps.removeRate), findsOneWidget);
 
       // A moderator the forum would refuse (`allow_removerate` 0): not offered.
       await tester.pumpWidget(const SizedBox());
-      await pump(tester, onThread(PostCard(rated, onModerate: (_) {}, canRemoveRate: false)), uid: 70);
+      await pump(tester, onThread(PostCard(rated, onModerate: (_) {}, canRemoveRate: false)), uid: 1070);
       await openMenu(tester);
       expect(find.text(t.moderateFloorOps.removeRate), findsNothing);
       expect(find.text(t.moderate.deletePost), findsOneWidget, reason: 'the rest of the management stays');
@@ -1305,7 +1313,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       final unrated = _bare(_floors(page)['3950']!);
       expect(unrated.rate, isNull);
-      await pump(tester, onThread(PostCard(unrated, onModerate: (_) {})), uid: 70);
+      await pump(tester, onThread(PostCard(unrated, onModerate: (_) {})), uid: 1070);
       await openMenu(tester);
       expect(find.text(t.moderateFloorOps.removeRate), findsNothing);
     });
@@ -1315,7 +1323,7 @@ void main() {
         get: (_) async => throw StateError('no read'),
         getOnce: (_) async => throw StateError('no write'),
         post: (_, _) async => throw StateError('no post'),
-        currentUid: () => 35,
+        currentUid: () => 1035,
       );
       Future<void> open({bool? canDelete}) async {
         await pump(
@@ -1324,13 +1332,13 @@ void main() {
             attachments: editAttachmentsOf(_older('moderate/edit_attach_moderator.json')! as Map<String, dynamic>),
             tid: '9199345',
             pid: '3940',
-            formHash: 'f1f2f3f4',
-            formUid: 35,
+            formHash: 'XXXXXXXX',
+            formUid: 1035,
             onDeleted: (_) {},
             canDelete: canDelete ?? true,
             repository: repository,
           ),
-          uid: 35,
+          uid: 1035,
         );
         await tester.tap(find.byIcon(Icons.attach_file_outlined));
         await tester.pumpAndSettle();
@@ -1386,7 +1394,7 @@ void main() {
 
     testWidgets('the averages of the score items above the comments, as the page prints them', (tester) async {
       final floor = _floors(_page('thread_comment_scores.json'))['3031']!;
-      await pump(tester, PostCommentSection(floor, tid: '9199043', onReload: () {}), uid: 56);
+      await pump(tester, PostCommentSection(floor, tid: '9199043', onReload: () {}), uid: 1056);
       final scores = find.byKey(const ValueKey('post-comment-scores'));
       expect(scores, findsOneWidget);
       expect(find.descendant(of: scores, matching: find.text('画质')), findsOneWidget);

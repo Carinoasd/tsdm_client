@@ -59,7 +59,7 @@ const _loginPrompt = '''<?xml version="1.0" encoding="utf-8"?>
 您需要先登录才能继续本操作</em>
 </h3>
 <form method="post" autocomplete="off" name="login" id="loginform_Ab1Cd" action="member.php?mod=logging&amp;action=login&amp;loginsubmit=yes&amp;handlekey=showmsg_1000">
-<input type="hidden" name="formhash" value="f1f2f3f4" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 </form>
 </div>
 </div>
@@ -68,7 +68,7 @@ const _loginPrompt = '''<?xml version="1.0" encoding="utf-8"?>
 String _fixture(String path) => File(path).readAsStringSync();
 
 /// The account of the recorded reply window (`post_v16_reply_float.json`).
-const _windowUid = 31;
+const _windowUid = 1031;
 
 /// Answers the reply window of a floor ([window]), its post ([reply]), the chat dialog (`chat_dialog_x5.xml`) and the
 /// message ([message]); records every request with its form. [offline] fails every request.

@@ -41,7 +41,7 @@ import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.d
 import 'package:tsdm_client/shared/repositories/fragments_repository/fragments_repository.dart';
 import 'package:tsdm_client/widgets/card/post_card/post_card.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 Translations get t => LocaleSettings.instance.currentTranslations;
 

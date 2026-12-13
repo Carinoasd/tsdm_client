@@ -2,11 +2,11 @@
 /// create, edit, delete, put a thread in, take threads out, comment).
 ///
 /// The fixtures under `test/data/collection` are the test forum's answers (Discuz! X5 with plugin tsdmapp 3.7.0, the
-/// collections switched on), scrubbed (host `forum.test`, form hash `f1f2f3f4`, time 1700000000):
+/// collections switched on), scrubbed (host `forum.test`, form hash `XXXXXXXX`, time 1700000000):
 ///
 /// * `list_*.html`, `view_*.html`, `comments*.html`: the web pages (`div#ct`, the account in `discuz_uid`, the logout
-///   link with the form hash), which the plugin answers as they are: it has no answer of its own for them. Account 35
-///   owns collections 3 and 4 and subscribed to collection 1; account 31 commented on collection 3 twice, once with 4
+///   link with the form hash), which the plugin answers as they are: it has no answer of its own for them. Account 1035
+///   owns collections 3 and 4 and subscribed to collection 1; account 1031 commented on collection 3 twice, once with 4
 ///   stars; collection 4 holds 21 threads, two pages;
 /// * `*.json`: the plugin's write results (`tsdmapp=json`, `inajax=1`), `*.xml` the forum's AJAX fragments of the same
 ///   without the plugin; `dialog.*` the forum's "淘帖" window; `stale_formhash.html` the forum's System Error page.
@@ -65,7 +65,7 @@ final class _Forum {
     throw StateError('no answer for $url');
   }
 
-  CollectionRepository repository({int uid = 35}) => CollectionRepository(
+  CollectionRepository repository({int uid = 1035}) => CollectionRepository(
     get: (url, {write = false}) async {
       sent.add((url: url, write: write, body: null));
       return right(_answerFor(url));
@@ -80,7 +80,7 @@ final class _Forum {
 
 final class _Auth extends Fake implements AuthenticationRepository {
   @override
-  int? get effectiveCurrentUid => 31;
+  int? get effectiveCurrentUid => 1031;
 }
 
 void main() {
@@ -92,15 +92,15 @@ void main() {
   group('lists', () {
     test('recommended: the rows, the counts by their place, the creator and the latest thread', () {
       final page = parseCollectionList(parseHtmlDocument(_raw('list_recommended.html')));
-      expect(page.viewerUid, 31);
-      expect(page.formHash, 'f1f2f3f4');
+      expect(page.viewerUid, 1031);
+      expect(page.formHash, 'XXXXXXXX');
       expect(page.canCreate, isTrue);
       expect((page.currentPage, page.totalPages), (1, 1));
       expect(page.items.map((e) => e.ctid), [2, 1]);
       final first = page.items.first;
       expect(first.name, 'BU lists 淘帖 C（855956）');
       expect((first.threadCount, first.followCount, first.commentCount), (3, 1, 0));
-      expect((first.creatorUid, first.creatorName), (33, 'ag_mid'));
+      expect((first.creatorUid, first.creatorName), (1033, 'Craig'));
       expect(first.lastUpdate, '2026-9-12 06:53');
       expect(first.latestThread?.tid, 9199035);
       expect(first.relation, isNull);
@@ -165,18 +165,18 @@ void main() {
       expect(detail.name, 'CL測試 甲專輯');
       expect(detail.description, 'CL測試 用的簡介<b>x</b>');
       expect(detail.keywords, ['動畫', '測試']);
-      expect(detail.creator, (uid: 35, name: 'ag_low2'));
+      expect(detail.creator, (uid: 1035, name: 'Trudy'));
       expect(detail.teamworkers, isEmpty);
       expect(detail.canManage, isTrue);
       expect(detail.followState, CollectionFollowState.none);
       expect((detail.threadCount, detail.commentCount, detail.followCount), (1, 2, 0));
-      expect(detail.formHash, 'f1f2f3f4');
-      expect(detail.viewerUid, 35);
+      expect(detail.formHash, 'XXXXXXXX');
+      expect(detail.viewerUid, 1035);
       final thread = detail.threads.single;
       expect(thread.tid, 9199035);
       expect(thread.subject, 'BU 驗收 B 的一般主題（1789153112776）');
       expect(thread.reason, 'CL測試 收錄理由');
-      expect((thread.authorUid, thread.authorName, thread.date), (35, 'ag_low2', '2026-9-12'));
+      expect((thread.authorUid, thread.authorName, thread.date), (1035, 'Trudy', '2026-9-12'));
       expect((thread.replies, thread.views), (0, 6));
     });
 
@@ -186,8 +186,8 @@ void main() {
       expect(detail.followState, CollectionFollowState.canFollow);
       expect(detail.averageRate, 4.0);
       expect(detail.rateCount, 1);
-      expect(detail.viewerUid, 31);
-      expect(detail.formHash, 'f1f2f3f4');
+      expect(detail.viewerUid, 1031);
+      expect(detail.formHash, 'XXXXXXXX');
     });
 
     test('its threads on two pages', () {
@@ -210,13 +210,13 @@ void main() {
       final page = parseCollectionComments(parseHtmlDocument(_raw('comments.html')));
       expect((page.ctid, page.name), (3, 'CL測試 甲專輯'));
       expect(page.comments.map((e) => (e.uid, e.username, e.message, e.rate)), [
-        (31, 'ag_low', 'CL測試 評論二', null),
-        (31, 'ag_low', 'CL測試 評論一', 4),
+        (1031, 'Carlos', 'CL測試 評論二', null),
+        (1031, 'Carlos', 'CL測試 評論一', 4),
       ]);
       expect(page.comments.first.time, '刚刚');
       expect(page.canComment, isTrue);
       expect(page.myRate, 4);
-      expect(page.formHash, 'f1f2f3f4');
+      expect(page.formHash, 'XXXXXXXX');
       // A collection without comments: the form, the stars offered.
       final empty = parseCollectionComments(parseHtmlDocument(_raw('comments_empty.html')));
       expect(empty.comments, isEmpty);
@@ -274,11 +274,11 @@ void main() {
 
     test("the forum's window: the account's collections without the thread, how many more it may create", () {
       for (final name in ['dialog.json', 'dialog.xml']) {
-        final form = parseCollectThreadForm(collectionDialogHtml(_answer(name)), tid: 9199035, viewerUid: 35);
+        final form = parseCollectThreadForm(collectionDialogHtml(_answer(name)), tid: 9199035, viewerUid: 1035);
         expect(form, isNotNull, reason: name);
         expect(form!.choices, [(ctid: 4, name: 'CL測試 乙專輯（改）')], reason: name);
         expect(form.remainingCreate, 3, reason: name);
-        expect(form.formHash, 'f1f2f3f4', reason: name);
+        expect(form.formHash, 'XXXXXXXX', reason: name);
       }
       expect(parseCollectThreadForm(collectionDialogHtml(_answer('dialog_guest.json')), tid: 1, viewerUid: 0), isNull);
     });
@@ -288,20 +288,20 @@ void main() {
     test('subscribe: a GET of the page link, once, with the result parameter', () async {
       final forum = _Forum({'action=follow': 'follow_done.json', 'action=view': 'view_other.html'});
       final detail = parseCollectionDetail(parseHtmlDocument(_raw('view_other.html')));
-      final outcome = await forum.repository(uid: 31).setFollow(detail, follow: true);
+      final outcome = await forum.repository(uid: 1031).setFollow(detail, follow: true);
       expect(outcome, isA<CollectionDone>());
       expect(forum.sent.single.write, isTrue);
       expect(
         forum.sent.single.url,
-        '$baseUrl/forum.php?mod=collection&action=follow&op=follow&ctid=3&formhash=f1f2f3f4&inajax=1',
+        '$baseUrl/forum.php?mod=collection&action=follow&op=follow&ctid=3&formhash=XXXXXXXX&inajax=1',
       );
-      await forum.repository(uid: 31).setFollow(detail, follow: false);
+      await forum.repository(uid: 1031).setFollow(detail, follow: false);
       expect(forum.sent.last.url, contains('op=unfo'));
     });
 
     test('nothing is sent once another account is in use than the page was served to', () async {
       final forum = _Forum({'mod=collection': 'follow_done.json'});
-      final repository = forum.repository(uid: 31);
+      final repository = forum.repository(uid: 1031);
       final owner = parseCollectionDetail(parseHtmlDocument(_raw('view_owner.html')));
       expect(await repository.setFollow(owner, follow: true), isA<CollectionAccountChanged>());
       expect(await repository.delete(owner), isA<CollectionAccountChanged>());
@@ -322,7 +322,7 @@ void main() {
       final outcome = await repository.collect(form, [4, 7], 'why');
       expect(outcome, isA<CollectionDone>());
       expect(forum.sent.last.body, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'addthread': '1',
         'handlekey': 'k_collect',
         'reason': 'why',
@@ -350,10 +350,10 @@ void main() {
         'action=comment': 'comment_done.json',
       });
       final repository = forum.repository();
-      final created = await repository.create(viewerUid: 35, formHash: 'f1f2f3f4', title: 'CL', keywords: 'a，b  c');
+      final created = await repository.create(viewerUid: 1035, formHash: 'XXXXXXXX', title: 'CL', keywords: 'a，b  c');
       expect(createdCtid(created), 3);
       expect(forum.sent.last.body, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'collectionsubmit': '1',
         'submitcollection': '1',
         'title': 'CL',
@@ -366,7 +366,7 @@ void main() {
       expect(forum.sent.last.body?['title'], 'N');
       await repository.removeThreads(owner, [9199035, 1]);
       expect(forum.sent.last.body, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'ctid': '3',
         'delthread[0]': '9199035',
         'delthread[1]': '1',
@@ -374,13 +374,13 @@ void main() {
       expect(await repository.delete(owner), isA<CollectionDone>());
       expect(forum.sent.last.write, isTrue);
       expect(forum.sent.last.body, isNull);
-      expect(forum.sent.last.url, contains('op=remove&ctid=3&formhash=f1f2f3f4'));
+      expect(forum.sent.last.url, contains('op=remove&ctid=3&formhash=XXXXXXXX'));
       // The rating is sent only while the account has not rated: the forum keeps the first.
       final ownerComments = parseCollectionComments(parseHtmlDocument(_raw('comments_owner.html')));
       await repository.comment(ownerComments, message: 'm', rate: 5);
       expect(forum.sent.last.body?['ratescore'], '5');
       final rated = parseCollectionComments(parseHtmlDocument(_raw('comments.html')));
-      await forum.repository(uid: 31).comment(rated, message: 'm', rate: 5);
+      await forum.repository(uid: 1031).comment(rated, message: 'm', rate: 5);
       expect(forum.sent.last.body?['ratescore'], '');
       expect(forum.sent.last.body?['message'], 'm');
     });
@@ -481,7 +481,7 @@ void main() {
           );
         },
         post: (url, body) async => throw StateError('nothing is posted'),
-        currentUid: () => 31,
+        currentUid: () => 1031,
       );
       Future<void> open() async {
         await pump(
@@ -529,7 +529,7 @@ void main() {
           );
         },
         post: (url, body) async => throw StateError('nothing is posted'),
-        currentUid: () => 31,
+        currentUid: () => 1031,
       );
       await pump(tester, CollectionDetailPage(ctid: 3, repository: repository));
       expect(find.text('CL測試 甲專輯'), findsWidgets);
@@ -540,7 +540,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('collection-follow')));
       await tester.pumpAndSettle();
       expect(forum.sent.where((e) => e.write).map((e) => e.url), [
-        '$baseUrl/forum.php?mod=collection&action=follow&op=follow&ctid=3&formhash=f1f2f3f4&inajax=1',
+        '$baseUrl/forum.php?mod=collection&action=follow&op=follow&ctid=3&formhash=XXXXXXXX&inajax=1',
       ]);
       expect(find.text(t.collection.unfollow), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('collection-thread-9199035')));

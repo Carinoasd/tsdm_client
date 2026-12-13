@@ -3,10 +3,10 @@
  "type": "index",
  "schema": 5,
  "api": 1,
- "uid": 35,
+ "uid": 1035,
  "user": {
-  "uid": 35,
-  "username": "ag_low2",
+  "uid": 1035,
+  "username": "Trudy",
   "avatar": "https://www.tsdm39.com/data/avatar/noavatar.svg"
  },
  "favorite_forums": [
@@ -29,7 +29,7 @@
    "lastpost": {
     "tid": 9199857,
     "subject": "1.9.0 子版发帖 758113",
-    "author": "ag_low2",
+    "author": "Trudy",
     "authorid": 0,
     "dateline": 1792256772
    },
@@ -47,7 +47,7 @@
    "lastpost": {
     "tid": 9200045,
     "subject": "tsdmapp 2.7.0 自訂代碼 I 460278",
-    "author": "ag_low2",
+    "author": "Trudy",
     "authorid": 0,
     "dateline": 1792538396
    },
@@ -77,7 +77,7 @@
    "lastpost": {
     "tid": 9199201,
     "subject": "ATP JSON 89328",
-    "author": "ag_low2",
+    "author": "Trudy",
     "authorid": 0,
     "dateline": 1790171889
    },
@@ -106,8 +106,8 @@
    "icon": "",
    "lastpost": {
     "tid": 9199067,
-    "subject": "BU lists ag_mid 在群組的主題（GT3-855956）",
-    "author": "ag_mid",
+    "subject": "BU lists Craig 在群組的主題（GT3-855956）",
+    "author": "Craig",
     "authorid": 0,
     "dateline": 1789167720
    },
@@ -132,7 +132,7 @@
      "lastpost": {
       "tid": 9200045,
       "subject": "tsdmapp 2.7.0 自訂代碼 I 460278",
-      "author": "ag_low2",
+      "author": "Trudy",
       "authorid": 0,
       "dateline": 1792538396
      },
@@ -149,7 +149,7 @@
      "lastpost": {
       "tid": 9199961,
       "subject": "2026年10月20日签到记录贴",
-      "author": "ag_t13",
+      "author": "Pal13",
       "authorid": 0,
       "dateline": 1792505548
      },
@@ -165,8 +165,8 @@
      "icon": "",
      "lastpost": {
       "tid": 9199464,
-      "subject": "ag_low 的新人報到",
-      "author": "ag_low",
+      "subject": "Carlos 的新人報到",
+      "author": "Carlos",
       "authorid": 0,
       "dateline": 1791871352
      },
@@ -201,7 +201,7 @@
      "lastpost": {
       "tid": 9199885,
       "subject": "[BD][VCB-Studio][FX战士久留美][FX Fighter Kurumi-chan][FX戦士くるみちゃん][BDRip ...",
-      "author": "ag_low2",
+      "author": "Trudy",
       "authorid": 0,
       "dateline": 1792315819
      },
@@ -242,7 +242,7 @@
      "lastpost": {
       "tid": 9199201,
       "subject": "ATP JSON 89328",
-      "author": "ag_low2",
+      "author": "Trudy",
       "authorid": 0,
       "dateline": 1790171889
      },
@@ -283,7 +283,7 @@
      "lastpost": {
       "tid": 9199938,
       "subject": "TM120版主影子 970500",
-      "author": "ag_mod",
+      "author": "Vanna",
       "authorid": 0,
       "dateline": 1792446011
      },
@@ -300,7 +300,7 @@
      "lastpost": {
       "tid": 9199941,
       "subject": "TM目標主題 284022",
-      "author": "ag_low2",
+      "author": "Trudy",
       "authorid": 0,
       "dateline": 1792446315
      },
@@ -317,7 +317,7 @@
      "lastpost": {
       "tid": 9199879,
       "subject": "[转载][BD+GD][230201] 测试歌手 - 多网盘36845 [FLAC]",
-      "author": "ag_low2",
+      "author": "Trudy",
       "authorid": 0,
       "dateline": 1792293941
      },
@@ -341,7 +341,7 @@
      "lastpost": {
       "tid": 9199945,
       "subject": "《dlexport无free测试822044》[測試作者]",
-      "author": "ag_admin",
+      "author": "Chuck",
       "authorid": 0,
       "dateline": 1792472833
      },
@@ -357,8 +357,8 @@
      "icon": "",
      "lastpost": {
       "tid": 9199449,
-      "subject": "ag_admin 的 2026 年度分享",
-      "author": "ag_admin",
+      "subject": "Chuck 的 2026 年度分享",
+      "author": "Chuck",
       "authorid": 0,
       "dateline": 1791691259
      },
@@ -375,7 +375,7 @@
      "lastpost": {
       "tid": 9199883,
       "subject": "《测试原档65139》[八月八][1-4][青文][HyRead]",
-      "author": "ag_low2",
+      "author": "Trudy",
       "authorid": 0,
       "dateline": 1792302791
      },
@@ -384,7 +384,7 @@
    ]
   }
  ],
- "formhash": "f1f2f3f4",
+ "formhash": "XXXXXXXX",
  "timeoffset": 8,
  "checknewpm": "",
  "document": "<div id=\"ct\" class=\"wp cl\">\n<div class=\"mn\">\n<div class=\"fl bm\">\n<div class=\"bm bmw  flg cl\">\n<div class=\"bm_h cl\">\n<span class=\"o\">\n<em id=\"category_0_img\" class=\"tg_no\" title=\"收起/展开\" onclick=\"toggle_collapse('category_0');\"></em>\n</span>\n<h2><a href=\"home.php?mod=space&amp;do=favorite&amp;type=forum\">我收藏的版块</a></h2>\n</div>\n<div id=\"category_0\" class=\"bm_c\" style=\"\">\n<table cellspacing=\"0\" cellpadding=\"0\" class=\"fl_tb\">\n<tr><td class=\"fl_g\" width=\"19.9%\">\n<div class=\"fl_icn_g\">\n<a href=\"forum.php?mod=forumdisplay&fid=15\"><img src=\"data/attachment/common/tsdmapp281_sub.png\"  align=\"left\" alt=\"GLTEST 子版塊（型別 sub）\" /></a></div>\n<dl>\n<dt><a href=\"forum.php?mod=forumdisplay&fid=15\">GLTEST 子版塊（型別 sub）</a></dt>\n<dd><em>主题: 10</em>, <em>帖数: 10</em></dd><dd>\n<a href=\"forum.php?mod=redirect&amp;tid=9199857&amp;goto=lastpost#lastpost\">最后发表: <span title=\"2026-10-18 01:06\">3&nbsp;天前</span></a>\n</dd>\n</dl>\n</td><td class=\"fl_g\" width=\"19.9%\">\n<div class=\"fl_icn_g\">\n<a href=\"forum.php?mod=forumdisplay&fid=2\" title=\"📢 公告 & 新手報到\"><img src=\"template/discuzx5/static//images/forum.png\" alt=\"📢 公告 & 新手報到\" /></a>\n</div>\n<dl>\n<dt><a href=\"forum.php?mod=forumdisplay&fid=2\">📢 公告 & 新手報到</a></dt>\n<dd><em>主题: 47</em>, <em>帖数: 147</em></dd><dd>\n<a href=\"forum.php?mod=redirect&amp;tid=9200045&amp;goto=lastpost#lastpost\">最后发表: <span title=\"2026-10-21 07:19\">9&nbsp;小时前</span></a>\n</dd>\n</dl>\n</td><td class=\"fl_g\" width=\"19.9%\">\n<div class=\"fl_icn_g\">\ntsdmapp281_private.png</div>\n<dl>\n<dt><a href=\"forum.php?mod=forumdisplay&fid=26\">BU 黑名單權限版 G</a></dt>\n<dd><em>主题: 10</em>, <em>帖数: 10</em></dd><dd>\n从未\n</dd>\n</dl>\n</td><td class=\"fl_g\" width=\"19.9%\">\n<div class=\"fl_icn_g\">\n<a href=\"forum.php?mod=forumdisplay&fid=7\" title=\"神作殿堂\"><img src=\"template/discuzx5/static//images/forum.png\" alt=\"神作殿堂\" /></a>\n</div>\n<dl>\n<dt><a href=\"forum.php?mod=forumdisplay&fid=7\">神作殿堂</a></dt>\n<dd><em>主题: 27</em>, <em>帖数: 2300</em></dd><dd>\n<a href=\"forum.php?mod=redirect&amp;tid=9199201&amp;goto=lastpost#lastpost\">最后发表: 2026-9-23 21:58</a>\n</dd>\n</dl>\n</td><td class=\"fl_g\" width=\"19.9%\">\n<div class=\"fl_icn_g\">\n<a href=\"forum.php?mod=forumdisplay&fid=29\" target=\"_blank\" title=\"BU 通知驗收版 H（1789171425534）\"><img src=\"template/discuzx5/static//images/forum.png\" alt=\"BU 通知驗收版 H（1789171425534）\" /></a>\n</div>\n<dl>\n<dt><a href=\"forum.php?mod=forumdisplay&fid=29\" target=\"_blank\">BU 通知驗收版 H（1789171425534）</a></dt>\n<dd>\n<a href=\"forum.php?mod=forumdisplay&fid=29\" class=\"xi2\">链接到外部地址</a>\n</dd>\n</dl>\n</td></tr>\n<tr class=\"fl_row\">\n<td class=\"fl_g\" width=\"19.9%\">\n<div class=\"fl_icn_g\">\n<a href=\"forum.php?mod=forumdisplay&fid=28\" title=\"BU群組855956\"><img src=\"template/discuzx5/static//images/forum.png\" alt=\"BU群組855956\" /></a>\n</div>\n<dl>\n<dt><a href=\"forum.php?mod=forumdisplay&fid=28\">BU群組855956</a></dt>\n<dd><em>主题: 3</em>, <em>帖数: 3</em></dd><dd>\n<a href=\"forum.php?mod=redirect&amp;tid=9199067&amp;goto=lastpost#lastpost\">最后发表: 2026-9-12 07:02</a>\n</dd>\n</dl>\n</td><td class=\"fl_g\" width=\"19.9%\"></td><td class=\"fl_g\" width=\"19.9%\"></td><td class=\"fl_g\" width=\"19.9%\"></td><td class=\"fl_g\" width=\"19.9%\"></td></tr>\n</table>\n\n</div>\n</div>\n</div>\n</div>\n</div>\n"

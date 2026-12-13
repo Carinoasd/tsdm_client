@@ -75,7 +75,7 @@ class _Forum implements HttpClientAdapter {
 <html><head><title>隐私筛选</title></head><body>
 <div id="um"><p><strong class="vwmy"><a href="home.php?mod=space&amp;uid=$pageUid">me</a></strong></p></div>
 <form method="post" autocomplete="off" action="home.php?mod=spacecp&amp;ac=privacy&amp;op=filter">
-<input type="hidden" name="formhash" value="abcd1234" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 $boxes
 <button type="submit" name="privacy2submit" value="true">保存</button>
 </form></body></html>''';
@@ -88,7 +88,7 @@ $boxes
 <form method="post" autocomplete="off" id="ignoreform_x" name="ignoreform_x" action="home.php?mod=spacecp&ac=common&op=ignore&type=$type">
 <input type="hidden" name="referer" value="home.php?mod=space&do=notice">
 <input type="hidden" name="ignoresubmit" value="true" />
-<input type="hidden" name="formhash" value="abcd1234" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 <input type="hidden" name="handlekey" value="noticeignore" />
 <div class="c"><p><label><input type="radio" name="authorid" value="$author" checked="checked" />屏蔽该用户</label></p>
 <p><label><input type="radio" name="authorid" value="0" />屏蔽所有人</label></p></div>
@@ -296,7 +296,7 @@ void main() {
       expect(forum.posts, hasLength(1));
       final sent = forum.posts.single;
       expect(sent.uri.queryParameters, containsPair('op', 'filter'));
-      expect(sent.form['formhash'], 'abcd1234');
+      expect(sent.form['formhash'], 'XXXXXXXX');
       expect(sent.form['privacy2submit'], 'true');
       expect(
         sent.form.keys.where((k) => k.contains('[filter_')).toSet(),
@@ -420,7 +420,7 @@ void main() {
           NoticeIgnoreFailure.forumError,
         ),
         'no formhash': (
-          valid.replaceFirst('name="formhash" value="abcd1234"', 'name="x" value="y"'),
+          valid.replaceFirst('name="formhash" value="XXXXXXXX"', 'name="x" value="y"'),
           _me,
           NoticeIgnoreFailure.unknownForm,
         ),
@@ -500,7 +500,7 @@ void main() {
       final one = await repo.addRule(_clientOf(forum), uid: _me, target: target, everybody: false);
       expect(one.isSuccess, isTrue, reason: '${one.failure}');
       expect(forum.posts.single.form['authorid'], '$_troll');
-      expect(forum.posts.single.form['formhash'], 'abcd1234');
+      expect(forum.posts.single.form['formhash'], 'XXXXXXXX');
       expect(forum.posts.single.uri.queryParameters['type'], 'post');
       expect(one.rules!.map((e) => e.key), contains('post|3000'));
 

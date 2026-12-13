@@ -2,8 +2,8 @@
  "ok": 1,
  "api": 1,
  "time": 1794538535,
- "uid": 31,
- "formhash": "f1f2f3f4",
+ "uid": 1031,
+ "formhash": "XXXXXXXX",
  "checknewpm": "",
  "timeoffset": 8,
  "type": "blockuser",
@@ -35,7 +35,7 @@
   "method": "POST",
   "enctype": "application/x-www-form-urlencoded",
   "fields": {
-   "formhash": "f1f2f3f4",
+   "formhash": "XXXXXXXX",
    "blockuseradd": "yes"
   },
   "uid_field": "buid"
@@ -45,7 +45,7 @@
   "method": "POST",
   "enctype": "application/x-www-form-urlencoded",
   "fields": {
-   "formhash": "f1f2f3f4",
+   "formhash": "XXXXXXXX",
    "blockuserdel": "yes"
   },
   "uid_field": "buid",

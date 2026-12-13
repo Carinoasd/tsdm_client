@@ -20,13 +20,13 @@ const _ok = '<div id="messagetext" class="alert_right"><p>操作成功</p></div>
 
 Map<String, dynamic> _form(String plugin, String action, Map<String, String> fields) => {
   'url': 'plugin.php?id=$plugin&action=$action',
-  'fields': {'formhash': 'abcd1234', ...fields},
+  'fields': {'formhash': 'XXXXXXXX', ...fields},
 };
 
 Map<String, dynamic> _exchange() => {
   'ok': 1,
   'installed': 1,
-  'uid': 35,
+  'uid': 1035,
   'query': {'filter': 'all', 'q': '', 'page': 1, 'pages': 1, 'total': 2},
   'filters': [
     {'key': 'all', 'label': '全部', 'count': 2},
@@ -60,7 +60,7 @@ Map<String, dynamic> _exchange() => {
 Map<String, dynamic> _myMedals() => {
   'ok': 1,
   'installed': 1,
-  'uid': 35,
+  'uid': 1035,
   'medals': [
     {'id': 11, 'name': 'Shown medal', 'image': '', 'hidden': 0, 'expiration': 0},
     {'id': 12, 'name': 'Hidden medal', 'image': '', 'hidden': 1, 'expiration': 0},
@@ -110,7 +110,7 @@ Map<String, dynamic> _grant({int canGrant = 1, int supported = 1}) => {
         'items': [
           {
             'id': 5,
-            'uid': 44,
+            'uid': 1044,
             'username': 'alice',
             'medalid': 21,
             'name': 'Gift medal',
@@ -121,7 +121,7 @@ Map<String, dynamic> _grant({int canGrant = 1, int supported = 1}) => {
           },
           {
             'id': 6,
-            'uid': 45,
+            'uid': 1045,
             'username': 'bob',
             'medalid': 21,
             'name': 'Gift medal',
@@ -239,7 +239,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(posted.single.$1, '$baseUrl/plugin.php?id=tsdmtitle:tsdmtitle&action=exchange');
     expect(posted.single.$2, {
-      'formhash': 'abcd1234',
+      'formhash': 'XXXXXXXX',
       'exchangesubmit': 'true',
       'tsdmtitle_return': 'x',
       'exchangeid': '7',
@@ -259,7 +259,7 @@ void main() {
     expect(find.textContaining('These will be hidden'), findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Save')));
     await tester.pumpAndSettle();
-    expect(posted.single.$2, {'formhash': 'abcd1234', 'dsumcsubmit': '1', 'myMedalHide[11]': '1'});
+    expect(posted.single.$2, {'formhash': 'XXXXXXXX', 'dsumcsubmit': '1', 'myMedalHide[11]': '1'});
   });
 
   testWidgets('sending medals: checked first, then the members found get the medals', (tester) async {
@@ -276,12 +276,12 @@ void main() {
             'ok': 1,
             'users': [
               {
-                'uid': 44,
+                'uid': 1044,
                 'name': 'alice',
                 'avatar': '',
                 'has': [21],
               },
-              {'uid': 45, 'name': 'bob', 'avatar': '', 'has': <int>[]},
+              {'uid': 1045, 'name': 'bob', 'avatar': '', 'has': <int>[]},
             ],
             'missing': ['999'],
           },
@@ -290,23 +290,23 @@ void main() {
     );
     expect(find.text('Reason: Event prize'), findsOneWidget);
     expect(find.text('Take back all (2)'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'Member UIDs'), '44，45, 999');
+    await tester.enterText(find.widgetWithText(TextField, 'Member UIDs'), '1044，1045, 999');
     await tester.tap(find.widgetWithText(CheckboxListTile, 'Gift medal'));
     await tester.enterText(find.widgetWithText(TextField, 'Reason (optional)'), 'Thanks');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Next: check'));
     await tester.pumpAndSettle();
-    expect(gets.single, '$baseUrl/plugin.php?id=dsu_medalCenter:memcp&action=grantlookup&uids=44,45,999&mids=21');
+    expect(gets.single, '$baseUrl/plugin.php?id=dsu_medalCenter:memcp&action=grantlookup&uids=1044,1045,999&mids=21');
     expect(find.textContaining('1 to send, 1 skipped'), findsOneWidget);
     expect(find.textContaining('UIDs not found (skipped): 999'), findsOneWidget);
     await tester.tap(find.text('Send 1'));
     await tester.pumpAndSettle();
     expect(posted.single.$1, '$baseUrl/plugin.php?id=dsu_medalCenter:memcp&action=grantgrid');
     expect(posted.single.$2, {
-      'formhash': 'abcd1234',
+      'formhash': 'XXXXXXXX',
       'dsumcsubmit': '1',
       'grantconfirm': '1',
-      'grant_users': '44,45',
+      'grant_users': '1044,1045',
       'grant_medalids': '21',
       'grant_reason': 'Thanks',
     });
@@ -321,7 +321,7 @@ void main() {
       find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(FilledButton, 'Take back')),
     );
     await tester.pumpAndSettle();
-    expect(posted.single.$2, {'formhash': 'abcd1234', 'dsumcsubmit': '1', 'batch': '5'});
+    expect(posted.single.$2, {'formhash': 'XXXXXXXX', 'dsumcsubmit': '1', 'batch': '5'});
   });
 
   testWidgets('sending medals: no permission, or an older medal centre, says so', (tester) async {
@@ -335,7 +335,7 @@ void main() {
     final posted = <(String, Map<String, String>)>[];
     await _pump(tester, TitleIssuePage(repository: _repo({'titleissue': _issue()}, posted: posted)));
     expect(find.textContaining('Disabled'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'Members (UID or username)'), '44\nalice, 44');
+    await tester.enterText(find.widgetWithText(TextField, 'Members (UID or username)'), '1044\nalice, 1044');
     await tester.tap(find.widgetWithText(CheckboxListTile, 'Event title'));
     await tester.enterText(find.widgetWithText(TextField, 'Days (0 for permanent)'), '7');
     await tester.enterText(find.widgetWithText(TextField, 'Note (optional)'), 'Prize');
@@ -346,11 +346,11 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Give')));
     await tester.pumpAndSettle();
     expect(posted.single.$2, {
-      'formhash': 'abcd1234',
+      'formhash': 'XXXXXXXX',
       'issuesubmit': 'true',
       'issueop': 'grant',
       'issuetitles': '31',
-      'issueusers': '44\nalice',
+      'issueusers': '1044\nalice',
       'issuedays': '7',
       'issuenote': 'Prize',
     });

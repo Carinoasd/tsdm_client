@@ -15,8 +15,8 @@ import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/audio_player/controller/audio_fetcher.dart';
 
-/// The token of attachment [aid] of thread 1000 for uid 31.
-String _token(int aid) => Uri.encodeQueryComponent(base64.encode(utf8.encode('$aid|f1f2f3f4|1700000000|31|1000')));
+/// The token of attachment [aid] of thread 1000 for uid 1031.
+String _token(int aid) => Uri.encodeQueryComponent(base64.encode(utf8.encode('$aid|XXXXXXXX|1700000000|31|1000')));
 
 typedef _Request = ({String url, bool session});
 
@@ -44,7 +44,7 @@ final class _Forum {
 
 void main() {
   final attachment = '$baseUrl/forum.php?mod=attachment&aid=${_token(36)}';
-  const credit = '$baseUrl/forum.php?mod=misc&action=attachcredit&aid=36&formhash=f1f2f3f4';
+  const credit = '$baseUrl/forum.php?mod=misc&action=attachcredit&aid=36&formhash=XXXXXXXX';
   const storage = 'https://files.example.com/a.mp3?sign=1';
 
   Future<(_Forum, int?)> follow(String url, Map<String, String> redirects) async {

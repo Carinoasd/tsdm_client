@@ -28,7 +28,7 @@ Translations get t => LocaleSettings.instance.currentTranslations;
 const _dir = 'test/data/moderate';
 const _tid = '1234567';
 const _fid = 13;
-const _uid = 31;
+const _uid = 1031;
 
 Object? _data(String name) {
   final text = File('$_dir/$name').readAsStringSync();
@@ -49,7 +49,7 @@ ThreadPageInfo _threadPage() => threadPageFromApi({
   'ok': 1,
   'api': 1,
   'uid': _uid,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   'type': 'thread',
   'schema': 13,
   'thread': {'tid': int.parse(_tid), 'fid': _fid, 'subject': '测试主题', 'replies': 2},
@@ -63,7 +63,7 @@ ThreadPageInfo _threadPage() => threadPageFromApi({
         'pid': pid,
         'position': floor,
         'first': floor <= 1 ? 1 : 0,
-        'authorid': 40 + floor,
+        'authorid': 1040 + floor,
         'author': author,
         'dateline': 1700000000 + floor,
         'message': '第$floor楼',

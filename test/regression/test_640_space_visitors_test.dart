@@ -41,12 +41,12 @@ void main() {
     final answer = friendApiAnswerOf(json);
     expect(answer, isNotNull);
     final page = friendListPageFromApi(answer!, url);
-    expect(page.items.map((e) => e.username), ['ag_low', 'ag_t02', 'ag_admin', 'ag_t01']);
+    expect(page.items.map((e) => e.username), ['Carlos', 'Pal02', 'Chuck', 'Pal01']);
     expect(page.totalCount, 4);
     expect(page.nextPageUrl, isNull);
     final first = page.items.first;
-    expect(first.uid, '31');
-    expect(first.avatarUrl, 'https://forum.test/data/avatar/000/00/00/31_avatar_small.jpg');
+    expect(first.uid, '1031');
+    expect(first.avatarUrl, 'https://forum.test/data/avatar/000/00/10/31_avatar_small.jpg');
     // 1794113072 is 2026-11-08 04:44:32 UTC, +8 hours of the answer.
     expect(first.visitedAt, DateTime(2026, 11, 8, 12, 44, 32));
     expect(first.visitedText, isNull);
@@ -61,8 +61,8 @@ void main() {
 
   test('the web page of an older plugin: visitors that are not friends are listed, with the printed date', () {
     final page = parseFriendListPage(parseHtmlDocument(_data('friend_visitor_x5.html')), visitor: true);
-    expect(page.items.map((e) => e.uid), ['31', '38', '32', '37']);
-    expect(page.items.first.username, 'ag_low');
+    expect(page.items.map((e) => e.uid), ['1031', '1038', '1032', '1037']);
+    expect(page.items.first.username, 'Carlos');
     expect(page.items.first.visitedText, '11月8日');
     expect(page.items.first.visitedAt, isNull);
     expect(page.items.first.groupName, isNull, reason: 'the line under the name is the mood, not a user group');
@@ -85,15 +85,15 @@ void main() {
   test('the visitors url is told from a friends list', () {
     expect(FriendRepository.isVisitorUrl(FriendRepository.visitorListUrl), isTrue);
     expect(FriendRepository.isVisitorUrl('$baseUrl/home.php?mod=space&do=friend&view=visitor&page=2'), isTrue);
-    expect(FriendRepository.isVisitorUrl(FriendRepository.listUrl(uid: '31')), isFalse);
+    expect(FriendRepository.isVisitorUrl(FriendRepository.listUrl(uid: '1031')), isFalse);
   });
 
   test('links to the own visitors list open it; a member given keeps the friends list', () {
     final own = '$baseUrl/home.php?mod=space&do=friend&view=visitor'.parseUrlToRoute();
     expect(own?.screenPath, ScreenPaths.friend);
     expect(own?.queryParameters, {'view': 'visitor'});
-    final other = '$baseUrl/home.php?mod=space&uid=31&do=friend&view=visitor'.parseUrlToRoute();
-    expect(other?.queryParameters, {'uid': '31'});
+    final other = '$baseUrl/home.php?mod=space&uid=1031&do=friend&view=visitor'.parseUrlToRoute();
+    expect(other?.queryParameters, {'uid': '1031'});
     expect('$baseUrl/home.php?mod=space&do=friend'.parseUrlToRoute()?.queryParameters, isEmpty);
   });
 
@@ -124,19 +124,19 @@ void main() {
     );
 
     testWidgets('shows the time of the visit and no message button', (tester) async {
-      await pump(tester, Friend(uid: '31', username: 'ag_low', visitedAt: DateTime(2026, 11, 8, 12, 44)));
-      expect(find.text('ag_low'), findsOneWidget);
+      await pump(tester, Friend(uid: '1031', username: 'Carlos', visitedAt: DateTime(2026, 11, 8, 12, 44)));
+      expect(find.text('Carlos'), findsOneWidget);
       expect(find.textContaining('2026'), findsOneWidget);
       expect(find.byIcon(Icons.email_outlined), findsNothing);
     });
 
     testWidgets('a visit without a time leaves no empty line', (tester) async {
-      await pump(tester, const Friend(uid: '31', username: 'ag_low'));
+      await pump(tester, const Friend(uid: '1031', username: 'Carlos'));
       expect(find.byType(Text), findsOneWidget);
     });
 
     testWidgets('shows the printed date of the web page', (tester) async {
-      await pump(tester, const Friend(uid: '31', username: 'ag_low', visitedText: '11月8日'));
+      await pump(tester, const Friend(uid: '1031', username: 'Carlos', visitedText: '11月8日'));
       expect(find.text('11月8日'), findsOneWidget);
     });
   });

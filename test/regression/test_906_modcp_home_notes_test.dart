@@ -36,12 +36,12 @@ Map<String, dynamic> _login() =>
                 'test/data/tsdmapp_390/modcp_report_login.json',
               )
               .readAsStringSync()
-              .replaceAll('"uid": 34', '"uid": 33')
-              .replaceAll("discuz_uid = '34'", "discuz_uid = '33'"),
+              .replaceAll('"uid": 1034', '"uid": 1033')
+              .replaceAll("discuz_uid = '1034'", "discuz_uid = '1033'"),
         )
         as Map<String, dynamic>;
 
-Map<String, dynamic> _note(int id, {String admin = 'ag_mid', int canDelete = 1, int toModerator = 1}) => {
+Map<String, dynamic> _note(int id, {String admin = 'Craig', int canDelete = 1, int toModerator = 1}) => {
   'id': id,
   'admin': admin,
   'adminid': 2,
@@ -59,7 +59,7 @@ Map<String, dynamic> _note(int id, {String admin = 'ag_mid', int canDelete = 1, 
 Map<String, dynamic> _home({
   List<Map<String, dynamic>> notes = const [],
   int? moderate,
-  int uid = 33,
+  int uid = 1033,
   String key = '',
 }) {
   final json = _fixture('modcp_home');
@@ -93,10 +93,10 @@ ModcpPagesRepository _repo({
   }
 
   return ModcpPagesRepository(
-    panel: ModcpRepository(get: get, post: post, currentUid: uid ?? () => 33),
+    panel: ModcpRepository(get: get, post: post, currentUid: uid ?? () => 1033),
     get: get,
     post: post,
-    currentUid: uid ?? () => 33,
+    currentUid: uid ?? () => 1033,
   );
 }
 
@@ -109,15 +109,15 @@ void main() {
   group('answer', () {
     test('the test forum: nothing counted for moderation, no notes, both forms', () {
       final home = _read(_fixture('modcp_home'));
-      expect(home.uid, 33);
+      expect(home.uid, 1033);
       expect((home.moderateCount, home.noteCount, home.forumCount), (null, 0, 20));
       expect(home.notes, isEmpty);
       expect(home.forums.map((f) => f.fid), [2, 6, 12, 25]);
       final add = home.addForm!;
       expect(add.form.url, '$baseUrl/forum.php?mod=modcp&action=home');
-      expect(add.form.fields, {'formhash': 'f1f2f3f4', 'op': 'addnote', 'submit': 'true'});
+      expect(add.form.fields, {'formhash': 'XXXXXXXX', 'op': 'addnote', 'submit': 'true'});
       expect(add.daysDefault, 30);
-      expect(home.deleteForm!.form.fields, {'formhash': 'f1f2f3f4', 'op': 'delete', 'notlistsubmit': 'yes'});
+      expect(home.deleteForm!.form.fields, {'formhash': 'XXXXXXXX', 'op': 'delete', 'notlistsubmit': 'yes'});
     });
 
     test('the notes and what waits', () {
@@ -126,7 +126,7 @@ void main() {
           moderate: 7,
           notes: [
             _note(3),
-            _note(4, admin: 'ag_admin', canDelete: 0, toModerator: 0),
+            _note(4, admin: 'Chuck', canDelete: 0, toModerator: 0),
           ],
         ),
       );
@@ -137,7 +137,7 @@ void main() {
         (a.id, a.admin, a.message, a.toSupermod, a.toModerator, a.canDelete),
         (
           3,
-          'ag_mid',
+          'Craig',
           '第 3 则\n第二行',
           true,
           true,
@@ -222,13 +222,13 @@ void main() {
           'newexpiration': '999',
         },
       })!;
-      expect(form.form.fields, {'formhash': 'f1f2f3f4', 'op': 'addnote', 'submit': 'true'});
+      expect(form.form.fields, {'formhash': 'XXXXXXXX', 'op': 'addnote', 'submit': 'true'});
     });
 
     test('the bodies: who sees the note, its days; the ids indexed', () {
       final home = _read(_fixture('modcp_home'));
       expect(home.addForm!.body(message: ' 交接 ', toSupermod: true, toModerator: false, days: 7), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'op': 'addnote',
         'submit': 'true',
         'newmessage': '交接',
@@ -237,7 +237,7 @@ void main() {
       });
       expect(home.addForm!.body(message: 'x', toSupermod: false, toModerator: true, days: 0)['newexpiration'], '30');
       expect(home.deleteForm!.body(['3', '9']), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'op': 'delete',
         'notlistsubmit': 'yes',
         'delete[0]': '3',
@@ -256,15 +256,15 @@ void main() {
       final login = await _repo(answer: (_) => _login()).fetchHome().run();
       expect(login, isA<Right<AppException, ModcpAnswer<ModcpHome>>>());
       expect((login as Right).value, isA<ModcpNeedsLogin<ModcpHome>>());
-      expect(((login as Right).value as ModcpNeedsLogin).formHash, 'f1f2f3f4');
+      expect(((login as Right).value as ModcpNeedsLogin).formHash, 'XXXXXXXX');
 
-      final noAccess = await _repo(answer: (_) => _fixture('modcp_report_noaccess'), uid: () => 31).fetchHome().run();
+      final noAccess = await _repo(answer: (_) => _fixture('modcp_report_noaccess'), uid: () => 1031).fetchHome().run();
       expect(((noAccess as Right).value as ModcpRefused).message, isNotEmpty);
 
       final guest = await _repo(answer: (_) => _fixture('modcp_report_guest')).fetchHome().run();
       expect((guest as Right).value, isA<ModcpRefused<ModcpHome>>());
 
-      final other = await _repo(answer: (_) => _home(uid: 70)).fetchHome().run();
+      final other = await _repo(answer: (_) => _home(uid: 1070)).fetchHome().run();
       expect(other, isA<Left<AppException, ModcpAnswer<ModcpHome>>>());
       expect((other as Left).value, isA<IdentityChangedException>());
     });
@@ -328,7 +328,7 @@ void main() {
           'ok': 1,
           'type': 'result',
           'schema': 13,
-          'uid': 33,
+          'uid': 1033,
           'kind': 'message',
           'message': '您的请求来路不正确或表单验证串不符，无法提交',
           'message_key': 'submit_invalid',
@@ -338,12 +338,12 @@ void main() {
       final refused = ((message as Right).value as ModcpPosted<ModcpHome>).outcome as ModcpWriteRefused;
       expect(refused.message, contains('表单验证串不符'));
 
-      final other = await _repo(reply: _home(uid: 70)).deleteNotes(home, [3]).run();
+      final other = await _repo(reply: _home(uid: 1070)).deleteNotes(home, [3]).run();
       expect((other as Left).value, isA<IdentityChangedException>());
 
       // The account changed since the page was served: nothing is sent.
       final posted = <(String, Map<String, String>)>[];
-      final changed = await _repo(posted: posted, uid: () => 70).deleteNotes(home, [3]).run();
+      final changed = await _repo(posted: posted, uid: () => 1070).deleteNotes(home, [3]).run();
       expect((changed as Left).value, isA<IdentityChangedException>());
       expect(posted, isEmpty);
     });
@@ -382,7 +382,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('modcp-note-add')));
       await tester.pumpAndSettle();
       expect(posted.single.$2, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'op': 'addnote',
         'submit': 'true',
         'newmessage': '交接',
@@ -402,10 +402,10 @@ void main() {
           answer: (_) => _home(
             notes: [
               _note(3),
-              _note(4, admin: 'ag_admin', canDelete: 0),
+              _note(4, admin: 'Chuck', canDelete: 0),
             ],
           ),
-          reply: _home(notes: [_note(4, admin: 'ag_admin', canDelete: 0)]),
+          reply: _home(notes: [_note(4, admin: 'Chuck', canDelete: 0)]),
         ),
       );
       expect(

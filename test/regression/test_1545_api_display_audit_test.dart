@@ -129,7 +129,7 @@ ${staffTitle == null ? '<!-- forum/viewthread_authortitle -->' : '<em><a href="h
     <!--userinfo block end-->
 ''';
 
-/// The structured thread page `thread_v3_plain.json` (9 floors) for the account 35, its first floors' author columns
+/// The structured thread page `thread_v3_plain.json` (9 floors) for the account 1035, its first floors' author columns
 /// replaced by [columns] (pid → (author column, group)), with [changes] on the answer.
 Map<String, dynamic> _threadWith(
   Map<int, (String html, Map<String, dynamic>? group)> columns, {
@@ -303,7 +303,7 @@ void main() {
     test('the nickname, the avatar and the statistics of the X5 column are read again', () {
       final json = _threadWith({
         3940: (
-          _authorColumn(pid: 3940, uid: 31, name: 'ag_low', nickname: '☂ 测试昵称 (fixture)'),
+          _authorColumn(pid: 3940, uid: 1031, name: 'Carlos', nickname: '☂ 测试昵称 (fixture)'),
           {
             'gid': 62,
             'title': '永恒天使',
@@ -317,27 +317,27 @@ void main() {
       expect(profile, isNotNull, reason: 'the statistics column is there');
       // Read through `div#ts_avatar_3940`, which needs the id of the cell: none of these were read before.
       expect(profile!.nickname, '☂ 测试昵称 (fixture)');
-      expect(profile.avatarUrl, 'https://example.com/avatar/31.jpeg');
+      expect(profile.avatarUrl, 'https://example.com/avatar/1031.jpeg');
       expect(profile.userGroup, '永恒天使');
-      expect(profile.username, 'ag_low', reason: 'the name of the hidden user card');
-      expect(profile.uid, '31');
+      expect(profile.username, 'Carlos', reason: 'the name of the hidden user card');
+      expect(profile.uid, '1031');
       expect(profile.threadCount, '47');
       expect(profile.postCount, '1017');
       expect(profile.registrationDate, '2012-6-12');
       // The group badge and the title badge of the column, as before.
       expect(post.badge, '$baseUrl/data/attachment/common/group/永恒天使.gif');
-      expect(post.secondBadge, 'https://example.com/title/31.gif');
+      expect(post.secondBadge, 'https://example.com/title/1031.gif');
     });
 
     test("a member's group is the forum's name of it, not the file name of its badge", () {
       final json = _threadWith({
         3940: (
-          _authorColumn(pid: 3940, uid: 31, name: 'ag_low', badge: 'data/attachment/common/group/片翼天使.gif'),
+          _authorColumn(pid: 3940, uid: 1031, name: 'Carlos', badge: 'data/attachment/common/group/片翼天使.gif'),
           {'gid': 72, 'title': '片翼天使LV.2', 'color': '', 'icon': ''},
         ),
         3942: (
           // A colored group of a member (the forum's group setting: a color name or #RRGGBB).
-          _authorColumn(pid: 3942, uid: 35, name: 'ag_low2', badge: 'data/attachment/common/group/莉莉丝2.gif'),
+          _authorColumn(pid: 3942, uid: 1035, name: 'Trudy', badge: 'data/attachment/common/group/莉莉丝2.gif'),
           {'gid': 119, 'title': '莉莉丝', 'color': '#FF0000', 'icon': ''},
         ),
       });
@@ -354,15 +354,15 @@ void main() {
         3954: (
           _authorColumn(
             pid: 3954,
-            uid: 33,
-            name: 'ag_mid',
+            uid: 1033,
+            name: 'Craig',
             badge: 'data/attachment/common/group/大天使2.gif',
             staffTitle: '<font color="#FF0000">超级版主</font>',
           ),
           {'gid': 2, 'title': '超级版主（另一个名字）', 'color': 'Blue', 'icon': ''},
         ),
         3940: (
-          _authorColumn(pid: 3940, uid: 31, name: 'ag_low', badgeAlt: '页面给的名字'),
+          _authorColumn(pid: 3940, uid: 1031, name: 'Carlos', badgeAlt: '页面给的名字'),
           {'gid': 62, 'title': '永恒天使', 'color': '', 'icon': ''},
         ),
       });
@@ -373,7 +373,7 @@ void main() {
     });
 
     test("without the floor's group the badge file name is still the fallback; a guest page has no profile", () {
-      final json = _threadWith({3940: (_authorColumn(pid: 3940, uid: 31, name: 'ag_low'), null)});
+      final json = _threadWith({3940: (_authorColumn(pid: 3940, uid: 1031, name: 'Carlos'), null)});
       expect(_floor(json, 3940).userBriefProfile!.userGroup, '永恒天使');
       // The guest column of the production forum: no statistics, no profile, as on the web path.
       final guest = _threadWith({3940: ('\n    <div class="temp_test"></div>\n    <!--userinfo block end-->\n', null)});
@@ -381,12 +381,12 @@ void main() {
     });
 
     test('the structured path reads the same profile as the web page path of the same column', () {
-      final column = _authorColumn(pid: 3940, uid: 31, name: 'ag_low', nickname: 'nick');
+      final column = _authorColumn(pid: 3940, uid: 1031, name: 'Carlos', nickname: 'nick');
       final web = Post.fromPostNode(
         parseHtmlDocument('''
 <div id="post_3940"><table id="pid3940"><tr><td id="userinfo_3940" class="pls">$column</td>
 <td class="plc"><div class="pi"><strong><a href="forum.php?mod=redirect&goto=findpost&ptid=1&pid=3940"><em>2</em><sup>#</sup></a>
-</strong><div class="pti"><div class="authi"><a href="home.php?mod=space&amp;uid=31" target="_blank" class="xi2">ag_low</a>
+</strong><div class="pti"><div class="authi"><a href="home.php?mod=space&amp;uid=1031" target="_blank" class="xi2">Carlos</a>
 <em id="authorposton3940">发表于 2026-9-30 18:28:50</em></div></div></div>
 <div class="pct"><div class="pcb"><div class="t_fsz"><table><tr><td class="t_f" id="postmessage_3940">x</td></tr></table>
 </div></div></div></td></tr></table></div>''').querySelector('div#post_3940')!,
@@ -503,12 +503,12 @@ void main() {
       'negavotes': 1,
       'endtime': 1790885730,
       'ended': 1,
-      'umpire': 'ag_mod',
+      'umpire': 'Vanna',
       'result': {
         'winner': 1,
         'umpirepoint': '正方胜 理由',
         if (html) 'umpirepoint_html': '<strong>正方胜</strong> <a href="https://example.com/why">理由</a>',
-        'bestdebater': 'ag_low',
+        'bestdebater': 'Carlos',
       },
     };
 
@@ -574,7 +574,7 @@ void main() {
         expect(_hasLink(tester, '理由'), isTrue, reason: "the link of the umpire's point");
         expect(find.text('观点见这帖第二行'), findsNothing, reason: 'not the plain text');
         expect(find.textContaining('反方观点 plain', findRichText: true), findsOneWidget);
-        expect(find.textContaining(_tr.specialThread.debate.bestDebater(name: 'ag_low')), findsOneWidget);
+        expect(find.textContaining(_tr.specialThread.debate.bestDebater(name: 'Carlos')), findsOneWidget);
       });
 
       testWidgets('an answer without the html shows the plain text as before', (tester) async {
@@ -604,7 +604,7 @@ void main() {
                 'starttimeto': 1790885730 + 3600,
                 'expiration': 1790885730 - 3600,
                 'applylist': [
-                  {'uid': 31, 'username': 'ag_low', 'dateline': 1790885730},
+                  {'uid': 1031, 'username': 'Carlos', 'dateline': 1790885730},
                 ],
               }, timeOffset: 9)!
               as ActivitySpecial;
@@ -761,9 +761,9 @@ void main() {
       final json = _json('friend_v10_other.json');
       final row = (json['friends'] as List).first as Map<String, dynamic>;
       json['friends'] = [
-        {...row, 'uid': 41, 'username': 'zero', 'credits': 0},
-        {...row, 'uid': 42, 'username': 'some', 'credits': 1032},
-        {...row, 'uid': 43, 'username': 'negative', 'credits': -3},
+        {...row, 'uid': 1041, 'username': 'zero', 'credits': 0},
+        {...row, 'uid': 1042, 'username': 'some', 'credits': 1032},
+        {...row, 'uid': 1043, 'username': 'negative', 'credits': -3},
       ];
       const url = '$baseUrl/home.php?mod=space&uid=64&do=friend';
       final items = friendListPageFromApi(json, url).items;
@@ -810,7 +810,7 @@ void main() {
       final page2 = _json('thread_v3_plain.json')
         ..['page'] = 2
         ..['pages'] = 2;
-      expect(threadPageFromApi(page2, 2).authorUid, 32);
+      expect(threadPageFromApi(page2, 2).authorUid, 1032);
       final anonymous = _json('thread_v3_plain.json');
       (anonymous['thread'] as Map<String, dynamic>)
         ..['authorid'] = 0
@@ -818,7 +818,7 @@ void main() {
         ..['anonymous'] = 1;
       expect(threadPageFromApi(anonymous, 1).authorUid, isNull);
       expect(threadPageFromApi(anonymous, 1).asOffline(DateTime(2026)).authorUid, isNull);
-      expect(threadPageFromApi(page2, 2).asOffline(DateTime(2026)).authorUid, 32);
+      expect(threadPageFromApi(page2, 2).asOffline(DateTime(2026)).authorUid, 1032);
     });
 
     group('the thread page opened on a later page with somebody blocked', () {

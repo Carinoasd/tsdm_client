@@ -6,9 +6,9 @@
 <a href="javascript:;" class="flbc" onclick="hideWindow('chgquestion')" title="关闭">关闭</a>
 </span>
     </h3>
-    <form method="post" autocomplete="off" name="security_verify" id="layerform_L511096" class="cl" onsubmit="ajaxpost('layerform_L511096', 'returnmessage_L511096', 'returnmessage_L511096', 'onerror');return false;" action="home.php?mod=spacecp&amp;ac=account&amp;op=verify&amp;method=chgquestion&amp;idstring=AbCd12&amp;sign=0123456789abcdef&amp;submit=yes&amp;infloat=yes&amp;formhash=f1f2f3f4&amp;layerhash=L511096">
+    <form method="post" autocomplete="off" name="security_verify" id="layerform_L511096" class="cl" onsubmit="ajaxpost('layerform_L511096', 'returnmessage_L511096', 'returnmessage_L511096', 'onerror');return false;" action="home.php?mod=spacecp&amp;ac=account&amp;op=verify&amp;method=chgquestion&amp;idstring=AbCd12&amp;sign=0123456789abcdef&amp;submit=yes&amp;infloat=yes&amp;formhash=XXXXXXXX&amp;layerhash=L511096">
         <div class="c cl">
-            <input type="hidden" name="formhash" value="f1f2f3f4" />
+            <input type="hidden" name="formhash" value="XXXXXXXX" />
             <input type="hidden" name="referer" value="https://forum.test/./" />
 
             <div class="rfm">

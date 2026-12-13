@@ -27,7 +27,7 @@ void main() {
       expect(all.map((e) => e.description), [null, null, '第二首']);
       expect(
         all.first.url,
-        'https://www.tsdm39.com/forum.php?mod=attachment&aid=MTYxMHxmMWYyZjNmNHwxNzAwMDAwMDAwfDMxfDEwMA%3D%3D',
+        'https://www.tsdm39.com/forum.php?mod=attachment&aid=MTYxMHxYWFhYWFhYWHwxNzAwMDAwMDAwfDEwMzF8MTAw',
       );
     });
 
@@ -74,8 +74,8 @@ void main() {
 
   group('aidOfAttachmentUrl', () {
     test('reads the id from the encoded and the plain aid', () {
-      expect(aidOfAttachmentUrl('forum.php?mod=attachment&aid=MTYxMHxmMWYyZjNmNHwxNzAwMDAwMDAwfDMxfDEwMA%3D%3D'), 1610);
-      expect(aidOfAttachmentUrl('forum.php?mod=attachment&aid=MTYxMHxmMWYyZjNmNHwxNzAwMDAwMDAwfDMxfDEwMA'), 1610);
+      expect(aidOfAttachmentUrl('forum.php?mod=attachment&aid=MTYxMHxYWFhYWFhYWHwxNzAwMDAwMDAwfDEwMzF8MTAw'), 1610);
+      expect(aidOfAttachmentUrl('forum.php?mod=attachment&aid=MTYxMHxYWFhYWFhYWHwxNzAwMDAwMDAwfDEwMzF8MTAw'), 1610);
       expect(aidOfAttachmentUrl('forum.php?mod=attachment&aid=42'), 42);
       expect(aidOfAttachmentUrl('forum.php?mod=attachment&aid=@@@'), isNull);
       expect(aidOfAttachmentUrl('forum.php?mod=attachment'), isNull);

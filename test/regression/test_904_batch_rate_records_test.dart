@@ -53,7 +53,7 @@ void main() {
   group('answers', () {
     test('the batches: newest first, what each may do', () {
       final list = BatchRateBatches.fromJson(_fixture('batchrate_list'))!;
-      expect((list.uid, list.page, list.pages, list.count), (31, 1, 2, 51));
+      expect((list.uid, list.page, list.pages, list.count), (1031, 1, 2, 51));
       expect(list.batches.map((b) => (b.batchId, b.status, b.canContinue, b.canUndo)), [
         (51, 1, false, true),
         (50, 1, false, true),
@@ -62,7 +62,7 @@ void main() {
         (10, 3, false, true),
       ]);
       final first = list.batches.first;
-      expect((first.username, first.modeText, first.floors, first.reason), ('ag_admin', '樓層範圍 2～9', '2~', '活動獎勵'));
+      expect((first.username, first.modeText, first.floors, first.reason), ('Chuck', '樓層範圍 2～9', '2~', '活動獎勵'));
       expect(first.conds, ['精灵 ≥ 5']);
       expect(first.scores.single, (id: 1, title: '威望', score: 1));
       expect((first.total, first.applied, first.skipped, first.pending), (8, 2, 6, 0));
@@ -108,7 +108,7 @@ void main() {
           posted.add((url, data));
           return _fixture('batchrate_undo_item_ok');
         },
-        currentUid: () => 31,
+        currentUid: () => 1031,
       );
       await _pump(tester, BatchRateListPage(listUrl: _list, repository: repo));
       expect(gets, [_list]);
@@ -128,7 +128,7 @@ void main() {
       expect(posted, isEmpty);
       await _confirm(tester);
       expect(posted.single.$1, '$_list&bract=undo_item');
-      expect(posted.single.$2, {'formhash': 'f1f2f3f4', 'itemid': '668'});
+      expect(posted.single.$2, {'formhash': 'XXXXXXXX', 'itemid': '668'});
       expect(find.text('Taken back'), findsOneWidget);
       expect(gets.last, '$_list&bract=detail&batchid=10');
     });
@@ -142,7 +142,7 @@ void main() {
             ask: (_) async => null,
             get: (_) async => _fixture('batchrate_detail'),
             post: (_, _) async => _fixture('batchrate_undo_item_refused'),
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -170,7 +170,7 @@ void main() {
               posted.add((url, data));
               return answers.removeAt(0);
             },
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -181,7 +181,7 @@ void main() {
       expect(posted, hasLength(2));
       for (final (url, data) in posted) {
         expect(url, '$_list&bract=undo_batch');
-        expect(data, {'formhash': 'f1f2f3f4', 'batchid': '10'});
+        expect(data, {'formhash': 'XXXXXXXX', 'batchid': '10'});
       }
       expect(find.text('Taken back'), findsOneWidget);
       expect(gets, 2);
@@ -209,7 +209,7 @@ void main() {
               };
             },
             post: (_, _) async => answers.removeAt(0),
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -239,13 +239,13 @@ void main() {
             post: (url, data) async {
               runs++;
               expect(url, '$baseUrl/plugin.php?id=batchrate:run');
-              expect(data, {'formhash': 'f1f2f3f4', 'batchid': '11'});
+              expect(data, {'formhash': 'XXXXXXXX', 'batchid': '11'});
               return {
                 ..._fixture('batchrate_run_done'),
                 'values': {'done': '1', 'total': '1', 'remaining': '0', 'finished': '1'},
               };
             },
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -268,7 +268,7 @@ void main() {
             ask: (_) async => null,
             get: (_) async => _fixture('batchrate_message_nolist'),
             post: (_, _) async => null,
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );

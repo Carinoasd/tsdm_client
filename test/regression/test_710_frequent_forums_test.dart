@@ -43,8 +43,8 @@ import 'package:tsdm_client/widgets/card/forum_card.dart';
 
 Translations get tr => LocaleSettings.instance.currentTranslations;
 
-const _alice = UserLoginInfo(username: 'Alice', uid: 31);
-const _bob = UserLoginInfo(username: 'Bob', uid: 32);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1031);
+const _bob = UserLoginInfo(username: 'Bob', uid: 1032);
 
 FrequentForum _f(int fid) => FrequentForum(fid: fid, name: 'Forum $fid');
 
@@ -139,7 +139,7 @@ void main() {
       expect(decodeFrequentForums('[1]'), isEmpty);
       final all = decodeFrequentForums(
         jsonEncode({
-          '31': {
+          '1031': {
             'pinned': [
               {'fid': 1, 'name': 'A'},
               {'fid': 1, 'name': 'again'},
@@ -153,14 +153,14 @@ void main() {
             ],
           },
           'zz': {'pinned': <Object>[]},
-          '32': 'oops',
+          '1032': 'oops',
         }),
       );
-      expect(all.keys, [31]);
-      expect(_ids(all[31]!.pinned), [1]);
-      expect(_ids(all[31]!.recent), [4]);
+      expect(all.keys, [1031]);
+      expect(_ids(all[1031]!.pinned), [1]);
+      expect(_ids(all[1031]!.recent), [4]);
       expect(encodeFrequentForums(const {}), isEmpty);
-      expect(encodeFrequentForums({31: const FrequentForumsOfAccount()}), isEmpty);
+      expect(encodeFrequentForums({1031: const FrequentForumsOfAccount()}), isEmpty);
     });
 
     test('updates started together all land', () async {
@@ -170,8 +170,8 @@ void main() {
       await settings.init();
       addTearDown(settings.dispose);
       final store = FrequentForumsStore(settings);
-      await Future.wait([for (var fid = 1; fid <= 5; fid++) store.visit(31, _f(fid))]);
-      expect(_ids(store.current(31).recent), [5, 4, 3, 2, 1]);
+      await Future.wait([for (var fid = 1; fid <= 5; fid++) store.visit(1031, _f(fid))]);
+      expect(_ids(store.current(1031).recent), [5, 4, 3, 2, 1]);
     });
 
     test('the store keeps each account apart and survives a restart', () async {
@@ -181,21 +181,21 @@ void main() {
       final settings = SettingsRepository(storage);
       await settings.init();
       final store = FrequentForumsStore(settings);
-      await store.visit(31, _f(1));
-      await store.togglePin(31, _f(2));
-      await store.visit(32, _f(3));
+      await store.visit(1031, _f(1));
+      await store.togglePin(1031, _f(2));
+      await store.visit(1032, _f(3));
       await store.visit(null, _f(4));
-      expect(_ids(store.current(31).pinned), [2]);
-      expect(_ids(store.current(31).recent), [1]);
-      expect(_ids(store.current(32).recent), [3]);
+      expect(_ids(store.current(1031).pinned), [2]);
+      expect(_ids(store.current(1031).recent), [1]);
+      expect(_ids(store.current(1032).recent), [3]);
       expect(_ids(store.current(null).recent), [4]);
       await settings.dispose();
 
       final restarted = SettingsRepository(storage);
       await restarted.init();
       final again = FrequentForumsStore(restarted);
-      expect(_ids(again.current(31).pinned), [2]);
-      expect(_ids(again.current(32).recent), [3]);
+      expect(_ids(again.current(1031).pinned), [2]);
+      expect(_ids(again.current(1032).recent), [3]);
       await restarted.dispose();
     });
   });
@@ -288,11 +288,11 @@ void main() {
 
     testWidgets('pinned forums come first and a tap opens the forum', (tester) async {
       await tester.runAsync(() async {
-        await store.visit(31, _f(1));
-        await store.visit(31, _f(2));
-        await store.togglePin(31, _f(3));
-        await store.togglePin(31, _f(4));
-        await store.visit(32, _f(9));
+        await store.visit(1031, _f(1));
+        await store.visit(1031, _f(2));
+        await store.togglePin(1031, _f(3));
+        await store.togglePin(1031, _f(4));
+        await store.visit(1032, _f(9));
       });
       await pumpBar(tester);
       final names = tester.widgetList<ActionChip>(find.byType(ActionChip)).map((e) => (e.label as Text).data).toList();
@@ -313,7 +313,7 @@ void main() {
       await settled(tester);
       await tester.pumpAndSettle();
       expect(chip('Forum 7'), findsOneWidget);
-      expect(_ids(store.current(31).pinned), [7]);
+      expect(_ids(store.current(1031).pinned), [7]);
 
       await tester.longPress(find.byType(ForumCard));
       await tester.pumpAndSettle();
@@ -321,15 +321,15 @@ void main() {
       await tester.tap(find.text(tr.forumCard.unpin));
       await settled(tester);
       await tester.pumpAndSettle();
-      expect(store.current(31).pinned, isEmpty);
-      expect(_ids(store.current(31).recent), [7]);
+      expect(store.current(1031).pinned, isEmpty);
+      expect(_ids(store.current(1031).recent), [7]);
     });
 
     testWidgets('a pinned forum is dragged to a new place, a recent one stays put', (tester) async {
       await tester.runAsync(() async {
-        await store.togglePin(31, _f(1));
-        await store.togglePin(31, _f(2));
-        await store.visit(31, _f(5));
+        await store.togglePin(1031, _f(1));
+        await store.togglePin(1031, _f(2));
+        await store.visit(1031, _f(5));
       });
       await pumpBar(tester);
       final first = tester.getCenter(chip('Forum 1'));
@@ -342,21 +342,21 @@ void main() {
       await gesture.up();
       await settled(tester);
       await tester.pumpAndSettle();
-      expect(_ids(store.current(31).pinned), [2, 1]);
-      expect(_ids(store.current(31).recent), [5]);
+      expect(_ids(store.current(1031).pinned), [2, 1]);
+      expect(_ids(store.current(1031).recent), [5]);
     });
 
     testWidgets('a switch of account while the bar is shown follows the new account', (tester) async {
       await tester.runAsync(() async {
-        await store.togglePin(31, _f(1));
-        await store.togglePin(32, _f(2));
+        await store.togglePin(1031, _f(1));
+        await store.togglePin(1032, _f(2));
       });
-      final switching = _SwitchableAuth(31);
+      final switching = _SwitchableAuth(1031);
       auth = switching;
       addTearDown(switching.dispose);
       await pumpBar(tester);
       expect(chip('Forum 1'), findsOneWidget);
-      switching.switchTo(32, _bob);
+      switching.switchTo(1032, _bob);
       await tester.pump();
       await tester.pump();
       expect(chip('Forum 2'), findsOneWidget);
@@ -366,7 +366,7 @@ void main() {
     testWidgets('a pin at the limit is offered no more', (tester) async {
       await tester.runAsync(() async {
         for (var fid = 100; fid < 100 + frequentForumsPinnedMax; fid++) {
-          await store.togglePin(31, _f(fid));
+          await store.togglePin(1031, _f(fid));
         }
       });
       await pumpBar(tester);
@@ -377,8 +377,8 @@ void main() {
 
     testWidgets('another account sees its own forums', (tester) async {
       await tester.runAsync(() async {
-        await store.togglePin(31, _f(1));
-        await store.togglePin(32, _f(2));
+        await store.togglePin(1031, _f(1));
+        await store.togglePin(1032, _f(2));
       });
       auth = AuthenticationRepository(user: _bob);
       await pumpBar(tester);

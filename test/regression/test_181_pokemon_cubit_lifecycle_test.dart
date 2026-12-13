@@ -52,7 +52,7 @@ void main() {
       final action = uri.queryParameters['action'];
       // The page the client reads the session formhash from.
       if (uri.queryParameters['id'] == 'pokemon:game') {
-        return '<input type="hidden" name="formhash" value="deadbeef">';
+        return '<input type="hidden" name="formhash" value="XXXXXXXX">';
       }
       if (action == 'recover' && recoveredScene != null) {
         return jsonEncode({'success': true, 'data': recoveredScene});

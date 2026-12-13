@@ -2,8 +2,8 @@
  "ok": 1,
  "api": 1,
  "time": 1700000000,
- "uid": 31,
- "formhash": "f1f2f3f4",
+ "uid": 1031,
+ "formhash": "XXXXXXXX",
  "checknewpm": "",
  "type": "magic_log",
  "schema": 71,
@@ -32,8 +32,8 @@
    "dateline": 1794156262,
    "target": {
     "type": "uid",
-    "id": 31,
-    "url": "home.php?mod=space&uid=31"
+    "id": 1031,
+    "url": "home.php?mod=space&uid=1031"
    }
   },
   {
@@ -48,8 +48,8 @@
    "dateline": 1794155947,
    "target": {
     "type": "uid",
-    "id": 31,
-    "url": "home.php?mod=space&uid=31"
+    "id": 1031,
+    "url": "home.php?mod=space&uid=1031"
    }
   },
   {
@@ -58,8 +58,8 @@
    "dateline": 1794155947,
    "target": {
     "type": "uid",
-    "id": 31,
-    "url": "home.php?mod=space&uid=31"
+    "id": 1031,
+    "url": "home.php?mod=space&uid=1031"
    }
   },
   {

@@ -10,8 +10,8 @@
 </select>
 </p>
 <ul class="ml mtm cl voterl">
-<li><p><a href="home.php?mod=space&amp;uid=31" target="_blank">测试用户甲</a></p></li>
-<li><p><a href="home.php?mod=space&amp;uid=35" target="_blank">测试用户乙</a></p></li>
+<li><p><a href="home.php?mod=space&amp;uid=1031" target="_blank">测试用户甲</a></p></li>
+<li><p><a href="home.php?mod=space&amp;uid=1035" target="_blank">测试用户乙</a></p></li>
 </ul>
 </div>
 <div class="c cl mbn"></div>

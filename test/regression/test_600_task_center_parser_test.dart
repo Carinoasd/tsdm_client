@@ -66,7 +66,7 @@ void main() {
     test('the forum message in place of the list (task system closed) is kept', () {
       final list = parseTaskList(
         parseHtmlDocument(
-          '<html><head><script>var discuz_uid = \'31\';</script></head><body><div id="wp"> '
+          '<html><head><script>var discuz_uid = \'1031\';</script></head><body><div id="wp"> '
           '<div id="messagetext" class="alert_error"><p>抱歉，站点任务关闭</p></div></div></body></html>',
         ),
         TaskCenterTab.available,
@@ -95,7 +95,7 @@ void main() {
     test('the plugin result: applied, and a task that completes on applying redirects to its claim', () {
       final applied = taskApplyResultOf(_data('apply_applied.json'), id: 3);
       expect(applied.outcome, TaskActionOutcome.applied);
-      expect(applied.uid, 31);
+      expect(applied.uid, 1031);
       final gift = taskApplyResultOf(jsonDecode(_data('apply_gift_redirect.json')), id: 1);
       expect(gift.outcome, TaskActionOutcome.applied);
       final other = taskApplyResultOf(_data('apply_gift_redirect.json'), id: 9);

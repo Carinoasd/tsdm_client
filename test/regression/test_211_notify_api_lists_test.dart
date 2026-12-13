@@ -69,7 +69,7 @@ final int _since = (_now - 600) - (_now - 600) % 60;
 final num _offset = DateTime.now().timeZoneOffset.inMinutes / 60;
 
 const _uid = 3000;
-const _formhash = 'a1b2c3d4';
+const _formhash = 'XXXXXXXX';
 
 String _timeTextOf(DateTime t) =>
     '${t.year}-${t.month}-${t.day} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';

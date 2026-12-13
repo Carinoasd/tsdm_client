@@ -406,7 +406,7 @@ void main() {
     () async {
       final tr = await AppLocale.zhCn.build();
       final plugin = _Plugin();
-      const account = LocalNoticeAccount(uid: 31, username: 'u');
+      const account = LocalNoticeAccount(uid: 1031, username: 'u');
       await showLocalNotificationWith(
         plugin: plugin,
         translations: tr,

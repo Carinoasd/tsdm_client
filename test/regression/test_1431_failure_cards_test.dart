@@ -334,7 +334,7 @@ void main() {
         reverseOrder: null,
         exactOrder: null,
         threadRepository: _FailingThread(failure),
-        currentUid: () => 31,
+        currentUid: () => 1031,
       )..add(const ThreadLoadMoreRequested(1));
       addTearDown(bloc.close);
       for (var i = 0; i < 30; i++) {

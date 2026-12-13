@@ -32,8 +32,8 @@ Map<String, Object?> _status(String version) => {
   'api': 1,
   'version': version,
   'time': _now,
-  'uid': 31,
-  'formhash': 'f1f2f3f4',
+  'uid': 1031,
+  'formhash': 'XXXXXXXX',
   'actions': ['status', 'notify', 'checkin', 'seen'],
   'nodoc': 1,
   'preview': 1,
@@ -45,8 +45,8 @@ Map<String, Object?> _notify(String? version) => {
   'api': 1,
   'version': ?version,
   'time': _now,
-  'uid': 31,
-  if (version != null) 'formhash': 'f1f2f3f4',
+  'uid': 1031,
+  if (version != null) 'formhash': 'XXXXXXXX',
   if (version != null) 'timeoffset': 8,
   'counts': {'notice': 0, 'pm': 0, 'announce': 0},
   'notices': <Object?>[],
@@ -54,7 +54,7 @@ Map<String, Object?> _notify(String? version) => {
   'announces': <Object?>[],
 };
 
-const _page = '<html><body><div id="um"><a href="home.php?mod=space&amp;uid=31">user1</a></div></body></html>';
+const _page = '<html><body><div id="um"><a href="home.php?mod=space&amp;uid=1031">user1</a></div></body></html>';
 
 /// Answers each action of the API with [answers] (by action) and every other request with [_page].
 final class _Forum implements HttpClientAdapter {
@@ -131,7 +131,7 @@ void main() {
       forum.answers['checkin'] = {'ok': 1, 'installed': 1};
       expect(await TsdmAppApi.ask(client, 'checkin'), isNull);
       expect(await TsdmAppApi.ask(client, 'notify'), isNull);
-      expect(await TsdmAppApi.post(client, 'seen', {'formhash': 'f1f2f3f4', 'notice': '1'}), isNull);
+      expect(await TsdmAppApi.post(client, 'seen', {'formhash': 'XXXXXXXX', 'notice': '1'}), isNull);
       expect(forum.actions, ['status']);
     });
   }
@@ -175,7 +175,7 @@ void main() {
     expect(await TsdmAppApi.ask(client, 'status'), isNull);
     TsdmAppApi.expireUnavailable();
     expect(await TsdmAppApi.ask(client, 'checkin'), isNull, reason: 'still the old plugin as far as known');
-    expect(await TsdmAppApi.post(client, 'seen', {'formhash': 'f1f2f3f4', 'notice': '1'}), isNull);
+    expect(await TsdmAppApi.post(client, 'seen', {'formhash': 'XXXXXXXX', 'notice': '1'}), isNull);
     expect(forum.actions, ['status']);
 
     // Upgraded meanwhile.
@@ -203,7 +203,7 @@ void main() {
   test('the sync of plugin 3.4.0 is told unsupported, nothing asked', () async {
     final forum = _Forum()
       ..answers['status'] = _status('3.4.0')
-      ..answers['sync'] = {'ok': 1, 'supported': 1, 'uid': 31, 'updated': 0, 'formhash': 'f1f2f3f4'};
+      ..answers['sync'] = {'ok': 1, 'supported': 1, 'uid': 1031, 'updated': 0, 'formhash': 'XXXXXXXX'};
     final client = _client(forum);
     expect(await TsdmAppApi.ask(client, 'status'), isNull);
     expect(await TsdmAppSyncApi((_) => client).pull(31), isA<SyncUnsupported>());

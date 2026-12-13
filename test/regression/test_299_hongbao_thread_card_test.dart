@@ -170,7 +170,7 @@ void main() {
       expect(p.recordsUrl, '$baseUrl/plugin.php?id=hongbao:record&tid=9202754');
       expect(p.canWithdraw, isTrue);
       expect(p.withdrawUrl, '$baseUrl/plugin.php?id=hongbao:withdraw');
-      expect(p.formHash, 'f1f2f3f4');
+      expect(p.formHash, 'XXXXXXXX');
       expect(p.viewerUid, 1031);
 
       final first = page.postList.first;
@@ -196,17 +196,17 @@ void main() {
       final request = p.grabRequest(password: 'pw123')!;
       expect(request.method, SpecialRequestMethod.post);
       expect(request.url, '$baseUrl/plugin.php?id=hongbao:grab');
-      expect(request.fields, {'tid': '9202761', 'formhash': 'f1f2f3f4', 'password': 'pw123'});
+      expect(request.fields, {'tid': '9202761', 'formhash': 'XXXXXXXX', 'password': 'pw123'});
       expect(request.viewerUid, 1033);
       expect(threadPageFromApi(_thread('password_active'), 1).postList.first.data, isNot(contains('hb-entry')));
     });
 
     test('the sender withdraws: tid and form hash only', () {
       final p = threadPageFromApi(_thread('sender_active'), 1).special! as HongbaoSpecial;
-      expect(p.grabRequest()!.fields, {'tid': '9202754', 'formhash': 'f1f2f3f4'});
+      expect(p.grabRequest()!.fields, {'tid': '9202754', 'formhash': 'XXXXXXXX'});
       final w = p.withdrawRequest()!;
       expect(w.url, '$baseUrl/plugin.php?id=hongbao:withdraw');
-      expect(w.fields, {'tid': '9202754', 'formhash': 'f1f2f3f4'});
+      expect(w.fields, {'tid': '9202754', 'formhash': 'XXXXXXXX'});
     });
 
     test('every state seen: status, why, the account share, what may be done', () {
@@ -258,7 +258,7 @@ void main() {
 
     test('a form elsewhere, of another module, another thread or an unknown password field is not offered', () {
       HongbaoSpecial parse(Map<String, dynamic> raw) =>
-          ThreadSpecial.fromApi(raw, formHash: 'f1f2f3f4', viewerUid: 1031)! as HongbaoSpecial;
+          ThreadSpecial.fromApi(raw, formHash: 'XXXXXXXX', viewerUid: 1031)! as HongbaoSpecial;
       final base = _rawState('sender_password');
       expect(parse(base).canGrab, isTrue);
       for (final action in [
@@ -282,7 +282,7 @@ void main() {
       final foreignRecords = _rawState('claimed_best')
         ..['records_url'] = 'https://example.com/plugin.php?id=hongbao:record&tid=9202752';
       expect(
-        (ThreadSpecial.fromApi(foreignRecords, formHash: 'f1f2f3f4', viewerUid: 1031)! as HongbaoSpecial).recordsUrl,
+        (ThreadSpecial.fromApi(foreignRecords, formHash: 'XXXXXXXX', viewerUid: 1031)! as HongbaoSpecial).recordsUrl,
         isNull,
       );
       expect(parse(base).grabRequest()!.fields['password'], '', reason: 'the field is sent, empty, when none typed');
@@ -291,8 +291,8 @@ void main() {
       expect(noHash.canWithdraw, isFalse);
       expect(noHash.grabRequest(), isNull);
       // A state the app does not know: no block, the floor as printed.
-      expect(ThreadSpecial.fromApi(_rawState('sender_password')..['status'] = 'paused', formHash: 'f1f2f3f4'), isNull);
-      expect(ThreadSpecial.fromApi(_rawState('sender_password')..remove('status'), formHash: 'f1f2f3f4'), isNull);
+      expect(ThreadSpecial.fromApi(_rawState('sender_password')..['status'] = 'paused', formHash: 'XXXXXXXX'), isNull);
+      expect(ThreadSpecial.fromApi(_rawState('sender_password')..remove('status'), formHash: 'XXXXXXXX'), isNull);
     });
 
     test('an older plugin (no hongbao special): the floor as the forum printed it', () {
@@ -546,7 +546,7 @@ void main() {
           ..['can_grab'] = 0
           ..['why'] = why
           ..['grab'] = null;
-        final p = ThreadSpecial.fromApi(raw, formHash: 'f1f2f3f4', viewerUid: 1035)! as HongbaoSpecial;
+        final p = ThreadSpecial.fromApi(raw, formHash: 'XXXXXXXX', viewerUid: 1035)! as HongbaoSpecial;
         expect(p.canGrab, isFalse, reason: why);
         await pump(tester, SpecialThreadCard(p, pid: '1', onReload: () {}));
         expect(find.text(text), findsOneWidget, reason: why);
@@ -568,7 +568,7 @@ void main() {
       );
       await tester.tap(find.text(tr.grab));
       await tester.pumpAndSettle();
-      expect(forum.posts.single.$2, {'tid': '9202754', 'formhash': 'f1f2f3f4'});
+      expect(forum.posts.single.$2, {'tid': '9202754', 'formhash': 'XXXXXXXX'});
       expect(find.text('${tr.grabbed(amount: '2', unit: '威望')} · ${tr.best}'), findsOneWidget);
       expect(reloads, 1);
       await finish(tester);
@@ -597,7 +597,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'pw123');
       await tester.tap(find.widgetWithText(FilledButton, tr.grab).last);
       await tester.pumpAndSettle();
-      expect(forum.posts.last.$2, {'tid': '9202761', 'formhash': 'f1f2f3f4', 'password': 'pw123'});
+      expect(forum.posts.last.$2, {'tid': '9202761', 'formhash': 'XXXXXXXX', 'password': 'pw123'});
       expect(find.text(tr.passwordTitle), findsNothing);
       expect(reloads, 1);
 

@@ -48,9 +48,9 @@ import 'package:tsdm_client/widgets/reply_bar/repository/reply_repository.dart';
 const _dir = 'test/data/tsdmapp';
 
 /// The account of the recorded reply page (`uid` 35).
-const _uid = 35;
+const _uid = 1035;
 
-const _params = ReplyParameters(fid: '2', tid: '9600001', postTime: '1700000000', formHash: 'f1f2f3f4', subject: '');
+const _params = ReplyParameters(fid: '2', tid: '9600001', postTime: '1700000000', formHash: 'XXXXXXXX', subject: '');
 
 const _floorAction = 'forum.php?mod=post&action=reply&fid=2&tid=9600001&repquote=9700002&extra=&page=1';
 

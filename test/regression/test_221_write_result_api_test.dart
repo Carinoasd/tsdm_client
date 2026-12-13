@@ -95,8 +95,8 @@ Map<String, dynamic> _page(String xml) => {
   'ok': 1,
   'api': 1,
   'time': 1792523400,
-  'uid': 35,
-  'formhash': 'f1f2f3f4',
+  'uid': 1035,
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': 'page',
@@ -214,7 +214,7 @@ bool _asksLean(_Request r) => r.uri.queryParameters.containsKey('nodoc');
 
 bool _ajaxHeader(_Request r) => r.headers['X-Requested-With'] == 'XMLHttpRequest';
 
-const _reply = ReplyParameters(fid: '2', tid: '9199849', postTime: '1792523300', formHash: 'f1f2f3f4', subject: '');
+const _reply = ReplyParameters(fid: '2', tid: '9199849', postTime: '1792523300', formHash: 'XXXXXXXX', subject: '');
 
 void main() {
   setUpAll(() {
@@ -249,8 +249,8 @@ void main() {
       expect(result.message, startsWith('非常感谢，回复发布成功'));
       expect(result.url, 'forum.php?mod=viewthread&tid=9199849&pid=4750&page=1&extra=#pid4750');
       expect(result.values, {'fid': '2', 'tid': '9199849', 'pid': '4750', 'from': '', 'sechash': ''});
-      expect(result.uid, 35);
-      expect(result.formHash, 'f1f2f3f4');
+      expect(result.uid, 1035);
+      expect(result.formHash, 'XXXXXXXX');
       // The fixture carries a garbage `document` on purpose: a handle has none.
       expect(_json('reply_ok')['document'], contains('garbage'));
       expect(result.documentHtml, isEmpty);
@@ -304,7 +304,7 @@ void main() {
       expect(ok.messageKey, 'favorite_do_success');
       expect(ok.url, 'https://www.tsdm39.com/./');
       expect(ok.document.querySelector('div#messagetext.alert_right p.alert_btnleft a')?.attributes['href'], ok.url);
-      expect(ok.document.querySelector('head script')?.text, contains("discuz_uid = '35'"));
+      expect(ok.document.querySelector('head script')?.text, contains("discuz_uid = '1035'"));
       // The login prompt: not ok, the login box of the forum's page.
       final login = tsdmAppWriteResultOf({...ok.json, 'ok': 0, 'login': 1, 'alert': 'info', 'message': '请先登录'})!;
       expect(login.login, isTrue);
@@ -355,7 +355,7 @@ void main() {
       expect(form.documentHtml, contains('<form id="rateform"'));
       expect(
         form.document.querySelector('div#wp form#rateform input[name="formhash"]')?.attributes['value'],
-        'f1f2f3f4',
+        'XXXXXXXX',
       );
       expect(
         form.document.querySelector('form#rateform input[name="pid"]')?.attributes['value'],
@@ -381,7 +381,7 @@ void main() {
       // The JSON mode answers of a page (plugin 2.x) and the API's own answers.
       expect(tsdmAppWriteResultOf({'ok': 1, 'api': 1, 'type': 'forum', 'schema': 2, 'document': ''}), isNull);
       expect(tsdmAppWriteResultOf({'ok': 0, 'error': 'message', 'message': 'x', 'login': 1}), isNull);
-      expect(tsdmAppWriteResultOf({'ok': 1, 'version': '2.6.0', 'formhash': 'f1f2f3f4'}), isNull);
+      expect(tsdmAppWriteResultOf({'ok': 1, 'version': '2.6.0', 'formhash': 'XXXXXXXX'}), isNull);
       // A result of a kind this app does not know, a result that is not an object.
       expect(tsdmAppWriteResultOf({'ok': 1, 'type': 'result', 'schema': 13, 'kind': 'future'}), isNull);
       expect(tsdmAppWriteResultOf([1, 2]), isNull);
@@ -453,8 +453,8 @@ void main() {
     });
 
     test("the plugin's own API is posted as it is", () async {
-      final forum = _Forum.always(_api({'ok': 1, 'api': 1, 'version': '2.6.0', 'time': 1792523400, 'uid': 35}));
-      final answer = await TsdmAppApi.post(_client(forum), 'seen', {'formhash': 'f1f2f3f4', 'notice': '1'});
+      final forum = _Forum.always(_api({'ok': 1, 'api': 1, 'version': '2.6.0', 'time': 1792523400, 'uid': 1035}));
+      final answer = await TsdmAppApi.post(_client(forum), 'seen', {'formhash': 'XXXXXXXX', 'notice': '1'});
       expect(answer?['ok'], 1);
       expect(forum.requests.single.uri.queryParameters['action'], 'seen');
       expect(_asksJson(forum.requests.single), isFalse);
@@ -550,7 +550,7 @@ void main() {
               .replyToPost(
                 replyParameters: _reply,
                 replyAction:
-                    'forum.php?mod=post&action=reply&fid=2&tid=9199849&reppost=4743&extra=page%3D1&page=1&usesig=1&replyuid=35',
+                    'forum.php?mod=post&action=reply&fid=2&tid=9199849&reppost=4743&extra=page%3D1&page=1&usesig=1&replyuid=1035',
                 replyMessage: 'hi',
               )
               .run(),
@@ -588,9 +588,9 @@ void main() {
         'message_key': '',
         'url': '',
         'values': <String, Object?>{},
-        'handlekey': 'showmsg_38',
+        'handlekey': 'showmsg_1038',
       });
-      final refusedAjax = _errorAjax('showmsg_38', '抱歉，对方拒绝接收私信');
+      final refusedAjax = _errorAjax('showmsg_1038', '抱歉，对方拒绝接收私信');
       for (final (answer, sent) in [
         (_api(_json('pm_ok')), true),
         (_web(_orig('pm_ok')), true),
@@ -599,9 +599,9 @@ void main() {
       ]) {
         final forum = _Forum.always(answer);
         _use(forum);
-        final result = await const ReplyRepository().replyPersonalMessage('38', {
+        final result = await const ReplyRepository().replyPersonalMessage('1038', {
           'message': 'hi',
-          'formhash': 'f1f2f3f4',
+          'formhash': 'XXXXXXXX',
         }).run();
         if (sent) {
           _right(result);
@@ -625,7 +625,7 @@ void main() {
         final forum = _Forum.always(answer);
         _use(forum);
         final info = _right(await RateRepository().fetchInfo(pid: '4743', rateTarget: target).run());
-        expect(info.formHash, 'f1f2f3f4');
+        expect(info.formHash, 'XXXXXXXX');
         expect(info.tid, '9199849');
         expect(info.scoreList.map((e) => e.name), ['威望', '天使币']);
         expect(info.defaultReasonList, hasLength(5));
@@ -657,7 +657,7 @@ void main() {
         final forum = _Forum.always(answer);
         _use(forum);
         final result = await RateRepository().rate({
-          'formhash': 'f1f2f3f4',
+          'formhash': 'XXXXXXXX',
           'tid': '9199849',
           'pid': '4743',
           'score2': '10',
@@ -676,7 +676,7 @@ void main() {
     test(
       'without a message: no reason (the page says its own), the login prompt, a page read as the fragment',
       () async {
-        const formData = {'formhash': 'f1f2f3f4', 'tid': '9199849', 'pid': '4743', 'score2': '10'};
+        const formData = {'formhash': 'XXXXXXXX', 'tid': '9199849', 'pid': '4743', 'score2': '10'};
         Future<Either<AppException, void>> rate(Map<String, dynamic> answer) async {
           _use(_Forum.always(_api(answer)));
           final result = await RateRepository().rate(formData).run();
@@ -860,8 +860,8 @@ void main() {
         (r) => r.method == 'GET' ? _api(_page(_raw('test/data/friend_add_form_x5.xml'))) : _api(_json('friend_add')),
       );
       _use(forum);
-      final form = _right(await const FriendRepository().fetchAddFriendForm('38').run()) as AddFriendForm;
-      final result = _right(await const FriendRepository().addFriend(uid: '38', formHash: form.formHash).run());
+      final form = _right(await const FriendRepository().fetchAddFriendForm('1038').run()) as AddFriendForm;
+      final result = _right(await const FriendRepository().addFriend(uid: '1038', formHash: form.formHash).run());
       expect(result.success, isTrue);
       expect(forum.requests.map(_asksJson), [true, true]);
       expect(forum.requests.map(_ajaxHeader), [true, true]);
@@ -1156,7 +1156,7 @@ void main() {
       ]) {
         final forum = _Forum.always(answer);
         _use(forum);
-        final result = await SwitchUserGroupRepository().submitSwitchRequest(3, 'f1f2f3f4').run();
+        final result = await SwitchUserGroupRepository().submitSwitchRequest(3, 'XXXXXXXX').run();
         if (reason == null) {
           _right(result);
         } else {
@@ -1238,7 +1238,7 @@ void main() {
       ]) {
         final urls = <String>[];
         final repository = PostEditRepository.withTransport(
-          currentUid: () => 35,
+          currentUid: () => 1035,
           getPage: (url) async => left(HttpRequestFailedException(500)),
           sendForm: (url, body) async {
             urls.add(url);
@@ -1247,7 +1247,7 @@ void main() {
         );
         final result = await repository
             .postEditedContent(
-              formHash: 'f1f2f3f4',
+              formHash: 'XXXXXXXX',
               postTime: '1792523300',
               delattachop: '0',
               wysiwyg: '0',
@@ -1366,7 +1366,7 @@ void main() {
                 price: null,
                 authorProfit: null,
                 coinsLast: null,
-                formHash: 'f1f2f3f4',
+                formHash: 'XXXXXXXX',
                 referer: '$baseUrl/forum.php',
                 tid: '9199849',
                 handleKey: 'pay',
@@ -1387,10 +1387,10 @@ void main() {
   group("L. the forum's page of a result, for the readers that check it", () {
     test('the blocking forms: a refusal, the login prompt, a plain answer', () {
       final refusedResult = tsdmAppWriteResultOf(_json('reply_msg_error'))!;
-      final fromResult = forumPageProblem(refusedResult.document, expectedUid: 35, requireIdentity: false);
+      final fromResult = forumPageProblem(refusedResult.document, expectedUid: 1035, requireIdentity: false);
       final fromPage = forumPageProblem(
         parseHtmlDocument(unwrapAjax(_orig('reply_msg_error').body)),
-        expectedUid: 35,
+        expectedUid: 1035,
         requireIdentity: false,
       );
       expect(fromResult?.failure, NoticeIgnoreFailure.forumError);
@@ -1400,13 +1400,13 @@ void main() {
       expect(fromPage?.message, startsWith(fromResult!.message!));
       final login = tsdmAppWriteResultOf({..._json('reply_msg_error'), 'login': 1, 'alert': 'info'})!;
       expect(
-        forumPageProblem(login.document, expectedUid: 35, requireIdentity: false)?.failure,
+        forumPageProblem(login.document, expectedUid: 1035, requireIdentity: false)?.failure,
         NoticeIgnoreFailure.notLoggedIn,
       );
       expect(
         forumPageProblem(
           tsdmAppWriteResultOf(_json('favorite_add'))!.document,
-          expectedUid: 35,
+          expectedUid: 1035,
           requireIdentity: false,
         ),
         isNull,
@@ -1414,7 +1414,7 @@ void main() {
       expect(
         forumPageProblem(
           tsdmAppWriteResultOf(_json('reply_redirect'))!.document,
-          expectedUid: 35,
+          expectedUid: 1035,
           requireIdentity: false,
         ),
         isNull,
@@ -1423,7 +1423,7 @@ void main() {
       expect(
         forumPageProblem(
           tsdmAppWriteResultOf(_json('friend_again'))!.document,
-          expectedUid: 35,
+          expectedUid: 1035,
           requireIdentity: false,
         )?.failure,
         NoticeIgnoreFailure.forumError,
@@ -1431,7 +1431,7 @@ void main() {
       expect(
         forumPageProblem(
           parseHtmlDocument(unwrapAjax(_orig('favorite_repeat').body)),
-          expectedUid: 35,
+          expectedUid: 1035,
           requireIdentity: false,
         )?.failure,
         NoticeIgnoreFailure.forumError,

@@ -18,7 +18,7 @@
 ///
 /// The page (zh-TW): the dialog of a thread found, the note of one not listed, the local draft after either.
 ///
-/// The forms are `post_v16_newthread.json` (the test forum's answer, uid 31, fid 7); the own threads are the structured
+/// The forms are `post_v16_newthread.json` (the test forum's answer, uid 1031, fid 7); the own threads are the structured
 /// answer `mythread_v9_thread.json` with the rows of each case, or a web page built like the forum's
 /// (`home.php?mod=space&do=thread&view=me`).
 library;
@@ -95,7 +95,7 @@ Map<String, dynamic> _row({
   'subject': subject,
   'subject_html': subject,
   'author': 'Alice',
-  'authorid': 31,
+  'authorid': 1031,
   'dateline': _seconds(postedAt ?? at),
   'lastpost': _seconds(at),
   'lastposter': replies > 0 ? 'Bob' : 'Alice',
@@ -104,7 +104,7 @@ Map<String, dynamic> _row({
 };
 
 /// The structured "my threads" answer served to [uid] with [rows].
-Map<String, dynamic> _ownThreads(List<Map<String, dynamic>> rows, {int uid = 31}) => {
+Map<String, dynamic> _ownThreads(List<Map<String, dynamic>> rows, {int uid = 1031}) => {
   ..._json('mythread_v9_thread'),
   'uid': uid,
   'owner': {'uid': uid, 'username': 'Alice'},
@@ -121,7 +121,7 @@ String _clock(DateTime at) {
 
 /// The web page of the own threads served to [uid], one row a thread: (tid, fid, title as shown, replies, posted at,
 /// a draft).
-String _ownThreadsPage(List<(int, int, String, int, DateTime, bool)> rows, {int uid = 31}) {
+String _ownThreadsPage(List<(int, int, String, int, DateTime, bool)> rows, {int uid = 1031}) {
   String escape(String s) =>
       s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   final trs = rows.map(
@@ -150,7 +150,7 @@ String _ownThreadsPage(List<(int, int, String, int, DateTime, bool)> rows, {int 
 /// An answer that tells neither a thread nor a refusal: a message of success with no thread link (the forum's own
 /// answers carry it; a plugin's may not).
 final String _noThread = [
-  "<html><head><script>var discuz_uid = '31';</script></head><body><div id=\"wp\">",
+  "<html><head><script>var discuz_uid = '1031';</script></head><body><div id=\"wp\">",
   '<div id="messagetext" class="alert_right"><p>非常感謝，您的主題已發佈</p>',
   '<p class="alert_btnleft"><a href="forum.php?mod=forumdisplay&amp;fid=7">如果您的瀏覽器沒有自動跳轉，請點擊此鏈接</a></p>',
   '</div></div></body></html>',
@@ -160,7 +160,7 @@ final String _noThread = [
 const Map<String, Object> _posted = {
   'ok': 1,
   'api': 1,
-  'uid': 31,
+  'uid': 1031,
   'type': 'result',
   'schema': 13,
   'kind': 'redirect',
@@ -188,7 +188,7 @@ final class _Harness {
   bool get askedOwnThreads => gets.any((url) => url.startsWith(myThreadThreadUrl));
 
   late final repo = PostEditRepository.withTransport(
-    currentUid: () => 31,
+    currentUid: () => 1031,
     getPage: (url) async {
       gets.add(url);
       if (url.startsWith(myThreadThreadUrl)) return ownThreads();
@@ -348,7 +348,7 @@ void main() {
       final state = await _post(bloc);
       FloodControl.now = () => sent.add(const Duration(seconds: 5));
       expect(
-        FloodControl.retryAt(31, 15),
+        FloodControl.retryAt(1031, 15),
         sent.add(const Duration(seconds: 15)),
         reason: 'taken: the interval before the next post counts from it',
       );
@@ -510,9 +510,9 @@ void main() {
         ),
       ),
       'the structured list of another account': () =>
-          _listing(_ownThreads([_row(tid: 9300001, subject: '新番討論', at: DateTime.now())], uid: 32)),
+          _listing(_ownThreads([_row(tid: 9300001, subject: '新番討論', at: DateTime.now())], uid: 1032)),
       'the web page of another account': () =>
-          _listing(_ownThreadsPage([(9300001, 7, '新番討論', 0, DateTime.now(), false)], uid: 32)),
+          _listing(_ownThreadsPage([(9300001, 7, '新番討論', 0, DateTime.now(), false)], uid: 1032)),
       'a list that cannot be parsed (a posting time out of range)': () => _listing(
         _ownThreads([
           {..._row(tid: 9300001, subject: '新番討論', at: DateTime.now()), 'dateline': 9000000000000},
@@ -675,27 +675,27 @@ void main() {
     setUp(() {
       drafts = LocalDraftStore.memory();
       getIt.registerSingleton<LocalDraftStore>(drafts);
-      drafts.save(31, LocalDraft(key: key, body: '內文內文內文', updatedAt: DateTime(2026, 9, 4)));
+      drafts.save(1031, LocalDraft(key: key, body: '內文內文內文', updatedAt: DateTime(2026, 9, 4)));
     });
     tearDown(() => getIt.unregister<LocalDraftStore>());
 
     test('the thread found: the draft goes', () async {
       final bloc = await _load(_listing(_ownThreads([_row(tid: 9300012, subject: '新番討論', at: DateTime.now())])));
-      expect(await drafts.load(31, key), isNotNull);
+      expect(await drafts.load(1031, key), isNotNull);
       await _post(bloc, draftKey: key.value);
-      expect(await drafts.load(31, key), isNull);
+      expect(await drafts.load(1031, key), isNull);
     });
 
     test('not listed yet: the draft stays, marked as maybe sent', () async {
       final bloc = await _load(_listing(_ownThreads([])));
       await _post(bloc, draftKey: key.value);
-      expect((await drafts.load(31, key))?.maybeSent, isTrue);
+      expect((await drafts.load(1031, key))?.maybeSent, isTrue);
     });
 
     test('not known: the draft stays, marked as maybe sent', () async {
       final bloc = await _load(_Harness(ownThreads: () => left(HttpRequestFailedException(null))));
       await _post(bloc, draftKey: key.value);
-      expect((await drafts.load(31, key))?.maybeSent, isTrue);
+      expect((await drafts.load(1031, key))?.maybeSent, isTrue);
     });
 
     test('the page closed while the list was read, then the thread found: the draft goes all the same', () async {
@@ -708,7 +708,7 @@ void main() {
       await bloc.close();
       listed.complete(right(_response(_ownThreads([_row(tid: 9300013, subject: '新番討論', at: DateTime.now())]))));
       await pumpEventQueue();
-      expect(await drafts.load(31, key), isNull);
+      expect(await drafts.load(1031, key), isNull);
     });
   });
 
@@ -774,7 +774,7 @@ void main() {
         ..physicalSize = const Size(1000, 4000)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final auth = AuthenticationRepository(user: const UserLoginInfo(username: 'Alice', uid: 31));
+      final auth = AuthenticationRepository(user: const UserLoginInfo(username: 'Alice', uid: 1031));
       addTearDown(auth.dispose);
       final router = GoRouter(
         routes: [
@@ -837,7 +837,7 @@ void main() {
     /// The local draft of the thread, once the queued writes are done.
     Future<LocalDraft?> draft(WidgetTester tester) async {
       await _frames(tester, drafts.pendingWrites);
-      return _frames(tester, drafts.load(31, key));
+      return _frames(tester, drafts.load(1031, key));
     }
 
     Future<void> unpump(WidgetTester tester) async {

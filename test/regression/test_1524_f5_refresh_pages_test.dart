@@ -210,7 +210,7 @@ final class _PetApi implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-/// The task center on the recorded lists of uid 31. [onAvailable] runs when the tab of the tasks available is asked
+/// The task center on the recorded lists of uid 1031. [onAvailable] runs when the tab of the tasks available is asked
 /// for, whose list waits for what it returns.
 TaskCenterCubit _taskCenter(Future<void>? Function() onAvailable) {
   final files = {
@@ -218,7 +218,7 @@ TaskCenterCubit _taskCenter(Future<void>? Function() onAvailable) {
       name: File('test/data/task/$name').readAsStringSync(),
   };
   return TaskCenterCubit(
-    currentUid: () => 31,
+    currentUid: () => 1031,
     repository: () => TaskCenterRepository(
       getPage: (url) async {
         final item = Uri.parse(url).queryParameters['item'];

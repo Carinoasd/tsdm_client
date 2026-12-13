@@ -2,8 +2,8 @@
   "ok": 1,
   "api": 1,
   "time": 1700000000,
-  "uid": 35,
-  "formhash": "f1f2f3f4",
+  "uid": 1035,
+  "formhash": "XXXXXXXX",
   "type": "result",
   "schema": 13,
   "kind": "handle",
@@ -12,7 +12,7 @@
   "url": "",
   "handlekey": "pokeignore",
   "values": {
-    "uid": "33",
+    "uid": "1033",
     "from": ""
   },
   "login": 0,

@@ -41,8 +41,8 @@ final class _Forum implements HttpClientAdapter {
     final body = jsonEncode({
       'ok': 1,
       'api': 1,
-      'uid': 35,
-      'formhash': 'abcd1234',
+      'uid': 1035,
+      'formhash': 'XXXXXXXX',
       'supported': 1,
       'max_bytes': 65536,
       'updated': 0,
@@ -62,8 +62,8 @@ final class _Forum implements HttpClientAdapter {
 }
 
 const _baseUrl = 'https://www.example.test';
-const _low2 = UserLoginInfo(username: 'ag_low2', uid: 35);
-const _mid = UserLoginInfo(username: 'ag_mid', uid: 33);
+const _low2 = UserLoginInfo(username: 'Trudy', uid: 1035);
+const _mid = UserLoginInfo(username: 'Craig', uid: 1033);
 
 void main() {
   setUpAll(() => talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false)));
@@ -104,7 +104,7 @@ void main() {
     // The login on a fresh install: the global cookie names the account now.
     await cookie.updateUserInfo(_low2);
 
-    expect(await api.pull(35), isA<SyncPullFailed>(), reason: "the guest client is another account's now");
+    expect(await api.pull(1035), isA<SyncPullFailed>(), reason: "the guest client is another account's now");
     expect(forum.requests, isEmpty, reason: 'the dropped call never reached the forum');
   });
 
@@ -116,27 +116,27 @@ void main() {
     });
 
     await cookie.updateUserInfo(_low2);
-    expect(await api.pull(35), isA<SyncPulled>());
-    expect(await api.push(35, data: '{}', baseUpdated: 0, formhash: 'abcd1234'), isA<SyncPushed>());
-    expect(built, [35, 35]);
+    expect(await api.pull(1035), isA<SyncPulled>());
+    expect(await api.push(1035, data: '{}', baseUpdated: 0, formhash: 'XXXXXXXX'), isA<SyncPushed>());
+    expect(built, [1035, 1035]);
     expect(forum.requests, hasLength(2));
 
     // A switch to another account, then a run of it: the same.
     await cookie.updateUserInfo(_mid);
-    expect(await api.pull(33), isA<SyncPulled>());
-    expect(built, [35, 35, 33]);
+    expect(await api.pull(1033), isA<SyncPulled>());
+    expect(built, [1035, 1035, 1033]);
     expect(forum.requests, hasLength(3));
   });
 
   test('a call of an account the cookie no longer names is dropped, never sent as the other account', () async {
     final api = TsdmAppSyncApi(clientOf);
     await cookie.updateUserInfo(_low2);
-    expect(await api.pull(35), isA<SyncPulled>());
+    expect(await api.pull(1035), isA<SyncPulled>());
 
-    // Switched to ag_mid while a run of ag_low2 goes on: its calls must not go out with ag_mid's cookie.
+    // Switched to Craig while a run of Trudy goes on: its calls must not go out with Craig's cookie.
     await cookie.updateUserInfo(_mid);
-    expect(await api.pull(35), isA<SyncPullFailed>());
-    expect(await api.push(35, data: '{}', baseUpdated: 0, formhash: 'abcd1234'), isA<SyncPushFailed>());
+    expect(await api.pull(1035), isA<SyncPullFailed>());
+    expect(await api.push(1035, data: '{}', baseUpdated: 0, formhash: 'XXXXXXXX'), isA<SyncPushFailed>());
     expect(forum.requests, hasLength(1), reason: 'only the call made as the account in use reached the forum');
   });
 }

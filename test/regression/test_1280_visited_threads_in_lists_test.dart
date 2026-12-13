@@ -53,7 +53,7 @@ import 'package:tsdm_client/utils/html/author_style.dart';
 import 'package:tsdm_client/widgets/card/thread_card/thread_card.dart';
 import 'package:universal_html/parsing.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 /// A [MemoryReadingProgressStore] that counts the watches asked of it.
 final class _CountingStore implements ReadingProgressStore {

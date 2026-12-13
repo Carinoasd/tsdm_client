@@ -46,7 +46,7 @@ void main() {
       await tester.runAsync(() async {
         await save(11, 100, 'Account A thread', visitTime: DateTime(2026, 9, 10, 8));
         await save(22, 100, 'Account B thread', visitTime: DateTime(2026, 9, 10, 9));
-        await save(33, 101, 'Account C thread', username: 'Other name', visitTime: DateTime(2026, 9, 10, 7));
+        await save(1033, 101, 'Account C thread', username: 'Other name', visitTime: DateTime(2026, 9, 10, 7));
       });
     }
     await tester.pumpWidget(
@@ -87,14 +87,14 @@ void main() {
 
   testWidgets('the menu lists every account once with its uid, checked item follows the choice', (tester) async {
     await pump(tester);
-    expect(visibleAccounts(tester), [22, 11, 33]);
+    expect(visibleAccounts(tester), [22, 11, 1033]);
     // The chip shows "all accounts" and no uid until a name collides in the choice.
     expect(onChip('All accounts'), findsOneWidget);
     await openMenu(tester);
     expect(find.byType(CheckedPopupMenuItem<int>), findsNWidgets(4));
     expect(inMenu('UID 11'), findsOneWidget);
     expect(inMenu('UID 22'), findsOneWidget);
-    expect(inMenu('UID 33'), findsOneWidget);
+    expect(inMenu('UID 1033'), findsOneWidget);
     expect(inMenu('Same name'), findsNWidgets(2));
     expect(inMenu('Other name'), findsOneWidget);
     expect(checkedValues(tester), [-1]);
@@ -107,11 +107,11 @@ void main() {
     expect(checkedValues(tester), [11]);
     await tester.tap(menuItem('Other name'));
     await tester.pumpAndSettle();
-    expect(visibleAccounts(tester), [33]);
+    expect(visibleAccounts(tester), [1033]);
     // A unique name needs no uid on the chip.
     expect(onChip('Other name'), findsOneWidget);
     await select(tester, 'All accounts');
-    expect(visibleAccounts(tester), [22, 11, 33]);
+    expect(visibleAccounts(tester), [22, 11, 1033]);
     expect(tester.takeException(), isNull);
   });
 
@@ -126,7 +126,7 @@ void main() {
     expect(find.byType(ActionChip), findsOneWidget, reason: 'the account filter stays');
     await tester.enterText(field, 'thread');
     await tester.pumpAndSettle();
-    expect(visibleAccounts(tester), [22, 11, 33], reason: 'every title has the word');
+    expect(visibleAccounts(tester), [22, 11, 1033], reason: 'every title has the word');
 
     await tester.enterText(field, 'account b');
     await tester.pumpAndSettle();
@@ -134,7 +134,7 @@ void main() {
 
     await tester.enterText(field, 'other name');
     await tester.pumpAndSettle();
-    expect(visibleAccounts(tester), [33], reason: 'the name of the account that read it');
+    expect(visibleAccounts(tester), [1033], reason: 'the name of the account that read it');
 
     await tester.enterText(field, 'forum');
     await tester.pumpAndSettle();
@@ -170,11 +170,11 @@ void main() {
   testWidgets('an account whose records are gone stays selected and shows the empty hint', (tester) async {
     await pump(tester);
     await select(tester, 'Other name');
-    expect(visibleAccounts(tester), [33]);
+    expect(visibleAccounts(tester), [1033]);
     tester
         .element(find.byType(ThreadVisitHistoryCard).first)
         .read<ThreadVisitHistoryBloc>()
-        .add(const ThreadVisitHistoryDeleteRecordRequested(uid: 33, tid: 101));
+        .add(const ThreadVisitHistoryDeleteRecordRequested(uid: 1033, tid: 101));
     await tester.pump();
     await settle(tester);
     expect(find.byType(ThreadVisitHistoryCard), findsNothing);
@@ -182,7 +182,7 @@ void main() {
     expect(onChip('Other name'), findsOneWidget);
     // The account is still offered in the menu so the user can see what is filtered.
     await openMenu(tester);
-    expect(inMenu('UID 33'), findsOneWidget);
+    expect(inMenu('UID 1033'), findsOneWidget);
     await tester.tap(menuItem('All accounts'));
     await tester.pumpAndSettle();
     expect(visibleAccounts(tester), [22, 11]);

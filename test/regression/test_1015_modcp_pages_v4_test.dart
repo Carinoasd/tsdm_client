@@ -4,7 +4,7 @@
 ///
 /// * Asked as a page (`tsdmapp=json&tsdmv=4&nodoc=1`) only once `status` lists it; otherwise the web page exactly as
 ///   before, one request.
-/// * The recorded answer and web page of the same page (an administrator, uid 32, and a moderator, uid 70, on the test
+/// * The recorded answer and web page of the same page (an administrator, uid 1032, and a moderator, uid 1070, on the test
 ///   forum) give the same model: the rows, the texts the page prints (times in the page's format), the fields sent
 ///   back, the forums, the menu.
 /// * The panel's login (`error: modcp_login`) is its login form; the plugin's "no permission" (`modcp_noperm`) reads
@@ -36,8 +36,8 @@ import 'package:universal_html/parsing.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _admin = 32;
-const _mod = 70;
+const _admin = 1032;
+const _mod = 1070;
 
 Map<String, dynamic> _json(String name) => v4Json('g2_modcp_$name.json');
 
@@ -180,7 +180,11 @@ void main() {
       knowV4Status();
       final log = _Log();
       final api = _ready(
-        await _repo(log, api: _json('ban_77'), web: _html('ban_77')).lookupMember(const ModcpMemberQuery.uid(77)).run(),
+        await _repo(
+          log,
+          api: _json('ban_77'),
+          web: _html('ban_77'),
+        ).lookupMember(const ModcpMemberQuery.uid(1077)).run(),
       );
       final web = parseMemberBanPage(parseHtmlDocument(_html('ban_77')), uid: _admin)!;
       final a = api.member!;
@@ -219,7 +223,7 @@ void main() {
     test('edit: the same window either way', () async {
       knowV4Status();
       final api = _ready(
-        await _repo(_Log(), api: _json('edit_77')).lookupMember(const ModcpMemberQuery.uid(77), edit: true).run(),
+        await _repo(_Log(), api: _json('edit_77')).lookupMember(const ModcpMemberQuery.uid(1077), edit: true).run(),
       );
       final web = parseMemberEditPage(parseHtmlDocument(_html('edit_77')), uid: _admin)!;
       expect(api.edit!.fields, web.edit!.fields);
@@ -236,7 +240,7 @@ void main() {
       );
       expect(missing.member, isNull);
       expect(missing.note, t.modcp.memberNotFound);
-      final staff = await _repo(_Log(), api: _json('ban_staff')).lookupMember(const ModcpMemberQuery.uid(33)).run();
+      final staff = await _repo(_Log(), api: _json('ban_staff')).lookupMember(const ModcpMemberQuery.uid(1033)).run();
       expect((_right(staff) as ModcpRefused).message, '您不能直接禁止该用户');
     });
 
@@ -261,7 +265,7 @@ void main() {
     test('ban and edit sent with tsdmv=4, told by the key', () async {
       knowV4Status();
       final member = _ready(
-        await _repo(_Log(), api: _json('ban_77')).lookupMember(const ModcpMemberQuery.uid(77)).run(),
+        await _repo(_Log(), api: _json('ban_77')).lookupMember(const ModcpMemberQuery.uid(1077)).run(),
       ).member!;
       for (final (posted, expected) in [
         (_result('modcp_member_ban_succeed', message: '用户禁止成功'), 'done(1)'),
@@ -276,7 +280,7 @@ void main() {
         expect(_asksV4(log.posts.single.$1), isTrue);
       }
       final edit = _ready(
-        await _repo(_Log(), api: _json('edit_77')).lookupMember(const ModcpMemberQuery.uid(77), edit: true).run(),
+        await _repo(_Log(), api: _json('edit_77')).lookupMember(const ModcpMemberQuery.uid(1077), edit: true).run(),
       ).edit!;
       final log = _Log();
       final edited = await _repo(
@@ -290,14 +294,17 @@ void main() {
     test("the floor's ban window (author column) from the page of the API", () async {
       knowV4Status();
       final log = _Log();
-      final window = await _moderate(log, api: _json('ban_77')).fetchMemberBanWindow(77).run();
+      final window = await _moderate(log, api: _json('ban_77')).fetchMemberBanWindow(1077).run();
       final form = (_right(window) as MemberBanWindowReady).form;
       expect(form.v4, isTrue);
-      expect(form.fields, MemberBanForm.parse(parseHtmlDocument(_html('ban_77')), memberUid: 77, uid: _admin)!.fields);
+      expect(
+        form.fields,
+        MemberBanForm.parse(parseHtmlDocument(_html('ban_77')), memberUid: 1077, uid: _admin)!.fields,
+      );
       for (final (posted, expected) in [
         (_result('modcp_member_ban_succeed'), MemberBanDone),
         (_result('admin_nopermission', ok: 0, message: '没有权限'), MemberBanRefused),
-        ({'ok': 0, 'error': 'modcp_login', 'uid': _admin, 'formhash': 'f1f2f3f4'}, MemberBanSessionEnded),
+        ({'ok': 0, 'error': 'modcp_login', 'uid': _admin, 'formhash': 'XXXXXXXX'}, MemberBanSessionEnded),
       ]) {
         final sent = _Log();
         final outcome = await _moderate(sent, posted: posted).submitMemberBan(form, days: 1).run();
@@ -317,7 +324,7 @@ void main() {
       'id': 5,
       'ip': '203.0.113.7',
       'location': 'LAN',
-      'admin': 'ag_mid',
+      'admin': 'Craig',
       'dateline': 1794511524,
       'expiration': 1795116324,
       'can_delete': 1,
@@ -335,7 +342,7 @@ void main() {
       expect(
         '${entry.id}|${entry.ip}|${entry.admin}|${entry.start}|${entry.end}|${entry.deletable}',
         [
-          '5|203.0.113.7|ag_mid|2026-11-13|2026-11-20|true',
+          '5|203.0.113.7|Craig|2026-11-13|2026-11-20|true',
         ].single,
       );
     });
@@ -348,8 +355,8 @@ void main() {
         (listed([], error: 'format'), 'refused(${t.modcp.ipBanFormat})'),
         (listed([], error: 'cidr'), 'refused(${t.modcp.ipBanCidr})'),
         (listed([], error: 'exists'), 'refused(${t.modcp.ipBanExists})'),
-        ({'ok': 0, 'error': 'modcp_login', 'uid': _admin, 'formhash': 'f1f2f3f4'}, 'sessionEnded'),
-        ({'ok': 0, 'error': 'modcp_noperm', 'uid': _admin, 'formhash': 'f1f2f3f4'}, 'refused(${t.modcp.noPermission})'),
+        ({'ok': 0, 'error': 'modcp_login', 'uid': _admin, 'formhash': 'XXXXXXXX'}, 'sessionEnded'),
+        ({'ok': 0, 'error': 'modcp_noperm', 'uid': _admin, 'formhash': 'XXXXXXXX'}, 'refused(${t.modcp.noPermission})'),
         // No result, but the list holds the new ban: done; no result and nothing new: not known.
         (
           _changed('ipban', (json) {
@@ -389,8 +396,8 @@ void main() {
       expect(_asksV4(log.gets.last), isFalse);
 
       final login = _Log();
-      final needs = await _repo(login, api: _json('login'), web: _html('login'), uid: 33).fetchIpBans().run();
-      final web = ModcpRepository.answerOf<IpBanList>(_html('login'), uid: 33, read: (_, _) => null);
+      final needs = await _repo(login, api: _json('login'), web: _html('login'), uid: 1033).fetchIpBans().run();
+      final web = ModcpRepository.answerOf<IpBanList>(_html('login'), uid: 1033, read: (_, _) => null);
       expect((_right(needs) as ModcpNeedsLogin).formHash, (_right(web) as ModcpNeedsLogin).formHash);
       expect(login.gets, hasLength(1));
     });
@@ -459,7 +466,7 @@ void main() {
   group('announcements (47)', () {
     const item = {
       'id': 3,
-      'author': 'ag_mid',
+      'author': 'Craig',
       'subject': '公告一',
       'type': 1,
       'displayorder': 0,
@@ -580,16 +587,20 @@ void main() {
           (
             'ban',
             _json('ban_77'),
-            const ModcpMemberQuery.uid(77).url('ban'),
+            const ModcpMemberQuery.uid(1077).url('ban'),
             (log, api, uid) =>
-                _repo(log, api: api, web: '', uid: uid).lookupMember(const ModcpMemberQuery.uid(77)).run(),
+                _repo(log, api: api, web: '', uid: uid).lookupMember(const ModcpMemberQuery.uid(1077)).run(),
           ),
           (
             'edit',
             _json('edit_77'),
-            const ModcpMemberQuery.uid(77).url('edit'),
-            (log, api, uid) =>
-                _repo(log, api: api, web: '', uid: uid).lookupMember(const ModcpMemberQuery.uid(77), edit: true).run(),
+            const ModcpMemberQuery.uid(1077).url('edit'),
+            (log, api, uid) => _repo(
+              log,
+              api: api,
+              web: '',
+              uid: uid,
+            ).lookupMember(const ModcpMemberQuery.uid(1077), edit: true).run(),
           ),
           (
             'IP bans',
@@ -644,8 +655,8 @@ void main() {
           (
             "a floor author's ban",
             _json('ban_77'),
-            MemberBanForm.windowUrl(77),
-            (log, api, uid) => _moderate(log, api: api, web: '', uid: uid).fetchMemberBanWindow(77).run(),
+            MemberBanForm.windowUrl(1077),
+            (log, api, uid) => _moderate(log, api: api, web: '', uid: uid).fetchMemberBanWindow(1077).run(),
           ),
         ];
     for (final (label, api, url, call) in pages) {
@@ -705,8 +716,8 @@ void main() {
             'fid': 2,
             'thread_subject': '待审主题',
             'subject': '',
-            'authorid': 38,
-            'author': 'ag_t02',
+            'authorid': 1038,
+            'author': 'Pal02',
             'dateline': 1794511524,
             'message': '第一行\n第二行',
           },
@@ -720,10 +731,10 @@ void main() {
       expect(
         '${item.id}|${item.subject}|${item.author}|${item.authorUid}|${item.time}|${item.message}',
         [
-          '9203364|待审主题|ag_t02|38|2026-11-13 03:25|第一行\n第二行',
+          '9203364|待审主题|Pal02|1038|2026-11-13 03:25|第一行\n第二行',
         ].single,
       );
-      expect(page.fields, {'formhash': 'f1f2f3f4', 'filter': '0', 'fid': '2'});
+      expect(page.fields, {'formhash': 'XXXXXXXX', 'filter': '0', 'fid': '2'});
       final log = _Log();
       final outcome = await _moderate(
         log,
@@ -740,8 +751,8 @@ void main() {
         (_result('modcp_mod_succeed', uid: _mod), 'failed(IdentityChangedException)'),
         (_result('modcp_noaction', ok: 0, message: '请选择操作'), 'refused(请选择操作)'),
         (_result(''), 'refused()'),
-        ({'ok': 0, 'error': 'modcp_login', 'uid': _admin, 'formhash': 'f1f2f3f4'}, 'refused()'),
-        ({'ok': 0, 'error': 'modcp_noperm', 'uid': _admin, 'formhash': 'f1f2f3f4'}, 'refused(${t.modcp.noPermission})'),
+        ({'ok': 0, 'error': 'modcp_login', 'uid': _admin, 'formhash': 'XXXXXXXX'}, 'refused()'),
+        ({'ok': 0, 'error': 'modcp_noperm', 'uid': _admin, 'formhash': 'XXXXXXXX'}, 'refused(${t.modcp.noPermission})'),
       ]) {
         final sent = await _moderate(
           _Log(),

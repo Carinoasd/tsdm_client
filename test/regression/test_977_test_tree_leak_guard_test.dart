@@ -13,16 +13,15 @@
 // - the test accounts' name prefix;
 // - a Discuz cookie prefix other than the live forum's `Ystv_2132_` (or the placeholders `xxxx_2132_`, `test_`).
 //
-// Kept on purpose: the test accounts' names (`ag_low`, `ag_admin`, ...) as post authors; they say nothing about a
-// person and the tests read them.
+// The names and uids of the test accounts and the formhash values are checked by test_1528 (samples de-identified).
 //
 // Before pushing a new or re-recorded fixture:
 // 1. Replace the site name with 「测试论坛」, the site address with `https://forum.test` (or `https://www.tsdm39.com`
 //    where a forum URL is expected, e.g. inside the base64 `REPORTURL`), the cookie prefix with `Ystv_2132_`, an IP
 //    address with one of the documentation ranges (`203.0.113.x`, `198.51.100.x`, `192.0.2.x`), and the
-//    uid / formhash / posttime with the fake values of the existing fixtures (uid 31, formhash `f1f2f3f4`, posttime
-//    `1700000000`; see `test/data/tsdmapp/post_v16_newthread.json`). Never commit a password, a real cookie or a
-//    real formhash.
+//    member names, uids, formhash and posttime with the placeholders of the existing fixtures (names and uids as
+//    test_1528 says, formhash `XXXXXXXX`, posttime `1700000000`; see `test/data/tsdmapp/post_v16_newthread.json`).
+//    Never commit a password, a real cookie or a real formhash.
 // 2. Run this test: `~/.local/bin/ftest test/regression/test_977_test_tree_leak_guard_test.dart`. Each finding is
 //    printed as `path:line rule (how it was found)`.
 // 3. Only when a hit is really needed (a loopback server of the test, an input the test feeds on purpose), add it to

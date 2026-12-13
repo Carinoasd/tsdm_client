@@ -27,8 +27,8 @@ import 'package:tsdm_client/shared/providers/net_client_provider/net_client_prov
 import 'package:tsdm_client/utils/html/html_muncher.dart';
 import 'package:universal_html/parsing.dart';
 
-/// The token of attachment [aid] of thread 1000 for uid 31.
-String _token(int aid) => Uri.encodeQueryComponent(base64.encode(utf8.encode('$aid|f1f2f3f4|1700000000|31|1000')));
+/// The token of attachment [aid] of thread 1000 for uid 1031.
+String _token(int aid) => Uri.encodeQueryComponent(base64.encode(utf8.encode('$aid|XXXXXXXX|1700000000|31|1000')));
 
 /// The forum: answers by url, records every url asked for.
 final class _Fetcher extends ChangeNotifier implements AttachmentFetcher {
@@ -202,12 +202,12 @@ void main() {
 
     test('a link written as http goes to the canonical https host, each hop too', () async {
       const storage = 'https://cdn.example.test/a.zip';
-      const credit = '$baseUrl/forum.php?mod=misc&action=attachcredit&aid=36&formhash=f1f2f3f4';
+      const credit = '$baseUrl/forum.php?mod=misc&action=attachcredit&aid=36&formhash=XXXXXXXX';
       final paid = '$canonical&ck=c1c2c3c4';
       final fetcher = _Fetcher(
         {
           // The forum answers with its own host in http: still asked for over https.
-          canonical: _redirect('http://tsdm39.com/forum.php?mod=misc&action=attachcredit&aid=36&formhash=f1f2f3f4'),
+          canonical: _redirect('http://tsdm39.com/forum.php?mod=misc&action=attachcredit&aid=36&formhash=XXXXXXXX'),
           paid: _redirect(storage),
           storage: _file(),
         },
@@ -221,7 +221,7 @@ void main() {
       );
       final manager = managerOf(fetcher);
       final item = await manager.start(
-        uid: 31,
+        uid: 1031,
         url: 'http://tsdm39.com/forum.php?mod=attachment&aid=$token',
         filename: 'a.zip',
       );
@@ -236,7 +236,7 @@ void main() {
     test('a relative link downloads as before', () async {
       final fetcher = _Fetcher({canonical: _file()});
       final manager = managerOf(fetcher);
-      final item = await manager.start(uid: 31, url: 'forum.php?mod=attachment&aid=$token', filename: 'a.zip');
+      final item = await manager.start(uid: 1031, url: 'forum.php?mod=attachment&aid=$token', filename: 'a.zip');
       expect((await finished(manager, item)).status, AttachmentDownloadStatus.completed);
       expect(fetcher.requests, [canonical]);
     });
@@ -244,10 +244,10 @@ void main() {
     test('the same attachment written another way is the same download', () async {
       final fetcher = _Fetcher({canonical: _file()});
       final manager = managerOf(fetcher);
-      final first = await manager.start(uid: 31, url: canonical, filename: 'a.zip');
+      final first = await manager.start(uid: 1031, url: canonical, filename: 'a.zip');
       await finished(manager, first);
       final again = await manager.start(
-        uid: 31,
+        uid: 1031,
         url: 'HTTP://TSDM39.COM/forum.php?mod=attachment&aid=$token',
         filename: 'a.zip',
       );

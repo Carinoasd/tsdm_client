@@ -32,7 +32,7 @@ import 'package:tsdm_client/i18n/strings.g.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 /// The channels a launch of url_launcher may go through.
 const _launcherChannels = [
@@ -68,14 +68,14 @@ Map<String, dynamic> _given(String operation) => v4Json('magic_log_v71_givelog_e
       'name': '猫娘卡',
       'dateline': 1700000000,
       'amount': 2,
-      'user': {'uid': 33, 'username': 'ag_mid'},
+      'user': {'uid': 1033, 'username': 'Craig'},
     },
     {
       'magicid': 1,
       'name': '抢沙发卡',
       'dateline': 0,
       'amount': 1,
-      'user': {'uid': 34, 'username': 'ag_area'},
+      'user': {'uid': 1034, 'username': 'Faythe'},
     },
   ];
 
@@ -156,7 +156,7 @@ void main() {
       expect(first.name, '猫娘卡');
       expect(first.time, isNotNull);
       expect(first.target?.kind, MagicLogTargetKind.user);
-      expect(first.target?.url, '$baseUrl/home.php?mod=space&uid=31');
+      expect(first.target?.url, '$baseUrl/home.php?mod=space&uid=1031');
       expect(list.entries[1].target, isNull);
       final extra = list.entries.sublist(rows.length);
       expect(extra[0].time, isNull);
@@ -183,8 +183,8 @@ void main() {
 
     test('given and received: to or from whom', () {
       final given = magicLogPageFromApi(_given('givelog'), MagicLogTab.give);
-      expect(given.entries.first.userId, 33);
-      expect(given.entries.first.username, 'ag_mid');
+      expect(given.entries.first.userId, 1033);
+      expect(given.entries.first.username, 'Craig');
       expect(given.entries.first.amount, 2);
       expect(given.entries.last.time, isNull);
       final empty = magicLogPageFromApi(v4Json('magic_log_v71_givelog_empty.json'), MagicLogTab.give);
@@ -249,7 +249,7 @@ void main() {
         throwsA(matcher),
       );
       await refused(
-        v4Json('magic_log_v71_uselog.json')..['uid'] = 77,
+        v4Json('magic_log_v71_uselog.json')..['uid'] = 1077,
         isA<MagicIdentityException>().having((e) => e.guest, 'guest', isFalse),
       );
       await refused(
@@ -278,7 +278,7 @@ void main() {
       await cubit.ensureLoaded(MagicLogTab.use);
       expect(h.asked.where((u) => u.contains('uselog')), hasLength(1));
       final loading = cubit.load(MagicLogTab.buy);
-      uid = 77;
+      uid = 1077;
       await loading;
       expect(cubit.state.tab(MagicLogTab.buy).page, isNull);
     });
@@ -301,7 +301,7 @@ void main() {
     expect(find.byKey(const ValueKey('magic-log-target-1')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('magic-log-tab-give')));
     await tester.pumpAndSettle();
-    expect(find.text(t.magicCenter.forumWords.givenTo(name: 'ag_mid')), findsOneWidget);
+    expect(find.text(t.magicCenter.forumWords.givenTo(name: 'Craig')), findsOneWidget);
     expect(find.text(t.magicCenter.owned(count: 2)), findsOneWidget);
   });
 

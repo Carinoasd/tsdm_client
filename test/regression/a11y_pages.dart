@@ -167,7 +167,7 @@ String _replyThread() =>
 ${[for (var f = 1; f <= 3; f++) _replyFloor(f)].join('\n')}
 </div></div>
 <form id="fastpostform" action="forum.php?mod=post&action=reply&fid=8&tid=$a11yTid&extra=&replysubmit=yes">
-<input type="hidden" name="formhash" value="f1f2f3f4" /><textarea name="message"></textarea></form>
+<input type="hidden" name="formhash" value="XXXXXXXX" /><textarea name="message"></textarea></form>
 </body></html>''';
 
 /// The forum of test_990: the forum list, a thread that takes replies, the form of a new thread, a conversation; an
@@ -194,7 +194,7 @@ ${[for (var f = 1; f <= 3; f++) _replyFloor(f)].join('\n')}
 
 Map<String, dynamic> _api390(String name) => {
   ...jsonDecode(File('test/data/tsdmapp_390/$name.json').readAsStringSync()) as Map<String, dynamic>,
-  'uid': 33,
+  'uid': 1033,
 };
 
 typedef _Answer = Either<AppException, ({int statusCode, Object? data})>;
@@ -209,12 +209,12 @@ Widget a11yModeratorPanel() {
             ..._api390('modcp_home'),
             'counts': {'moderate': 4, 'notes': 2, 'forums': 20},
           }
-        : "<script>var discuz_uid = '33';</script><div class=\"appl\"><ul>\n"
+        : "<script>var discuz_uid = '1033';</script><div class=\"appl\"><ul>\n"
               '<li><a href="forum.php?mod=modcp&action=home">x</a></li>\n'
               '<li><a href="forum.php?mod=modcp&action=forumaccess">x</a></li></ul></div>',
   ));
   Future<_Answer> post(String url, Map<String, String> body) async => right((statusCode: 200, data: null));
-  final panel = ModcpRepository(get: get, post: post, currentUid: () => 33);
+  final panel = ModcpRepository(get: get, post: post, currentUid: () => 1033);
   return ModeratorPanelPage(
     repository: panel,
     staffTools: () async => (grant: true, issue: true),
@@ -222,7 +222,7 @@ Widget a11yModeratorPanel() {
     adminAccess: () async => AdminAccess.fromJson(adminFixture('admin_founder')),
     batchRate: () async => null,
     modcpPages: () async => {'home', 'thread', 'forumaccess'},
-    pagesRepository: ModcpPagesRepository(panel: panel, get: get, post: post, currentUid: () => 33),
+    pagesRepository: ModcpPagesRepository(panel: panel, get: get, post: post, currentUid: () => 1033),
   );
 }
 

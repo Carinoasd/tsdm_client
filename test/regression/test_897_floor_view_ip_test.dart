@@ -29,7 +29,7 @@ Map<String, dynamic> _json(String path) =>
 
 const _url = '$baseUrl/forum.php?mod=topicadmin&action=getip&fid=2&tid=9202952&pid=11736';
 
-ThreadAdminRepository _repo({required Object? answer, int uid = 32, List<String>? asked}) => ThreadAdminRepository(
+ThreadAdminRepository _repo({required Object? answer, int uid = 1032, List<String>? asked}) => ThreadAdminRepository(
   get: (url) async {
     asked?.add(url);
     return right((statusCode: 200, data: answer));
@@ -82,9 +82,9 @@ void main() {
       expect(
         (ip.uid, ip.pid, ip.author, ip.ip, ip.port, ip.location),
         (
-          32,
+          1032,
           11736,
-          'ag_admin',
+          'Chuck',
           '203.0.113.5',
           42204,
           'Reserved',
@@ -95,12 +95,12 @@ void main() {
     });
 
     test("refused in the forum's words; another account's, or another url, is never read", () async {
-      final refused = await _repo(answer: _json('moderate/getip_refused'), uid: 70).fetchFloorIp(_url, pid: 11736);
+      final refused = await _repo(answer: _json('moderate/getip_refused'), uid: 1070).fetchFloorIp(_url, pid: 11736);
       expect(
         (refused.getRight().toNullable()! as ThreadAdminWindowRefused<FloorIp>).message,
         '抱歉，您没有权限查看更高级别的管理员 IP',
       );
-      final other = await _repo(answer: _json('moderate/getip'), uid: 35).fetchFloorIp(_url, pid: 11736);
+      final other = await _repo(answer: _json('moderate/getip'), uid: 1035).fetchFloorIp(_url, pid: 11736);
       expect(other.getLeft().toNullable(), isA<IdentityChangedException>());
       final floor = await _repo(answer: _json('moderate/getip')).fetchFloorIp(_url, pid: 11737);
       expect(floor.isLeft(), isTrue);

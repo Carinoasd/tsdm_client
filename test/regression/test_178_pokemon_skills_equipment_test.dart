@@ -390,9 +390,9 @@ void main() {
   group('formHashOf', () {
     test('reads the formhash the plugin API asks for', () {
       // The hidden input Discuz renders in its forms.
-      expect(formHashOf('<input type="hidden" name="formhash" value="880b8aa1" />'), '880b8aa1');
+      expect(formHashOf('<input type="hidden" name="formhash" value="XXXXXXXX" />'), 'XXXXXXXX');
       // The inline script the plugin's own front-end reads it from.
-      expect(formHashOf("const formhash = '43749fab'; window.fetch = ..."), '43749fab');
+      expect(formHashOf("const formhash = 'YYYYYYYY'; window.fetch = ..."), 'YYYYYYYY');
       expect(formHashOf('<html>no hash here</html>'), isNull);
     });
   });

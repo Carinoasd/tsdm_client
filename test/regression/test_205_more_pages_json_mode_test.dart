@@ -944,7 +944,7 @@ void main() {
     test('a guest served the thread cache: the posts of the answer are read, the thread asked once', () async {
       // `viewthread_loadcache` prints the cached page and ends the request before the thread is built, as the
       // challenge does: the plugin answers `unknown`, but its document holds the whole post list.
-      final html = _read('tsdmapp/thread_plain.html').replaceAll("discuz_uid = '31'", "discuz_uid = '0'");
+      final html = _read('tsdmapp/thread_plain.html').replaceAll("discuz_uid = '1031'", "discuz_uid = '0'");
       final cached = <String, Object?>{
         'ok': 0,
         'error': 'unknown',

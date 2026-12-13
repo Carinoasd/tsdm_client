@@ -9,7 +9,7 @@ void main() {
   const sources = QuickOpenSources(
     forums: [(fid: 1, name: '动漫天地'), (fid: 2, name: 'Anime Talk'), (fid: 3, name: '原创绘图区')],
     threads: [(tid: 900, title: '动漫新番推荐'), (tid: 800, title: 'Weekly anime chat'), (tid: 700, title: '无关的帖子')],
-    users: [(uid: '31', name: 'Anime_fan'), (uid: '32', name: 'someone')],
+    users: [(uid: '1031', name: 'Anime_fan'), (uid: '1032', name: 'someone')],
   );
 
   group('typed target', () {
@@ -129,7 +129,7 @@ void main() {
       expect(forum.route.pathParameters, {'fid': '2'});
       final user = list.firstWhere((e) => e.kind == QuickOpenKind.user);
       expect(user.route.screenPath, ScreenPaths.profile);
-      expect(user.route.queryParameters, {'uid': '31'});
+      expect(user.route.queryParameters, {'uid': '1031'});
     });
   });
 }

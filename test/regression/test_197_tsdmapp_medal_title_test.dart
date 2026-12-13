@@ -25,14 +25,14 @@ import 'package:tsdm_client/shared/providers/net_client_provider/net_client_prov
 import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver.dart';
 import 'package:tsdm_client/shared/providers/providers.dart';
 
-const _uid = 35;
+const _uid = 1035;
 
 Map<String, dynamic> _shop({int page = 1, int pages = 3, int balance = 500}) => {
   'ok': 1,
   'api': 1,
   'installed': 1,
   'uid': _uid,
-  'formhash': 'abcd1234',
+  'formhash': 'XXXXXXXX',
   'query': {'filter': 'all', 'sort': 'order', 'q': '', 'page': page, 'pages': pages, 'perpage': 40, 'total': 100},
   'credit': {'id': 2, 'title': '天使币', 'balance': balance},
   'items': [
@@ -60,7 +60,7 @@ Map<String, dynamic> _shop({int page = 1, int pages = 3, int balance = 500}) => 
   'buy_form': {
     'url': 'plugin.php?id=tsdmtitle:tsdmtitle&action=buy',
     'fields': {
-      'formhash': 'abcd1234',
+      'formhash': 'XXXXXXXX',
       'buysubmit': 'true',
       'tsdmtitle_return': 'plugin.php?id=tsdmtitle:tsdmtitle&action=shop',
     },
@@ -72,7 +72,7 @@ Map<String, dynamic> _titles() => {
   'ok': 1,
   'installed': 1,
   'uid': _uid,
-  'formhash': 'abcd1234',
+  'formhash': 'XXXXXXXX',
   'query': {'filter': 'all', 'q': '', 'page': 1, 'pages': 1, 'perpage': 200, 'total': 3},
   'titles': [
     {'id': 1, 'name': '戴着的', 'image': '$baseUrl/data/t/1.png', 'expired': 0, 'worn': 1},
@@ -140,7 +140,7 @@ Map<String, dynamic> _medals({
   ],
   'claim_form': {
     'url': claimUrl,
-    'fields': {'formhash': 'abcd1234', 'dsumcsubmit': '1'},
+    'fields': {'formhash': 'XXXXXXXX', 'dsumcsubmit': '1'},
     'item_fields': ['medalid', 'method', 'credit'],
   },
 };
@@ -196,7 +196,7 @@ void main() {
       final form = shop.items.first.form!;
       expect(form.url, titleBuyUrl);
       expect(form.body(), {
-        'formhash': 'abcd1234',
+        'formhash': 'XXXXXXXX',
         'tsdmtitle_return': 'plugin.php?id=tsdmtitle:tsdmtitle&action=shop',
         'buyid': '11',
         'buysubmit': 'true',
@@ -269,7 +269,7 @@ void main() {
       expect(buy.accountStatus, '您的发帖数不足');
       expect(buy.actions.map((a) => a.type), [MedalActionType.purchase, MedalActionType.manualReview]);
       expect(buy.actions.first.formData, {
-        'formhash': 'abcd1234',
+        'formhash': 'XXXXXXXX',
         'dsumcsubmit': '1',
         'medalid': '101',
         'method': '5',

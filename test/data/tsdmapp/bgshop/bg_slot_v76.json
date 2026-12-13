@@ -2,8 +2,8 @@
  "ok": 1,
  "api": 1,
  "time": 1700000000,
- "uid": 31,
- "formhash": "f1f2f3f4",
+ "uid": 1031,
+ "formhash": "XXXXXXXX",
  "installed": 1,
  "type": "bg_slot",
  "schema": 76,
@@ -45,7 +45,7 @@
   "url": "plugin.php?id=background:memcp&ac=slot",
   "method": "GET",
   "fields": {
-   "formhash": "f1f2f3f4"
+   "formhash": "XXXXXXXX"
   },
   "sid_field": "changesid",
   "side_field": "bgside",

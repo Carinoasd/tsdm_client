@@ -27,8 +27,8 @@ import 'package:tsdm_client/shared/models/models.dart';
 import 'package:universal_html/parsing.dart';
 
 const _dir = 'test/data/moderate';
-const _member = 42;
-const _uid = 31;
+const _member = 1042;
+const _uid = 1031;
 const _fid = 10;
 
 String _text(String name) => File('$_dir/$name').readAsStringSync();
@@ -62,11 +62,11 @@ void main() {
       expect(form.banned, isFalse);
       expect(form.uid, _uid);
       // The hidden fields of the window, not the uid box of the panel's search form before it.
-      expect(form.fields, {'formhash': 'f1f2f3f4', 'username': '', 'uid': '42'});
+      expect(form.fields, {'formhash': 'XXXXXXXX', 'username': '', 'uid': '1042'});
       expect(form.body(days: 3, reason: ' 灌水 '), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'username': '',
-        'uid': '42',
+        'uid': '1042',
         'bannew': '4',
         'banexpirynew': '3',
         'reason': '灌水',
@@ -86,7 +86,7 @@ void main() {
     });
 
     test('the window of another member is no window of this one', () {
-      expect(_windowOf('member_ban_form.html', member: 43).getRight().toNullable(), isA<MemberBanWindowRefused>());
+      expect(_windowOf('member_ban_form.html', member: 1043).getRight().toNullable(), isA<MemberBanWindowRefused>());
     });
 
     test('neither the ban nor its lifting offered: no window', () {
@@ -117,13 +117,13 @@ void main() {
     test('the panel asks the password, or refuses an account that has no access', () {
       final login = _windowOf('queue_login.html').getRight().toNullable();
       expect(login, isA<MemberBanNeedsLogin>());
-      expect((login! as MemberBanNeedsLogin).formHash, 'f1f2f3f4');
+      expect((login! as MemberBanNeedsLogin).formHash, 'XXXXXXXX');
       final refused = _windowOf('queue_noaccess.html').getRight().toNullable();
       expect((refused! as MemberBanWindowRefused).message, contains('没有权限访问管理面板'));
     });
 
     test('a page served to another account', () {
-      expect(_windowOf('member_ban_form.html', uid: 35).getLeft().toNullable(), isA<IdentityChangedException>());
+      expect(_windowOf('member_ban_form.html', uid: 1035).getLeft().toNullable(), isA<IdentityChangedException>());
     });
   });
 
@@ -141,7 +141,7 @@ void main() {
       expect(json['ok'], 1);
       final answer = _outcomeOf('member_ban_result_login.json').getRight().toNullable();
       expect(answer, isA<MemberBanSessionEnded>());
-      expect((answer! as MemberBanSessionEnded).formHash, 'f1f2f3f4');
+      expect((answer! as MemberBanSessionEnded).formHash, 'XXXXXXXX');
     });
 
     test('a page that is no login form is a refusal without words', () {
@@ -169,11 +169,11 @@ void main() {
 
     test('an answer for another account', () {
       expect(
-        _outcomeOf('member_ban_result_succeed.json', uid: 35).getLeft().toNullable(),
+        _outcomeOf('member_ban_result_succeed.json', uid: 1035).getLeft().toNullable(),
         isA<IdentityChangedException>(),
       );
       expect(
-        _outcomeOf('member_ban_result_succeed.html', uid: 35).getLeft().toNullable(),
+        _outcomeOf('member_ban_result_succeed.html', uid: 1035).getLeft().toNullable(),
         isA<IdentityChangedException>(),
       );
     });
@@ -195,7 +195,7 @@ void main() {
         currentUid: () => _uid,
       );
       final window = await repo.fetchMemberBanWindow(_member).run();
-      expect(gets.single, endsWith('forum.php?mod=modcp&action=member&op=ban&uid=42'));
+      expect(gets.single, endsWith('forum.php?mod=modcp&action=member&op=ban&uid=1042'));
       final form = (window.getRight().toNullable()! as MemberBanWindowReady).form;
       final outcome = await repo.submitMemberBan(form, days: 30, reason: '广告').run();
       expect(outcome.getRight().toNullable(), isA<MemberBanDone>());
@@ -218,7 +218,7 @@ void main() {
       );
       final form = _window('member_ban_form.html');
       expect((await repo.submitMemberBan(form).run()).getRight().toNullable(), isA<MemberBanUnknown>());
-      uid = 35;
+      uid = 1035;
       expect((await repo.submitMemberBan(form).run()).getLeft().toNullable(), isA<IdentityChangedException>());
       expect(posted, 1);
     });
@@ -259,19 +259,19 @@ void main() {
       final column = parseHtmlDocument(
         '<td class="pls"><p><a href="admin.php?action=members&operation=ban&username=%E6%B5%8B&frames=yes">禁止</a></p></td>',
       ).body;
-      expect(memberBanUidIn(column, authorUid: 42), 42);
+      expect(memberBanUidIn(column, authorUid: 1042), 1042);
       expect(memberBanUidIn(column), isNull);
       final other = parseHtmlDocument(
         '<p><a href="https://example.com/forum.php?mod=modcp&action=member&op=ban&uid=9">x</a></p>',
       );
-      expect(memberBanUidIn(other.body, authorUid: 42), isNull);
+      expect(memberBanUidIn(other.body, authorUid: 1042), isNull);
     });
 
     test("a ban link naming someone else than the floor's author is not this floor's", () {
       final column = parseHtmlDocument(
         '<td class="pls"><p><a href="forum.php?mod=modcp&amp;action=member&amp;op=ban&amp;uid=9">禁止</a></p></td>',
       ).body;
-      expect(memberBanUidIn(column, authorUid: 42), isNull);
+      expect(memberBanUidIn(column, authorUid: 1042), isNull);
       expect(memberBanUidIn(column, authorUid: 9), 9);
       expect(memberBanUidIn(column), 9);
     });

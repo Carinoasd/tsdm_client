@@ -27,7 +27,7 @@ void main() {
     final data = File('test/data/login_form.xml').readAsStringSync();
     final hash = LoginParser.parseLoginHash(data).unwrap();
     expect(hash.loginHash, 'LOr87');
-    expect(hash.formHash, '6ec78a6a');
+    expect(hash.formHash, 'XXXXXXXX');
     expect(hash.secCodeHash, isNull);
     expect(hash.needCaptcha, isFalse);
   });

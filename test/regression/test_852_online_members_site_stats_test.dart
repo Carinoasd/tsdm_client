@@ -75,13 +75,13 @@ void main() {
     });
 
     test('the state of the web page carries it, the structured answer none (and asks nothing for it)', () {
-      final web = HomepageBloc.parseStateForTest(_doc('test/data/tsdmapp/s3_index.html'), 'ag_low');
+      final web = HomepageBloc.parseStateForTest(_doc('test/data/tsdmapp/s3_index.html'), 'Carlos');
       expect(web.onlineSummary, hasLength(3));
       final json =
           jsonDecode(File('test/data/tsdmapp/index_v5_member.json').readAsStringSync()) as Map<String, dynamic>;
-      expect(homepageStateFromApi(json, 'ag_low').onlineSummary, isEmpty);
+      expect(homepageStateFromApi(json, 'Carlos').onlineSummary, isEmpty);
       // An answer before plugin 3.8.0 has no numbers either (test_854 has the later one): the title alone.
-      expect(homepageStateFromApi(json, 'ag_low').online, isNull);
+      expect(homepageStateFromApi(json, 'Carlos').online, isNull);
     });
   });
 
@@ -138,7 +138,7 @@ void main() {
     test('the structured answer: every member with the group the forum gives', () {
       final json = friendApiAnswerOf(_raw('online_v10.json'))!;
       final page = friendListPageFromApi(json, FriendRepository.onlineListUrl);
-      expect(page.items.map((e) => e.username), ['ag_admin', 'ag_mid', 'ag_low2', 'ag_mod', 'acct_pw']);
+      expect(page.items.map((e) => e.username), ['Chuck', 'Craig', 'Trudy', 'Vanna', 'acct_pw']);
       expect(page.items.first.groupName, '管理员');
       expect(page.totalCount, 5);
       expect(page.nextPageUrl, isNull);
@@ -146,8 +146,8 @@ void main() {
 
     test('the web page: every row, friends or not (the rows carry an add-friend link)', () {
       final page = parseFriendListPage(_doc('$_dir/online_web.html'), visitor: true);
-      expect(page.items.map((e) => e.uid), ['35', '33', '94']);
-      expect(page.items.first.username, 'ag_low2');
+      expect(page.items.map((e) => e.uid), ['1035', '1033', '94']);
+      expect(page.items.first.username, 'Trudy');
     });
   });
 

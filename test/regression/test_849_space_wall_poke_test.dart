@@ -63,7 +63,7 @@ Response<dynamic> _ok(Object? data, String url) => Response<dynamic>(
 
 /// A transport recording what goes out.
 final class _Transport {
-  _Transport({this.uid = 31});
+  _Transport({this.uid = 1031});
 
   int? uid;
   final gets = <String>[];
@@ -94,15 +94,15 @@ void main() {
     test("another member's wall: the messages, the delete link on the viewer's own, no reply", () {
       final page = _wall('wall_other');
       expect(page.items, hasLength(20));
-      expect(page.nextPageUrl, '$baseUrl/home.php?mod=space&uid=35&do=wall&page=2');
-      expect(page.session?.uid, 31);
-      expect(page.session?.formHash, 'f1f2f3f4');
+      expect(page.nextPageUrl, '$baseUrl/home.php?mod=space&uid=1035&do=wall&page=2');
+      expect(page.session?.uid, 1031);
+      expect(page.session?.formHash, 'XXXXXXXX');
       expect(page.canPost, isTrue);
       expect(page.message, isNull);
-      final own = page.items.where((e) => e.uid == 31).toList();
+      final own = page.items.where((e) => e.uid == 1031).toList();
       expect(own, isNotEmpty);
       expect(own.every((e) => e.canDelete), isTrue);
-      expect(page.items.where((e) => e.uid != 31).every((e) => !e.canDelete), isTrue);
+      expect(page.items.where((e) => e.uid != 1031).every((e) => !e.canDelete), isTrue);
       expect(page.items.every((e) => !e.canReply), isTrue);
       final first = page.items.first;
       expect(first.author, '测试会员甲');
@@ -112,10 +112,10 @@ void main() {
 
     test('the own wall: reply and delete on the messages of others', () {
       final page = _wall('wall_own');
-      expect(page.session?.uid, 35);
+      expect(page.session?.uid, 1035);
       expect(page.items, hasLength(20));
       expect(page.items.every((e) => e.canDelete), isTrue);
-      expect(page.items.where((e) => e.uid != 35).every((e) => e.canReply), isTrue);
+      expect(page.items.where((e) => e.uid != 1035).every((e) => e.canReply), isTrue);
       expect(page.nextPageUrl, contains('page=2'));
       final last = _wall('wall_own_p2');
       expect(last.items, isNotEmpty);
@@ -172,32 +172,32 @@ void main() {
   });
 
   group('wall writes', () {
-    const session = SpaceSession(uid: 31, formHash: 'f1f2f3f4');
+    const session = SpaceSession(uid: 1031, formHash: 'XXXXXXXX');
 
     test('a message, posted once as the quick message box sends it', () async {
       final net = _Transport()..postAnswer = (_, _) => _text('result_wall_posted.json');
-      final result = await net.repository().postWall(session, 35, '  你好\n第二行 ');
+      final result = await net.repository().postWall(session, 1035, '  你好\n第二行 ');
       expect(result.outcome, SpaceWriteOutcome.done);
       expect(result.message, '操作成功');
       final (url, body) = net.posts.single;
       expect(url, SpaceSocialRepository.commentSubmitUrl);
       expect(url, contains('inajax=1'));
       expect(body, {
-        'formhash': 'f1f2f3f4',
-        'id': '35',
+        'formhash': 'XXXXXXXX',
+        'id': '1035',
         'idtype': 'uid',
         'commentsubmit': 'true',
         'message': '你好\n第二行',
         'quickcomment': 'true',
-        'handlekey': 'qcwall_35',
+        'handlekey': 'qcwall_1035',
       });
     });
 
     test("a reply names the message and tells the forum's words", () async {
-      final net = _Transport(uid: 35)..postAnswer = (_, _) => _text('result_wall_replied.json');
+      final net = _Transport(uid: 1035)..postAnswer = (_, _) => _text('result_wall_replied.json');
       final result = await net.repository().postWall(
-        const SpaceSession(uid: 35, formHash: 'f1f2f3f4'),
-        35,
+        const SpaceSession(uid: 1035, formHash: 'XXXXXXXX'),
+        1035,
         '回覆',
         replyTo: 58,
       );
@@ -205,14 +205,14 @@ void main() {
       expect(result.message, '已经回复到测试会员丙的留言板');
       final (_, body) = net.posts.single;
       expect(body['cid'], '58');
-      expect(body['id'], '35');
+      expect(body['id'], '1035');
       expect(body.containsKey('quickcomment'), isFalse);
       expect(body['handlekey'], 'replycommenthk_58');
     });
 
     test('refusals are the forum words, sent once', () async {
       final net = _Transport()..postAnswer = (_, _) => _text('result_wall_too_fast.json');
-      final fast = await net.repository().postWall(session, 35, 'x');
+      final fast = await net.repository().postWall(session, 1035, 'x');
       expect(fast.outcome, SpaceWriteOutcome.rejected);
       expect(fast.message, '抱歉，两次发布操作太快，请等待 15 秒再试');
       net.postAnswer = (_, _) => _text('result_wall_delete_denied.json');
@@ -221,7 +221,7 @@ void main() {
       expect(denied.message, '抱歉，您没有权限删除此评论');
       final (url, body) = net.posts.last;
       expect(url, '$baseUrl/home.php?mod=spacecp&ac=comment&op=delete&cid=6&inajax=1');
-      expect(body, {'formhash': 'f1f2f3f4', 'deletesubmit': 'true', 'handlekey': 'delcommenthk_6'});
+      expect(body, {'formhash': 'XXXXXXXX', 'deletesubmit': 'true', 'handlekey': 'delcommenthk_6'});
       net.postAnswer = (_, _) => _text('result_wall_deleted.json');
       expect((await net.repository().deleteWall(session, 58)).outcome, SpaceWriteOutcome.done);
       net.postAnswer = (_, _) => _text('result_wall_delete_missing.json');
@@ -235,34 +235,34 @@ void main() {
       final net = _Transport();
       final repo = net.repository();
       expect(
-        (await repo.postWall(const SpaceSession(uid: 35, formHash: 'f1f2f3f4'), 35, 'x')).outcome,
+        (await repo.postWall(const SpaceSession(uid: 1035, formHash: 'XXXXXXXX'), 1035, 'x')).outcome,
         SpaceWriteOutcome.identityChanged,
       );
-      net.uid = 35;
+      net.uid = 1035;
       expect((await repo.deleteWall(session, 1)).outcome, SpaceWriteOutcome.identityChanged);
       expect(net.posts, isEmpty);
       net
-        ..uid = 31
+        ..uid = 1031
         ..failPost = true;
-      expect((await repo.postWall(session, 35, 'x')).outcome, SpaceWriteOutcome.unconfirmed);
+      expect((await repo.postWall(session, 1035, 'x')).outcome, SpaceWriteOutcome.unconfirmed);
       expect(net.posts, hasLength(1));
       repo.invalidate();
       net.failPost = false;
-      expect((await repo.postWall(session, 35, 'x')).outcome, SpaceWriteOutcome.identityChanged);
+      expect((await repo.postWall(session, 1035, 'x')).outcome, SpaceWriteOutcome.identityChanged);
       expect(net.posts, hasLength(1));
     });
 
     test("without the app API: the popup's handlers", () async {
       final net = _Transport()..postAnswer = (_, _) => _text('ajax_wall_posted.xml');
-      final posted = await net.repository().postWall(session, 35, 'x');
+      final posted = await net.repository().postWall(session, 1035, 'x');
       expect(posted.outcome, SpaceWriteOutcome.done);
       expect(posted.message, '操作成功');
       net.postAnswer = (_, _) => _text('ajax_poke_form_self.xml');
-      final refused = await net.repository().postWall(session, 35, 'x');
+      final refused = await net.repository().postWall(session, 1035, 'x');
       expect(refused.outcome, SpaceWriteOutcome.rejected);
       expect(refused.message, '不能向自己打招呼');
       net.postAnswer = (_, _) => '<html></html>';
-      expect((await net.repository().postWall(session, 35, 'x')).outcome, SpaceWriteOutcome.unconfirmed);
+      expect((await net.repository().postWall(session, 1035, 'x')).outcome, SpaceWriteOutcome.unconfirmed);
     });
   });
 
@@ -270,10 +270,10 @@ void main() {
     test('the form: the greetings the forum offers, the one it checked, the member greeted', () {
       final page = parsePokeForm(parseHtmlDocument(_text('poke_form.html')), reply: false);
       final form = page.form!;
-      expect(form.uid, 31);
-      expect(form.targetUid, 35);
+      expect(form.uid, 1031);
+      expect(form.targetUid, 1035);
       expect(form.targetName, '测试会员乙');
-      expect(form.formHash, 'f1f2f3f4');
+      expect(form.formHash, 'XXXXXXXX');
       expect(form.icons, hasLength(14));
       expect(form.icons.first.id, '0');
       expect(form.icons.first.label, '不用动作');
@@ -296,18 +296,18 @@ void main() {
     test('loading the form: for the account it was served to only', () async {
       final net = _Transport()..page = _text('poke_form.html');
       final repo = net.repository();
-      final load = await repo.loadPokeForm(35);
+      final load = await repo.loadPokeForm(1035);
       expect(load.kind, SpaceFormLoadKind.ready);
-      expect(net.gets.single, startsWith('$baseUrl/home.php?mod=spacecp&ac=poke&op=send&uid=35'));
+      expect(net.gets.single, startsWith('$baseUrl/home.php?mod=spacecp&ac=poke&op=send&uid=1035'));
       expect(net.gets.single, contains('tsdmapp=json'));
       net.page = _text('poke_form_self.html');
-      final self = await repo.loadPokeForm(31);
+      final self = await repo.loadPokeForm(1031);
       expect(self.kind, SpaceFormLoadKind.denied);
       expect(self.message, '不能向自己打招呼');
       net.page = _text('poke_form_guest.html');
-      expect((await repo.loadPokeForm(35)).kind, SpaceFormLoadKind.loginRequired);
-      final other = _Transport(uid: 33)..page = _text('poke_form.html');
-      expect((await other.repository().loadPokeForm(35)).kind, SpaceFormLoadKind.identityChanged);
+      expect((await repo.loadPokeForm(1035)).kind, SpaceFormLoadKind.loginRequired);
+      final other = _Transport(uid: 1033)..page = _text('poke_form.html');
+      expect((await other.repository().loadPokeForm(1035)).kind, SpaceFormLoadKind.identityChanged);
       expect(net.posts, isEmpty);
     });
 
@@ -316,65 +316,65 @@ void main() {
         ..page = _text('poke_form.html')
         ..postAnswer = (_, _) => _text('result_poke_sent.json');
       final repo = net.repository();
-      final form = (await repo.loadPokeForm(35)).form!;
+      final form = (await repo.loadPokeForm(1035)).form!;
       final result = await repo.sendPoke(form, '2', ' 你好 ');
       expect(result.outcome, SpaceWriteOutcome.done);
       expect(result.message, '已发送，测试会员乙下次访问时会收到通知');
       final (url, body) = net.posts.single;
-      expect(url, '$baseUrl/home.php?mod=spacecp&ac=poke&op=send&uid=35&inajax=1');
+      expect(url, '$baseUrl/home.php?mod=spacecp&ac=poke&op=send&uid=1035&inajax=1');
       expect(body, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'pokesubmit': 'true',
         'iconid': '2',
         'note': '你好',
         'from': '',
-        'handlekey': 'propokehk_35',
+        'handlekey': 'propokehk_1035',
       });
-      final back = (await repo.loadPokeForm(35, reply: true)).form!;
+      final back = (await repo.loadPokeForm(1035, reply: true)).form!;
       expect(back.reply, isTrue);
-      expect(net.gets.last, startsWith('$baseUrl/home.php?mod=spacecp&ac=poke&op=reply&uid=35'));
+      expect(net.gets.last, startsWith('$baseUrl/home.php?mod=spacecp&ac=poke&op=reply&uid=1035'));
       net.postAnswer = (_, _) => _text('result_poke_replied.json');
       expect((await repo.sendPoke(back, '0', '')).outcome, SpaceWriteOutcome.done);
-      expect(net.posts.last.$1, '$baseUrl/home.php?mod=spacecp&ac=poke&op=reply&uid=35&inajax=1');
+      expect(net.posts.last.$1, '$baseUrl/home.php?mod=spacecp&ac=poke&op=reply&uid=1035&inajax=1');
       expect(net.posts.last.$2['handlekey'], 'pokereply');
       net.postAnswer = (_, _) => _text('result_poke_self.json');
       final self = await repo.sendPoke(form, '1', '');
       expect(self.outcome, SpaceWriteOutcome.rejected);
       expect(self.message, '不能向自己打招呼');
-      net.uid = 33;
+      net.uid = 1033;
       expect((await repo.sendPoke(form, '1', '')).outcome, SpaceWriteOutcome.identityChanged);
       expect(net.posts, hasLength(3));
     });
 
     test('the greetings received: who, the greeting, when; the session of the list', () {
       final page = parseReceivedPokePage(parseHtmlDocument(_text('poke_list.html')));
-      expect(page.items.map((e) => e.uid), [33, 31]);
+      expect(page.items.map((e) => e.uid), [1033, 1031]);
       final hug = page.items.first;
       expect(hug.username, '测试会员丙');
       expect(hug.time, '11-10 12:12');
       expect(hug.content.text, contains('拥抱, 说: SOCIAL 抱一下'));
       expect(hug.content.text, isNot(contains('12:12')));
       expect(hug.content.querySelector('img')?.attributes['src'], 'static/image/poke/yb.gif');
-      expect(page.items.last.avatarUrl, 'https://forum.test/data/avatar/000/00/00/31_avatar_small.jpg');
-      expect(page.session?.uid, 35);
-      expect(page.session?.formHash, 'f1f2f3f4');
+      expect(page.items.last.avatarUrl, 'https://forum.test/data/avatar/000/00/10/31_avatar_small.jpg');
+      expect(page.session?.uid, 1035);
+      expect(page.session?.formHash, 'XXXXXXXX');
       expect(page.message, isNull);
       final empty = parseReceivedPokePage(parseHtmlDocument(_text('poke_list_empty.html')));
       expect(empty.items, isEmpty);
       expect(empty.message, isNull);
       expect(empty.needLogin, isFalse);
-      expect(empty.session?.uid, 35);
+      expect(empty.session?.uid, 1035);
     });
 
     test('ignore one, ignore all', () async {
-      final net = _Transport(uid: 35)..postAnswer = (_, _) => _text('result_poke_ignored.json');
+      final net = _Transport(uid: 1035)..postAnswer = (_, _) => _text('result_poke_ignored.json');
       final repo = net.repository();
-      const session = SpaceSession(uid: 35, formHash: 'f1f2f3f4');
-      final one = await repo.ignorePokes(session, uid: 33);
+      const session = SpaceSession(uid: 1035, formHash: 'XXXXXXXX');
+      final one = await repo.ignorePokes(session, uid: 1033);
       expect(one.outcome, SpaceWriteOutcome.done);
       expect(one.message, '招呼已忽略');
-      expect(net.posts.single.$1, '$baseUrl/home.php?mod=spacecp&ac=poke&op=ignore&uid=33&inajax=1');
-      expect(net.posts.single.$2, {'formhash': 'f1f2f3f4', 'ignoresubmit': 'true', 'handlekey': 'pokeignore'});
+      expect(net.posts.single.$1, '$baseUrl/home.php?mod=spacecp&ac=poke&op=ignore&uid=1033&inajax=1');
+      expect(net.posts.single.$2, {'formhash': 'XXXXXXXX', 'ignoresubmit': 'true', 'handlekey': 'pokeignore'});
       net.postAnswer = (_, _) => _text('result_poke_ignored_all.json');
       expect((await repo.ignorePokes(session)).outcome, SpaceWriteOutcome.done);
       expect(net.posts.last.$1, '$baseUrl/home.php?mod=spacecp&ac=poke&op=ignore&inajax=1');
@@ -384,25 +384,25 @@ void main() {
 
   group('links and notices', () {
     test('a wall link opens the wall tab, with its one message', () {
-      final route = 'home.php?mod=space&uid=35&do=wall&cid=30&goto=new#comment_30_li'.prependHost().parseUrlToRoute();
+      final route = 'home.php?mod=space&uid=1035&do=wall&cid=30&goto=new#comment_30_li'.prependHost().parseUrlToRoute();
       expect(route?.screenPath, ScreenPaths.space);
-      expect(route?.queryParameters, {'uid': '35', 'tab': 'wall', 'cid': '30'});
+      expect(route?.queryParameters, {'uid': '1035', 'tab': 'wall', 'cid': '30'});
       final own = '$baseUrl/home.php?mod=space&do=wall'.parseUrlToRoute();
       expect(own?.screenPath, ScreenPaths.space);
       expect(own?.queryParameters, {'tab': 'wall'});
-      expect('$baseUrl/home.php?mod=space&uid=35&do=wall&from=space'.parseUrlToRoute()?.queryParameters, {
-        'uid': '35',
+      expect('$baseUrl/home.php?mod=space&uid=1035&do=wall&from=space'.parseUrlToRoute()?.queryParameters, {
+        'uid': '1035',
         'tab': 'wall',
       });
     });
 
     test('the links of a poke notice open the greetings received; a greeting to a member, their profile', () {
-      for (final op in ['', '&op=reply&uid=33&from=notice', '&op=ignore&uid=33&from=notice']) {
+      for (final op in ['', '&op=reply&uid=1033&from=notice', '&op=ignore&uid=1033&from=notice']) {
         expect('$baseUrl/home.php?mod=spacecp&ac=poke$op'.parseUrlToRoute()?.screenPath, ScreenPaths.spacePokes);
       }
-      final send = '$baseUrl/home.php?mod=spacecp&ac=poke&op=send&uid=31'.parseUrlToRoute();
+      final send = '$baseUrl/home.php?mod=spacecp&ac=poke&op=send&uid=1031'.parseUrlToRoute();
       expect(send?.screenPath, ScreenPaths.profile);
-      expect(send?.queryParameters, {'uid': '31'});
+      expect(send?.queryParameters, {'uid': '1031'});
     });
 
     test('a tap on a wall notice opens its message, on a poke notice the greetings received', () {
@@ -421,8 +421,8 @@ void main() {
       final wall = info(wallNotice);
       expect(wall.kind, NoticeKind.wall);
       final url = noticeTapUrlOf(wall, wallNotice['note'] as String);
-      expect(url, '$baseUrl/home.php?mod=space&uid=35&do=wall&cid=57&goto=new#comment_57_li');
-      expect(url!.parseUrlToRoute()?.queryParameters, {'uid': '35', 'tab': 'wall', 'cid': '57'});
+      expect(url, '$baseUrl/home.php?mod=space&uid=1035&do=wall&cid=57&goto=new#comment_57_li');
+      expect(url!.parseUrlToRoute()?.queryParameters, {'uid': '1035', 'tab': 'wall', 'cid': '57'});
 
       final pokeNotice = notices.firstWhere((e) => e['type'] == 'poke');
       final poke = info(pokeNotice);
@@ -430,11 +430,11 @@ void main() {
       expect(noticeTapUrlOf(poke, pokeNotice['note'] as String)?.parseUrlToRoute()?.screenPath, ScreenPaths.spacePokes);
 
       // A friend notice still opens the friend's profile.
-      const friendBody = '<a href="home.php?mod=space&uid=33">测试会员丙</a> 和您成为了好友';
+      const friendBody = '<a href="home.php?mod=space&uid=1033">测试会员丙</a> 和您成为了好友';
       final friend = NoticeInfo.of(
-        const NoticeV2(id: 3, timestamp: 1700000000, data: friendBody, ignoreType: 'friend', authorId: 33),
+        const NoticeV2(id: 3, timestamp: 1700000000, data: friendBody, ignoreType: 'friend', authorId: 1033),
       );
-      expect(noticeTapUrlOf(friend, friendBody), '$baseUrl/home.php?mod=space&uid=33');
+      expect(noticeTapUrlOf(friend, friendBody), '$baseUrl/home.php?mod=space&uid=1033');
     });
   });
 

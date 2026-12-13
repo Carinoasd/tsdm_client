@@ -77,8 +77,8 @@ import 'package:tsdm_client/widgets/reply_bar/reply_bar.dart';
 import 'package:tsdm_client/widgets/reply_bar/repository/reply_repository.dart';
 import 'package:universal_html/parsing.dart';
 
-const _alice = UserLoginInfo(username: 'Alice', uid: 31);
-const _bob = UserLoginInfo(username: 'Bob', uid: 35);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1031);
+const _bob = UserLoginInfo(username: 'Bob', uid: 1035);
 
 const _dir = 'test/data/tsdmapp';
 
@@ -177,9 +177,9 @@ const _parameters = ReplyParameters(
   fid: '2',
   tid: '9600001',
   postTime: '1700000000',
-  formHash: 'f1f2f3f4',
+  formHash: 'XXXXXXXX',
   subject: '',
-  viewerUid: 31,
+  viewerUid: 1031,
 );
 
 const _floorAction = 'forum.php?mod=post&action=reply&fid=2&tid=9600001&repquote=9700002&extra=page%3D1&page=1';
@@ -272,47 +272,47 @@ void main() {
     test('written atomically, read back, never another account', () async {
       final drafts = LocalDraftStore(directory: () async => Directory('${tmp.path}/drafts'));
       final key = LocalDraftKey.threadReply('9600001');
-      drafts.save(31, LocalDraft(key: key, body: 'Alice 的回覆', updatedAt: DateTime(2026, 10, 23)));
-      drafts.save(35, LocalDraft(key: key, body: 'Bob 的回覆', updatedAt: DateTime(2026, 10, 23)));
+      drafts.save(1031, LocalDraft(key: key, body: 'Alice 的回覆', updatedAt: DateTime(2026, 10, 23)));
+      drafts.save(1035, LocalDraft(key: key, body: 'Bob 的回覆', updatedAt: DateTime(2026, 10, 23)));
       await drafts.pendingWrites;
       final files = Directory('${tmp.path}/drafts').listSync().map((e) => e.path.split(Platform.pathSeparator).last);
-      expect(files.toSet(), {'31.json', '35.json'}, reason: 'no temporary file left behind');
+      expect(files.toSet(), {'1031.json', '1035.json'}, reason: 'no temporary file left behind');
       // A new store (the next start) reads the files.
       final again = LocalDraftStore(directory: () async => Directory('${tmp.path}/drafts'));
-      expect((await again.load(31, key))?.body, 'Alice 的回覆');
-      expect((await again.load(35, key))?.body, 'Bob 的回覆');
+      expect((await again.load(1031, key))?.body, 'Alice 的回覆');
+      expect((await again.load(1035, key))?.body, 'Bob 的回覆');
       expect(await again.load(36, key), isNull);
       // A file of another account under this name is not read.
-      File('${tmp.path}/drafts/36.json').writeAsStringSync(File('${tmp.path}/drafts/31.json').readAsStringSync());
+      File('${tmp.path}/drafts/36.json').writeAsStringSync(File('${tmp.path}/drafts/1031.json').readAsStringSync());
       expect(await LocalDraftStore(directory: () async => Directory('${tmp.path}/drafts')).list(36), isEmpty);
       // The account removed from the device: its file goes.
-      drafts.forget(31);
+      drafts.forget(1031);
       await drafts.pendingWrites;
-      expect(File('${tmp.path}/drafts/31.json').existsSync(), isFalse);
-      expect(File('${tmp.path}/drafts/35.json').existsSync(), isTrue);
+      expect(File('${tmp.path}/drafts/1031.json').existsSync(), isFalse);
+      expect(File('${tmp.path}/drafts/1035.json').existsSync(), isTrue);
     });
 
     test('the oldest go beyond the limit; a broken file is no draft; deleting the last removes the file', () async {
       final small = LocalDraftStore(directory: () async => Directory('${tmp.path}/small'), maxDrafts: 2);
       for (var i = 1; i <= 3; i++) {
-        small.save(31, LocalDraft(key: LocalDraftKey.newThread('$i'), body: '$i', updatedAt: DateTime(2026, 1, i)));
+        small.save(1031, LocalDraft(key: LocalDraftKey.newThread('$i'), body: '$i', updatedAt: DateTime(2026, 1, i)));
       }
-      expect((await small.list(31)).map((e) => e.key.fid), ['3', '2']);
-      File('${tmp.path}/small/31.json').writeAsStringSync('{not json');
-      expect(await LocalDraftStore(directory: () async => Directory('${tmp.path}/small')).list(31), isEmpty);
+      expect((await small.list(1031)).map((e) => e.key.fid), ['3', '2']);
+      File('${tmp.path}/small/1031.json').writeAsStringSync('{not json');
+      expect(await LocalDraftStore(directory: () async => Directory('${tmp.path}/small')).list(1031), isEmpty);
       small
-        ..delete(31, LocalDraftKey.newThread('3'))
-        ..delete(31, LocalDraftKey.newThread('2'));
+        ..delete(1031, LocalDraftKey.newThread('3'))
+        ..delete(1031, LocalDraftKey.newThread('2'));
       await small.pendingWrites;
-      expect(File('${tmp.path}/small/31.json').existsSync(), isFalse);
+      expect(File('${tmp.path}/small/1031.json').existsSync(), isFalse);
     });
 
     test('removing an account from the device forgets its drafts', () async {
-      drafts.save(31, LocalDraft(key: LocalDraftKey.newThread('7'), body: 'x', updatedAt: DateTime(2026)));
+      drafts.save(1031, LocalDraft(key: LocalDraftKey.newThread('7'), body: 'x', updatedAt: DateTime(2026)));
       await drafts.pendingWrites;
-      await storage.deleteCookieByUid(31);
+      await storage.deleteCookieByUid(1031);
       await drafts.pendingWrites;
-      expect(await drafts.list(31), isEmpty);
+      expect(await drafts.list(1031), isEmpty);
     });
   });
 
@@ -322,7 +322,7 @@ void main() {
       var text = '';
       final saver = DraftAutosaver(
         read: () => (
-          uid: 31,
+          uid: 1031,
           key: key,
           draft: text.isEmpty ? null : LocalDraft(key: key, body: text, updatedAt: DateTime.now()),
         ),
@@ -335,21 +335,21 @@ void main() {
       saver.changed();
       await Future<void>.delayed(const Duration(milliseconds: 100));
       await drafts.pendingWrites;
-      expect((await drafts.load(31, key))?.body, 'ab', reason: 'one write, the latest text');
+      expect((await drafts.load(1031, key))?.body, 'ab', reason: 'one write, the latest text');
       text = '';
       saver.flush();
       await drafts.pendingWrites;
-      expect(await drafts.load(31, key), isNull, reason: 'the user emptied it');
+      expect(await drafts.load(1031, key), isNull, reason: 'the user emptied it');
 
       // Another editor of the same target opens empty: the stored draft is offered, not deleted.
-      drafts.save(31, LocalDraft(key: key, body: '舊的', updatedAt: DateTime(2026, 10, 1)));
-      final other = DraftAutosaver(read: () => (uid: 31, key: key, draft: null))..attach();
+      drafts.save(1031, LocalDraft(key: key, body: '舊的', updatedAt: DateTime(2026, 10, 1)));
+      final other = DraftAutosaver(read: () => (uid: 1031, key: key, draft: null))..attach();
       addTearDown(other.dispose);
-      await other.offerStored(31, (k) => k == key);
+      await other.offerStored(1031, (k) => k == key);
       expect(other.offer.value?.draft.body, '舊的');
       other.flush();
       await drafts.pendingWrites;
-      expect((await drafts.load(31, key))?.body, '舊的');
+      expect((await drafts.load(1031, key))?.body, '舊的');
     });
 
     test(
@@ -359,18 +359,18 @@ void main() {
         var text = '';
         final saver = DraftAutosaver(
           read: () => (
-            uid: 31,
+            uid: 1031,
             key: key,
             draft: text.isEmpty ? null : LocalDraft(key: key, body: text, updatedAt: DateTime.now()),
           ),
         )..attach();
         addTearDown(saver.dispose);
-        drafts.save(31, LocalDraft(key: key, body: '舊的', updatedAt: DateTime(2026, 10, 1)));
-        await saver.offerStored(31, (k) => k == key);
+        drafts.save(1031, LocalDraft(key: key, body: '舊的', updatedAt: DateTime(2026, 10, 1)));
+        await saver.offerStored(1031, (k) => k == key);
         text = '新的';
         saver.flush();
         await drafts.pendingWrites;
-        final all = await drafts.list(31);
+        final all = await drafts.list(1031);
         expect(all.map((e) => (e.key.isBackup, e.body)), containsAll([(false, '新的'), (true, '舊的')]));
         expect(saver.offer.value?.draft.key.isBackup, isTrue, reason: 'still offered, from aside');
         // Restored: what the editor held goes aside, the old one comes back as the draft of the target.
@@ -378,14 +378,14 @@ void main() {
         text = restored.body;
         saver.flush();
         await drafts.pendingWrites;
-        final after = await drafts.list(31);
+        final after = await drafts.list(1031);
         expect(after.where((e) => !e.key.isBackup).single.body, '舊的');
         expect(after.where((e) => e.key.isBackup).map((e) => e.body), ['新的']);
         // Sent: deleted, and the text still on screen is not written again.
-        saver.sent(31, key);
+        saver.sent(1031, key);
         saver.flush();
         await drafts.pendingWrites;
-        expect((await drafts.list(31)).where((e) => !e.key.isBackup), isEmpty);
+        expect((await drafts.list(1031)).where((e) => !e.key.isBackup), isEmpty);
       },
     );
   });
@@ -399,11 +399,11 @@ void main() {
       // Counted from the last post the app knows of, else from now.
       final now = DateTime(2026, 10, 23, 12);
       FloodControl.now = () => now;
-      expect(FloodControl.retryAt(31, 15), now.add(const Duration(seconds: 15)));
+      expect(FloodControl.retryAt(1031, 15), now.add(const Duration(seconds: 15)));
       FloodControl.now = () => now.subtract(const Duration(seconds: 5));
-      FloodControl.notePosted(31);
+      FloodControl.notePosted(1031);
       FloodControl.now = () => now;
-      expect(FloodControl.retryAt(31, 15), now.add(const Duration(seconds: 10)));
+      expect(FloodControl.retryAt(1031, 15), now.add(const Duration(seconds: 10)));
     });
 
     test('the checks of a form: the plugin\'s, the web page\'s placeholders, the refusals', () {
@@ -603,7 +603,7 @@ void main() {
       editorOf(tester).insertBBCode('寫到一半的回覆');
       await tester.pump(const Duration(seconds: 3));
       await _io(tester);
-      expect((await _wait(tester, drafts.load(31, LocalDraftKey.threadReply('9600001'))))?.body, '寫到一半的回覆');
+      expect((await _wait(tester, drafts.load(1031, LocalDraftKey.threadReply('9600001'))))?.body, '寫到一半的回覆');
       controller.closeEditor();
       await tester.pumpAndSettle();
       await _io(tester);
@@ -626,7 +626,7 @@ void main() {
 
     testWidgets('another account never sees it; discarded, it is gone', (tester) async {
       drafts.save(
-        31,
+        1031,
         LocalDraft(key: LocalDraftKey.threadReply('9600001'), body: 'Alice', updatedAt: DateTime(2026)),
       );
       await _wait(tester, drafts.pendingWrites);
@@ -641,7 +641,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('draft-offer-discard')));
       await tester.pumpAndSettle();
       await _io(tester);
-      expect(await _wait(tester, drafts.list(31)), isEmpty);
+      expect(await _wait(tester, drafts.list(1031)), isEmpty);
       await _unpump(tester);
     });
 
@@ -654,20 +654,20 @@ void main() {
       controller.closeEditor();
       await tester.pumpAndSettle();
       await _io(tester);
-      expect(await _wait(tester, drafts.list(31)), hasLength(1));
+      expect(await _wait(tester, drafts.list(1031)), hasLength(1));
       // Sent with its key (the bar does it from its send button): the bloc deletes it once stored.
       bloc.add(
         ReplyToThreadRequested(
           replyParameters: _parameters,
           replyMessage: '要送出的回覆',
-          draftUid: 31,
+          draftUid: 1031,
           draftKey: LocalDraftKey.threadReply('9600001').value,
         ),
       );
       await tester.pumpWidget(const SizedBox());
       await _io(tester);
       await _io(tester);
-      expect(await _wait(tester, drafts.list(31)), isEmpty);
+      expect(await _wait(tester, drafts.list(1031)), isEmpty);
       await tester.pump(const Duration(seconds: 3));
     });
 
@@ -853,7 +853,7 @@ void main() {
       await tester.enterText(find.byType(TextFormField).first, '新帖標題');
       await tester.pump(const Duration(seconds: 3));
       await _io(tester);
-      final stored = await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7')));
+      final stored = await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7')));
       expect(stored?.subject, '新帖標題');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -877,7 +877,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('leave-edit-discard')));
       await tester.pumpAndSettle();
       await _io(tester);
-      expect(await _wait(tester, drafts.list(31)), isEmpty);
+      expect(await _wait(tester, drafts.list(1031)), isEmpty);
       expect(forum.posts, isEmpty);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 3));
@@ -891,7 +891,7 @@ void main() {
       })!;
       final bodies = <Map<String, String>>[];
       final repo = PostEditRepository.withTransport(
-        currentUid: () => 31,
+        currentUid: () => 1031,
         getPage: (_) async => throw StateError('no page'),
         sendForm: (url, body) async {
           bodies.add(body);
@@ -934,11 +934,11 @@ void main() {
     testWidgets('the drafts of the account in use: what they are for, deleted from here', (tester) async {
       drafts
         ..save(
-          31,
+          1031,
           LocalDraft(key: LocalDraftKey.threadReply('9600001'), body: '回覆草稿', updatedAt: DateTime(2026, 10, 23, 10)),
         )
         ..save(
-          31,
+          1031,
           LocalDraft(
             key: LocalDraftKey.newThread('7'),
             body: '新帖內文',
@@ -947,7 +947,10 @@ void main() {
             updatedAt: DateTime(2026, 10, 23, 11),
           ),
         )
-        ..save(35, LocalDraft(key: LocalDraftKey.message('31'), body: 'Bob 的私信', updatedAt: DateTime(2026, 10, 23)));
+        ..save(
+          1035,
+          LocalDraft(key: LocalDraftKey.message('1031'), body: 'Bob 的私信', updatedAt: DateTime(2026, 10, 23)),
+        );
       await _wait(tester, drafts.pendingWrites);
       final auth = AuthenticationRepository(user: _alice);
       addTearDown(auth.dispose);
@@ -969,7 +972,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('local-draft-delete-reply:9600001')));
       await tester.pumpAndSettle();
       await _io(tester);
-      expect((await _wait(tester, drafts.list(31))).map((e) => e.key.value), ['thread:7']);
+      expect((await _wait(tester, drafts.list(1031))).map((e) => e.key.value), ['thread:7']);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 5));
     });
@@ -1017,7 +1020,7 @@ void main() {
     test('M2. a reply that may have reached the forum: its draft says so, also with the page gone', () async {
       forum.answer = (r) => throw DioException(requestOptions: RequestOptions(), type: DioExceptionType.receiveTimeout);
       final key = LocalDraftKey.threadReply('9600001');
-      drafts.save(31, LocalDraft(key: key, body: '送出中的回覆', updatedAt: DateTime(2026)));
+      drafts.save(1031, LocalDraft(key: key, body: '送出中的回覆', updatedAt: DateTime(2026)));
       final bloc = ReplyBloc(replyRepository: const ReplyRepository());
       addTearDown(bloc.close);
       final failed = bloc.stream.firstWhere((s) => s.status == ReplyStatus.failure);
@@ -1025,15 +1028,15 @@ void main() {
         ReplyToThreadRequested(
           replyParameters: _parameters,
           replyMessage: '送出中的回覆',
-          draftUid: 31,
+          draftUid: 1031,
           draftKey: key.value,
         ),
       );
       expect((await failed).maybeSent, isTrue);
       await drafts.pendingWrites;
-      expect((await drafts.load(31, key))?.maybeSent, isTrue);
+      expect((await drafts.load(1031, key))?.maybeSent, isTrue);
       expect(
-        LocalDraft.fromJson(key, jsonDecode(jsonEncode((await drafts.load(31, key))!.toJson())))!.maybeSent,
+        LocalDraft.fromJson(key, jsonDecode(jsonEncode((await drafts.load(1031, key))!.toJson())))!.maybeSent,
         isTrue,
       );
     });
@@ -1061,43 +1064,43 @@ void main() {
       final key = LocalDraftKey.threadReply('9600001');
       var text = '送出的內容';
       final saver = DraftAutosaver(
-        read: () => (uid: 31, key: key, draft: LocalDraft(key: key, body: text, updatedAt: DateTime.now())),
+        read: () => (uid: 1031, key: key, draft: LocalDraft(key: key, body: text, updatedAt: DateTime.now())),
       )..attach();
       addTearDown(saver.dispose);
       saver.pause();
       await drafts.pendingWrites;
-      expect((await drafts.load(31, key))?.body, '送出的內容');
+      expect((await drafts.load(1031, key))?.body, '送出的內容');
       // The bloc deleted it (stored); the page goes before the answer reached it: not written back.
-      drafts.delete(31, key);
+      drafts.delete(1031, key);
       text = '送出的內容';
       saver.detach();
       await drafts.pendingWrites;
-      expect(await drafts.load(31, key), isNull);
+      expect(await drafts.load(1031, key), isNull);
     });
 
     test('L3. an account removed: a late write of an editor still open is refused, until it reads again', () async {
       final key = LocalDraftKey.newThread('7');
       drafts
-        ..forget(31)
-        ..save(31, LocalDraft(key: key, body: 'late', updatedAt: DateTime(2026)));
+        ..forget(1031)
+        ..save(1031, LocalDraft(key: key, body: 'late', updatedAt: DateTime(2026)));
       await drafts.pendingWrites;
-      expect(await drafts.list(31), isEmpty);
-      drafts.save(31, LocalDraft(key: key, body: 'again', updatedAt: DateTime(2026)));
-      expect((await drafts.load(31, key))?.body, 'again');
+      expect(await drafts.list(1031), isEmpty);
+      drafts.save(1031, LocalDraft(key: key, body: 'again', updatedAt: DateTime(2026)));
+      expect((await drafts.load(1031, key))?.body, 'again');
     });
 
     test('L5. a draft kept aside, opened from the list: offered by its target', () async {
       final key = LocalDraftKey.newThread('7');
       final aside = key.backupAt(1700000000000);
       drafts
-        ..save(31, LocalDraft(key: key, body: '新的', updatedAt: DateTime(2026, 10, 2)))
-        ..save(31, LocalDraft(key: aside, body: '較早', updatedAt: DateTime(2026, 10, 1)))
-        ..preferNext(31, aside);
-      final saver = DraftAutosaver(read: () => (uid: 31, key: key, draft: null))..attach();
+        ..save(1031, LocalDraft(key: key, body: '新的', updatedAt: DateTime(2026, 10, 2)))
+        ..save(1031, LocalDraft(key: aside, body: '較早', updatedAt: DateTime(2026, 10, 1)))
+        ..preferNext(1031, aside);
+      final saver = DraftAutosaver(read: () => (uid: 1031, key: key, draft: null))..attach();
       addTearDown(saver.dispose);
-      await saver.offerStored(31, (k) => k == key);
+      await saver.offerStored(1031, (k) => k == key);
       expect(saver.offer.value?.draft.body, '較早');
-      await saver.offerStored(31, (k) => k == key);
+      await saver.offerStored(1031, (k) => k == key);
       expect(saver.offer.value?.draft.body, '新的', reason: 'asked once');
     });
 
@@ -1109,21 +1112,21 @@ void main() {
       final bloc = ReplyBloc(replyRepository: const ReplyRepository());
       addTearDown(bloc.close);
       final sent = bloc.stream.firstWhere((s) => s.status == ReplyStatus.success);
-      bloc.add(const ReplyChatRequested('1000', {'message': 'hi'}, draftUid: 31));
+      bloc.add(const ReplyChatRequested('1000', {'message': 'hi'}, draftUid: 1031));
       await sent;
       FloodControl.now = () => now.add(const Duration(seconds: 5));
-      expect(FloodControl.retryAt(31, 15), now.add(const Duration(seconds: 20)), reason: 'from now, no post known');
+      expect(FloodControl.retryAt(1031, 15), now.add(const Duration(seconds: 20)), reason: 'from now, no post known');
     });
 
     test('L7. a file that cannot be read is kept aside, not written over', () async {
       final files = LocalDraftStore(directory: () async => Directory('${tmp.path}/bad'));
       Directory('${tmp.path}/bad').createSync(recursive: true);
-      File('${tmp.path}/bad/31.json').writeAsStringSync('{not json');
-      expect(await files.list(31), isEmpty);
-      files.save(31, LocalDraft(key: LocalDraftKey.newThread('7'), body: 'x', updatedAt: DateTime(2026)));
+      File('${tmp.path}/bad/1031.json').writeAsStringSync('{not json');
+      expect(await files.list(1031), isEmpty);
+      files.save(1031, LocalDraft(key: LocalDraftKey.newThread('7'), body: 'x', updatedAt: DateTime(2026)));
       await files.pendingWrites;
-      expect(File('${tmp.path}/bad/31.json.bad').readAsStringSync(), '{not json');
-      expect(File('${tmp.path}/bad/31.json').existsSync(), isTrue);
+      expect(File('${tmp.path}/bad/1031.json.bad').readAsStringSync(), '{not json');
+      expect(File('${tmp.path}/bad/1031.json').existsSync(), isTrue);
     });
   });
 
@@ -1270,7 +1273,7 @@ void main() {
 
       testWidgets('the draft offered when the thread opens again ($mode)', skip: skip != null, (tester) async {
         drafts.save(
-          31,
+          1031,
           LocalDraft(
             key: LocalDraftKey.floorReply('9600001', '9700002'),
             body: '寫到一半的回覆，等等再補完',

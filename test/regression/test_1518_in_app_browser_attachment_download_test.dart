@@ -18,7 +18,7 @@ import 'package:tsdm_client/features/in_app_browser/utils/link_routing.dart';
 
 /// The download address of an attachment of thread 2000, as the forum links to it.
 final String _attachment =
-    '$baseUrl/forum.php?mod=attachment&aid=${base64.encode(utf8.encode('36|f1f2f3f4|1700000000|1000|2000'))}';
+    '$baseUrl/forum.php?mod=attachment&aid=${base64.encode(utf8.encode('36|XXXXXXXX|1700000000|1000|2000'))}';
 
 void main() {
   group('a download a page of the in-app browser starts', () {

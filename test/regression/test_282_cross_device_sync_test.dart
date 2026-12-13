@@ -325,7 +325,7 @@ void main() {
     test('the first pull of an empty forum writes what this device has', () async {
       store.visitsByUid[_uid] = {12: _visit(12, 1000, floor: 3)};
       store.phraseList = ['hi'];
-      store.blocksByUid[_uid] = [const SyncBlock(uid: 77, username: 'x', updated: 500)];
+      store.blocksByUid[_uid] = [const SyncBlock(uid: 1077, username: 'x', updated: 500)];
       final outcome = await repo().pull(_uid);
       expect(outcome, SyncOutcome.pushed);
       expect(api.pulls, hasLength(1));
@@ -341,7 +341,7 @@ void main() {
         'items': <String>['hi'],
       });
       expect(doc['blocks'], {
-        '77': {'updated': 500, 'username': 'x'},
+        '1077': {'updated': 500, 'username': 'x'},
       });
       expect(store.lastByUid[_uid], (document: api.stored, updated: 1));
       expect(store.writes, isEmpty);
@@ -351,7 +351,7 @@ void main() {
       store.visitsByUid[_uid] = {12: _visit(12, 1000, floor: 3), 13: _visit(13, 9000)};
       store.phraseList = ['old'];
       store.phrasesUpdatedAt = 100;
-      store.blocksByUid[_uid] = [const SyncBlock(uid: 77, username: 'x', updated: 500)];
+      store.blocksByUid[_uid] = [const SyncBlock(uid: 1077, username: 'x', updated: 500)];
       final remote = {
         'schema': 1,
         'visits': {
@@ -364,7 +364,7 @@ void main() {
           'items': ['new', 'phrases'],
         },
         'blocks': {
-          '77': {'updated': 500, 'username': 'x'},
+          '1077': {'updated': 500, 'username': 'x'},
           '78': {'updated': 600, 'username': 'y'},
         },
       };
@@ -376,7 +376,7 @@ void main() {
       expect(store.phraseList, ['new', 'phrases']);
       expect(store.phrasesUpdatedAt, 200);
       expect(store.blocksByUid[_uid], [
-        const SyncBlock(uid: 77, username: 'x', updated: 500),
+        const SyncBlock(uid: 1077, username: 'x', updated: 500),
         const SyncBlock(uid: 78, username: 'y', updated: 600),
       ]);
       expect(
@@ -531,7 +531,7 @@ void main() {
 
     test('a user unblocked here is unblocked on the forum', () async {
       store.blocksByUid[_uid] = [
-        const SyncBlock(uid: 77, username: 'x', updated: 500),
+        const SyncBlock(uid: 1077, username: 'x', updated: 500),
         const SyncBlock(uid: 78, username: 'y', updated: 600),
       ];
       final r = repo();
@@ -540,7 +540,7 @@ void main() {
       now = now.add(const Duration(seconds: 5));
       expect(await r.pushNow(_uid), SyncOutcome.pushed);
       expect(api.lastPushed['blocks'], {
-        '77': {'updated': now.millisecondsSinceEpoch, 'deleted': true},
+        '1077': {'updated': now.millisecondsSinceEpoch, 'deleted': true},
         '78': {'updated': 600, 'username': 'y'},
       });
     });

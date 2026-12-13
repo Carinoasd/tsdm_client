@@ -121,8 +121,8 @@ Map<String, Object?> _status(String version, {bool nodoc = false}) => {
   'api': 1,
   'version': version,
   'time': 1792000000,
-  'uid': 35,
-  'formhash': 'a1b2c3d4',
+  'uid': 1035,
+  'formhash': 'XXXXXXXX',
   'actions': ['status', 'notify', 'checkin'],
   if (nodoc) 'nodoc': 1,
 };
@@ -133,8 +133,8 @@ Map<String, Object?> _notify(String? version) => {
   'api': 1,
   'version': ?version,
   'time': 1792000000,
-  'uid': 35,
-  if (version != null) 'formhash': 'a1b2c3d4',
+  'uid': 1035,
+  if (version != null) 'formhash': 'XXXXXXXX',
   if (version != null) 'timeoffset': 8,
   'counts': {'notice': 0, 'pm': 0, 'announce': 0},
   'pm_last': 0,
@@ -224,7 +224,7 @@ void main() {
       // An older plugin's `unknown` answer with its (post-less) document: the challenge, asked as the web page.
       final forum = _Forum(
         (o) => _asksJson(o)
-            ? _api({'ok': 0, 'error': 'unknown', 'formhash': 'abcd1234', 'document': '<div id="wp"></div>'})
+            ? _api({'ok': 0, 'error': 'unknown', 'formhash': 'YYYYYYYY', 'document': '<div id="wp"></div>'})
             : _html('<html><body><div id="postlist">web</div></body></html>'),
       );
       _use(forum);
@@ -263,7 +263,7 @@ void main() {
     test('tsdmAppAnswerWithoutPage: without schema and without document is still no page, as before', () {
       for (final answer in [
         {'ok': 0, 'error': 'internal'},
-        {'ok': 0, 'error': 'unknown', 'formhash': 'abcd1234'},
+        {'ok': 0, 'error': 'unknown', 'formhash': 'YYYYYYYY'},
         {
           'ok': 1,
           'type': 'thread',
@@ -297,9 +297,9 @@ void main() {
       }
       // As before: the challenge's answer (no posts), a failed build, and an `unknown` without any document.
       for (final answer in [
-        {'ok': 0, 'error': 'unknown', 'formhash': 'abcd1234', 'document': '<div id="wp"></div>'},
+        {'ok': 0, 'error': 'unknown', 'formhash': 'YYYYYYYY', 'document': '<div id="wp"></div>'},
         {'ok': 0, 'error': 'internal'},
-        {'ok': 0, 'error': 'unknown', 'formhash': 'abcd1234'},
+        {'ok': 0, 'error': 'unknown', 'formhash': 'YYYYYYYY'},
       ]) {
         expect(AntitheftInterceptor.hidesChallenge(get, answer), isTrue, reason: '$answer');
         expect(AntitheftInterceptor.hidesChallenge(get, jsonEncode(answer)), isTrue, reason: '$answer as text');
@@ -347,16 +347,16 @@ void main() {
 
       final profile = _Forum.always(_api(_raw('profile_v4_username.json')));
       _use(profile);
-      final page = _right(await ProfileRepository().fetchProfile(username: 'ag_mid').run());
+      final page = _right(await ProfileRepository().fetchProfile(username: 'Craig').run());
       expect(page, isA<ProfileApiPage>());
-      expect(_right(await buildProfilePage(page).run()).uid, '33');
+      expect(_right(await buildProfilePage(page).run()).uid, '1033');
       expect(profile.requests, hasLength(1));
       expect(_asksLean(profile.requests.single), isTrue);
       await getIt.unregister<NetClientProvider>();
 
       final guest = _Forum.always(_api(_raw('profile_v4_guest.json')));
       _use(guest);
-      final guestPage = _right(await ProfileRepository().fetchProfile(uid: '32').run());
+      final guestPage = _right(await ProfileRepository().fetchProfile(uid: '1032').run());
       expect(guestPage, isA<ProfileApiPage>());
       expect(guestPage.loggedIn, isFalse);
       expect(guest.requests, hasLength(1));
@@ -380,20 +380,20 @@ void main() {
 
       final profile = _Forum.always(_api({'ok': 0, 'error': 'internal'}));
       _use(profile);
-      final me = await ProfileRepository().fetchProfile(uid: '35').run();
+      final me = await ProfileRepository().fetchProfile(uid: '1035').run();
       expect(me.getLeft().toNullable(), isA<HttpRequestFailedException>());
     });
   });
 
   group("E. the forum's message answered without its blocks", () {
     test('tsdmAppPageDocument rebuilds the 提示信息 page the parsers read: text, prompt, class, account', () {
-      final denied = {'ok': 0, 'error': 'message', 'message': '抱歉，<b>您</b>没有权限', 'login': 0, 'uid': 35};
+      final denied = {'ok': 0, 'error': 'message', 'message': '抱歉，<b>您</b>没有权限', 'login': 0, 'uid': 1035};
       for (final data in [denied, jsonEncode(denied)]) {
         final doc = tsdmAppPageDocument(data);
         expect(doc.querySelector('div#messagetext > p')?.text, '抱歉，<b>您</b>没有权限', reason: 'escaped, not html');
         expect(doc.querySelector('div#messagetext')?.classes, contains('alert_error'));
         expect(doc.querySelector('div#messagelogin'), isNull);
-        expect(parseLoggedUidFromDocument(doc), 35, reason: 'the discuz_uid of the 2.2.x head');
+        expect(parseLoggedUidFromDocument(doc), 1035, reason: 'the discuz_uid of the 2.2.x head');
         expect(doc.querySelector('div#wp.wp div#ct'), isNotNull);
       }
       final login = {'ok': 0, 'error': 'message', 'message': '您需要先登录才能继续本操作', 'login': 1, 'uid': 0};
@@ -568,7 +568,7 @@ void main() {
       final client = _client(_Forum((o) => _api(answers[o.uri.queryParameters['action']]!)));
       answers['status'] = _status('3.5.0', nodoc: true);
       expect(await TsdmAppApi.ask(client, 'status'), isNotNull);
-      answers['notify'] = {'ok': 1, 'version': '3.5.0', 'time': 1792000000, 'uid': 35, 'notices': <Object?>[]};
+      answers['notify'] = {'ok': 1, 'version': '3.5.0', 'time': 1792000000, 'uid': 1035, 'notices': <Object?>[]};
       expect(await TsdmAppApi.ask(client, 'notify', {'since': '0'}), isNotNull);
       expect(
         TsdmAppApi.pluginInfo.value,
@@ -585,7 +585,7 @@ void main() {
         ),
       );
       // Another version: what it leaves out is not known of it.
-      answers['notify'] = {'ok': 1, 'version': '3.6.0', 'time': 1792000000, 'uid': 35, 'notices': <Object?>[]};
+      answers['notify'] = {'ok': 1, 'version': '3.6.0', 'time': 1792000000, 'uid': 1035, 'notices': <Object?>[]};
       expect(await TsdmAppApi.ask(client, 'notify', {'since': '0'}), isNotNull);
       expect(TsdmAppApi.pluginInfo.value, const TsdmAppPluginInfo(version: '3.6.0', api: null, nodoc: false));
       answers['status'] = {..._status('3.6.0', nodoc: true), 'api': 2};
@@ -704,8 +704,8 @@ void main() {
         );
 
         // The one action that writes names it as well; another version, so nodoc is not carried over.
-        answers['seen'] = {'ok': 1, 'api': 1, 'version': '3.9.0', 'time': 1792000000, 'uid': 35};
-        expect(await TsdmAppApi.post(client, 'seen', {'formhash': 'a1b2c3d4', 'notice': '1'}), isNotNull);
+        answers['seen'] = {'ok': 1, 'api': 1, 'version': '3.9.0', 'time': 1792000000, 'uid': 1035};
+        expect(await TsdmAppApi.post(client, 'seen', {'formhash': 'XXXXXXXX', 'notice': '1'}), isNotNull);
         expect(TsdmAppApi.pluginInfo.value, const TsdmAppPluginInfo(version: '3.9.0', api: 1, nodoc: false));
         expect(seen, hasLength(4));
 

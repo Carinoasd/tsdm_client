@@ -79,7 +79,7 @@ import 'package:tsdm_client/widgets/card/post_card/post_card.dart';
 import 'package:tsdm_client/widgets/list_app_bar/list_app_bar.dart';
 
 /// The account the fixtures were served to, and another one.
-const _alice = UserLoginInfo(username: 'Alice', uid: 35);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1035);
 const _bob = UserLoginInfo(username: 'Bob', uid: 36);
 
 const _dir = 'test/data/tsdmapp';
@@ -275,7 +275,7 @@ void main() {
     settings = SettingsRepository(storage);
     await settings.init();
     // The accounts stored on this device: a page is only saved for one of them.
-    for (final uid in [31, 35, 36]) {
+    for (final uid in [1031, 1035, 36]) {
       await storage.saveCookie(username: 'u$uid', uid: uid, cookie: {'Ystv_2132_auth': 'x$uid'});
     }
     current = _alice.uid;
@@ -319,7 +319,7 @@ void main() {
   group('setting off', () {
     test('loading the settings while off drops the pages any other path left, never while on', () async {
       Future<void> leaveAPage() => storage.saveOfflineThreadPage(
-        uid: 35,
+        uid: 1035,
         tid: 1,
         page: 1,
         orderType: 0,
@@ -377,25 +377,29 @@ void main() {
       final before = DateTime.now().subtract(const Duration(seconds: 1));
       expect(_right(await load(repo)).postList, isNotEmpty);
       expect(_right(await load(repo, reverse: true)).postList, isNotEmpty);
-      expect(_right(await load(repo, author: '32')).postList, isNotEmpty);
+      expect(_right(await load(repo, author: '1032')).postList, isNotEmpty);
       expect(_right(await load(repo, page: 2, reverse: false)).postList, isNotEmpty);
       await copies.pendingWrites;
 
       final rows = await saved();
       expect(
         rows.map((e) => (e.uid, e.tid, e.page, e.orderType, e.authorId)).toSet(),
-        {(35, 9199345, 1, 0, 0), (35, 9199345, 1, 1, 0), (35, 9199345, 1, 0, 32), (35, 9199345, 2, 2, 0)},
+        {(1035, 9199345, 1, 0, 0), (1035, 9199345, 1, 1, 0), (1035, 9199345, 1, 0, 1032), (1035, 9199345, 2, 2, 0)},
       );
       final first = rows.firstWhere((e) => e.orderType == 0 && e.authorId == 0);
-      expect(jsonDecode(first.body), jsonDecode(_answer('thread_v3_plain.json', 35)), reason: 'the answer as it came');
+      expect(
+        jsonDecode(first.body),
+        jsonDecode(_answer('thread_v3_plain.json', 1035)),
+        reason: 'the answer as it came',
+      );
       expect(first.size, utf8.encode(first.body).length);
       expect(first.savedAt.isAfter(before), isTrue);
       expect(forum.requests, hasLength(4), reason: 'no extra request');
     });
 
     test('the web page of a forum without the plugin is saved as it came', () async {
-      // The page names the account it was served to in its header (uid 31) and in `discuz_uid`.
-      current = 31;
+      // The page names the account it was served to in its header (uid 1031) and in `discuz_uid`.
+      current = 1031;
       forum
         ..contentType = 'text/html; charset=utf-8'
         ..answer = (_) => _raw('thread_plain.html');
@@ -409,9 +413,9 @@ void main() {
       current = _alice.uid;
       expect(_right(await load(repo)).postList, isNotEmpty);
       await copies.pendingWrites;
-      expect((await saved()).map((e) => e.uid), [31]);
+      expect((await saved()).map((e) => e.uid), [1031]);
 
-      current = 31;
+      current = 1031;
 
       forum.failure = _Failure.connection;
       final offline = _right(await load(repo));
@@ -469,7 +473,7 @@ void main() {
       forum.failure = _Failure.connection;
       expect(_left(await load(repo, page: 2)), isA<HttpHandshakeFailedException>());
       expect(_left(await load(repo, reverse: true)), isA<HttpHandshakeFailedException>());
-      expect(_left(await load(repo, author: '32')), isA<HttpHandshakeFailedException>());
+      expect(_left(await load(repo, author: '1032')), isA<HttpHandshakeFailedException>());
       expect(_left(await load(repo, tid: '9199346')), isA<HttpHandshakeFailedException>());
       expect(
         _left(await repo.fetchThreadPage(pid: '3954').run()),
@@ -498,7 +502,7 @@ void main() {
       expect(_right(await load(repo)).postList, isNotEmpty);
       await copies.pendingWrites;
       final rows = await saved();
-      expect(rows.map((e) => e.uid).toList()..sort(), [35, 36]);
+      expect(rows.map((e) => e.uid).toList()..sort(), [36, 1035]);
       expect(
         (jsonDecode(rows.firstWhere((e) => e.uid == 36).body) as Map<String, dynamic>)['uid'],
         36,
@@ -551,7 +555,7 @@ void main() {
       await copies.pendingWrites;
       expect(
         (await saved()).map((e) => (e.uid, e.tid)).toSet(),
-        {(35, 1120), (36, 9199345)},
+        {(1035, 1120), (36, 9199345)},
         reason: "Alice's other thread and Bob's copy stay",
       );
 
@@ -682,7 +686,7 @@ void main() {
       await copies.pendingWrites;
       forum.contentType = 'text/html; charset=utf-8';
       // The message page names the account it was served to in its head script, as every Discuz page does.
-      String messagePage(String text, {int uid = 35}) =>
+      String messagePage(String text, {int uid = 1035}) =>
           '<html><head><script type="text/javascript">var discuz_uid = \'$uid\';</script></head><body> '
           '<div id="messagetext" class="alert_error"><p>$text</p></div></body></html>';
       const deleted = '\n  抱歉，指定的主題不存在或已被刪除或正在被審核  \n';
@@ -712,18 +716,18 @@ void main() {
       }
 
       for (var page = 1; page <= 20; page++) {
-        await saveAt(35, 1, page);
+        await saveAt(1035, 1, page);
       }
-      await saveAt(35, 2, 1);
+      await saveAt(1035, 2, 1);
       await saveAt(36, 1, 1);
       // Page 1 read offline: the most recently used of the thread now.
-      await storage.fetchOfflineThreadPage(uid: 35, tid: 1, page: 1, orderType: 0, authorId: 0);
+      await storage.fetchOfflineThreadPage(uid: 1035, tid: 1, page: 1, orderType: 0, authorId: 0);
       await Future<void>.delayed(const Duration(milliseconds: 3));
-      await saveAt(35, 1, 21);
-      await saveAt(35, 1, 22);
+      await saveAt(1035, 1, 21);
+      await saveAt(1035, 1, 22);
 
       final rows = await saved();
-      final pages = rows.where((e) => e.uid == 35 && e.tid == 1).map((e) => e.page).toSet();
+      final pages = rows.where((e) => e.uid == 1035 && e.tid == 1).map((e) => e.page).toSet();
       expect(pages, hasLength(OfflineThreadRepository.pagesPerThread));
       expect(pages, isNot(contains(2)));
       expect(pages, isNot(contains(3)));
@@ -790,14 +794,14 @@ void main() {
 
     test('a write handed over is dropped when the setting is off or the account gone by the time it runs', () async {
       final copies = offlineCopies();
-      const key = OfflineThreadKey(uid: 35, tid: 1, page: 1, orderType: 0, authorId: 0);
+      const key = OfflineThreadKey(uid: 1035, tid: 1, page: 1, orderType: 0, authorId: 0);
       await settings.setValue(SettingsKeys.offlineThreads, false);
       copies.save(key, 'page');
       await copies.pendingWrites;
       expect(await saved(), isEmpty, reason: 'off by then');
 
       await turnOn();
-      await storage.deleteCookieByUid(35);
+      await storage.deleteCookieByUid(1035);
       copies.save(key, 'page');
       await copies.pendingWrites;
       expect(await saved(), isEmpty, reason: 'the account was removed meanwhile');
@@ -853,12 +857,12 @@ void main() {
 
     test('a saved page that can not be built is not shown', () async {
       await storage.saveOfflineThreadPage(
-        uid: 35,
+        uid: 1035,
         tid: 9199345,
         page: 1,
         orderType: 0,
         authorId: 0,
-        body: _message(35),
+        body: _message(1035),
         savedAt: DateTime(2026, 10, 20),
       );
       forum.failure = _Failure.connection;
@@ -941,8 +945,8 @@ void main() {
         savedAt: at,
         onlyStoredAccount: true,
       );
-      expect(await write(35, 'first', DateTime(2026, 10, 20, 8, 30)), isTrue);
-      expect(await write(35, '第二版', DateTime(2026, 10, 21, 9, 45, 12)), isTrue);
+      expect(await write(1035, 'first', DateTime(2026, 10, 20, 8, 30)), isTrue);
+      expect(await write(1035, '第二版', DateTime(2026, 10, 21, 9, 45, 12)), isTrue);
       final row = (await saved()).single;
       expect((row.body, row.size, row.savedAt), ('第二版', 9, DateTime(2026, 10, 21, 9, 45, 12)));
       expect(row.lastUsedAt, DateTime(2026, 10, 21, 9, 45, 12).millisecondsSinceEpoch);
@@ -950,7 +954,7 @@ void main() {
       expect(await write(99, 'nobody', DateTime(2026, 10, 20)), isFalse, reason: 'never stored here');
       await storage.deleteCookieByUid(36);
       expect(await write(36, 'removed', DateTime(2026, 10, 20)), isFalse, reason: 'removed');
-      expect((await saved()).map((e) => e.uid), [35]);
+      expect((await saved()).map((e) => e.uid), [1035]);
     });
 
     test('the read only URI sqlite accepts for a POSIX, a drive letter and a UNC path', () {
@@ -1024,30 +1028,30 @@ void main() {
     );
 
     test('removing an account or logging it out deletes its saved pages only', () async {
-      for (final uid in [35, 36, 37, 38, 39, 40]) {
+      for (final uid in [1035, 36, 1037, 1038, 1039, 1040]) {
         await saveFor(uid);
         await saveFor(uid, tid: 2);
         await storage.saveCookie(username: 'u$uid', uid: uid, cookie: {'Ystv_2132_auth': 'x$uid'});
       }
       Future<Set<int>> uids() async => (await saved()).map((e) => e.uid).toSet();
 
-      await storage.deleteCookieByUid(35);
-      expect(await uids(), {36, 37, 38, 39, 40});
+      await storage.deleteCookieByUid(1035);
+      expect(await uids(), {36, 1037, 1038, 1039, 1040});
       await storage.deleteCookiesByUids([36]);
-      expect(await uids(), {37, 38, 39, 40});
-      await storage.deleteCookieByUserInfo(const UserLoginInfo(username: 'u37', uid: 37));
-      expect(await uids(), {38, 39, 40});
-      await storage.deleteUserLoginInfo(38);
-      expect(await uids(), {39, 40});
+      expect(await uids(), {1037, 1038, 1039, 1040});
+      await storage.deleteCookieByUserInfo(const UserLoginInfo(username: 'u37', uid: 1037));
+      expect(await uids(), {1038, 1039, 1040});
+      await storage.deleteUserLoginInfo(1038);
+      expect(await uids(), {1039, 1040});
 
       // Logging out (or forgetting) the account in use goes through the same storage.
       getIt.registerSingleton<CookieProvider>(
-        CookieProvider(const UserLoginInfo(username: 'u39', uid: 39), _cookieOf(_alice)),
+        CookieProvider(const UserLoginInfo(username: 'u39', uid: 1039), _cookieOf(_alice)),
       );
-      final auth = AuthenticationRepository(user: const UserLoginInfo(username: 'u39', uid: 39));
+      final auth = AuthenticationRepository(user: const UserLoginInfo(username: 'u39', uid: 1039));
       addTearDown(auth.dispose);
       expect((await auth.forgetCurrentUser().run()).isRight(), isTrue);
-      expect(await uids(), {40});
+      expect(await uids(), {1040});
     });
 
     test('backups never carry the saved pages, and an imported one drops them', () async {
@@ -1057,7 +1061,7 @@ void main() {
       final fileDb = AppDatabase(NativeDatabase(file));
       final fileStorage = StorageProvider(fileDb, {}, {});
       await fileStorage.saveOfflineThreadPage(
-        uid: 35,
+        uid: 1035,
         tid: 1,
         page: 1,
         orderType: 0,
@@ -1066,7 +1070,7 @@ void main() {
         savedAt: DateTime(2026, 10, 20),
       );
       await fileStorage.updateThreadVisitHistory(
-        uid: 35,
+        uid: 1035,
         tid: 1,
         fid: 2,
         username: 'Alice',
@@ -1160,7 +1164,7 @@ void main() {
     testWidgets('shows the size of the saved pages and clears them alone', (tester) async {
       await tester.runAsync(() async {
         await storage.saveOfflineThreadPage(
-          uid: 35,
+          uid: 1035,
           tid: 1,
           page: 1,
           orderType: 0,
@@ -1206,7 +1210,7 @@ void main() {
 
     test('the repository adds the size of the saved pages to the files', () async {
       await storage.saveOfflineThreadPage(
-        uid: 35,
+        uid: 1035,
         tid: 1,
         page: 1,
         orderType: 0,
@@ -1236,8 +1240,8 @@ void main() {
     late AuthenticationRepository auth;
 
     setUp(() async {
-      await storage.saveCookie(username: 'Alice', uid: 35, cookie: _cookieOf(_alice));
-      await settings.setValue<int>(SettingsKeys.loginUid, 35);
+      await storage.saveCookie(username: 'Alice', uid: 1035, cookie: _cookieOf(_alice));
+      await settings.setValue<int>(SettingsKeys.loginUid, 1035);
       await settings.setValue<String>(SettingsKeys.loginUsername, 'Alice');
       getIt
         ..unregister<NetClientProvider>()

@@ -47,7 +47,7 @@ void main() {
     final api = _api(ModerateQueueKind.threads);
     expect(web.items, isNotEmpty);
     expect(web.items.map(_row), api.items.map(_row));
-    expect(web.items.first.authorUid, 35);
+    expect(web.items.first.authorUid, 1035);
     expect(_sent(web), _sent(api));
     expect(web.hasNext, api.hasNext);
   });
@@ -57,7 +57,7 @@ void main() {
     final api = _api(ModerateQueueKind.replies);
     expect(web.items, hasLength(4));
     expect(web.items.map((e) => _row(e, uid: false)), api.items.map((e) => _row(e, uid: false)));
-    expect(api.items.map((e) => e.authorUid), everyElement(35));
+    expect(api.items.map((e) => e.authorUid), everyElement(1035));
     expect(web.items.map((e) => e.authorUid), everyElement(isNull));
     expect(_sent(web), _sent(api));
     expect(web.hasNext, api.hasNext);
@@ -96,8 +96,8 @@ void main() {
   test('the uid of a rewritten author link', () {
     final html = _read(
       'q_threads_$_fid.html',
-    ).replaceFirst('href="home.php?mod=space&uid=35"', 'href="space-uid-35.html"');
+    ).replaceFirst('href="home.php?mod=space&uid=1035"', 'href="space-uid-1035.html"');
     final web = parseModerateQueue(parseHtmlDocument(html), ModerateQueueKind.threads, fid: _fid, uid: _admin)!;
-    expect(web.items.single.authorUid, 35);
+    expect(web.items.single.authorUid, 1035);
   });
 }

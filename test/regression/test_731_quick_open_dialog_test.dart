@@ -30,7 +30,7 @@ void main() {
   const sources = QuickOpenSources(
     forums: [(fid: 2, name: 'Anime Talk')],
     threads: [(tid: 800, title: 'Weekly anime chat')],
-    users: [(uid: '31', name: 'Anime_fan')],
+    users: [(uid: '1031', name: 'Anime_fan')],
   );
 
   setUp(() {
@@ -159,7 +159,7 @@ void main() {
 
     await tester.testTextInput.receiveAction(TextInputAction.go);
     await tester.pumpAndSettle();
-    expect(log.single, allOf(contains(ScreenPaths.profile), contains('uid: 31')));
+    expect(log.single, allOf(contains(ScreenPaths.profile), contains('uid: 1031')));
   });
 
   testWidgets('a thread id opens that thread; text with no match opens the search', (tester) async {
@@ -273,13 +273,13 @@ void main() {
     await tester.pump();
     expect(find.byType(ListTile), findsOneWidget);
 
-    arrived(users: [(uid: '77', name: 'foo')]);
+    arrived(users: [(uid: '1077', name: 'foo')]);
     await tester.pump();
     expect(find.byType(ListTile), findsNWidgets(2));
     expect(tester.widget<ListTile>(find.byKey(const ValueKey('quickOpenItem0'))).selected, isTrue);
     await tester.testTextInput.receiveAction(TextInputAction.go);
     await tester.pumpAndSettle();
-    expect(log.single, 'profile {uid: 77}');
+    expect(log.single, 'profile {uid: 1077}');
   });
 
   testWidgets('moving the cursor of the field keeps the selected line', (tester) async {

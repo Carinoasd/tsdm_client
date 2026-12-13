@@ -1,7 +1,7 @@
 /// The comments (点评) of a floor: shown under its content, written, and deleted by a moderator.
 ///
 /// The samples under `test/data/post_comment/` are the test forum's answers (Discuz! X5 with the app plugin; thread
-/// `1234567`, floors 11262 of `ag_low` uid 31 and 11263, 11264 of `ag_low2` uid 35; the moderator is `ag_mid` uid 33):
+/// `1234567`, floors 11262 of `Carlos` uid 1031 and 11263, 11264 of `Trudy` uid 1035; the moderator is `Craig` uid 1033):
 ///
 /// * `thread_api_member.json`, `thread_api_moderator.json`: the thread page asked in the JSON mode of plugin 3.6.0 by a
 ///   member and by a moderator (floor 11263 with 7 comments, 5 printed and a next page; the moderator's with the
@@ -143,10 +143,10 @@ void main() {
     test("plugin 3.6.0: cut out of the floor's content, newest first, each with its author, time and text", () {
       final floors = _apiFloors('thread_api_member.json');
       final floor = floors['11263']!;
-      expect(floor.comments.map((e) => e.authorName), ['ag_mid', 'ag_t05', 'ag_t04', 'ag_t03', 'ag_t02']);
-      expect(floor.comments.map((e) => e.authorUid), [33, 41, 40, 39, 38]);
+      expect(floor.comments.map((e) => e.authorName), ['Craig', 'Pal05', 'Pal04', 'Pal03', 'Pal02']);
+      expect(floor.comments.map((e) => e.authorUid), [1033, 1041, 1040, 1039, 1038]);
       final first = floor.comments.first;
-      expect(first.content, 'CM測試 ag_mid 點評 & <tag> "q"');
+      expect(first.content, 'CM測試 Craig 點評 & <tag> "q"');
       // The full time the page keeps for a relative one ("6 秒前").
       expect(first.time, '2026-11-10 10:34');
       expect(first.avatarUrl, '$baseUrl/data/avatar/noavatar.svg');
@@ -155,7 +155,7 @@ void main() {
       expect(floor.moreComments, isTrue, reason: '7 comments, the forum prints 5');
       // The block is gone from the content, the content is not.
       expect(floor.data, isNot(contains('id="comment_11263"')));
-      expect(floor.data, isNot(contains('ag_t05')));
+      expect(floor.data, isNot(contains('Pal05')));
       expect(floor.data, contains('postmessage_11263'));
       expect(floor.data, contains('post_rate_div_11263'));
       // A floor without comments: its empty block goes as well, nothing to show.
@@ -170,7 +170,7 @@ void main() {
       expect(floor.comments.every((e) => e.canDelete), isTrue);
       // The IP and the delete link the moderator's time line carries are not the time.
       expect(floor.comments.first.time, '2026-11-10 10:34');
-      expect(floor.comments.first.content, 'CM測試 ag_mid 點評 & <tag> "q"');
+      expect(floor.comments.first.content, 'CM測試 Craig 點評 & <tag> "q"');
     });
 
     test('the web page gives the same', () {
@@ -186,9 +186,9 @@ void main() {
         expect(web[pid]!.data, isNot(contains('id="comment_$pid"')), reason: pid);
       }
       final floor = web['11263']!;
-      expect(floor.comments.map((e) => e.authorName), ['ag_t08', 'ag_t07', 'ag_t06', 'ag_t04', 'ag_t03']);
+      expect(floor.comments.map((e) => e.authorName), ['Pal08', 'Pal07', 'Pal06', 'Pal04', 'Pal03']);
       // A line break the author typed is kept.
-      expect(floor.comments.first.content, 'CM測試 ag_t08 第一行\n第二行');
+      expect(floor.comments.first.content, 'CM測試 Pal08 第一行\n第二行');
       expect(floor.moreComments, isTrue);
       expect(web['11264']!.comments.single.content, 'CM測試 舊路徑點評');
     });
@@ -212,7 +212,7 @@ void main() {
 
     test('the more pages: page 2 of the comments, with or without the plugin', () async {
       final page = parsePostCommentMore(_json('more_api.json')['document'] as String, page: 2);
-      expect(page.comments.map((e) => e.authorName), ['ag_t02', 'ag_t01', 'ag_low']);
+      expect(page.comments.map((e) => e.authorName), ['Pal02', 'Pal01', 'Carlos']);
       expect(page.hasMore, isFalse);
       // The avatar is not in a link on these pages.
       expect(page.comments.last.avatarUrl, 'https://example.com/img/avatar.gif');
@@ -296,8 +296,8 @@ void main() {
       expect(form.action, startsWith('$baseUrl/forum.php?mod=post&action=reply&comment=yes&tid=1234567&pid=11263'));
       expect(form.action, contains('commentsubmit=yes'));
       expect(form.action, endsWith('&inajax=1'));
-      expect(form.fields, {'formhash': 'f1f2f3f4', 'handlekey': 'comment', 'commentsubmit': 'true'});
-      expect(form.uid, 31);
+      expect(form.fields, {'formhash': 'XXXXXXXX', 'handlekey': 'comment', 'commentsubmit': 'true'});
+      expect(form.uid, 1031);
       expect(form.maxLength, 200);
 
       final old = await _Forum(reads: {'action=comment': _read('window.xml')}).repository.openComment(_window);
@@ -373,7 +373,7 @@ void main() {
       final form = (window as PostCommentWindowForm).form;
       expect(form.action, contains('action=delcomment&modsubmit=yes'));
       expect(form.fields, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'fid': '25',
         'tid': '1234567',
         'handlekey': 'mods',
@@ -424,7 +424,7 @@ void main() {
       await db.close();
     });
 
-    Future<void> pump(WidgetTester tester, Widget child, {_Forum? forum, int? uid = 31}) async {
+    Future<void> pump(WidgetTester tester, Widget child, {_Forum? forum, int? uid = 1031}) async {
       await tester.pumpWidget(
         MultiRepositoryProvider(
           providers: [
@@ -456,9 +456,9 @@ void main() {
       final floors = _apiFloors('thread_api_member.json');
       await pump(tester, PostCard(_bare(floors['11263']!)));
       expect(find.text(t.postComment.title), findsOneWidget);
-      expect(find.text('CM測試 ag_t05 點評 & <tag> "q"'), findsOneWidget);
+      expect(find.text('CM測試 Pal05 點評 & <tag> "q"'), findsOneWidget);
       // Not munched with the content as well.
-      expect(find.textContaining('ag_t05  2026', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Pal05  2026', findRichText: true), findsOneWidget);
       // Outside a thread page: no more pages, no delete.
       expect(find.byKey(const ValueKey('post-comment-more')), findsNothing);
       await openMenu(tester);
@@ -565,7 +565,7 @@ void main() {
     testWidgets('a refused window, another account: nothing is sent', (tester) async {
       for (final (reads, uid, words) in [
         ({'action=comment': _json('window_refused_api.json')}, 31, '抱歉，您不能点评此帖或帖子尚未找到'),
-        // The window was served to uid 31, the account in use is another.
+        // The window was served to uid 1031, the account in use is another.
         ({'action=comment': _json('window_api.json')}, 35, t.postComment.accountChanged),
       ]) {
         final forum = _Forum(reads: reads, answer: _json('comment_ok_api.json'));
@@ -604,13 +604,13 @@ void main() {
         tester,
         PostCommentSection(floor, tid: '1234567', onReload: () => reloads++),
         forum: forum,
-        uid: 33,
+        uid: 1033,
       );
       expect(find.byIcon(Icons.delete_outline), findsNWidgets(5));
       expect(forum.readUrls, isEmpty, reason: 'nothing asked before the reader asks');
       await tester.tap(find.byKey(const ValueKey('post-comment-more')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('ag_t01  2026', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Pal01  2026', findRichText: true), findsOneWidget);
       expect(find.byKey(const ValueKey('post-comment-more')), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('post-comment-delete-16')));
@@ -714,7 +714,7 @@ void main() {
         tester,
         PostCommentSection(floor, tid: '1234567', onReload: () => reloads++),
         forum: forum,
-        uid: 33,
+        uid: 1033,
       );
       await tester.tap(find.byKey(const ValueKey('post-comment-delete-16')));
       await tester.pumpAndSettle();
@@ -739,7 +739,7 @@ void main() {
       await pump(tester, PostCommentSection(floor, tid: '1234567'), forum: forum);
       await tester.tap(find.byKey(const ValueKey('post-comment-more')));
       await tester.pumpAndSettle();
-      for (final name in ['ag_t03', 'ag_t02', 'ag_t01', 'ag_low']) {
+      for (final name in ['Pal03', 'Pal02', 'Pal01', 'Carlos']) {
         expect(find.textContaining('$name  2026', findRichText: true), findsOneWidget, reason: name);
       }
     });

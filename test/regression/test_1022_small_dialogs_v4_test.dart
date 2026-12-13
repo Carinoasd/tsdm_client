@@ -42,8 +42,8 @@ import 'package:universal_html/parsing.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 31;
-const _admin = 32;
+const _uid = 1031;
+const _admin = 1032;
 const _tid = 9202952;
 
 /// A write result (`schema` 13) of account [uid].
@@ -60,7 +60,7 @@ Map<String, dynamic> _result({
   'api': 1,
   'time': 1700000000,
   'uid': uid,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': kind,
@@ -107,22 +107,22 @@ void main() {
 
   group('adding a friend (friendadd, mode add)', () {
     test('the answer and the window give the same form', () {
-      final api = addFriendFormFromApi(v4Json('g3_friendadd_add.json'), uid: '35', viewer: _uid)! as AddFriendForm;
+      final api = addFriendFormFromApi(v4Json('g3_friendadd_add.json'), uid: '1035', viewer: _uid)! as AddFriendForm;
       final web = parseAddFriendForm(v4Raw('g3_friendadd_add_web.xml')) as AddFriendForm;
       expect((api.formHash, api.targetName, api.selectedGid), (web.formHash, web.targetName, web.selectedGid));
       expect([for (final g in api.groups) (g.gid, g.name)], [for (final g in web.groups) (g.gid, g.name)]);
-      expect(api.submitUrl, '$baseUrl/home.php?mod=spacecp&ac=friend&op=add&uid=35');
+      expect(api.submitUrl, '$baseUrl/home.php?mod=spacecp&ac=friend&op=add&uid=1035');
       expect(api.submitFields, containsPair('addsubmit', 'true'));
     });
 
     test('an approval window, a form of another member, another account: not this form', () {
-      expect(addFriendFormFromApi(v4Json('g3_friendadd_approve.json'), uid: '35', viewer: _admin), isNull);
+      expect(addFriendFormFromApi(v4Json('g3_friendadd_approve.json'), uid: '1035', viewer: _admin), isNull);
       expect(addFriendFormFromApi(v4Json('g3_friendadd_add.json'), uid: '36', viewer: _uid), isNull);
       expect(
-        addFriendFormFromApi(v4Json('g3_friendadd_add.json'), uid: '35', viewer: 35),
+        addFriendFormFromApi(v4Json('g3_friendadd_add.json'), uid: '1035', viewer: 1035),
         isA<AddFriendRefused>().having((e) => e.fromForum, 'fromForum', isFalse),
       );
-      final self = addFriendFormFromApi(v4Json('g3_friendadd_self.json'), uid: '31', viewer: _uid);
+      final self = addFriendFormFromApi(v4Json('g3_friendadd_self.json'), uid: '1031', viewer: _uid);
       expect(self, isA<AddFriendRefused>().having((e) => (e.message, e.fromForum), 'message', ('抱歉，您不能加自己为好友', true)));
     });
 
@@ -132,10 +132,10 @@ void main() {
       final forum = V4Forum((o) => o.method == 'POST' ? V4Reply(answer) : V4Reply(v4Json('g3_friendadd_add.json')));
       useV4Forum(forum);
       final repo = FriendRepository(currentUid: () => _uid);
-      final form = (await repo.fetchAddFriendForm('35').run()).getOrElse((e) => throw e) as AddFriendForm;
+      final form = (await repo.fetchAddFriendForm('1035').run()).getOrElse((e) => throw e) as AddFriendForm;
       expect(_form(forum.requests.single.uri), isTrue);
       expect(forum.requests.single.uri.queryParameters, containsPair('inajax', '1'));
-      final sent = (await repo.addFriend(uid: '35', formHash: form.formHash, note: 'hi', gid: '3', form: form).run())
+      final sent = (await repo.addFriend(uid: '1035', formHash: form.formHash, note: 'hi', gid: '3', form: form).run())
           .getOrElse((e) => throw e);
       expect((sent.success, sent.message, sent.fromForum), (true, '好友请求已发送，请等待对方验证', true));
       final (url, body) = _post(forum);
@@ -144,15 +144,15 @@ void main() {
       expect(body, {
         'referer': 'https://www.tsdm39.com/./',
         'addsubmit': 'true',
-        'handlekey': 'addfriendhk_35',
-        'formhash': 'f1f2f3f4',
+        'handlekey': 'addfriendhk_1035',
+        'formhash': 'XXXXXXXX',
         'note': 'hi',
         'gid': '3',
       });
       answer = _result(message: '完成');
       expect(addFriendResultFromApi(answer, uid: _uid).success, isFalse, reason: 'ok without the key is not done');
       expect(
-        addFriendResultFromApi(_result(messageKey: 'request_has_been_sent', uid: 35), uid: _uid).success,
+        addFriendResultFromApi(_result(messageKey: 'request_has_been_sent', uid: 1035), uid: _uid).success,
         isFalse,
         reason: 'the result of another account',
       );
@@ -173,7 +173,7 @@ void main() {
       );
       final forum = V4Forum((o) => V4Reply(v4Raw('g3_friendadd_add_web.xml')));
       useV4Forum(forum);
-      final form = (await const FriendRepository().fetchAddFriendForm('35').run()).getOrElse((e) => throw e);
+      final form = (await const FriendRepository().fetchAddFriendForm('1035').run()).getOrElse((e) => throw e);
       expect(form, isA<AddFriendForm>().having((e) => e.submitFields, 'fields', isNull));
       expect(forum.requests.where((r) => _form(r.uri)), isEmpty);
     });
@@ -182,9 +182,9 @@ void main() {
   group('approving a request (friendadd, mode approve)', () {
     test('the answer and the window give the same form', () {
       final api =
-          approveFriendFormFromApi(v4Json('g3_friendadd_approve.json'), targetUid: 35, viewerUid: _admin)!
+          approveFriendFormFromApi(v4Json('g3_friendadd_approve.json'), targetUid: 1035, viewerUid: _admin)!
               as ApproveFriendForm;
-      final web = parseApproveFriendForm(v4Raw('g3_friendadd_approve_web.xml'), targetUid: 35) as ApproveFriendForm;
+      final web = parseApproveFriendForm(v4Raw('g3_friendadd_approve_web.xml'), targetUid: 1035) as ApproveFriendForm;
       expect((api.targetName, api.selectedGid), (web.targetName, web.selectedGid));
       expect([for (final g in api.groups) (g.gid, g.name)], [for (final g in web.groups) (g.gid, g.name)]);
       expect(api.fields.toSet(), web.fields.toSet());
@@ -192,15 +192,15 @@ void main() {
     });
 
     test('an add window (no request pending): read as before; the guest and another account refused', () {
-      expect(approveFriendFormFromApi(v4Json('g3_friendadd_add.json'), targetUid: 35, viewerUid: _uid), isNull);
+      expect(approveFriendFormFromApi(v4Json('g3_friendadd_add.json'), targetUid: 1035, viewerUid: _uid), isNull);
       expect(
-        () => approveFriendFormFromApi(v4Json('g3_friendadd_approve.json'), targetUid: 35, viewerUid: _uid),
+        () => approveFriendFormFromApi(v4Json('g3_friendadd_approve.json'), targetUid: 1035, viewerUid: _uid),
         throwsA(isA<ApproveFriendRejected>().having((e) => e.failure, 'failure', ApproveFriendFailure.accountMismatch)),
       );
       expect(
         () => approveFriendFormFromApi(
           _message('friendadd', 'to_login', '', uid: 0, login: 1),
-          targetUid: 35,
+          targetUid: 1035,
           viewerUid: _admin,
         ),
         throwsA(isA<ApproveFriendRejected>().having((e) => e.failure, 'failure', ApproveFriendFailure.notLoggedIn)),
@@ -208,7 +208,7 @@ void main() {
       expect(
         approveFriendFormFromApi(
           _message('friendadd', 'you_have_friends', '你们已成为好友', uid: _admin),
-          targetUid: 35,
+          targetUid: 1035,
           viewerUid: _admin,
         ),
         isA<ApproveFriendRefused>(),
@@ -223,8 +223,8 @@ void main() {
                 _result(
                   uid: _admin,
                   messageKey: 'friends_add',
-                  message: '你和 ag_low2 成为好友了',
-                  values: {'uid': '35', 'username': 'ag_low2'},
+                  message: '你和 Trudy 成为好友了',
+                  values: {'uid': '1035', 'username': 'Trudy'},
                 ),
               )
             : V4Reply(v4Json('g3_friendadd_approve.json')),
@@ -232,7 +232,7 @@ void main() {
       const repo = ApproveFriendRepository();
       final client = v4Client(forum);
       final form =
-          (await repo.fetchForm(client, targetUid: 35, viewerUid: _admin)).getOrElse((e) => fail('$e'))
+          (await repo.fetchForm(client, targetUid: 1035, viewerUid: _admin)).getOrElse((e) => fail('$e'))
               as ApproveFriendForm;
       final done = (await repo.approve(client, form: form, gid: '4')).getOrElse((e) => fail('$e'));
       expect(done.success, isTrue);
@@ -240,15 +240,15 @@ void main() {
       expect(_write(url), isTrue);
       expect(body, containsPair('add2submit', 'true'));
       expect(body, containsPair('gid', '4'));
-      expect(approveFriendResultFromApi(_result(uid: _admin, message: '完成'), targetUid: 35).isLeft(), isTrue);
+      expect(approveFriendResultFromApi(_result(uid: _admin, message: '完成'), targetUid: 1035).isLeft(), isTrue);
       expect(
-        approveFriendResultFromApi(_result(messageKey: 'friends_add'), targetUid: 35, viewerUid: _admin),
+        approveFriendResultFromApi(_result(messageKey: 'friends_add'), targetUid: 1035, viewerUid: _admin),
         const Left<ApproveFriendFailure, AddFriendResult>(ApproveFriendFailure.accountMismatch),
       );
       expect(
         approveFriendResultFromApi(
           _result(uid: _admin, messageKey: 'friends_add', values: {'uid': '36'}),
-          targetUid: 35,
+          targetUid: 1035,
         ).isLeft(),
         isTrue,
         reason: 'the approval of another member',
@@ -262,7 +262,7 @@ void main() {
       'api': 1,
       'time': 1700000000,
       'uid': _uid,
-      'formhash': 'f1f2f3f4',
+      'formhash': 'XXXXXXXX',
       'type': 'form',
       'schema': 17,
       'form': 'favorite',
@@ -279,7 +279,7 @@ void main() {
         'fields': {
           'favoritesubmit': 'true',
           'referer': 'https://www.tsdm39.com/./',
-          'formhash': 'f1f2f3f4',
+          'formhash': 'XXXXXXXX',
           'handlekey': 'k_favorite',
         },
       },
@@ -377,7 +377,7 @@ void main() {
         isA<FavoriteAlreadyExists>(),
       );
       expect(
-        favoriteFormFromApi(window(), type: FavoriteType.thread, id: '$_tid', viewer: 35).getLeft().toNullable(),
+        favoriteFormFromApi(window(), type: FavoriteType.thread, id: '$_tid', viewer: 1035).getLeft().toNullable(),
         isA<FavoriteAddFailed>(),
       );
       expect(
@@ -391,7 +391,7 @@ void main() {
         reason: 'no verdict',
       );
       expect(
-        favoriteAddResultFromApi(_result(messageKey: 'favorite_do_success', uid: 35), uid: _uid),
+        favoriteAddResultFromApi(_result(messageKey: 'favorite_do_success', uid: 1035), uid: _uid),
         isA<FavoriteAddFailed>(),
       );
       expect(
@@ -413,9 +413,9 @@ void main() {
     }
 
     test('the answer and the window give the same greetings', () {
-      final api = pokeFormFromApi(v4Json('g3_poke_send.json'), viewer: _uid, targetUid: 35, reply: false)!.form!;
+      final api = pokeFormFromApi(v4Json('g3_poke_send.json'), viewer: _uid, targetUid: 1035, reply: false)!.form!;
       final page = parseHtmlDocument(
-        "<html><head><script>var discuz_uid = '31';</script></head><body>"
+        "<html><head><script>var discuz_uid = '1031';</script></head><body>"
         '${_payload(v4Raw('g3_poke_send_web.xml'))}</body></html>',
       );
       final web = parsePokeForm(page, reply: false).form!;
@@ -436,7 +436,7 @@ void main() {
       var answer = _result(messageKey: 'poke_success', message: '已打招呼');
       final forum = V4Forum((o) => o.method == 'POST' ? V4Reply(answer) : V4Reply(v4Json('g3_poke_send.json')));
       final r = repo(forum);
-      final load = await r.loadPokeForm(35);
+      final load = await r.loadPokeForm(1035);
       expect(load.kind, SpaceFormLoadKind.ready);
       expect(_form(forum.requests.single.uri), isTrue);
       expect(forum.requests.single.uri.queryParameters, allOf(containsPair('inajax', '1'), containsPair('op', 'send')));
@@ -447,9 +447,9 @@ void main() {
       expect(body, {
         'referer': 'https://www.tsdm39.com/./',
         'pokesubmit': 'true',
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'from': '',
-        'handlekey': 'propokehk_35',
+        'handlekey': 'propokehk_1035',
         'iconid': '5',
         'note': 'hi',
       });
@@ -480,17 +480,17 @@ void main() {
         pokeFormFromApi(
           _message('poke', 'to_login', '', uid: 0, login: 1),
           viewer: _uid,
-          targetUid: 35,
+          targetUid: 1035,
           reply: false,
         )?.kind,
         SpaceFormLoadKind.loginRequired,
       );
       expect(
-        pokeFormFromApi(v4Json('g3_poke_send.json'), viewer: 35, targetUid: 35, reply: false)?.kind,
+        pokeFormFromApi(v4Json('g3_poke_send.json'), viewer: 1035, targetUid: 1035, reply: false)?.kind,
         SpaceFormLoadKind.identityChanged,
       );
       expect(
-        pokeFormFromApi(v4Json('g3_poke_send.json'), viewer: _uid, targetUid: 35, reply: true),
+        pokeFormFromApi(v4Json('g3_poke_send.json'), viewer: _uid, targetUid: 1035, reply: true),
         isNull,
         reason: 'a greeting window, not one back',
       );
@@ -544,7 +544,7 @@ void main() {
       expect(body, {
         'inajax': '1',
         'handlekey': 'k_collect',
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'addthread': '1',
         'tids[0]': '$_tid',
         'reason': 'why',
@@ -553,7 +553,7 @@ void main() {
       answer = _result(message: '完成');
       expect(collectOutcomeFromApi(answer, uid: _uid), isA<CollectionUnknown>());
       expect(
-        collectOutcomeFromApi(_result(messageKey: 'collection_collect_succ', uid: 35), uid: _uid),
+        collectOutcomeFromApi(_result(messageKey: 'collection_collect_succ', uid: 1035), uid: _uid),
         isA<CollectionAccountChanged>(),
       );
       expect(
@@ -578,7 +578,7 @@ void main() {
         collectThreadFormFromApi(
           v4Json('g3_collection_addthread.json'),
           tid: _tid,
-          viewerUid: 35,
+          viewerUid: 1035,
         )?.getLeft().toNullable(),
         isA<CollectionAccountChanged>(),
       );
@@ -601,7 +601,7 @@ void main() {
   test('a failed request of the account changing is never read as another account', () async {
     knowV4Status();
     useV4Forum(V4Forum((o) => null));
-    final result = await const FriendRepository().fetchAddFriendForm('35').run();
+    final result = await const FriendRepository().fetchAddFriendForm('1035').run();
     expect(result.getLeft().toNullable(), isA<AppException>());
   });
 }

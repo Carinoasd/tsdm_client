@@ -99,12 +99,12 @@ Response<dynamic> _response(Object? data, {int status = 200, String? location}) 
 );
 
 /// A write result of plugin 2.6.0: the forum redirected to thread [tid].
-Map<String, dynamic> _redirectTo(int tid, {int uid = 31}) => {
+Map<String, dynamic> _redirectTo(int tid, {int uid = 1031}) => {
   'ok': 1,
   'api': 1,
   'time': 1792705300,
   'uid': uid,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': 'redirect',
@@ -119,7 +119,7 @@ Map<String, dynamic> _redirectTo(int tid, {int uid = 31}) => {
 
 /// What a fake forum saw and answers: the GET urls and the POSTs (url and body).
 final class _Harness {
-  _Harness({required this.page, this.post, this.uid = 31});
+  _Harness({required this.page, this.post, this.uid = 1031});
 
   /// Answer of a GET of a url.
   final Object? Function(String url) page;
@@ -223,9 +223,9 @@ const _replyParameters = ReplyParameters(
   fid: '2',
   tid: '9600001',
   postTime: '1700000000',
-  formHash: 'f1f2f3f4',
+  formHash: 'XXXXXXXX',
   subject: '',
-  viewerUid: 31,
+  viewerUid: 1031,
 );
 
 Future<Either<AppException, PostedReply>> _replyToPost({
@@ -266,7 +266,7 @@ void main() {
         expect(postFormAnswerOf(json), same(json), reason: name);
         final form = PostForm.fromJson(json)!;
         expect(form.action, name.startsWith('newthread') ? 'newthread' : name.split('_').first, reason: name);
-        expect(form.uid, name == 'reply' ? 35 : 31, reason: name);
+        expect(form.uid, name == 'reply' ? 1035 : 1031, reason: name);
         // A JSON answer as text (a body dio did not decode) is read the same.
         expect(postFormAnswerOf(jsonEncode(json)), isNotNull, reason: name);
       }
@@ -286,8 +286,8 @@ void main() {
     test('the forum message instead of the form: a message answer, no form', () {
       for (final (name, login, uid, text) in [
         ('msg_guest', 1, 0, '抱歉，您尚未登录，没有权限在该版块发帖'),
-        ('msg_noperm', 0, 35, '抱歉，您没有权限编辑他人发表的帖子'),
-        ('msg_passwd', 0, 31, '本版块需要密码'),
+        ('msg_noperm', 0, 1035, '抱歉，您没有权限编辑他人发表的帖子'),
+        ('msg_passwd', 0, 1031, '本版块需要密码'),
       ]) {
         final json = _json(name);
         expect(postFormAnswerOf(json), same(json), reason: name);
@@ -316,7 +316,7 @@ void main() {
 
     test('a new thread: hidden fields, title, post, the checked enabled options, the reply rewards as served', () {
       expect(body('newthread'), const [
-        ('formhash', 'f1f2f3f4'),
+        ('formhash', 'XXXXXXXX'),
         ('posttime', '1700000000'),
         ('wysiwyg', '1'),
         ('topicsubmit', 'true'),
@@ -342,15 +342,15 @@ void main() {
 
     test('the reply window: its hidden fields (the encrypted author note and the quote) as served', () {
       expect(body('reply_float'), [
-        ('formhash', 'f1f2f3f4'),
+        ('formhash', 'XXXXXXXX'),
         ('handlekey', 'reply'),
         ('noticeauthor', 'NOTICEAUTHOR'),
         (
           'noticetrimstr',
           '[quote][size=2][url=forum.php?mod=redirect&goto=findpost&pid=9700002&ptid=9600001][color=#999999]'
-              'ag_low2 发表于 2023-11-15 06:13[/color][/url][/size]\nN1 二樓（ag_low2）000000 斜體[/quote]',
+              'Trudy 发表于 2023-11-15 06:13[/color][/url][/size]\nN1 二樓（Trudy）000000 斜體[/quote]',
         ),
-        ('noticeauthormsg', 'N1 二樓（ag_low2）000000 斜體'),
+        ('noticeauthormsg', 'N1 二樓（Trudy）000000 斜體'),
         ('usesig', '1'),
         ('reppid', '9700002'),
         ('reppost', '9700002'),
@@ -366,7 +366,7 @@ void main() {
     test('an edit: the thread fields, the original post as written (entities of the text kept), the options', () {
       final pairs = body('edit_first');
       expect(pairs.take(10), const [
-        ('formhash', 'f1f2f3f4'),
+        ('formhash', 'XXXXXXXX'),
         ('posttime', '1700000000'),
         ('delattachop', '0'),
         ('wysiwyg', '1'),
@@ -637,7 +637,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
       final form = _form('newthread');
       final content = PostEditContent.fromPostForm(form)!;
       expect(form.forumName, '神作殿堂');
-      expect(content.formHash, 'f1f2f3f4');
+      expect(content.formHash, 'XXXXXXXX');
       expect(content.postTime, '1700000000');
       expect(content.data, isEmpty);
       expect(content.threadTitle, isEmpty);
@@ -686,14 +686,14 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
       expect(first.canSaveDraft, isFalse);
       final reply = PostEditContent.fromPostForm(_form('edit_reply'))!;
       expect(reply.threadTitle, isEmpty);
-      expect(reply.data, 'N1 三樓（ag_low 自己）000000');
+      expect(reply.data, 'N1 三樓（Carlos 自己）000000');
       expect(PostEditContent.fromPostForm(_form('edit_draft'))!.canSaveDraft, isTrue);
       // An edit without its thread fields is not taken.
       final broken = PostForm.fromJson(
         _with('edit_first', {
           'submit': {
             'url': 'forum.php?mod=post&action=edit&extra=&editsubmit=yes',
-            'fields': {'formhash': 'f1f2f3f4', 'posttime': '1700000000'},
+            'fields': {'formhash': 'XXXXXXXX', 'posttime': '1700000000'},
           },
         }),
       )!;
@@ -791,9 +791,9 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
 
     test('an answer served to another account or a guest is never used', () async {
       for (final (answer, owner) in [
-        (_json('edit_first'), 35),
-        (_json('msg_guest'), 31),
-        (_json('msg_noperm'), 31),
+        (_json('edit_first'), 1035),
+        (_json('msg_guest'), 1031),
+        (_json('msg_noperm'), 1031),
       ]) {
         final harness = _Harness(page: (_) => answer, uid: owner);
         expect(_left(await harness.repo.fetchForm(_editUrl).run()), isA<IdentityChangedException>());
@@ -815,7 +815,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
       final harness = _Harness(
         page: (url) => url.contains('tsdmapp=json')
             ? {'ok': 0, 'error': 'unknown', 'document': '<form id="postform"></form>'}
-            : draftEditForm(uid: 31),
+            : draftEditForm(uid: 1031),
       );
       final answer = _right(await harness.repo.fetchForm(_editUrl).run());
       expect(answer, isA<PostEditFormPage>());
@@ -841,7 +841,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
             threadType: null,
             checkbox: '0',
             subject: '新帖標題',
-            message: '新帖內文 [@]ag_low2[/@]',
+            message: '新帖內文 [@]Trudy[/@]',
             price: null,
             perm: null,
             save: '',
@@ -854,13 +854,13 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
       final (url, body) = harness.posts.single;
       expect(url, '$baseUrl/forum.php?mod=post&action=newthread&fid=7&extra=&topicsubmit=yes');
       expect(body, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'posttime': '1700000000',
         'wysiwyg': '1',
         'topicsubmit': 'true',
         'save': '',
         'subject': '新帖標題',
-        'message': toOfficialMentions('新帖內文 [@]ag_low2[/@]'),
+        'message': toOfficialMentions('新帖內文 [@]Trudy[/@]'),
         'allownoticeauthor': '1',
         'adddynamic': 'true',
         'replycredit_times': '1',
@@ -958,12 +958,12 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
       const challenge =
           '<div id="seccheck"><span id="seccode_cSA0000"></span> '
           '<script type="text/javascript" reload="1">updateseccode(\'cSA0000\', \'\', \'forum::post\');</script></div>';
-      final page = _Harness(page: (_) => draftEditForm(extra: challenge, uid: 31));
+      final page = _Harness(page: (_) => draftEditForm(extra: challenge, uid: 1031));
       final pageBloc = await _load(page, const ThreadPubFetchInfoRequested(fid: '4'));
       expect(pageBloc.state.status, PostEditStatus.editing);
       expect(pageBloc.state.content!.secCheck, const SecCheck(seccode: true, seccodeHash: 'cSAapp'));
       // A field printed by another theme: the app's own id all the same.
-      final unnamed = _Harness(page: (_) => draftEditForm(extra: '<input name="secanswer" value="">', uid: 31));
+      final unnamed = _Harness(page: (_) => draftEditForm(extra: '<input name="secanswer" value="">', uid: 1031));
       final unnamedBloc = await _load(unnamed, const ThreadPubFetchInfoRequested(fid: '4'));
       expect(unnamedBloc.state.content!.secCheck, const SecCheck(secqaa: true, secqaaHash: 'qSAapp'));
       expect(documentAsksVerification(parseHtmlDocument(draftEditForm(extra: challenge))), isTrue);
@@ -1038,7 +1038,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
       extraOptions: [],
     );
 
-    PollCreateRepository repo(Object? Function(String url) page, {int uid = 31, List<String>? gets}) =>
+    PollCreateRepository repo(Object? Function(String url) page, {int uid = 1031, List<String>? gets}) =>
         PollCreateRepository.withTransport(
           currentUid: () => uid,
           getPage: (url) async {
@@ -1071,7 +1071,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
       final submission = validatePollDraft(draft, form).submission!;
       final payload = submission.toPayload(form);
       expect(payload, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'posttime': '1700000000',
         'wysiwyg': '1',
         'special': '1',
@@ -1101,7 +1101,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
       expect((await repo((_) => _json('msg_passwd')).fetchForm('9')).message, '本版块需要密码');
       expect((await repo((_) => _json('msg_guest')).fetchForm('2')).kind, PollFormLoadKind.loginRequired);
       expect(
-        (await repo((_) => _unhooked('newthread_poll'), uid: 35).fetchForm('2')).kind,
+        (await repo((_) => _unhooked('newthread_poll'), uid: 1035).fetchForm('2')).kind,
         PollFormLoadKind.identityChanged,
       );
     });
@@ -1178,7 +1178,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
                 ],
               })
             : pollForm(
-                uid: 31,
+                uid: 1031,
                 fid: '2',
                 plugin: pollPluginNeutral,
                 action: 'forum.php?mod=post&amp;action=newthread&amp;fid=2&amp;extra=&amp;topicsubmit=yes',
@@ -1192,7 +1192,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
       // The test forum's form plugin on fid 2 (the real answer): the web page too.
       gets.clear();
       await repo(
-        (url) => url.contains('tsdmapp=json') ? _json('newthread_poll') : pollForm(uid: 31),
+        (url) => url.contains('tsdmapp=json') ? _json('newthread_poll') : pollForm(uid: 1031),
         gets: gets,
       ).fetchForm('2');
       expect(gets, hasLength(2));
@@ -1200,7 +1200,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
 
     test("the web page (no plugin, an older one): parsed as it always was, with its script's limit", () async {
       final gets = <String>[];
-      final load = await repo((_) => pollForm(uid: 31), gets: gets).fetchForm('4');
+      final load = await repo((_) => pollForm(uid: 1031), gets: gets).fetchForm('4');
       expect(load.kind, PollFormLoadKind.ready);
       expect(load.form!.maxOptions, 100);
       expect(load.form!.postForm, isNull);
@@ -1253,11 +1253,11 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
       expect(post.headers['X-Requested-With'], 'XMLHttpRequest');
       final body = Uri.splitQueryString(post.body);
       expect(body, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'handlekey': 'reply',
         'noticeauthor': 'NOTICEAUTHOR',
         'noticetrimstr': _form('reply_float').submitFields['noticetrimstr'],
-        'noticeauthormsg': 'N1 二樓（ag_low2）000000 斜體',
+        'noticeauthormsg': 'N1 二樓（Trudy）000000 斜體',
         'usesig': '1',
         'reppid': '9700002',
         'reppost': '9700002',
@@ -1366,10 +1366,10 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
     test("a window served to another account or a guest, the forum's message: refused, nothing posted", () async {
       TsdmAppApi.notePostForm();
       for (final (answer, parameters, message) in [
-        (_json('reply_float'), _replyParameters.copyWith(viewerUid: 35), null),
+        (_json('reply_float'), _replyParameters.copyWith(viewerUid: 1035), null),
         (_json('msg_guest'), _replyParameters, '抱歉，您尚未登录，没有权限在该版块发帖'),
         (
-          {..._json('msg_noperm'), 'uid': 31, 'message': '抱歉，本主题已关闭，不再接受新内容'},
+          {..._json('msg_noperm'), 'uid': 1031, 'message': '抱歉，本主题已关闭，不再接受新内容'},
           _replyParameters,
           '抱歉，本主题已关闭，不再接受新内容',
         ),
@@ -1383,7 +1383,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
         await getIt.unregister<NetClientProvider>();
       }
       // The account of the global cookie too.
-      getIt.registerSingleton<CookieProvider>(CookieProvider(const UserLoginInfo(uid: 35, username: 'other'), {}));
+      getIt.registerSingleton<CookieProvider>(CookieProvider(const UserLoginInfo(uid: 1035, username: 'other'), {}));
       addTearDown(() => getIt.unregister<CookieProvider>());
       final forum = _Forum((r) => _api(_json('reply_float')));
       _use(forum);
@@ -1458,7 +1458,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
           'cronpublish': scheduled()['cronpublish'],
         }),
       )!;
-      expect(PollCreateForm.fromPostForm(poll, fid: '2', uid: 31).kind, PollFormParseKind.unsupported);
+      expect(PollCreateForm.fromPostForm(poll, fid: '2', uid: 1031).kind, PollFormParseKind.unsupported);
     });
 
     test('a draft published but kept a draft by the forum: said so, not "go to the new thread"', () async {
@@ -1466,7 +1466,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
         final json = jsonDecode(File('$_dir/thread_v3_plain.json').readAsStringSync()) as Map<String, dynamic>;
         return {
           ...json,
-          'uid': 31,
+          'uid': 1031,
           'thread': {...json['thread'] as Map<String, dynamic>, 'draft': draft},
         };
       }
@@ -1511,7 +1511,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
       final json = jsonDecode(File('$_dir/thread_v3_plain.json').readAsStringSync()) as Map<String, dynamic>;
       final draftThread = {
         ...json,
-        'uid': 31,
+        'uid': 1031,
         'thread': {...json['thread'] as Map<String, dynamic>, 'draft': 1},
       };
       // The reply form of the draft fixture: not the first post, the thread a draft.
@@ -1588,7 +1588,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
     ) async {
       await LocaleSettings.setLocale(AppLocale.en);
       _use(_Forum((r) => _api(_json('newthread_sort'))));
-      final auth = AuthenticationRepository(user: const UserLoginInfo(uid: 31, username: 'ag_low'));
+      final auth = AuthenticationRepository(user: const UserLoginInfo(uid: 1031, username: 'Carlos'));
       addTearDown(auth.dispose);
       Object? copied;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -1607,7 +1607,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
                 fid: '25',
                 tid: null,
                 pid: null,
-                transfer: ThreadModeTransfer(uid: 31, fid: '25', subject: '投票標題', body: '投票內文 [b]x[/b]'),
+                transfer: ThreadModeTransfer(uid: 1031, fid: '25', subject: '投票標題', body: '投票內文 [b]x[/b]'),
               ),
             ),
           ),
@@ -1642,8 +1642,8 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
       'ok': 0,
       'api': 1,
       'time': 1792708700,
-      'uid': 31,
-      'formhash': 'f1f2f3f4',
+      'uid': 1031,
+      'formhash': 'XXXXXXXX',
       'type': 'result',
       'schema': 13,
       'kind': 'handle',
@@ -1831,7 +1831,7 @@ N1_BODY_000000 & "引號" 'single' <b>不是標籤</b> &amp; [b]粗體[/b]
 
     test('a poll refused for it: rejected, saying so (the poll page offers the browser)', () async {
       final repo = PollCreateRepository.withTransport(
-        currentUid: () => 31,
+        currentUid: () => 1031,
         getPage: (_) async => right(_response(_unhooked('newthread_poll'))),
         sendForm: (_, _) async => right(_response(refused(handlekey: ''))),
       );

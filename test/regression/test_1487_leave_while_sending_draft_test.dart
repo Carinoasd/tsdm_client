@@ -8,7 +8,7 @@
 /// The page asks which account the editor is of each time it checks (before and after a request): once the page is
 /// gone, the account is still known, so the answer is read and the draft handled.
 ///
-/// The forum's answers of test/data/tsdmapp behind a fake forum (Alice, uid 31, forum 7); nothing leaves the test.
+/// The forum's answers of test/data/tsdmapp behind a fake forum (Alice, uid 1031, forum 7); nothing leaves the test.
 library;
 
 import 'dart:async';
@@ -50,7 +50,7 @@ import 'package:tsdm_client/shared/providers/storage_provider/models/database/da
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/shared/repositories/fragments_repository/fragments_repository.dart';
 
-const _alice = UserLoginInfo(username: 'Alice', uid: 31);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1031);
 
 Map<String, dynamic> _json(String name) =>
     jsonDecode(File('test/data/tsdmapp/$name.json').readAsStringSync()) as Map<String, dynamic>;
@@ -76,7 +76,7 @@ ResponseBody Function(RequestOptions options) _edited(PostEditPage page) =>
     (_) => _jsonBody({
       'ok': 1,
       'api': 1,
-      'uid': 31,
+      'uid': 1031,
       'type': 'result',
       'schema': 13,
       'kind': 'redirect',
@@ -90,7 +90,7 @@ ResponseBody Function(RequestOptions options) _edited(PostEditPage page) =>
 ResponseBody _posted(RequestOptions options) => _jsonBody({
   'ok': 1,
   'api': 1,
-  'uid': 31,
+  'uid': 1031,
   'type': 'result',
   'schema': 13,
   'kind': 'redirect',
@@ -108,7 +108,7 @@ ResponseBody _timeout(RequestOptions options) =>
 ResponseBody _refused(RequestOptions options) => _jsonBody({
   'ok': 1,
   'api': 1,
-  'uid': 31,
+  'uid': 1031,
   'type': 'result',
   'schema': 13,
   'kind': 'message',
@@ -327,7 +327,7 @@ void main() {
     expect(find.byType(PostEditPage), findsNothing);
     expect(find.text('below the editor'), findsOneWidget);
     await _wait(tester, drafts.pendingWrites);
-    final kept = await _wait(tester, drafts.load(31, key ?? _key));
+    final kept = await _wait(tester, drafts.load(1031, key ?? _key));
     expect(kept?.maybeSent, isFalse);
     return kept;
   }
@@ -337,7 +337,7 @@ void main() {
     forum.gate.complete();
     await _run(tester);
     await _wait(tester, drafts.pendingWrites);
-    final draft = await _wait(tester, drafts.load(31, key ?? _key));
+    final draft = await _wait(tester, drafts.load(1031, key ?? _key));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
     return draft;

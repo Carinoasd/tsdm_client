@@ -72,7 +72,7 @@ void main() {
   test('the addresses are the forum pages', () {
     expect(shareQrThreadUrl('123'), '$baseUrl/forum.php?mod=viewthread&tid=123');
     expect(shareQrForumUrl('8'), '$baseUrl/forum.php?mod=forumdisplay&fid=8');
-    expect(shareQrProfileUrl('31'), '$baseUrl/home.php?mod=space&uid=31');
+    expect(shareQrProfileUrl('1031'), '$baseUrl/home.php?mod=space&uid=1031');
   });
 
   for (final mode in ThemeMode.values.where((m) => m != ThemeMode.system)) {

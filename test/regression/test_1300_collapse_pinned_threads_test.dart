@@ -684,7 +684,7 @@ void main() {
           _fid: const PinnedFold(open: true, seen: {9001, 9002, 9003}),
         }),
       );
-      await pumpPage(tester, uid: 35, blocked: const [_pinnedAuthor, _newPinnedAuthor]);
+      await pumpPage(tester, uid: 1035, blocked: const [_pinnedAuthor, _newPinnedAuthor]);
       expect(fold(), findsNothing);
       // The hidden ones are not in the list either (a card hiding itself would still be one of its items).
       expect(titles(tester), ['Thread 101', 'Thread 102', 'Thread 103', 'Thread 104']);
@@ -697,7 +697,7 @@ void main() {
           _fid: const PinnedFold(seen: {9001, 9002}),
         }),
       );
-      await pumpPage(tester, uid: 35, blocked: const [_newPinnedAuthor]);
+      await pumpPage(tester, uid: 1035, blocked: const [_newPinnedAuthor]);
       expect(foldText(tester), '置顶帖 2');
       expect(titles(tester).first, 'Thread 101');
       expect(saved(), const PinnedFold(seen: {9001, 9002, 9003}));

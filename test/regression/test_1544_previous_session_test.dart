@@ -124,7 +124,7 @@ Map<String, dynamic> _myMedals() => {
   'log': {'page': 1, 'pages': 1, 'total': 0, 'items': <Object?>[]},
   'hide_form': {
     'url': 'plugin.php?id=dsu_medalCenter:memcp&action=sethide',
-    'fields': {'formhash': 'abcd1234', 'dsumcsubmit': '1'},
+    'fields': {'formhash': 'YYYYYYYY', 'dsumcsubmit': '1'},
   },
 };
 
@@ -427,7 +427,7 @@ void main() {
         final posted = await client
             .postForm(
               '$baseUrl/plugin.php?id=dsu_medalCenter:memcp&action=sethide',
-              data: {'formhash': 'abcd1234'},
+              data: {'formhash': 'YYYYYYYY'},
             )
             .run();
         expect(posted.isRight(), isTrue, reason: '$posted');

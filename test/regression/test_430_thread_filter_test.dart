@@ -231,8 +231,8 @@ void main() {
       final emitted = <UserBlockList>[];
       final sub = repo.changes.listen(emitted.add);
       addTearDown(sub.cancel);
-      await repo.block(ownerUid: _uid, uid: 77, username: 'x');
-      await repo.unblock(ownerUid: _uid, uid: 77);
+      await repo.block(ownerUid: _uid, uid: 1077, username: 'x');
+      await repo.unblock(ownerUid: _uid, uid: 1077);
       await repo.replaceAll(ownerUid: _uid, users: const []);
       await repo.block(ownerUid: _uid, uid: 78, username: 'y');
       await repo.addKeyword(ownerUid: _uid, text: 'def');

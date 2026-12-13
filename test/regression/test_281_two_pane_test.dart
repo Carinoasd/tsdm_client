@@ -74,7 +74,7 @@ const _alice = UserLoginInfo(username: 'Alice', uid: 1000);
 const _linkedTid = 777;
 
 /// The member every first floor links to.
-const _authorUid = 32;
+const _authorUid = 1032;
 
 /// The forum of the fixture.
 const _fid = '2';

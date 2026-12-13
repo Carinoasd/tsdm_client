@@ -26,7 +26,7 @@ Map<String, dynamic> _fixture(String name) =>
 
 /// The panel's first page, its menu linking [links].
 String _menu(List<String> links) =>
-    '<script>var discuz_uid = \'33\';</script><div class="appl"><ul>'
+    '<script>var discuz_uid = \'1033\';</script><div class="appl"><ul>'
     '${links.map((l) => '<li><a href="forum.php?mod=modcp&action=$l">x</a></li>').join()}</ul></div>';
 
 Future<void> _pump(
@@ -54,7 +54,7 @@ Future<void> _pump(
   Future<Either<AppException, ({int statusCode, Object? data})>> post(String url, Map<String, String> body) async =>
       right((statusCode: 200, data: null));
 
-  final panel = ModcpRepository(get: get, post: post, currentUid: () => 33);
+  final panel = ModcpRepository(get: get, post: post, currentUid: () => 1033);
   await tester.pumpWidget(
     TranslationProvider(
       child: MaterialApp(
@@ -64,7 +64,7 @@ Future<void> _pump(
           staffTools: () async => (grant: false, issue: false),
           panelTools: () async => (background: false, modcpReport: false),
           modcpPages: () async => pages,
-          pagesRepository: ModcpPagesRepository(panel: panel, get: get, post: post, currentUid: () => 33),
+          pagesRepository: ModcpPagesRepository(panel: panel, get: get, post: post, currentUid: () => 1033),
         ),
       ),
     ),
@@ -134,7 +134,7 @@ void main() {
     await _pump(
       tester,
       pages: {'home'},
-      home: {..._fixture('modcp_report_login'), 'uid': 33, 'head': "<script>var discuz_uid = '33';</script>"},
+      home: {..._fixture('modcp_report_login'), 'uid': 1033, 'head': "<script>var discuz_uid = '1033';</script>"},
     );
     expect(find.byKey(summary), findsNothing);
     expect(find.byKey(notes), findsOneWidget);
