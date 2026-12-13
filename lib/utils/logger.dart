@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/instance.dart';
@@ -64,10 +65,14 @@ mixin LoggerMixin {
 /// bookmarks, downloads), a [FileSystemException] the path of its file (named after an account, under the home
 /// directory of the user of the device) and, when a file could not be renamed or copied, in its message the path it was
 /// to have. What went wrong stays: its message, where in the text, the error of the system.
+///
+/// A [PlatformException] (the system refusing to open or share a file) keeps its code alone: its message and details
+/// may name the file. Any other error is named by its type: what read a document or opened a file may quote it.
 String errorWithoutQuote(Object error) => switch (error) {
   FormatException(:final message, :final offset) => 'FormatException: $message${offset == null ? '' : ' (at $offset)'}',
   FileSystemException(:final message, :final path, :final osError) =>
     'FileSystemException: ${_withoutPaths(message, path)}${osError == null ? '' : ' ($osError)'}',
+  PlatformException(:final code) => 'PlatformException($code)',
   _ => '${error.runtimeType}',
 };
 

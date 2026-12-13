@@ -74,7 +74,7 @@ final class RecentEmojiStore with LoggerMixin {
         _recent.value = [..._recent.value, ...codes.where((e) => !_recent.value.contains(e))].take(maxCount).toList();
       }
     } on Object catch (e) {
-      warning('recent emojis: file unreadable: $e');
+      warning('recent emojis: file unreadable: ${errorWithoutQuote(e)}');
     }
   }();
 
@@ -115,8 +115,13 @@ final class RecentEmojiStore with LoggerMixin {
         await temp.writeAsString(jsonEncode({'v': formatVersion, 'codes': _recent.value}), flush: true);
         await temp.rename(file.path);
       } on Object catch (e, st) {
-        warning('recent emojis: failed to save: $e');
-        handleRaw(e, st);
+        if (e is FileSystemException) {
+          // Without its path, under the home directory of the user of the device.
+          warning('recent emojis: failed to save: ${errorWithoutQuote(e)}');
+        } else {
+          warning('recent emojis: failed to save: $e');
+          handleRaw(e, st);
+        }
       }
     });
   }

@@ -11,7 +11,8 @@ import 'package:tsdm_client/instance.dart';
 Future<File> get databaseFile async {
   final sep = Platform.pathSeparator;
   final dbPath = '${(await getApplicationSupportDirectory()).path}${sep}db${sep}mainV2.db';
-  talker.debug('init database file at $dbPath');
+  // Not its path: under the home directory of the user of the device on a computer.
+  talker.debug('init database file at db${sep}mainV2.db of the support directory');
   return File(dbPath);
 }
 

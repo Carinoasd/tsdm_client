@@ -26,6 +26,16 @@ final class _ImageUpload with LoggerMixin {
   const _ImageUpload();
 }
 
+/// Log [e] of preparing a picture to go up: a [FileSystemException] without the paths it names (the user's own file,
+/// its copy under the home directory of the user of the device), see [errorWithoutQuote]; any other in full.
+void _failedToPrepare(Object e, StackTrace st) {
+  if (e is FileSystemException) {
+    const _ImageUpload().warning('failed to prepare a picture: ${errorWithoutQuote(e)}');
+  } else {
+    const _ImageUpload().handleRaw(e, st);
+  }
+}
+
 /// The images of a batch to upload ([uploadImageBatch]): the files to send, and the names of those the forum takes in
 /// no form (told as refused).
 typedef UploadImageBatch = ({List<UploadImageFile> files, List<String> refused});
@@ -50,7 +60,7 @@ UploadImagePrepare uploadImagePaths(List<String> paths) => (upload) async {
       file = await prepareImageFile(path, dir: dir, stem: 'image_${stamp}_$i', accepts: upload.acceptsImage);
     } on Object catch (e, st) {
       // A copy that could not be written: this one is refused, the copies written before still go up and away.
-      const _ImageUpload().handleRaw(e, st);
+      _failedToPrepare(e, st);
     }
     if (file != null) {
       files.add(file);
@@ -74,7 +84,7 @@ Future<UploadImageBatch> _uploadImageBytes(Uint8List bytes, AttachmentUpload upl
   try {
     file = await writeUploadImage(bytes, dir: await uploadImageTempDir(), stem: stem, accepts: upload.acceptsImage);
   } on Object catch (e, st) {
-    const _ImageUpload().handleRaw(e, st);
+    _failedToPrepare(e, st);
   }
   // Told as the file it would have been.
   return (files: [?file], refused: [if (file == null) '$stem.${sniffImageExtension(bytes) ?? 'bin'}']);
@@ -292,7 +302,7 @@ Future<PreparedUploadImage?> _imageForUpload(
       bytes: bytes,
     );
   } on Object catch (e, st) {
-    const _ImageUpload().handleRaw(e, st);
+    _failedToPrepare(e, st);
   }
   if (!settings.removeImageLocation) return (file: edited, locationRemoved: false);
   try {
@@ -309,7 +319,7 @@ Future<PreparedUploadImage?> _imageForUpload(
           );
     if (prepared != null) return prepared;
   } on Object catch (e, st) {
-    const _ImageUpload().handleRaw(e, st);
+    _failedToPrepare(e, st);
   }
   // Written from its pixels by the edits, a copy carries nothing of the metadata of the file.
   if (edited != file) return (file: edited, locationRemoved: false);

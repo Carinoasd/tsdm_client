@@ -99,7 +99,8 @@ BBCodeEditorController _editorControllerFor(String body, {String? delta}) {
         return buildBBCodeEditorController(initialDelta: Delta.fromJson(json));
       }
     } on Object catch (e) {
-      talker.warning('reply bar: the kept document does not load, the text is parsed again: $e');
+      // Not the document a FormatException quotes: the text of the draft.
+      talker.warning('reply bar: the kept document does not load, the text is parsed again: ${errorWithoutQuote(e)}');
     }
   }
   final parserEnabled = getIt.get<SettingsRepository>().currentSettings.enableEditorBBCodeParser;

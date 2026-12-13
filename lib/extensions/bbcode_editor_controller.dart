@@ -6,6 +6,7 @@ import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/utils/bbcode/spoiler_normalizer.dart';
+import 'package:tsdm_client/utils/logger.dart';
 
 /// The head of an image with a height only as the editor's writer puts it: the `=` is missing (`[img0,300]`, while an
 /// image with a width has `[img=400,0]` or `[img=400,300]`).
@@ -121,7 +122,8 @@ extension BBCodeEditorControllerForum on BBCodeEditorController {
           loaded = true;
         }
       } on Object catch (e) {
-        talker.warning('editor: the kept document does not load, the text is parsed again: $e');
+        // Not the document a FormatException quotes: the text of the draft.
+        talker.warning('editor: the kept document does not load, the text is parsed again: ${errorWithoutQuote(e)}');
       }
     }
     if (!loaded) {

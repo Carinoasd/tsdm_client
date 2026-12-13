@@ -20,6 +20,7 @@ import 'package:tsdm_client/features/editor/widgets/quick_phrases_sheet.dart';
 import 'package:tsdm_client/features/editor/widgets/url_dialog.dart';
 import 'package:tsdm_client/features/editor/widgets/username_picker_dialog.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/utils/bbcode/spoiler_normalizer.dart';
 import 'package:tsdm_client/utils/clipboard.dart';
@@ -307,7 +308,8 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
             }
             try {
               final d = jsonDecode(data.replaceAll('\r', ''));
-              if (d is List<Map<String, dynamic>>) {
+              // What jsonDecode gives is never a List<Map<String, dynamic>>: its lists are List<dynamic>.
+              if (d is List<dynamic>) {
                 // Not versioned.
                 final delta = Delta.fromJson(d);
                 controller.setDocumentFromDelta(delta);
@@ -320,7 +322,14 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
               } else {
                 throw FormatException('invalid quill delta document type ${d.runtimeType}');
               }
-            } on Exception catch (e, st) {
+            } on FormatException catch (e) {
+              // Not the text it quotes: what the clipboard held, anything the user copied.
+              error('failed to paste quill delta: ${errorWithoutQuote(e)}');
+              return;
+            } on Object catch (e, st) {
+              // A list or a map that is no document: what reads it throws (a TypeError, an ArgumentError, a
+              // MapperException) naming types and fields, not the values. Logged and the sheet left open, rather
+              // than left uncaught.
               error('failed to paste quill delta: exception thrown');
               handleRaw(e, st);
               return;
@@ -371,7 +380,14 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
               } else {
                 throw FormatException('invalid quill delta document type ${d.runtimeType}');
               }
-            } on Exception catch (e, st) {
+            } on FormatException catch (e) {
+              // Not the text it quotes: the start of the file picked.
+              error('failed to import quill delta: ${errorWithoutQuote(e)}');
+              return;
+            } on Object catch (e, st) {
+              // A list or a map that is no document: what reads it throws (a TypeError, an ArgumentError, a
+              // MapperException) naming types and fields, not the values. Logged and the sheet left open, rather
+              // than left uncaught.
               error('failed to import quill delta: exception thrown');
               handleRaw(e, st);
               return;
@@ -492,7 +508,13 @@ Future<String?> _importFile(BuildContext context, List<String> exts) async {
   if (result == null) {
     return null;
   }
-  return File(result.files.single.path!).readAsString();
+  try {
+    return await File(result.files.single.path!).readAsString();
+  } on FileSystemException catch (e) {
+    // Not uncaught, whose log names the file picked: the user's own file name under their home directory.
+    talker.warning('editor: the file picked can not be read: ${errorWithoutQuote(e)}');
+    return null;
+  }
 }
 
 Future<void> _exportFile(BuildContext context, String prefix, String ext, String data) async {
@@ -503,5 +525,10 @@ Future<void> _exportFile(BuildContext context, String prefix, String ext, String
   if (result == null) {
     return;
   }
-  await File(result).writeAsString(data);
+  try {
+    await File(result).writeAsString(data);
+  } on FileSystemException catch (e) {
+    // Not uncaught, whose log names the file chosen to save to.
+    talker.warning('editor: the file chosen can not be written: ${errorWithoutQuote(e)}');
+  }
 }

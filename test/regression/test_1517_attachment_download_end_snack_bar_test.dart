@@ -5,8 +5,9 @@
 /// of it is open, nothing once it is cancelled, removed or its account forgotten, nor later for one that ended under
 /// its own sheet. Held while the sheet of another attachment, the keyboard or the app lock covers the bars, told once
 /// they are gone as the download is then; told when the page went before the sheet showed. What the bar's action
-/// throws is told, not left uncaught; "buy" for a download started again meanwhile does nothing. A retry or a purchase
-/// tapped in the sheet of a download of the account switched from is told over the sheet, where it is seen.
+/// throws is told, not left uncaught, and logged without the path the system's refusal names; "buy" for a download
+/// started again meanwhile does nothing. A retry or a purchase tapped in the sheet of a download of the account
+/// switched from is told over the sheet, where it is seen.
 library;
 
 import 'dart:async';
@@ -159,7 +160,8 @@ void main() {
   late BuildContext page;
 
   setUpAll(() {
-    talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false));
+    // Kept, not printed: what the bar's action logs is read.
+    talker = TalkerFlutter.init(settings: TalkerSettings(useConsoleLogs: false));
   });
 
   setUp(() {
@@ -750,8 +752,16 @@ void main() {
 
   testWidgets('"open" on the bar refused by the system: told on the bar, nothing left uncaught', (tester) async {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    // The refusal names the file, as the launcher of a desktop does: under the home directory of the user there.
     for (final channel in _launcherChannels) {
-      messenger.setMockMethodCallHandler(channel, (call) async => throw PlatformException(code: 'refused'));
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => throw PlatformException(
+          code: 'refused',
+          message: 'Failed to launch URL: ${Uri.directory(dir.path)}',
+          details: dir.path,
+        ),
+      );
     }
     addTearDown(() {
       for (final channel in _launcherChannels) {
@@ -766,9 +776,13 @@ void main() {
     await settle(tester, until: ended);
     expect(doneBar(), findsOneWidget);
 
+    talker.cleanHistory();
     await tester.tap(barAction(t.attachmentDownload.open));
     await settle(tester);
     expect(find.widgetWithText(SnackBar, t.attachmentDownload.openFailed), findsOneWidget);
+    final logged = talker.history.map((e) => '${e.generateTextMessage()} ${e.exception ?? ''}').join('\n');
+    expect(logged, contains('failed to open a download from its snack bar: PlatformException(refused)'));
+    expect(logged, isNot(contains(dir.path)), reason: logged);
   });
 
   testWidgets('"buy" on the bar of a download started again meanwhile: nothing, no failure told', (tester) async {

@@ -19,6 +19,7 @@ import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/network_usage.dart';
 import 'package:tsdm_client/utils/platform.dart';
 import 'package:tsdm_client/utils/show_dialog.dart';
@@ -296,7 +297,8 @@ Future<void> _runFromSnackBar(
   try {
     await runAttachmentDownloadAction(context, current, kind);
   } on Object catch (e) {
-    talker.warning('failed to ${kind.name} a download from its snack bar: $e');
+    // Not what it names: the file opened (the downloads folder, under the home directory of the user of the device).
+    talker.warning('failed to ${kind.name} a download from its snack bar: ${errorWithoutQuote(e)}');
     if (context.mounted) {
       showSnackBar(context: context, message: failed);
     }

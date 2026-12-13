@@ -17,6 +17,7 @@ import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/platform.dart';
 import 'package:tsdm_client/widgets/reply_bar/repository/reply_repository.dart';
 
@@ -154,7 +155,8 @@ final class DirectReplyPins {
         }
       }
     } on Object catch (e) {
-      talker.warning('direct reply: pinned notices unreadable, started over: $e');
+      // Not the setting a FormatException quotes: its keys name the account and the member a message went to.
+      talker.warning('direct reply: pinned notices unreadable, started over: ${errorWithoutQuote(e)}');
     }
     return pins;
   }

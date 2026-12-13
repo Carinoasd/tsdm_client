@@ -97,7 +97,7 @@ final class CustomEmojiStore with LoggerMixin {
         }
       }
     } on Object catch (e) {
-      warning('custom emoji packs: files unreadable: $e');
+      warning('custom emoji packs: files unreadable: ${errorWithoutQuote(e)}');
     }
   }();
 
@@ -115,12 +115,16 @@ final class CustomEmojiStore with LoggerMixin {
         }
       }
     } on Object catch (e) {
-      warning('custom emoji packs: ${file.path} unreadable: $e');
+      // By its name, and without what it quotes: the path is under the home directory of the user of the device, the
+      // uploads are listed by the uids of the accounts, and the packs by the names the user gave them.
+      warning('custom emoji packs: ${file.uri.pathSegments.last} unreadable: ${errorWithoutQuote(e)}');
     }
     try {
       await file.rename('${file.path}.bad-${DateTime.now().millisecondsSinceEpoch}');
     } on Object catch (e) {
-      warning('custom emoji packs: ${file.path} not set aside, left as it is: $e');
+      warning(
+        'custom emoji packs: ${file.uri.pathSegments.last} not set aside, left as it is: ${errorWithoutQuote(e)}',
+      );
       _kept.add(file.uri.pathSegments.last);
     }
     return null;
@@ -180,7 +184,7 @@ final class CustomEmojiStore with LoggerMixin {
       try {
         bytes = await read();
       } on Object catch (e) {
-        warning('custom emoji packs: image unreadable: $e');
+        warning('custom emoji packs: image unreadable: ${errorWithoutQuote(e)}');
         continue;
       }
       if (bytes == null) continue;
@@ -219,7 +223,7 @@ final class CustomEmojiStore with LoggerMixin {
           await tmp.rename(file.path);
         }
       } on Object catch (e) {
-        warning('custom emoji packs: image not saved: $e');
+        warning('custom emoji packs: image not saved: ${errorWithoutQuote(e)}');
         saved = false;
       }
     });
@@ -312,7 +316,7 @@ final class CustomEmojiStore with LoggerMixin {
         try {
           if (file != null && file.existsSync()) await file.delete();
         } on Object catch (e) {
-          warning('custom emoji packs: image not deleted: $e');
+          warning('custom emoji packs: image not deleted: ${errorWithoutQuote(e)}');
         }
       });
     }
@@ -329,7 +333,7 @@ final class CustomEmojiStore with LoggerMixin {
         await tmp.writeAsString(data, flush: true);
         await tmp.rename(file.path);
       } on Object catch (e) {
-        warning('custom emoji packs: $name not written: $e');
+        warning('custom emoji packs: $name not written: ${errorWithoutQuote(e)}');
       }
     });
   }
