@@ -27,7 +27,7 @@ final class SettingsDao extends DatabaseAccessor<AppDatabase> with _$SettingsDao
   Future<T?> getValueByName<T>(String name) async {
     final value = await (select(settings)..where((e) => e.name.equals(name))).getSingleOrNull();
     if (value == null) {
-      info('failed to get value by name "$name": value not exists');
+      info('failed to get value by name "${_logged(name)}": value not exists');
       return null;
     }
     if (T == String) {
@@ -49,9 +49,15 @@ final class SettingsDao extends DatabaseAccessor<AppDatabase> with _$SettingsDao
     } else if (T == List<int>) {
       return value.intListValue! as T;
     }
-    error('failed to get value by name "$name": unsupported type $T');
+    error('failed to get value by name "${_logged(name)}": unsupported type $T');
     return null;
   }
+
+  /// [name] as the log tells it: the record of one account ends in its uid (`floorBookmarks.1000`), obscured as
+  /// everywhere else; the rest of the name tells which record it is.
+  static String _logged(String name) => name.replaceFirstMapped(_trailingNumber, (m) => m[0]!.obscured(4));
+
+  static final _trailingNumber = RegExp(r'\d+$');
 
   /// The [String] stored with name [name], null when there is none; unlike [getValueByName], a missing record is not
   /// logged: for a record most databases do not hold, read again and again.

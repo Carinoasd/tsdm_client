@@ -642,6 +642,26 @@ void main() {
       expect(warnings, contains(contains('shared notification')));
     });
 
+    test('none kept (posted by an older version): taken back, and no log line names the record or its id', () async {
+      final plugin = _Plugin();
+      final storage = _storage();
+      await _saveAccounts(storage, [1000, 1001]);
+      await post(
+        plugin,
+        storage,
+        _several,
+        account: const LocalNoticeAccount(uid: 1000, username: 'Alice', named: true),
+      );
+      await storage.deleteKey(StorageProvider.localNoticePostedKey(localNoticeIdOf(1000)));
+      _log.clear();
+
+      await takeBack(plugin, storage);
+      expect(plugin.has(localNoticeIdOf(1000)), isFalse);
+      final log = _log.join('\n');
+      expect(log, isNot(contains('localNoticePosted')), reason: log);
+      expect(log, isNot(contains('${localNoticeIdOf(1000)}')), reason: log);
+    });
+
     test('removing an account removes the record of its own notification; the shared one stays', () async {
       final plugin = _Plugin();
       final storage = _storage();

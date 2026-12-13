@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
@@ -271,7 +272,7 @@ class OfflineThreadRepository with LoggerMixin {
     try {
       return await _store.fetchOfflineThreadCopies(uid, orderType: orderType);
     } on Object catch (e, st) {
-      error('offline threads: failed to list the copies of $uid: $e');
+      error('offline threads: failed to list the copies of ${"$uid".obscured(4)}: $e');
       handleRaw(e, st);
       return const [];
     }

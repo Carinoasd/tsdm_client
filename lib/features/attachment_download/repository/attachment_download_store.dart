@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/attachment_download/models/attachment_download.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
@@ -70,7 +71,7 @@ final class AttachmentDownloadStore with LoggerMixin {
       return json.map(AttachmentDownload.fromJson).nonNulls.where((e) => e.uid == uid).toList();
     } on FormatException catch (e) {
       // Damaged: read as none, replaced at the next write.
-      error('failed to read the attachment downloads of $uid: $e');
+      error('failed to read the attachment downloads of ${"$uid".obscured(4)}: $e');
       return const [];
     }
   });

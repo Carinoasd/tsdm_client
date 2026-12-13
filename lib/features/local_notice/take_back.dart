@@ -48,7 +48,9 @@ Future<void> recordLocalNoticePost(StorageProvider? storage, {required int id, r
 /// What [recordLocalNoticePost] recorded for [id], null when nothing (posted by an older version, or never) or
 /// something unreadable.
 Future<({int uid, int at})?> _postOf(StorageProvider storage, int id) async {
-  final raw = await storage.getString(StorageProvider.localNoticePostedKey(id));
+  // Quietly: [StorageProvider.getString] logs a missing record by its name, which holds the id of an account's own
+  // notification, its uid in it ([localNoticeIdOf]).
+  final raw = await storage.getStringQuietly(StorageProvider.localNoticePostedKey(id));
   if (raw == null || raw.isEmpty) {
     return null;
   }

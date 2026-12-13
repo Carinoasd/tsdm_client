@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/thread_visit_history/repository/thread_visit_history_repository.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/utils/logger.dart';
@@ -48,10 +49,10 @@ final class ThreadVisitHistoryBloc extends Bloc<ThreadVisitHistoryEvent, ThreadV
     emit(state.copyWith(status: ThreadVisitHistoryStatus.loadingData));
     switch (await _repo.fetchHistoryByUid(uid).run()) {
       case Left():
-        debug('fetch by uid $uid failed');
+        debug('fetch by uid ${"$uid".obscured(4)} failed');
         emit(state.copyWith(status: ThreadVisitHistoryStatus.failure));
       case Right(:final value):
-        debug('fetch by uid $uid succeeded, data count is ${value.length}');
+        debug('fetch by uid ${"$uid".obscured(4)} succeeded, data count is ${value.length}');
         emit(state.copyWith(status: ThreadVisitHistoryStatus.success, history: value));
     }
   }

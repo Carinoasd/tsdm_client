@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/floor_bookmark/models/floor_bookmark.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
@@ -113,7 +114,7 @@ final class FloorBookmarkStore with LoggerMixin {
       }
     } on FormatException catch (e) {
       // Damaged: read as none, replaced at the next write.
-      error('failed to read the floor bookmarks of $uid: $e');
+      error('failed to read the floor bookmarks of ${"$uid".obscured(4)}: $e');
     }
     // Forgotten while read: what was read is not kept.
     if (generation == (_generations[uid] ?? 0)) {

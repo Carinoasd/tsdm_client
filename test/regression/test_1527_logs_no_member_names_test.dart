@@ -4,7 +4,9 @@
 /// broadcast message it can not parse, fails to keep the draft of a message or to send an activity application, marks
 /// a conversation read, or is opened from a notification of a conversation holds no member's name or uid, nor the text
 /// of a post or a message, nor the answers of an application; it still tells what is wrong (the item left out, which
-/// field is missing).
+/// field is missing). Where a line names the account's own uid in a sentence (a damaged file of its drafts, floor
+/// bookmarks or downloads, a record of it the database does not hold), it is obscured, as everywhere else
+/// ([ObsecureStringExt.obscured]).
 ///
 /// Each line is recorded twice. As the code writes it (the talker's history): a uid is not to be written at all,
 /// whatever a rule masks. And as the app's logger writes it to its file ([buildRedactingTalker], [_lines]): there the
@@ -30,7 +32,10 @@ import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
+import 'package:tsdm_client/extensions/string.dart';
+import 'package:tsdm_client/features/attachment_download/repository/attachment_download_store.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
+import 'package:tsdm_client/features/floor_bookmark/repository/floor_bookmark_store.dart';
 import 'package:tsdm_client/features/home/cubit/init_cubit.dart';
 import 'package:tsdm_client/features/home/view/home_page.dart';
 import 'package:tsdm_client/features/latest_thread/models/latest_thread.dart';
@@ -621,6 +626,53 @@ void main() {
       for (final what in ['save pm:…', 'keep pm:… aside', 'mark pm:…', 'restore pm:…', 'delete pm:…']) {
         expect(written, contains('local drafts: failed to $what:'));
       }
+      expect(written, isNot(contains('1001')), reason: written);
+    });
+  });
+
+  group("the account's own uid in a sentence", () {
+    test('damaged files of its drafts, floor bookmarks and downloads are logged with the uid obscured', () async {
+      final tmp = Directory.systemTemp.createTempSync('tsdm_1527_own_uid_');
+      addTearDown(() => tmp.delete(recursive: true));
+      final dir = Directory('${tmp.path}/drafts')..createSync();
+      File('${dir.path}/1000.json').writeAsStringSync('{damaged');
+      // Of another format: kept aside, not read.
+      File('${dir.path}/1001.json').writeAsStringSync(jsonEncode({'v': 0, 'uid': 1001, 'drafts': <String, Object?>{}}));
+      final drafts = LocalDraftStore(directory: () async => dir);
+      expect(await drafts.list(1000), isEmpty);
+      expect(await drafts.list(1001), isEmpty);
+      await drafts.dispose();
+      final bookmarks = FloorBookmarkStore.memory(rows: {FloorBookmarkStore.rowKeyOf(1000): '{damaged'});
+      expect(await bookmarks.list(1000), isEmpty);
+      final downloads = AttachmentDownloadStore.memory({AttachmentDownloadStore.rowKeyOf(1000): '[damaged'});
+      expect(await downloads.load(1000), isEmpty);
+
+      final written = _written().replaceAll(tmp.path, '<tmp>');
+      for (final line in [
+        'local drafts: file of uid ${'1000'.obscured(4)} unreadable',
+        'local drafts: file of uid ${'1001'.obscured(4)} not read (another format or account)',
+        'failed to read the floor bookmarks of ${'1000'.obscured(4)}',
+        'failed to read the attachment downloads of ${'1000'.obscured(4)}',
+      ]) {
+        expect(written, contains(line));
+      }
+      expect(written, isNot(contains('1000')), reason: written);
+      expect(written, isNot(contains('1001')), reason: written);
+    });
+
+    test('records of its own the database does not hold are logged by name, the uid at their end obscured', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final storage = StorageProvider(db, {}, {});
+      // Read with the variant that logs a missing record, as the stores of each account do.
+      expect(await storage.getString(FloorBookmarkStore.rowKeyOf(1000)), isNull);
+      expect(await storage.getString(AttachmentDownloadStore.rowKeyOf(1001)), isNull);
+
+      final written = _written();
+      for (final name in ['floorBookmarks.${'1000'.obscured(4)}', 'attachmentDownloads.${'1001'.obscured(4)}']) {
+        expect(written, contains('failed to get value by name "$name": value not exists'));
+      }
+      expect(written, isNot(contains('1000')), reason: written);
       expect(written, isNot(contains('1001')), reason: written);
     });
   });

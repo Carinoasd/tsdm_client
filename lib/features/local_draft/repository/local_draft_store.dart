@@ -4,6 +4,7 @@ import 'dart:io' if (dart.libaray.js) 'package:web/web.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/local_draft/models/local_draft.dart';
 import 'package:tsdm_client/features/local_draft/utils/draft_text.dart';
 import 'package:tsdm_client/instance.dart';
@@ -184,12 +185,12 @@ final class LocalDraftStore with LoggerMixin {
             }
           }
         } else {
-          warning('local drafts: file of uid $uid not read (another format or account)');
+          warning('local drafts: file of uid ${"$uid".obscured(4)} not read (another format or account)');
           await _files.keepAside(uid);
           _setAside.add(uid);
         }
       } on Object catch (e) {
-        warning('local drafts: file of uid $uid unreadable: $e');
+        warning('local drafts: file of uid ${"$uid".obscured(4)} unreadable: $e');
         // Kept beside, not written over by the next draft.
         await _files.keepAside(uid);
         _setAside.add(uid);
