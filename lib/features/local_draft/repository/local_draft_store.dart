@@ -190,7 +190,7 @@ final class LocalDraftStore with LoggerMixin {
           _setAside.add(uid);
         }
       } on Object catch (e) {
-        warning('local drafts: file of uid ${"$uid".obscured(4)} unreadable: $e');
+        warning('local drafts: file of uid ${"$uid".obscured(4)} unreadable: ${errorWithoutQuote(e)}');
         // Kept beside, not written over by the next draft.
         await _files.keepAside(uid);
         _setAside.add(uid);

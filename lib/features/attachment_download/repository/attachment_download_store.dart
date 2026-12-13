@@ -71,7 +71,7 @@ final class AttachmentDownloadStore with LoggerMixin {
       return json.map(AttachmentDownload.fromJson).nonNulls.where((e) => e.uid == uid).toList();
     } on FormatException catch (e) {
       // Damaged: read as none, replaced at the next write.
-      error('failed to read the attachment downloads of ${"$uid".obscured(4)}: $e');
+      error('failed to read the attachment downloads of ${"$uid".obscured(4)}: ${errorWithoutQuote(e)}');
       return const [];
     }
   });

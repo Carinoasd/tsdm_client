@@ -6,7 +6,7 @@
 /// of a post or a message, nor the answers of an application; it still tells what is wrong (the item left out, which
 /// field is missing). Where a line names the account's own uid in a sentence (a damaged file of its drafts, floor
 /// bookmarks or downloads, a record of it the database does not hold), it is obscured, as everywhere else
-/// ([ObsecureStringExt.obscured]).
+/// ([ObsecureStringExt.obscured]); such a damaged file is logged with what is wrong with it, not the text it holds.
 ///
 /// Each line is recorded twice. As the code writes it (the talker's history): a uid is not to be written at all,
 /// whatever a rule masks. And as the app's logger writes it to its file ([buildRedactingTalker], [_lines]): there the
@@ -674,6 +674,40 @@ void main() {
       }
       expect(written, isNot(contains('1000')), reason: written);
       expect(written, isNot(contains('1001')), reason: written);
+    });
+  });
+
+  group('files and records of this device that do not parse', () {
+    test('drafts, bookmarks and downloads cut short: logged with what is wrong, not the text they hold', () async {
+      final tmp = Directory.systemTemp.createTempSync('tsdm_1527_cut_short_');
+      addTearDown(() => tmp.delete(recursive: true));
+      final dir = Directory('${tmp.path}/drafts')..createSync();
+      File('${dir.path}/1000.json').writeAsStringSync('{"v":1,"uid":1000,"drafts":{"pm:1001":{"body":"Words-7e8f');
+      final drafts = LocalDraftStore(directory: () async => dir);
+      expect(await drafts.list(1000), isEmpty);
+      await drafts.dispose();
+      final bookmarks = FloorBookmarkStore.memory(
+        rows: {FloorBookmarkStore.rowKeyOf(1000): '{"5:7":{"title":"Title-3c4d'},
+      );
+      expect(await bookmarks.list(1000), isEmpty);
+      final downloads = AttachmentDownloadStore.memory({
+        AttachmentDownloadStore.rowKeyOf(1000): '[{"uid":1000,"name":"File-5e6f',
+      });
+      expect(await downloads.load(1000), isEmpty);
+
+      final written = _written().replaceAll(tmp.path, '<tmp>');
+      for (final line in [
+        'local drafts: file of uid ${'1000'.obscured(4)} unreadable: FormatException: ',
+        'failed to read the floor bookmarks of ${'1000'.obscured(4)}: FormatException: ',
+        'failed to read the attachment downloads of ${'1000'.obscured(4)}: FormatException: ',
+      ]) {
+        expect(written, contains(line));
+      }
+      for (final text in [written, _file()]) {
+        for (final held in ['Words-7e8f', 'Title-3c4d', 'File-5e6f', '1000', '1001']) {
+          expect(text, isNot(contains(held)), reason: text);
+        }
+      }
     });
   });
 

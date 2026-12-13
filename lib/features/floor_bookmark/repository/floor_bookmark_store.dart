@@ -114,7 +114,7 @@ final class FloorBookmarkStore with LoggerMixin {
       }
     } on FormatException catch (e) {
       // Damaged: read as none, replaced at the next write.
-      error('failed to read the floor bookmarks of ${"$uid".obscured(4)}: $e');
+      error('failed to read the floor bookmarks of ${"$uid".obscured(4)}: ${errorWithoutQuote(e)}');
     }
     // Forgotten while read: what was read is not kept.
     if (generation == (_generations[uid] ?? 0)) {

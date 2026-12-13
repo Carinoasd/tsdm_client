@@ -59,6 +59,17 @@ mixin LoggerMixin {
   }
 }
 
+/// [error] as a log line about a file or a record of this device that could not be read tells it, without what it
+/// quotes: a [FormatException] quotes the text that did not parse (drafts and the members they are for, bookmarks,
+/// downloads), a [FileSystemException] the path of its file (named after an account). What went wrong stays: its
+/// message, where in the text, the error of the system.
+String errorWithoutQuote(Object error) => switch (error) {
+  FormatException(:final message, :final offset) => 'FormatException: $message${offset == null ? '' : ' (at $offset)'}',
+  FileSystemException(:final message, :final osError) =>
+    'FileSystemException: $message${osError == null ? '' : ' ($osError)'}',
+  _ => '${error.runtimeType}',
+};
+
 /// Get the directory which stores log files.
 Future<Directory> getLogDir() async =>
     Directory('${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}log');
