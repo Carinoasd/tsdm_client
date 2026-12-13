@@ -104,11 +104,13 @@ class _AppShortcutsWatcherState extends State<AppShortcutsWatcher> with LoggerMi
     final auth = context.repo<AuthenticationRepository>();
     final bloc = context.read<CheckinBloc>();
     final uid = auth.effectiveCurrentUid;
+    // The last the storage told of the session of [uid] before the answer: expired, the login form gets its name.
+    var expired = false;
     final outcome = await startCheckinWhenVerified(
       verified: () => auth.currentUser != null,
       status: auth.status,
       // The homepage records the guest page it got for an expired session here, without a status (issue #25).
-      expired: getIt.get<StorageProvider>().watchExpiredSessionUids().map((uids) => uids.contains(uid)),
+      expired: getIt.get<StorageProvider>().watchExpiredSessionUids().map((uids) => expired = uids.contains(uid)),
       start: () => bloc.add(const CheckinRequested()),
     );
     info('app shortcut checkin: ${outcome.name}');
@@ -119,10 +121,11 @@ class _AppShortcutsWatcherState extends State<AppShortcutsWatcher> with LoggerMi
       case ShortcutCheckinOutcome.started:
         break;
       case ShortcutCheckinOutcome.notAuthed:
-        // The login action never starts a check-in: the callback is not called.
+        // The login action never starts a check-in: the callback is not called. The form gets the name of the account
+        // in use when it is the one found expired, not after a logout.
         performAppShortcut(
           router,
-          const AppShortcutLogin(),
+          AppShortcutLogin(username: expiredLoginName(auth.effectiveCurrentUser, expiredUid: expired ? uid : null)),
           hasPopup: popupRouteObserver.hasPopupRoute,
           checkin: () {},
         );
