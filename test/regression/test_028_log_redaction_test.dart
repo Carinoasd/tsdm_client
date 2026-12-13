@@ -514,6 +514,18 @@ void main() {
       expect(containsSensitive('nothing here'), isFalse);
       expect(containsSensitive('formhash=abcd1234'), isTrue);
     });
+
+    test('the record of what a notification of the auto sync announces, in the text of a database error', () {
+      // `recordLocalNoticePost`: the account it announces and when, refused by the database.
+      const text =
+          'SqliteException(1811): while executing statement, refused, constraint failed (code 1811)\n'
+          '  Causing statement: INSERT INTO "settings" ("name", "string_value") VALUES (?, ?), '
+          'parameters: localNoticePosted.0, {"uid":1000,"at":1797000000000}';
+      final redacted = redactSensitive(text);
+      expect(redacted, isNot(contains('1000')));
+      expect(redacted, contains('{"uid":$redactionMask'));
+      expect(containsSensitive(text), isTrue);
+    });
   });
 
   group('secret values read whole', () {

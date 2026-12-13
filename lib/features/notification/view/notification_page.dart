@@ -16,6 +16,7 @@ import 'package:tsdm_client/features/exchange_message/repository/exchange_messag
 import 'package:tsdm_client/features/home/cubit/home_cubit.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/local_notice/notification_permission_prompt.dart';
+import 'package:tsdm_client/features/local_notice/take_back.dart';
 import 'package:tsdm_client/features/multi_user/widgets/current_account_avatar.dart';
 import 'package:tsdm_client/features/notification/bloc/auto_notification_cubit.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
@@ -24,6 +25,7 @@ import 'package:tsdm_client/features/notification/bloc/notification_sync_all_cub
 import 'package:tsdm_client/features/notification/utils/notice_info.dart';
 import 'package:tsdm_client/features/notification/utils/notice_page_tab.dart';
 import 'package:tsdm_client/features/notification/utils/relative_time.dart';
+import 'package:tsdm_client/features/notification/widgets/sync_notice_take_back.dart';
 import 'package:tsdm_client/features/root/stream/scroll_to_top_stream.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
@@ -462,7 +464,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
       child: KeyboardPageActions(
         active: TickerMode.valuesOf(context).enabled,
         onRefresh: () => unawaited(_refresh()),
-        child: _buildPage(context),
+        child: SyncNoticeTakeBack(uid: uid, child: _buildPage(context)),
       ),
     );
   }
@@ -650,10 +652,16 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
                     icon: const Icon(Icons.done_all_outlined),
                     tooltip: tr.markAllRead,
                     onPressed: () async {
+                      // What was posted until now announces what the marks cover; what comes later stays.
+                      final readAt = DateTime.now();
+                      final uid = _accountUid;
                       final done = Completer<bool>();
                       context.read<NotificationBloc>().add(NotificationMarkAllReadRequested(done: done));
                       // Said once the marks are written, not before; a write that failed says so.
                       final written = await done.future;
+                      if (written && uid != null && uid == _accountUid) {
+                        unawaited(takeBackSyncNotificationsInApp(uid, readAt: readAt));
+                      }
                       if (context.mounted) {
                         showSnackBar(context: context, message: written ? tr.markAllReadDone : tr.markAllReadFailed);
                       }

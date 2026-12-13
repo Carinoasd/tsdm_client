@@ -18,6 +18,7 @@ import 'package:tsdm_client/features/attachment_download/repository/attachment_d
 import 'package:tsdm_client/features/floor_bookmark/repository/floor_bookmark_store.dart';
 import 'package:tsdm_client/features/form_post/repository/form_post_last_values_store.dart';
 import 'package:tsdm_client/features/local_draft/repository/local_draft_store.dart';
+import 'package:tsdm_client/features/local_notice/account_notice_id.dart';
 import 'package:tsdm_client/features/reading_progress/repository/reading_places.dart';
 import 'package:tsdm_client/features/sync/models/sync_removals.dart';
 import 'package:tsdm_client/shared/models/models.dart';
@@ -275,6 +276,10 @@ class StorageProvider with LoggerMixin {
   /// milliseconds since epoch.
   static String forumWatchCheckedAtKey(int uid) => 'forumWatchCheckedAt.$uid';
 
+  /// Settings name of what the notification of the auto sync under [id] was last posted for (`recordLocalNoticePost`):
+  /// the account it announces and when. The row of an account's own id ([localNoticeIdOf]) goes with the account.
+  static String localNoticePostedKey(int id) => 'localNoticePosted.$id';
+
   /// How many times the cookie of each uid was saved or removed through this provider: a read of its row that one of
   /// them overtook does not put what it read into the cache ([fetchCookieOfUid]).
   final _cookieWrites = <int, int>{};
@@ -287,8 +292,9 @@ class StorageProvider with LoggerMixin {
   /// pages, the times it was polled for notifications, the threads it follows, the forums and keywords it watches
   /// (`ForumWatchStore`), the pages saved for the next start ([SavedAnswerStore]), the drafts its editors kept
   /// ([LocalDraftStore]), what it sent last with the forms plugin's forms ([FormPostLastValuesStore]), the time it
-  /// spent reading, the places inside long floors where it stopped reading ([readingPlacesKey]) and its floor bookmarks
-  /// ([FloorBookmarkStore]).
+  /// spent reading, the places inside long floors where it stopped reading ([readingPlacesKey]), its floor bookmarks
+  /// ([FloorBookmarkStore]) and what its own notification of the auto sync was last posted for
+  /// ([localNoticePostedKey]).
   Future<void> _deleteAccountMarks(int uid) async {
     _wroteCookieOf(uid);
     // The pages saved to show at the next start (the homepage, the guide) were served to the account.
@@ -310,6 +316,9 @@ class StorageProvider with LoggerMixin {
     await settings.deleteByName(forumWatchStateKey(uid));
     await settings.deleteByName(forumWatchCheckedAtKey(uid));
     await settings.deleteByName(readingPlacesKey(uid));
+    // The row of the shared id stays: it names whichever account was announced last, and reading it before a delete
+    // would race with the background message service writing it.
+    await settings.deleteByName(localNoticePostedKey(localNoticeIdOf(uid)));
     // The floor bookmarks (and the sync's records of the removed ones): the store forgets them at once (a write it has
     // queued waits for this transaction), the row goes here.
     FloorBookmarkStore.app?.forget(uid);
