@@ -261,8 +261,8 @@ void main() {
       final latest = groups[0].threadList.first;
       expect(latest.threadUrl, 'forum.php?mod=viewthread&tid=9199892');
       expect(latest.threadTitle, startsWith('[BD][Jsum@U2]'));
-      expect(latest.authorName, '神代小祈');
-      expect(latest.authorUrl, 'home.php?mod=space&uid=83');
+      expect(latest.authorName, 'Nym002');
+      expect(latest.authorUrl, 'home.php?mod=space&uid=1083');
 
       // 见习天使 on this forum links the report thread, not the member's space: the member stays the name.
       final newcomer = groups[1].threadList.first;

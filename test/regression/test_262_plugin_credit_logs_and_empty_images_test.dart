@@ -170,7 +170,7 @@ void main() {
     });
 
     test('an avatar answering nothing is remembered like a missing one', () async {
-      const url = 'https://www.example/data/avatar/001/22/66/17_avatar_middle.jpg';
+      const url = 'https://www.example/data/avatar/000/00/14/44_avatar_middle.jpg';
       final got = await provider.getOrMakeCache(const ImageCacheUserAvatarRequest(username: 'alice', imageUrl: url));
       expect(got, isA<None>());
       expect(provider.isKnownMissingAvatar(url), isTrue, reason: 'not asked again by every card');

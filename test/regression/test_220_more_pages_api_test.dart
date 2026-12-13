@@ -412,7 +412,7 @@ void main() {
       );
       expect(first.credits, isNull, reason: 'the own list prints no credits');
       expect(page.items.map((e) => e.uid).take(3), ['1037', '1038', '1039']);
-      expect(page.items.map((e) => e.uid), contains('64'));
+      expect(page.items.map((e) => e.uid), contains('1064'));
     });
 
     test("page 2 is the last; another member's list prints the credits; the empty list is a page", () {
@@ -421,9 +421,9 @@ void main() {
       expect(p2.totalCount, 25);
       expect(p2.nextPageUrl, isNull);
 
-      final otherUrl = FriendRepository.listUrl(uid: '64');
+      final otherUrl = FriendRepository.listUrl(uid: '1064');
       final other = friendListPageFromApi(_json('friend_v10_other.json'), otherUrl);
-      expect(other.ownerName, '白洲アズサ');
+      expect(other.ownerName, 'Nym017');
       expect(other.totalCount, 1);
       expect(other.nextPageUrl, isNull);
       final friend = other.items.single;

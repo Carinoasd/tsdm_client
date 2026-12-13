@@ -55,7 +55,7 @@ void main() {
 
   test('a friends list answer carries no visit time', () {
     final json = jsonDecode(_data('tsdmapp/friend_v10_other.json')) as Map<String, dynamic>;
-    final page = friendListPageFromApi(json, '$baseUrl/home.php?mod=space&uid=64&do=friend');
+    final page = friendListPageFromApi(json, '$baseUrl/home.php?mod=space&uid=1064&do=friend');
     expect(page.items.single.visitedAt, isNull);
   });
 

@@ -765,7 +765,7 @@ void main() {
         {...row, 'uid': 1042, 'username': 'some', 'credits': 1032},
         {...row, 'uid': 1043, 'username': 'negative', 'credits': -3},
       ];
-      const url = '$baseUrl/home.php?mod=space&uid=64&do=friend';
+      const url = '$baseUrl/home.php?mod=space&uid=1064&do=friend';
       final items = friendListPageFromApi(json, url).items;
       expect(items.map((e) => e.credits), [null, '1032', '-3']);
       // The owner's own list prints none at all.

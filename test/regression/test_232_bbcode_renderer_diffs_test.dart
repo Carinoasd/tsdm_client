@@ -2,7 +2,7 @@
 /// render audit of 851 floors of the forum found it apart:
 ///
 /// * the text of a long `[url]X[/url]`: the forum cuts the url it has escaped for html, in bytes, so a cut in the
-///   middle of `&amp;` shows `amp;` on the web page (`rum.php ... amp;fromuid=1202448`);
+///   middle of `&amp;` shows `amp;` on the web page (`rum.php ... amp;fromuid=9999991`);
 /// * the empty lines of a block: the forum's spoiler keeps the line break after its head (an empty first line), the
 ///   web page does not show the line break a block (`[align]`, `[spoiler]`) ends with;
 /// * links: underlined in a post as on the web page, in their own color (not a `[color]` around them), a mark only
@@ -43,11 +43,11 @@ void main() {
 
   group('the text of a long [url]X[/url], as the forum cuts it', () {
     test('cut in its escapes: what is left of one is text, the link goes to the url as written', () {
-      const url = 'https://www.tsdm39.com/forum.php?mod=viewthread&tid=1092066&&fromuid=1202448';
+      const url = 'https://www.tsdm39.com/forum.php?mod=viewthread&tid=1092066&&fromuid=9999991';
       final link = _nodes('[url]$url[/url]').single as BbLink;
       expect(link.href, url);
-      // `…&amp;&amp;fromuid=1202448`: its last 19 bytes start inside the second `&amp;`.
-      expect(_plain(link.children), 'https://www.tsdm39.com/forum.php ... amp;fromuid=1202448');
+      // `…&amp;&amp;fromuid=9999991`: its last 19 bytes start inside the second `&amp;`.
+      expect(_plain(link.children), 'https://www.tsdm39.com/forum.php ... amp;fromuid=9999991');
 
       // The escapes count: 61 characters, 69 bytes escaped, cut.
       const near = 'https://example.com/forum.php?mod=viewthread&tid=12345&page=1';
