@@ -153,6 +153,8 @@ void main() {
     final db = AppDatabase(NativeDatabase.memory());
     final storage = StorageProvider(db, {}, {});
     final settings = SettingsRepository(storage);
+    // The action to check in the remaining accounts, shown for Carol's failure, reads the saved accounts.
+    getIt.registerSingleton<StorageProvider>(storage);
     final bloc = AutoCheckinBloc(
       autoCheckinRepository: AutoCheckinRepository(storageProvider: storage),
       settingsRepository: settings,
@@ -160,6 +162,7 @@ void main() {
     );
     addTearDown(() async {
       await bloc.close();
+      await getIt.reset();
       await settings.dispose();
       await db.close();
     });
@@ -197,5 +200,9 @@ void main() {
     expect(card('Bob').message, 'Already checked in today');
     expect(card('Carol').failure, isTrue);
     expect(card('Alice').message, contains(_forumSuccess), reason: 'the forum sentence stays on the details page');
+
+    // Dispose the tree here and let the stream close timers fire before the framework checks for pending timers.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
   });
 }

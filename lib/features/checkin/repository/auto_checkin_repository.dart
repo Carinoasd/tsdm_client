@@ -54,6 +54,10 @@ final class AutoCheckinRepository with LoggerMixin {
   var _currentInfo = AutoCheckinInfo.empty();
 
   /// Run checkin progress on all users in [waitingList], one at a time, [skippedList] are reported as skipped.
+  ///
+  /// An error of the app while checking in one account (its cookie or the database, the client) is recorded as that
+  /// account's failure ([CheckinResultAppError]) and the run goes on: the run always ends through [status], whose last
+  /// update finishes it, and the bloc takes starts again only then.
   AsyncVoidEither checkinAll({
     required List<UserLoginInfo> waitingList,
     required List<UserLoginInfo> skippedList,
@@ -70,7 +74,15 @@ final class AutoCheckinRepository with LoggerMixin {
       }
       debug('run auto checkin for uid ${"${userInfo.uid}".obscured(4)}');
       _updateRunning([userInfo]);
-      final result = await _checkinWithRetry(userInfo, feeling, message);
+      final CheckinResult result;
+      try {
+        result = await _checkinWithRetry(userInfo, feeling, message);
+      } on Object catch (e) {
+        // The type only: the text of an error may hold the cookie or the path of the database.
+        error('auto checkin for uid ${"${userInfo.uid}".obscured(4)} failed in the app: ${e.runtimeType}');
+        await _updateFailure(userInfo, const CheckinResultAppError());
+        continue;
+      }
       if (result is CheckinResultSuccess) {
         await _updateSuccess(userInfo, result);
       } else {
@@ -94,7 +106,10 @@ final class AutoCheckinRepository with LoggerMixin {
     for (var attempt = 0; ; attempt++) {
       final result = await doCheckin(client, feeling, message).run();
       if (result is CheckinResultNotAuthorized && userInfo.uid != null) {
-        await _storageProvider.markSessionExpiredIfHeld(userInfo.uid!, session: cookie.session);
+        await _record(
+          'the expired session',
+          () => _storageProvider.markSessionExpiredIfHeld(userInfo.uid!, session: cookie.session),
+        );
       }
       if (result case CheckinResultWebRequestFailed(
         statusCode: HttpStatus.tooManyRequests,
@@ -157,7 +172,10 @@ final class AutoCheckinRepository with LoggerMixin {
   /// authorized" was recorded as an expired session already ([_checkinWithRetry]).
   Future<void> _updateFailure(UserLoginInfo userInfo, CheckinResult checkinResult) async {
     if (checkinResult is CheckinResultAlreadyChecked) {
-      await _storageProvider.updateLastCheckinTime(userInfo.uid!, DateTime.now()).run();
+      await _record(
+        'the check-in time',
+        () => _storageProvider.updateLastCheckinTime(userInfo.uid!, DateTime.now()).run(),
+      );
     }
     _currentInfo = _currentInfo.copyWith(
       running: _currentInfo.running.where((e) => e != userInfo).toList(),
@@ -173,12 +191,27 @@ final class AutoCheckinRepository with LoggerMixin {
   /// the only write: stamping the whole batch again when it finishes would move the time to the next day for a run
   /// that crosses midnight.
   Future<void> _updateSuccess(UserLoginInfo userInfo, CheckinResult checkinResult) async {
-    await _storageProvider.updateLastCheckinTime(userInfo.uid!, DateTime.now()).run();
+    await _record(
+      'the check-in time',
+      () => _storageProvider.updateLastCheckinTime(userInfo.uid!, DateTime.now()).run(),
+    );
     _currentInfo = _currentInfo.copyWith(
       running: _currentInfo.running.where((e) => e != userInfo).toList(),
       succeeded: [..._currentInfo.succeeded, (userInfo, checkinResult)],
     );
     _stream.add(_currentInfo);
+  }
+
+  /// Run [write], a record of the run in the database ([what] it records, for the log).
+  ///
+  /// An error there (the database busy past its timeout, the disk full) is logged, its type only, and changes nothing
+  /// else: a check-in the forum took stays a success, an answer of the forum stays the result, and the run goes on.
+  Future<void> _record(String what, Future<void> Function() write) async {
+    try {
+      await write();
+    } on Object catch (e) {
+      error('auto checkin could not record $what: ${e.runtimeType}');
+    }
   }
 
   /// Dispose the repo.

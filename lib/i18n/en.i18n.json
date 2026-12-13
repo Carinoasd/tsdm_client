@@ -1120,7 +1120,7 @@
       "success": "Checked in: $msg",
       "failedNotAuthorized": "Your login has expired. Log in again to check in",
       "failedRequest": "Request failed: status code $err",
-      "failedRateLimited": "The forum rate-limited the request (429), try again next time the app starts",
+      "failedRateLimited": "The forum rate-limited the request (429), try again later",
       "failedFormHashNotFound": "Form hash not found",
       "failedAlreadyCheckedIn": "Already checked in today",
       "failedEarlyInTime": "Check-in has not opened yet",
@@ -2858,6 +2858,7 @@
     "title": "Automatic check-in",
     "detail": "Check in automatically for all saved accounts",
     "running": "Running…",
+    "checkinRemaining": "Check in accounts not checked in today",
     "user": {
       "waiting": "Waiting",
       "running": "Running",

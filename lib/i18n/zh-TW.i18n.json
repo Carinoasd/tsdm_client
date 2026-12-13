@@ -1120,7 +1120,7 @@
       "success": "簽到成功：$msg",
       "failedNotAuthorized": "登入已過期，請重新登入後再簽到",
       "failedRequest": "網路請求錯誤：狀態碼=$err",
-      "failedRateLimited": "論壇限制了請求頻率（429），下次開啟 App 時再試",
+      "failedRateLimited": "論壇限制了請求頻率（429），請稍後再試",
       "failedFormHashNotFound": "未找到form hash",
       "failedAlreadyCheckedIn": "今天已經簽到了",
       "failedEarlyInTime": "還沒簽到時間",
@@ -2858,6 +2858,7 @@
     "title": "自動簽到",
     "detail": "為所有已登記的使用者自動簽到",
     "running": "進行中…",
+    "checkinRemaining": "為今日未簽到的帳號簽到",
     "user": {
       "waiting": "等待中",
       "running": "進行中",

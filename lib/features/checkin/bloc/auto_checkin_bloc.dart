@@ -8,6 +8,7 @@ import 'package:tsdm_client/features/checkin/utils/checkin_day.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/logger.dart';
 
 part 'auto_checkin_bloc.mapper.dart';
 part 'auto_checkin_event.dart';
@@ -16,7 +17,7 @@ part 'auto_checkin_state.dart';
 typedef _Emit = Emitter<AutoCheckinState>;
 
 /// Bloc for auto checkin feature.
-final class AutoCheckinBloc extends Bloc<AutoCheckinEvent, AutoCheckinState> {
+final class AutoCheckinBloc extends Bloc<AutoCheckinEvent, AutoCheckinState> with LoggerMixin {
   /// Constructor.
   AutoCheckinBloc({
     required AutoCheckinRepository autoCheckinRepository,
@@ -50,12 +51,37 @@ final class AutoCheckinBloc extends Bloc<AutoCheckinEvent, AutoCheckinState> {
   ///
   /// Alternatively, state is updated by acting on repository's state stream
   /// called [_onUserStateChanged].
+  ///
+  /// One run at a time: a start while a run is going is dropped. Handlers run concurrently and the repository starts
+  /// every batch afresh, so a second start would erase the progress of the run going on and check its accounts in
+  /// twice. The app start, the day watcher and the action that checks in the remaining accounts can all ask meanwhile;
+  /// the action is off until the run finished.
+  ///
+  /// So every start ends in a state that takes the next one. An error reading the accounts or the settings (the database
+  /// busy or full) ends it without a run ([AutoCheckinStateInitial]); past them the repository records an error of one
+  /// account as its failure and finishes the run itself, through the same stream as the rest of its progress: a state
+  /// emitted here could come before its last update and leave the run going.
   Future<void> _onStart(_Emit emit) async {
-    // First trap into preparing state.
+    if (state is AutoCheckinStatePreparing || state is AutoCheckinStateLoading) {
+      return;
+    }
+    // First trap into preparing state: emitted before the first await, so a start right behind this one is dropped.
     emit(const AutoCheckinStatePreparing());
 
     final now = DateTime.now();
-    final users = await _storageProvider.getAllUsersWithTime();
+    final List<(UserLoginInfo, DateTime?)> users;
+    final String checkinFeeling;
+    final String checkinMessage;
+    try {
+      users = await _storageProvider.getAllUsersWithTime();
+      checkinFeeling = await _settingsRepository.getValue<String>(SettingsKeys.checkinFeeling);
+      checkinMessage = await _settingsRepository.getValue<String>(SettingsKeys.checkinMessage);
+    } on Object catch (e) {
+      // The type only: the text of a database error may hold its path.
+      error('auto checkin could not read the accounts or the settings: ${e.runtimeType}');
+      emit(const AutoCheckinStateInitial());
+      return;
+    }
 
     final skippedList = <UserLoginInfo>[];
     final waitingList = <UserLoginInfo>[];
@@ -77,8 +103,6 @@ final class AutoCheckinBloc extends Bloc<AutoCheckinEvent, AutoCheckinState> {
       return;
     }
 
-    final checkinFeeling = await _settingsRepository.getValue<String>(SettingsKeys.checkinFeeling);
-    final checkinMessage = await _settingsRepository.getValue<String>(SettingsKeys.checkinMessage);
     await _autoCheckinRepository
         .checkinAll(
           waitingList: waitingList,
