@@ -15,6 +15,11 @@
 /// * Floors read on from the start of the thread stay so through the refresh (the thread is taken off the read later
 ///   list at its last floor); floors jumped to do not become so.
 /// * The same with the structured answers of the forum's app API as with web pages.
+/// * A thread the forum answers with a notice (no permission to read it, a banned account) or with its login prompt
+///   shows the page loading while it loads again, as the floors do, and that answer once the forum answered: not the
+///   answer of before told as the answer of a reload that has none yet. A reload that fails tells its own failure,
+///   with the retry, not the answer of before; so it does when a notice answered the next page of floors on screen:
+///   those floors do not come back. (A thread deleted or under review is answered with HTTP 404: a load that fails.)
 library;
 
 import 'dart:async';
@@ -37,6 +42,7 @@ import 'package:tsdm_client/features/blocking/utils/thread_author_cache.dart';
 import 'package:tsdm_client/features/favorite/repository/favorite_repository.dart';
 import 'package:tsdm_client/features/jump_page/cubit/jump_page_cubit.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
+import 'package:tsdm_client/features/need_login/view/need_login_page.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_state_cubit.dart';
 import 'package:tsdm_client/features/notification/repository/notification_info_repository.dart';
@@ -63,6 +69,8 @@ import 'package:tsdm_client/shared/providers/storage_provider/models/database/da
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/shared/repositories/fragments_repository/fragments_repository.dart';
 import 'package:tsdm_client/widgets/card/post_card/post_card.dart';
+import 'package:tsdm_client/widgets/failure_view.dart';
+import 'package:tsdm_client/widgets/indicator.dart';
 import 'package:tsdm_client/widgets/list_app_bar/list_app_bar.dart';
 import 'package:tsdm_client/widgets/list_app_bar/menu_item_id.dart';
 
@@ -98,6 +106,12 @@ final class _Forum implements HttpClientAdapter {
   /// The body answered to the query of a request instead of the web pages (the structured answers), when set.
   String Function(Map<String, String> query)? api;
 
+  /// What the forum answers instead of the thread while set: its notice page with this sentence.
+  String? notice;
+
+  /// What the forum answers instead of the thread while set: its login prompt (a guest, or logged out meanwhile).
+  bool loginPrompt = false;
+
   /// The page of each request in [asked]; 0 for a link to a floor, which names no page.
   List<int> get pages => [
     for (final query in asked) query['goto'] == 'findpost' ? 0 : int.tryParse(query['page'] ?? '') ?? 1,
@@ -117,6 +131,24 @@ final class _Forum implements HttpClientAdapter {
     await Future<void>.delayed(_latency);
     if (failing) {
       throw DioException.connectionError(requestOptions: options, reason: 'offline');
+    }
+    if (loginPrompt) {
+      return ResponseBody.fromString(
+        '<html><body><div id="messagetext"><p>Login-2c3d</p></div><div id="messagelogin"></div></body></html>',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+        },
+      );
+    }
+    if (notice case final notice?) {
+      return ResponseBody.fromString(
+        '<html><body><div id="messagetext" class="alert_error"><p>$notice</p></div></body></html>',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+        },
+      );
     }
     if (api case final api?) {
       return ResponseBody.fromString(
@@ -619,6 +651,181 @@ void main() {
 
       await readToEnd(tester);
       expect(readLater.state.contains(_tid), isTrue, reason: 'the last page alone is not the thread read');
+      await leave(tester);
+    });
+  });
+
+  group('a thread the forum answers with a notice', () {
+    const sentence = '抱歉，本帖要求閱讀權限高於 10 才能瀏覽';
+
+    testWidgets('F5 shows the page loading, then the notice of the answer, told again', (tester) async {
+      final semantics = tester.ensureSemantics();
+      forum.notice = sentence;
+      await pumpThread(tester);
+      expect(find.text(sentence), findsOneWidget);
+      final first = tester.getSemantics(find.text(sentence)).id;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      // The forum has not answered yet: the notice of before is not told as the answer of the reload.
+      expect(forum.asked, hasLength(2));
+      expect(find.text(sentence), findsNothing);
+      expect(find.byType(CenteredCircularIndicator), findsOneWidget);
+
+      // Looked at on the first frame the answer is on screen: a notice faded in from then on would still be fully shown
+      // once the frames after it are pumped.
+      for (var i = 0; i < 100 && find.text(sentence).evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(find.text(sentence), findsOneWidget);
+      final fade = find.descendant(of: find.byType(FailureView), matching: find.byType(FadeTransition)).first;
+      expect(tester.widget<FadeTransition>(fade).opacity.value, 1, reason: 'shown at once, as a page first opened');
+      expect(tester.getSemantics(find.text(sentence)).id, isNot(first), reason: 'a new live region: read out again');
+      await settle(tester);
+      await leave(tester);
+      semantics.dispose();
+    });
+
+    testWidgets('a reload that fails: its own failure, with the retry, not the notice of before', (tester) async {
+      forum.notice = sentence;
+      await pumpThread(tester);
+      expect(find.text(sentence), findsOneWidget);
+
+      forum.failing = true;
+      await refreshWithF5(tester);
+      expect(find.text(sentence), findsNothing);
+      expect(find.byType(FailureView), findsOneWidget);
+      expect(find.text(t.loadState.failure.noNetwork.title), findsOneWidget);
+
+      // Retried once the network is back: the forum answers the same notice.
+      forum.failing = false;
+      await tester.tap(find.text(t.general.retry));
+      await settle(tester);
+      expect(forum.asked, hasLength(3));
+      expect(find.text(sentence), findsOneWidget);
+      await leave(tester);
+    });
+
+    testWidgets('the next page answered with a notice, then a reload that fails: its failure, not the floors before', (
+      tester,
+    ) async {
+      await pumpThread(tester);
+      expect(find.byType(PostCard), findsWidgets);
+
+      // Read on to the end of the first page: the forum answers the next one with a notice (its read permission raised
+      // meanwhile).
+      forum.notice = sentence;
+      for (var i = 0; i < 20 && forum.asked.length < 2; i++) {
+        await readOn(tester, 1500);
+      }
+      expect(forum.pages, [1, 2]);
+      expect(find.text(sentence), findsOneWidget);
+      expect(find.byType(PostCard), findsNothing);
+
+      forum.failing = true;
+      await refreshWithF5(tester);
+      expect(find.byType(PostCard), findsNothing, reason: 'the floors the notice took the place of do not come back');
+      expect(find.text(sentence), findsNothing);
+      expect(find.byType(FailureView), findsOneWidget);
+      expect(find.text(t.loadState.failure.noNetwork.title), findsOneWidget);
+      expect(find.text(t.general.retry), findsOneWidget);
+      await leave(tester);
+    });
+
+    group('a later page answered with a notice: the page read before it is still the one refreshed', () {
+      /// Read on through a thread of six pages until its third page is asked, then on to the end of the floors, where
+      /// the forum answers the fourth page with the notice (too many requests at once, a read permission raised
+      /// meanwhile). Returned: the page being read (the app bar's) once the notice is on screen, and the floor at the
+      /// top just before the last move (the place on screen was there or a little further on).
+      Future<({int page, Post top})> noticeAfterReadingOn(WidgetTester tester) async {
+        forum.threadPages = 6;
+        await pumpThread(tester);
+        for (var i = 0; i < 40 && forum.pages.length < 3; i++) {
+          await readOn(tester, 300);
+        }
+        expect(forum.pages, [1, 2, 3]);
+        forum.notice = sentence;
+        var top = floorAtTop(tester);
+        for (var i = 0; i < 40 && forum.pages.length == 3; i++) {
+          top = floorAtTop(tester);
+          await readOn(tester, 300);
+        }
+        expect(forum.pages, [1, 2, 3, 4]);
+        expect(find.text(sentence), findsOneWidget);
+        expect(find.byType(PostCard), findsNothing);
+        final page = tester.element(find.text(sentence)).read<JumpPageCubit>().state.currentPage;
+        expect(page, greaterThan(1), reason: 'a page the first one does not stand for');
+        expect(page, greaterThanOrEqualTo(top.page));
+        return (page: page, top: top);
+      }
+
+      testWidgets('F5 once the forum allows it again: the page being read, at the floor read, not the first page', (
+        tester,
+      ) async {
+        final read = await noticeAfterReadingOn(tester);
+
+        forum.notice = null;
+        await refreshWithF5(tester);
+        expect(forum.pages[4], read.page, reason: 'the page being read, not the first one');
+        expect(floorAtTop(tester).page, read.page);
+        expect(
+          floorAtTop(tester).postFloor,
+          greaterThanOrEqualTo(read.top.postFloor!),
+          reason: 'where the reading was',
+        );
+        await leave(tester);
+      });
+
+      testWidgets('a reload that fails, then its retry: the page being read both times', (tester) async {
+        final read = await noticeAfterReadingOn(tester);
+
+        forum.failing = true;
+        await refreshWithF5(tester);
+        expect(forum.pages, [1, 2, 3, 4, read.page], reason: 'the page being read');
+        expect(find.byType(FailureView), findsOneWidget);
+
+        forum
+          ..failing = false
+          ..notice = null;
+        await tester.tap(find.text(t.general.retry));
+        await settle(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(forum.pages[5], read.page, reason: 'what the reload asked, not the page that answered with the notice');
+        expect(floorAtTop(tester).page, read.page);
+        await leave(tester);
+      });
+    });
+
+    testWidgets('its login prompt: F5 shows the page loading, and a reload that fails its failure, with the retry', (
+      tester,
+    ) async {
+      forum.loginPrompt = true;
+      await pumpThread(tester);
+      expect(find.byType(NeedLoginPage), findsOneWidget);
+
+      forum.failing = true;
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      // The forum has not answered yet: the login prompt of before is not shown as the answer of the reload.
+      expect(forum.asked, hasLength(2));
+      expect(find.byType(NeedLoginPage), findsNothing);
+      expect(find.byType(CenteredCircularIndicator), findsOneWidget);
+
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(NeedLoginPage), findsNothing, reason: 'the login prompt is no answer of the load that failed');
+      expect(find.byType(FailureView), findsOneWidget);
+      expect(find.text(t.loadState.failure.noNetwork.title), findsOneWidget);
+
+      // Retried once the network is back: the forum answers the same prompt.
+      forum.failing = false;
+      await tester.tap(find.text(t.general.retry));
+      await settle(tester);
+      expect(forum.asked, hasLength(3));
+      expect(find.byType(NeedLoginPage), findsOneWidget);
       await leave(tester);
     });
   });

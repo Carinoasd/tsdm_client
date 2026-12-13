@@ -2503,8 +2503,21 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   /// The body of the page for [state], [hits] the hits of the search ([_searchHits]).
   Widget _buildBody(BuildContext context, ThreadState state, List<Post> hits) {
     Widget safe(Widget child) => SafeArea(bottom: false, child: child);
-    if (state.needLogin) {
-      return safe(
+    return switch (state.status) {
+      // Also over what the forum answered instead of the thread (its notice, its login prompt): a reload keeps that
+      // answer in the state until the forum answers again, and shown meanwhile it would be told (faded in and read
+      // out, F5 marking its view) as the answer of a reload that has none yet. Replaced like the floors, it is told
+      // again when the answer comes.
+      ThreadStatus.initial || ThreadStatus.loading => const CenteredCircularIndicator(),
+      // A failed reload keeps the previous posts (see ThreadBloc); only an empty page gets the retry button.
+      ThreadStatus.failure when state.postList.isNotEmpty => _buildContent(context, state, hits),
+      // The failure of the load of this page ([ThreadState.failure]), not the last failed request of the app; also
+      // when the page the forum had answered with a notice or its login prompt failed to load again: that answer is no
+      // answer of this load.
+      ThreadStatus.failure => safe(
+        FailureView(failure: state.failure, onRetry: () => context.read<ThreadBloc>().add(_retryLoad(state))),
+      ),
+      ThreadStatus.success when state.needLogin => safe(
         NeedLoginPage(
           backUri: GoRouterState.of(context).uri,
           needPop: true,
@@ -2515,23 +2528,11 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
             context.read<ThreadBloc>().add(_landOnLastPost ? _retryLoad(state) : _refreshEvent());
           },
         ),
-      );
-    } else if (!state.havePermission) {
-      if (state.permissionDeniedMessage case final message?) {
-        return safe(ThreadNoticeView(message));
-      } else {
-        return safe(AppStateView(icon: Icons.lock_outline, message: context.t.general.noPermission));
-      }
-    }
-
-    return switch (state.status) {
-      ThreadStatus.initial || ThreadStatus.loading => const CenteredCircularIndicator(),
-      // A failed reload keeps the previous posts (see ThreadBloc); only an empty page gets the retry button.
-      ThreadStatus.failure when state.postList.isNotEmpty => _buildContent(context, state, hits),
-      // The failure of the load of this page ([ThreadState.failure]), not the last failed request of the app.
-      ThreadStatus.failure => safe(
-        FailureView(failure: state.failure, onRetry: () => context.read<ThreadBloc>().add(_retryLoad(state))),
       ),
+      ThreadStatus.success when !state.havePermission => safe(switch (state.permissionDeniedMessage) {
+        final message? => ThreadNoticeView(message),
+        null => AppStateView(icon: Icons.lock_outline, message: context.t.general.noPermission),
+      }),
       ThreadStatus.success => _buildContent(context, state, hits),
     };
   }
