@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:chat_bottom_container/chat_bottom_container.dart';
 import 'package:collection/collection.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -333,6 +334,13 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
 
   /// Custom emojis going up as attachments.
   int _uploadingCustomEmoji = 0;
+
+  /// The forum's editor, its toolbar and the row of its buttons: a click there while images are picked is no click
+  /// elsewhere ([_inWritingArea]). The editor's key also keeps it from being built anew, as the keys of the rows above
+  /// it do.
+  final GlobalKey _editorAreaKey = GlobalKey(debugLabel: 'post-edit-editor');
+  final GlobalKey _editorToolbarKey = GlobalKey(debugLabel: 'post-edit-toolbar');
+  final GlobalKey _controlRowKey = GlobalKey(debugLabel: 'post-edit-control-row');
 
   /// Images being picked to upload ([_pickImages]): the gallery, the camera or the clipboard asked, not answered yet.
   int _picking = 0;
@@ -1252,10 +1260,44 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// The page waits as for an upload ([_uploading]) until the images are queued or none was picked: the file dialog of
   /// the desktop need not keep the page from being used meanwhile, and the forum's editor chosen then, another
   /// template, a draft restored or the post sent would leave the images no place where they were asked for.
+  ///
+  /// On a desktop the menu and the file dialog took the focus from the forum's editor, also when nothing was picked:
+  /// it gets it back once the picker answered, as the reply bar does. Not once the images went up, seconds later: the
+  /// focus may have moved on meanwhile (the title, a page opened on top), and it stays there. Nor under a page opened
+  /// on top while the picker was open: the chooser of Linux leaves the app usable ([pickUploadImages]).
+  ///
+  /// Nor after a click in the app outside the editor, its toolbar and the row of its buttons while the picker was
+  /// open (the title, the tags): the member went on there, and the focus stays where that click left it. The click
+  /// tells, not the focus, as in the reply bar: the menu's click already took the focus out of the editor, and a click
+  /// on what takes no focus moves none. A dialog holding the window (Windows, macOS) takes the clicks of the window.
   Future<void> _pickImages(ImageUploadSource source, {required bool edit, _ImageField? field}) async {
     setState(() => _picking++);
+    var refocused = false;
+    var clickedElsewhere = false;
+    void refocus() {
+      // A field's button leaves the focus to the form: only the forum's editor is written in after its button.
+      if (!refocused && mounted && !isMobile && field == null) {
+        refocused = true;
+        if (!clickedElsewhere && (ModalRoute.isCurrentOf(context) ?? true)) {
+          focusNode.requestFocus();
+        }
+      }
+    }
+
+    void onPointer(PointerEvent event) {
+      if (event is PointerDownEvent && mounted && !_inWritingArea(event.position)) {
+        clickedElsewhere = true;
+      }
+    }
+
     try {
-      final picked = await pickUploadImages(context, source, _clipboardImages);
+      GestureBinding.instance.pointerRouter.addGlobalRoute(onPointer);
+      final picked = await pickUploadImages(
+        context,
+        source,
+        _clipboardImages,
+      ).whenComplete(() => GestureBinding.instance.pointerRouter.removeGlobalRoute(onPointer));
+      refocus();
       if (picked != null && mounted) {
         _queueImageUpload(picked.prepare, discard: picked.discard, edit: edit, field: field);
       }
@@ -1265,8 +1307,17 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     } finally {
       _picking--;
       if (mounted) setState(() {});
+      // A picker that failed (on a desktop: a file dialog that could not open) took the focus all the same.
+      refocus();
     }
   }
+
+  /// Whether the global [position] (a click) is on the forum's editor, its toolbar or the row of its buttons (the image
+  /// button among them): where the member goes on writing the post ([_pickImages]).
+  bool _inWritingArea(Offset position) => [_editorAreaKey, _editorToolbarKey, _controlRowKey].any((key) {
+    final box = key.currentContext?.findRenderObject();
+    return box is RenderBox && box.attached && box.hasSize && box.size.contains(box.globalToLocal(position));
+  });
 
   /// Upload the image files at [paths] (dropped, copied in the file manager, picked, [uploadImagePaths]); through the
   /// image editor when [edit] (null: as the settings say), into the multi-line field [field] of the form when given
@@ -1367,7 +1418,9 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
             showSnackBar(context: context, message: context.t.formPost.noImageField);
           }
         } else {
-          bbcodeController.insertTextAtCursor(image);
+          // Seconds after it was picked: on a phone an insert asking for the keyboard would take the focus back to
+          // the editor from wherever it went meanwhile ([insertUploadedImage]).
+          insertUploadedImage(bbcodeController, aid);
         }
       },
     );
@@ -2647,7 +2700,11 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                     ),
             ),
             if (_uploading) const LinearProgressIndicator(minHeight: 2),
+            // Keyed, as the editor and the tags below: the bar above them and the count of the post below them may come
+            // and go in the same frame (an image in once it went up), and without keys the rows between would be built
+            // anew, the editor taking the focus back with its autofocus from wherever it went, the title losing it.
             Padding(
+              key: const ValueKey('post-edit-title-row'),
               padding: horizontal.add(edgeInsetsT12),
               // The fields their own nodes: nothing above them on this page is a semantics boundary, and the title
               // field's semantics went up to the whole page (read as one text field named "title").
@@ -2656,12 +2713,14 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
             // The tags the forms plugin asks for, beside the forum's editor.
             if (_formPost case final form? when form.definition.bookTag != null)
               Padding(
+                key: const ValueKey('post-edit-book-tags'),
                 padding: horizontal.add(edgeInsetsT12),
                 child: FormPostBookTagFields(controller: form, en: form.appEnglish),
               ),
             // Post data editor.
             // Now we don't restrict the thread type and thread title, so it's better to focus on content area.
             Expanded(
+              key: _editorAreaKey,
               child: Padding(
                 padding: horizontal.add(const EdgeInsets.symmetric(vertical: 12)),
                 child: ImageDropArea(
@@ -2679,6 +2738,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
             _buildBodyLength(context, state, horizontal),
             if (isDesktop)
               ColoredBox(
+                key: _editorToolbarKey,
                 color: AppSurfaces.of(context).bar,
                 child: Padding(
                   padding: horizontal.add(edgeInsetsT4),
@@ -2692,7 +2752,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                   ),
                 ),
               ),
-            _buildControlRow(context, state, horizontal),
+            KeyedSubtree(key: _controlRowKey, child: _buildControlRow(context, state, horizontal)),
             if (isMobile) _buildMobileToolbar(context, state),
           ],
         );

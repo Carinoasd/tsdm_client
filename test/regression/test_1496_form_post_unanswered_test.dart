@@ -779,7 +779,7 @@ void main() {
     expect(_formView, findsOneWidget);
     expect(
       tester.widget<TextField>(_field('介绍')).controller!.text,
-      '$_title\n$_body[attachimg]${_Forum.uploadAid}[/attachimg]\n',
+      '$_title\n$_body\n[attachimg]${_Forum.uploadAid}[/attachimg]\n',
     );
     await _unpump(tester);
   });

@@ -394,10 +394,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('post-edit-publish')));
       await settle();
       final body = forum.posts.single;
-      // The upload at the cursor, the end of the post.
+      // The upload at the cursor, the end of the post, on a line of its own.
       expect(
         body['message'],
-        '前文\n[attachimg]1000[/attachimg]\n[attachimg]1004[/attachimg]\n後文[attachimg]2001[/attachimg]\n',
+        '前文\n[attachimg]1000[/attachimg]\n[attachimg]1004[/attachimg]\n後文\n[attachimg]2001[/attachimg]\n',
       );
       // The post's own attachments as its form gives them (their descriptions), the unused image it shows and the
       // upload; not 1004.
