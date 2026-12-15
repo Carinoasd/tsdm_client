@@ -43,6 +43,7 @@ import 'package:tsdm_client/features/favorite/repository/favorite_repository.dar
 import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_state_cubit.dart';
 import 'package:tsdm_client/features/notification/repository/notification_info_repository.dart';
+import 'package:tsdm_client/features/offline_thread/batch/offline_batch_source.dart';
 import 'package:tsdm_client/features/offline_thread/repository/offline_thread_repository.dart';
 import 'package:tsdm_client/features/offline_thread/utils/thread_refusal.dart';
 import 'package:tsdm_client/features/offline_thread/view/offline_threads_page.dart';
@@ -1278,17 +1279,12 @@ void main() {
         authStatus: auth.status,
       );
       final history = ThreadVisitHistoryBloc(ThreadVisitHistoryRepo(storage));
+      // As the route builds it from a list: the order of the setting (oldest first, `ordertype=2`).
       final router = GoRouter(
         routes: [
           GoRoute(
             path: '/',
-            builder: (_, _) => ThreadPage(
-              threadID: tid,
-              findPostID: null,
-              pageNumber: pageNumber,
-              overrideReverseOrder: false,
-              overrideWithExactOrder: null,
-            ),
+            builder: (_, _) => ThreadPage.fromQuery({'tid': tid, 'pageNumber': pageNumber}),
           ),
         ],
       );
@@ -1448,6 +1444,27 @@ void main() {
       expect(banner, findsNothing);
       expect(replyBar, findsOneWidget);
       expect(threadBloc(tester).state.isOffline, isFalse);
+      await _dispose(tester);
+    });
+
+    testWidgets('a thread the offline batch saved opens without network from a list, as its route asks it', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        await turnOn();
+        final source = AppOfflineBatchSource(uid: _alice.uid!, offline: offlineCopies());
+        for (final page in [1, 2]) {
+          await source.fetch(1120, page);
+        }
+      });
+      forum.failure = _Failure.connection;
+      await pumpThread(tester);
+      expect(banner, findsOneWidget);
+      expect(firstFloor(tester), '100019', reason: 'page 1 of the batch');
+      await jump(tester, 2);
+      expect(firstFloor(tester), '100029');
+      expect(banner, findsOneWidget);
+      expect(forum.requests.map((e) => e['ordertype']).toSet(), {'2'}, reason: 'the batch and the route alike');
       await _dispose(tester);
     });
 
@@ -1628,7 +1645,7 @@ void main() {
           uid: _alice.uid!,
           tid: 9200046,
           page: 2,
-          orderType: 0,
+          orderType: 2,
           authorId: 0,
           body: jsonEncode(json),
           savedAt: DateTime(2026, 10, 21, 9),

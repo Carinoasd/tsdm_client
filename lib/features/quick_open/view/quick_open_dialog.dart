@@ -217,7 +217,16 @@ class _QuickOpenDialogState extends State<QuickOpenDialog> {
                     controller: _controller,
                     autofocus: true,
                     textInputAction: TextInputAction.go,
-                    decoration: const InputDecoration(prefixIcon: Icon(Icons.bolt), border: OutlineInputBorder()),
+                    // The label names the box (the dialog has no title) for a screen reader as well; the hint tells
+                    // what it takes. A phone 320 dp wide leaves the hint about 148 dp: it fits one line at the
+                    // default text size and takes a second one with large text rather than being cut.
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.bolt),
+                      labelText: context.t.quickOpen.title,
+                      hintText: context.t.quickOpen.hint,
+                      hintMaxLines: 2,
+                      border: const OutlineInputBorder(),
+                    ),
                     onSubmitted: (_) => _open(_candidates.isEmpty ? null : _candidates[_selected]),
                   ),
                 ),

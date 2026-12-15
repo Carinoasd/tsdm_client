@@ -511,16 +511,18 @@ void main() {
     Future<void> pumpFloor(WidgetTester tester, Post post) =>
         pumpApp(tester, Scaffold(body: SingleChildScrollView(child: PostCard(post))));
 
-    testWidgets('one item of the menu; every way on the sheet, each named', (tester) async {
+    testWidgets('one item of the menu, "copy text" beside it; every other way on the sheet, each named', (
+      tester,
+    ) async {
       final post = _post('<p>floor body text</p>');
       await pumpFloor(tester, post);
       await openMenu(tester);
       expect(find.text(tr.postCard.shareAndCopy), findsOneWidget);
+      expect(find.text(tr.postCard.copyText), findsOneWidget, reason: 'one step, in the menu itself');
       for (final moved in [
         tr.postCard.share,
         tr.postCard.shareAsImage,
         tr.postCard.openInBrowser,
-        tr.postCard.copyText,
         tr.threadExport.copyPlain,
         tr.threadExport.copyMarkdown,
         tr.postCard.copyPid(pid: post.postID),
@@ -534,13 +536,13 @@ void main() {
         tr.postCard.share,
         tr.postCard.shareAsImage,
         tr.postCard.openInBrowser,
-        tr.postCard.copyText,
         tr.threadExport.copyPlain,
         tr.threadExport.copyMarkdown,
         tr.postCard.copyPid(pid: post.postID),
       ]) {
         expect(find.text(way), findsOneWidget, reason: way);
       }
+      expect(find.text(tr.postCard.copyText), findsNothing, reason: 'in the menu, not on the sheet as well');
       // Nothing to save, no online storage link: not offered.
       expect(find.text(tr.imageBottomSheet.saveAllImages), findsNothing);
       expect(find.text(tr.netdisk.copyAll), findsNothing);
@@ -550,20 +552,28 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('pictures but no link: the sheet is still offered, with saving them alone', (tester) async {
+    testWidgets('pictures but no link: saving them and the copies, none of the ways needing the link', (tester) async {
       final post = _post('<p>a picture</p><img src="$_a">').copyWith(shareLink: null);
       await pumpFloor(tester, post);
       await openSheet(tester);
       expect(find.text(tr.imageBottomSheet.saveAllImages), findsOneWidget);
       expect(find.text(tr.postCard.share), findsNothing);
-      expect(find.text(tr.postCard.copyPid(pid: post.postID)), findsNothing);
+      expect(find.text(tr.postCard.copyPid(pid: post.postID)), findsOneWidget, reason: 'the pid needs no link');
+      expect(find.text(tr.threadExport.copyPlain), findsOneWidget);
     });
 
-    testWidgets('neither pictures nor a link: no item for it', (tester) async {
-      await pumpFloor(tester, _post('<p>floor body text</p>').copyWith(shareLink: null));
+    testWidgets('neither pictures nor a link: the item is there still, for the copies', (tester) async {
+      final post = _post('<p>floor body text</p>').copyWith(shareLink: null);
+      await pumpFloor(tester, post);
       await openMenu(tester);
-      expect(find.text(tr.postCard.shareAndCopy), findsNothing);
+      expect(find.text(tr.postCard.shareAndCopy), findsOneWidget);
       expect(find.text(tr.postCard.reply), findsOneWidget, reason: 'the rest of the menu is there');
+      await tester.tap(find.text(tr.postCard.shareAndCopy));
+      await _navigated(tester);
+      expect(find.text(tr.threadExport.copyPlain), findsOneWidget);
+      expect(find.text(tr.postCard.copyPid(pid: post.postID)), findsOneWidget);
+      expect(find.text(tr.postCard.share), findsNothing);
+      expect(find.text(tr.imageBottomSheet.saveAllImages), findsNothing);
     });
 
     testWidgets('what is picked runs after the sheet closed, from the floor', (tester) async {

@@ -4,7 +4,8 @@
 ///   own, the table in a view zoomed and moved both ways, laid out as wide as it reads; a double tap puts it back; a
 ///   table that fits has none;
 /// * the "推荐 #N" of a hot reply whose floor is known ([Post.hotFloor], the plugin's `hot_position`) asks the thread
-///   on screen for that floor ([ThreadJumpToFloorRequested] with its post id); without the floor, nothing to tap.
+///   on screen for that floor ([ThreadJumpToFloorRequested] with its post id); without the floor, a tap goes nowhere
+///   (it copies the floor's link, test_1514).
 library;
 
 import 'dart:convert';
@@ -605,7 +606,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('its floor not known: "推荐" alone, nothing to tap', (tester) async {
+    testWidgets('its floor not known: "推荐" alone, a tap goes nowhere', (tester) async {
       final posts = page();
       final hot = posts.firstWhere((e) => e.postID == '6742').copyWith(hotFloor: null);
       thread.show([posts.first, hot]);

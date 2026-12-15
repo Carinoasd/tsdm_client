@@ -3,18 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fpdart/fpdart.dart' show Left, Right;
-import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/features/medal_center/cubit/medal_center_cubit.dart';
 import 'package:tsdm_client/features/medal_center/models/medal_catalog.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
-import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/themes/app_themes.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
@@ -488,7 +487,7 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
           message: tr.loginRequired,
           action: FilledButton.tonalIcon(
             onPressed: () async {
-              await context.pushNamed(ScreenPaths.login);
+              await pushLoginAgain(context);
               if (mounted) await _cubit.load();
             },
             icon: const Icon(Icons.login),

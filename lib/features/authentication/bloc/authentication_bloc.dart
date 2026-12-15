@@ -30,11 +30,19 @@ class AuthenticationBloc extends Bloc<AuthenticationEvent, AuthenticationState> 
 
   final AuthenticationRepository _authenticationRepository;
 
-  Future<void> _onFetchLoginHashRequested(_Emitter emit) async {
+  /// Load a login form. [keepRefusal]: the form loaded after a refused login, which keeps telling the refusal until
+  /// the next attempt; a failure of the load replaces it all the same.
+  Future<void> _onFetchLoginHashRequested(_Emitter emit, {bool keepRefusal = false}) async {
     if (state.status == AuthenticationStatus.fetchingHash || state.status == AuthenticationStatus.loggingIn) {
       return;
     }
-    emit(state.copyWith(status: AuthenticationStatus.fetchingHash, loginHash: null, loginException: null));
+    emit(
+      state.copyWith(
+        status: AuthenticationStatus.fetchingHash,
+        loginHash: null,
+        loginException: keepRefusal ? state.loginException : null,
+      ),
+    );
     await _authenticationRepository.fetchHash().match((e) {
       handle(e);
       emit(state.copyWith(status: AuthenticationStatus.failure, loginHash: null, loginException: e));
@@ -45,14 +53,14 @@ class AuthenticationBloc extends Bloc<AuthenticationEvent, AuthenticationState> 
     if (state.status != AuthenticationStatus.gotHash) {
       return;
     }
-    emit(state.copyWith(status: AuthenticationStatus.loggingIn));
+    emit(state.copyWith(status: AuthenticationStatus.loggingIn, loginException: null));
     await _authenticationRepository.loginWithPassword(userCredential).match((e) {
       handle(e);
       emit(state.copyWith(status: AuthenticationStatus.failure, loginHash: null, loginException: e));
     }, (_) => emit(state.copyWith(status: AuthenticationStatus.success))).run();
     // Refresh once after a login attempt. A failed form load waits for manual retry.
     if (state.status == AuthenticationStatus.failure) {
-      await _onFetchLoginHashRequested(emit);
+      await _onFetchLoginHashRequested(emit, keepRefusal: true);
     }
   }
 }

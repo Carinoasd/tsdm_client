@@ -1184,8 +1184,15 @@ class StorageProvider with LoggerMixin {
     _db,
   ).selectPage(uid: uid, tid: tid, page: page, orderType: orderType, authorId: authorId);
 
-  /// The threads kept for user [uid], most recently used first ([OfflineThreadDao.selectCopies]).
-  Future<List<OfflineThreadCopyRow>> fetchOfflineThreadCopies(int uid) async => OfflineThreadDao(_db).selectCopies(uid);
+  /// The saved page of thread [tid] for user [uid] with the lowest page number, whatever its request
+  /// ([OfflineThreadDao.selectFirstPage]), without marking it used; null when none.
+  Future<OfflineThreadEntity?> peekFirstOfflineThreadPage({required int uid, required int tid}) async =>
+      OfflineThreadDao(_db).selectFirstPage(uid: uid, tid: tid);
+
+  /// The threads kept for user [uid], most recently used first, with the pages kept under [orderType]
+  /// ([OfflineThreadDao.selectCopies]).
+  Future<List<OfflineThreadCopyRow>> fetchOfflineThreadCopies(int uid, {int? orderType}) async =>
+      OfflineThreadDao(_db).selectCopies(uid, orderType: orderType);
 
   /// Every saved offline thread page of every user, with the bodies. Tests only.
   @visibleForTesting
@@ -1198,9 +1205,25 @@ class StorageProvider with LoggerMixin {
   /// How many threads are kept, of every account together.
   Future<int> offlineThreadCount() async => OfflineThreadDao(_db).countThreads();
 
-  /// Delete the pages of the default request of thread [tid] for user [uid] after page [page].
-  Future<int> deleteOfflineThreadPagesAfter({required int uid, required int tid, required int page}) async =>
-      OfflineThreadDao(_db).deletePagesAfter(uid: uid, tid: tid, page: page);
+  /// Delete the pages of the default request (order [orderType]) of thread [tid] for user [uid] after page [page].
+  Future<int> deleteOfflineThreadPagesAfter({
+    required int uid,
+    required int tid,
+    required int page,
+    required int orderType,
+  }) async => OfflineThreadDao(_db).deletePagesAfter(uid: uid, tid: tid, page: page, orderType: orderType);
+
+  /// Delete page [page] of thread [tid] for user [uid] kept under [orderType] when it is kept under [keptOrderType] as
+  /// well ([OfflineThreadDao.deletePageKeptTwice]).
+  Future<int> deleteOfflineThreadPageKeptTwice({
+    required int uid,
+    required int tid,
+    required int page,
+    required int orderType,
+    required int keptOrderType,
+  }) async => OfflineThreadDao(
+    _db,
+  ).deletePageKeptTwice(uid: uid, tid: tid, page: page, orderType: orderType, keptOrderType: keptOrderType);
 
   /// Delete every saved page of user [uid].
   Future<int> deleteOfflineThreadsByUid(int uid) async => OfflineThreadDao(_db).deleteByUid(uid);

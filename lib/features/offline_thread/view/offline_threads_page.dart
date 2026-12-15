@@ -49,17 +49,14 @@ class _OfflineThreadsPageState extends State<OfflineThreadsPage> {
     if (uid != null) {
       final threads = ThreadRepository();
       for (final copy in await offline.copies(uid)) {
-        // The title is not stored apart: it is read from a saved page, which the list does not mark as used.
-        String? title;
-        String? forumName;
-        if (copy.defaultPages.isNotEmpty) {
-          final saved = await offline.peek(
-            OfflineThreadKey(uid: uid, tid: copy.tid, page: copy.defaultPages.first, orderType: 0, authorId: 0),
-          );
-          final summary = saved == null ? null : threads.namesOfSaved(saved.body);
-          title = summary?.title;
-          // Only for the filter of the list; a page that does not name its forum has none.
-          forumName = summary?.forumName;
+        // The title is not stored apart: it is read from a saved page of the thread, whatever its request (every page
+        // names it), which the list does not mark as used.
+        final saved = await offline.peekFirst(uid: uid, tid: copy.tid);
+        final summary = saved == null ? null : threads.namesOfSaved(saved.body);
+        final title = summary?.title;
+        // Only for the filter of the list; a page that does not name its forum has none.
+        final forumName = summary?.forumName;
+        if (saved != null) {
           // A page of HTML takes a moment to read: let the page draw in between.
           await Future<void>.delayed(Duration.zero);
         }

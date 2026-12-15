@@ -2031,6 +2031,8 @@
   },
   "imageGallery": {
     "counter": "${index: int} / ${total: int}",
+    "previous": "Previous image",
+    "next": "Next image",
     "percent": "${value: int}%",
     "failedTapToRetry": "Failed to load, tap to retry",
     "tapToLoad": "Tap to load image",
@@ -4246,6 +4248,7 @@
     "deleteAllConfirm": "Delete every local draft of this account? This cannot be undone.",
     "delete": "Delete",
     "deleted": "Draft deleted",
+    "undo": "Undo",
     "copy": "Copy text",
     "open": "Open",
     "older": "Earlier version",
@@ -4295,6 +4298,7 @@
     "tabsFull": "Up to ${count: int} tabs can be open"
   },
   "quickOpen": {
+    "hint": "ID, link or keyword",
     "search": "Search: $text",
     "title": "Quick open"
   },

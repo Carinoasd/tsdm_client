@@ -16,6 +16,10 @@ import 'package:tsdm_client/features/in_app_browser/utils/link_routing.dart';
 import 'package:tsdm_client/features/in_app_browser/utils/open_forum_page.dart';
 import 'package:tsdm_client/features/medal_title_tools/widgets/common.dart' show showToolsConfirm;
 import 'package:tsdm_client/features/need_login/view/need_login_page.dart';
+import 'package:tsdm_client/features/netdisk/utils/netdisk_parser.dart' show netdiskTextOf, parseNetdiskLinks;
+import 'package:tsdm_client/features/netdisk/widgets/netdisk_row.dart';
+import 'package:tsdm_client/features/thread/v1/utils/post_export.dart' show PostExportFormat, postHtmlToText;
+import 'package:tsdm_client/features/thread/v1/utils/thread_export_action.dart' show exportLabelsOf;
 import 'package:tsdm_client/features/tsdmapp/small_form.dart' show currentLoginUid;
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -27,6 +31,7 @@ import 'package:tsdm_client/utils/clipboard.dart';
 import 'package:tsdm_client/utils/html/html_muncher.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
+import 'package:tsdm_client/widgets/copy_content_dialog.dart';
 import 'package:tsdm_client/widgets/failure_view.dart';
 import 'package:tsdm_client/widgets/heroes.dart';
 import 'package:tsdm_client/widgets/indicator.dart';
@@ -656,7 +661,15 @@ class _ExchangeMessageDetailPageState extends State<ExchangeMessageDetailPage> {
                 ],
               ),
               const Divider(height: 24),
-              if (body != null) munchElement(context, body),
+              if (body != null) ...[
+                munchElement(context, body),
+                // Each share's chips (its codes, the open button): the muncher gives them to a post's links only.
+                for (final link in parseNetdiskLinks(netdiskTextOf(body)))
+                  Padding(
+                    padding: edgeInsetsT8,
+                    child: NetdiskRow(link: link),
+                  ),
+              ],
               if (detail.deliveryNotice.isNotEmpty) ...[
                 sizedBoxW12H12,
                 Text(detail.deliveryNotice, style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant)),
@@ -707,6 +720,21 @@ class _ExchangeMessageDetailPageState extends State<ExchangeMessageDetailPage> {
           appBar: AppBar(
             title: Text(context.t.exchangeMessage.title),
             actions: [
+              if (detail != null)
+                IconButton(
+                  key: const ValueKey('exchange-copy-text'),
+                  icon: const Icon(Icons.content_copy_outlined),
+                  tooltip: context.t.postCard.copyText,
+                  // The text a floor's copy gives: an attachment's address (signed for the account) is left out.
+                  onPressed: () async => showCopySelectContentDialog(
+                    context: context,
+                    data: postHtmlToText(
+                      detail.bodyHtml,
+                      format: PostExportFormat.plainText,
+                      labels: exportLabelsOf(context),
+                    ),
+                  ),
+                ),
               if (detail != null && detail.tid > 0)
                 IconButton(
                   key: const ValueKey('exchange-open-thread'),

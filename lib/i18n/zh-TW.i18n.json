@@ -151,10 +151,10 @@
     "loadFailedAndRetry": "載入失敗，正在重試",
     "noData": "沒有資料",
     "noMoreData": "已經到頭了",
-    "reset": "重置为默认值",
+    "reset": "重設為預設值",
     "more": "更多",
     "pageIndex": "第 $index 頁",
-    "copiedToClipboard": "已複製到剪切板",
+    "copiedToClipboard": "已複製到剪貼簿",
     "affectAfterRestart": "變更將在應用程式重新啟動後生效",
     "never": "從不",
     "seconds": "${value: int} 秒",
@@ -1027,7 +1027,7 @@
     },
     "title": "關於",
     "whatIsThis": "這是？",
-    "description": "天使動畫論壇官方跨平台客戶端",
+    "description": "天使動漫論壇官方跨平台客戶端",
     "packageName": "包名",
     "forumHomepage": "論壇首頁",
     "homepage": "軟體首頁",
@@ -2031,6 +2031,8 @@
   },
   "imageGallery": {
     "counter": "${index: int} / ${total: int}",
+    "previous": "上一張圖片",
+    "next": "下一張圖片",
     "percent": "${value: int}%",
     "failedTapToRetry": "載入失敗，點擊重試",
     "tapToLoad": "點擊載入圖片",
@@ -2080,9 +2082,9 @@
       "failedPurchase": "購買失敗",
       "failedParsingPurchase": "解析購買資訊時失敗",
       "failedPurchaseMessage": "購買失敗: $message",
-      "failedParsingConfirmInfo": "解析購買确认資訊時失敗",
+      "failedParsingConfirmInfo": "解析購買確認資訊時失敗",
       "confirmPurchase": "確認購買",
-      "confirmInfo": "从 $author 处以 $price 個天使幣的价格帖子。\n作者會得到 $authorProfit 個天使幣。\n購買后你還有 $coinsLast 個天使幣。",
+      "confirmInfo": "從 $author 處以 $price 個天使幣的價格購買帖子。\n作者會得到 $authorProfit 個天使幣。\n購買後你還有 $coinsLast 個天使幣。",
       "successPurchase": "購買成功",
       "successPurchaseInfo": "即將重新整理頁面"
     },
@@ -2196,8 +2198,8 @@
     "onlyViewAuthor": "只看該作者",
     "viewAllAuthors": "查看所有作者",
     "authorThreads": "作者的其他主題",
-    "rateFetchInfoFailed": "获取评分信息失败",
-    "rateFailed": "评分失败",
+    "rateFetchInfoFailed": "取得評分資訊失敗",
+    "rateFailed": "評分失敗",
     "edit": "編輯",
     "lastEditInfo": "本帖最後由 $username 於 $time 編輯",
     "profileDialog": {
@@ -2306,7 +2308,7 @@
     "title": "分享為圖片",
     "save": "儲存",
     "share": "分享",
-    "siteName": "天使动漫"
+    "siteName": "天使動漫"
   },
   "shareQr": {
     "title": "分享為 QR Code",
@@ -2556,7 +2558,7 @@
     "detail": "你找到一個紅包了！",
     "open": "開啟",
     "failedToOpen": "打開失敗",
-    "allTakenAway": "红包都領完了",
+    "allTakenAway": "紅包都領完了",
     "viewReceiveHistory": "查看領取記錄"
   },
   "bountyCard": {
@@ -2916,7 +2918,7 @@
   },
   "debugLogPage": {
     "title": "日誌",
-    "copyLogToClipboard": "日誌已複製到剪切板"
+    "copyLogToClipboard": "日誌已複製到剪貼簿"
   },
   "packetDetailPage": {
     "title": "紅包詳情",
@@ -3095,13 +3097,13 @@
     "sep": "，",
     "points": {
       "ww": "威望 ${value: String}",
-      "tsb": "天使币 ${value: String}",
-      "xc": "宣传 ${value: String}",
+      "tsb": "天使幣 ${value: String}",
+      "xc": "宣傳 ${value: String}",
       "tr": "天然 ${value: String}",
       "fh": "腹黑 ${value: String}",
-      "jl": "精灵 ${value: String}",
-      "specialAttr": "特殊积分 ${value: String}",
-      "specialAttr2": "特殊积分2 ${value: String}"
+      "jl": "精靈 ${value: String}",
+      "specialAttr": "特殊積分 ${value: String}",
+      "specialAttr2": "特殊積分2 ${value: String}"
     }
   },
   "fastRateTemplate": {
@@ -3155,7 +3157,7 @@
     "copySelectTitle": "選擇與複製",
     "copyAll": "複製全部",
     "share": "分享",
-    "close": "关闭"
+    "close": "關閉"
   },
   "copyButton": {
     "copyTip": "複製",
@@ -3854,7 +3856,7 @@
     }
   },
   "medalTitleTools": {
-    "unsupported": "論壇的插件還不是新版，請在網頁上操作。",
+    "unsupported": "論壇的外掛還不是新版，請在網頁上操作。",
     "noPermission": "你沒有使用這個功能的權限。",
     "previous": "上一頁",
     "next": "下一頁",
@@ -4246,6 +4248,7 @@
     "deleteAllConfirm": "刪除這個帳號的所有本機草稿？刪除後無法復原。",
     "delete": "刪除",
     "deleted": "草稿已刪除",
+    "undo": "復原",
     "copy": "複製內容",
     "open": "前往",
     "older": "較早的版本",
@@ -4295,6 +4298,7 @@
     "tabsFull": "最多同時開啟 ${count: int} 個分頁"
   },
   "quickOpen": {
+    "hint": "ID、連結或關鍵字",
     "search": "搜尋：$text",
     "title": "快速跳轉"
   },

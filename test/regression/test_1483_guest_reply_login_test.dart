@@ -7,6 +7,9 @@
 /// the thread page loads again for the account once logged in. Asked twice before the page is up (a double tap), one
 /// login page. A member's reply opens the editor as before.
 ///
+/// The account in use is such a guest too when its login expired before the app started (no session verified): the
+/// login page is then asked with its name, as the other "log in" buttons do (test_1504); a guest gets an empty form.
+///
 /// The thread page is served the first page of a thread as the web page (a forum without the plugin): a guest is
 /// served the quick reply form asking for a login (`fastpostform_guest_x5.html`), which still gives the page its reply.
 library;
@@ -35,6 +38,7 @@ import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.da
 import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_state_cubit.dart';
 import 'package:tsdm_client/features/notification/repository/notification_info_repository.dart';
+import 'package:tsdm_client/features/session_expiry/cubit/session_expiry_cubit.dart';
 import 'package:tsdm_client/features/settings/bloc/settings_bloc.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/features/thread/v1/view/thread_page.dart';
@@ -63,6 +67,9 @@ const _pid = 9700001;
 
 /// The page the login route shows here.
 const _loginPage = 'the login page';
+
+/// What the login page shows of the name it was asked to fill the form with.
+String _nameShown(String? name) => 'username: ${name ?? 'none'}';
 
 /// The end card's reply.
 final Finder _endReply = find.byKey(const ValueKey('thread-end-reply'));
@@ -202,14 +209,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The thread page read with Alice's account, or as a guest when [user] is null, under the app's keys.
-  Future<void> pumpThread(WidgetTester tester, {UserLoginInfo? user = _alice}) async {
+  /// The thread page read with Alice's account, or as a guest when [user] is null, under the app's keys. [expired]
+  /// the accounts whose login expired; no expiry known at all when null.
+  Future<void> pumpThread(WidgetTester tester, {UserLoginInfo? user = _alice, Set<int>? expired}) async {
     final auth = AuthenticationRepository(user: user);
     final blocks = UserBlockRepository(storage);
     final info = NotificationInfoRepository();
     final counts = NotificationStateCubit(info);
     final cubit = UserBlockCubit(repository: blocks, currentUid: () => user?.uid, authStatus: auth.status);
     final history = ThreadVisitHistoryBloc(ThreadVisitHistoryRepo(storage));
+    final expiry = SessionExpiryCubit(storageProvider: storage, currentUid: () => auth.effectiveCurrentUid);
+    if (expired != null) {
+      expiry.emit(SessionExpiryState(expiredUids: expired));
+    }
     final router = GoRouter(
       routes: [
         GoRoute(
@@ -225,12 +237,17 @@ void main() {
         GoRoute(
           path: ScreenPaths.login,
           name: ScreenPaths.login,
-          builder: (_, _) => const Scaffold(body: Text(_loginPage)),
+          builder: (_, state) => Scaffold(
+            body: Column(
+              children: [const Text(_loginPage), Text(_nameShown(state.uri.queryParameters['username']))],
+            ),
+          ),
         ),
       ],
     );
     addTearDown(() async {
       router.dispose();
+      await expiry.close();
       await cubit.close();
       await history.close();
       await info.dispose();
@@ -252,6 +269,7 @@ void main() {
               BlocProvider<ThreadVisitHistoryBloc>.value(value: history),
               BlocProvider<NotificationBloc>.value(value: _Notifications()),
               BlocProvider<NotificationStateCubit>.value(value: counts),
+              if (expired != null) BlocProvider<SessionExpiryCubit>.value(value: expiry),
             ],
             child: MaterialApp.router(
               routerConfig: router,
@@ -347,6 +365,59 @@ void main() {
       await back(tester);
       expect(opened(), (login: false, editor: false), reason: 'no second login page under the first');
       expect(find.byType(PostList), findsOneWidget);
+      await unpump(tester);
+    });
+
+    testWidgets("another account's login expired: the login page without a name", (tester) async {
+      forum.guest = true;
+      await pumpThread(tester, user: null, expired: {1001});
+
+      await tester.tap(_box, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(opened(), (login: true, editor: false));
+      expect(find.text(_nameShown(null)), findsOneWidget);
+
+      await back(tester);
+      await unpump(tester);
+    });
+  });
+
+  group('the account in use, its login expired before the app started', () {
+    // The forum answered Alice's cookie as a guest: her expiry is recorded and she stays the account in use (the
+    // settings name her), but no session was verified, so the page is a guest's and her box asks for a login.
+    setUp(() async {
+      await settings.setValue(SettingsKeys.loginUid, _alice.uid!);
+      await settings.setValue(SettingsKeys.loginUsername, _alice.username!);
+    });
+
+    testWidgets("the locked box, the reply key and the end card's reply ask the login page with her name", (
+      tester,
+    ) async {
+      forum.guest = true;
+      await pumpThread(tester, user: null, expired: {1000});
+      expect(find.descendant(of: _box, matching: find.text(t.threadPage.needLogin)), findsOneWidget);
+
+      await tester.tap(_box, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(opened(), (login: true, editor: false));
+      expect(find.text(_nameShown('Alice')), findsOneWidget);
+      await back(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+      await tester.pumpAndSettle();
+      expect(opened(), (login: true, editor: false));
+      expect(find.text(_nameShown('Alice')), findsOneWidget);
+      await back(tester);
+
+      // Asked twice before the page is up: still one login page, the name does not defeat the check.
+      await tester.ensureVisible(_endReply);
+      await tester.tap(_endReply);
+      await tester.tap(_endReply);
+      await tester.pumpAndSettle();
+      expect(opened(), (login: true, editor: false));
+      expect(find.text(_nameShown('Alice')), findsOneWidget);
+      await back(tester);
+      expect(opened(), (login: false, editor: false), reason: 'no second login page under the first');
       await unpump(tester);
     });
   });

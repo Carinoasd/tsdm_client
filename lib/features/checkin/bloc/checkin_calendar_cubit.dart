@@ -59,7 +59,8 @@ final class CheckinCalendarState {
   /// Days in a row up to today, as far as the months read tell.
   final int streak;
 
-  /// Whether [streak] is only the least: the row reached back into a month whose records were not all read.
+  /// Whether [streak] is only the least: the row reached back into a month whose records were not all read. Never with
+  /// a [streak] of 0.
   final bool streakAtLeast;
 
   /// The months ([monthKey]) whose records were cut at the page limit, with the time of the oldest record read: the
@@ -283,11 +284,15 @@ final class CheckinCalendarCubit extends Cubit<CheckinCalendarState> with DropEm
       // The row ends where the records of an incomplete month end: a day that is not older than the oldest record
       // read may only be missing. A break inside what was read is a break.
       final cut = state.incompleteMonths[monthKey(row.before)];
-      final atLeast = cut != null && !row.before.isAfter(DateTime(cut.year, cut.month, cut.day));
+      // The count is only the least as well where the row reaches into a month not read: the one read next, one whose
+      // read failed, or one past the months followed. A row of no day is not marked: "0+" tells nothing.
+      final unread = !state.daysByMonth.containsKey(monthKey(row.before));
+      final atLeast =
+          row.length > 0 && (unread || (cut != null && !row.before.isAfter(DateTime(cut.year, cut.month, cut.day))));
       if (state.streak != row.length || state.streakAtLeast != atLeast) {
         emit(state.copyWith(streak: row.length, streakAtLeast: atLeast, failure: state.failure));
       }
-      if (state.daysByMonth.containsKey(monthKey(row.before)) || monthsBack >= _streakMonthsLimit) {
+      if (!unread || monthsBack >= _streakMonthsLimit) {
         return;
       }
       final failure = await _readMonth(_firstOf(row.before), generation);

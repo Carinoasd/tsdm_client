@@ -1022,7 +1022,8 @@ class _BlockedAvatar extends StatelessWidget {
 /// author's floors only as well). When that floor is not known
 /// (plugin 2.8.4 works it out even for threads that count floors one by one, but gives 0 when it cannot: posted in
 /// the same second, floors the viewer cannot see, reply counts that do not add up; the web page never tells it):
-/// "推荐" alone, nothing to tap.
+/// "推荐" alone. With a link ([Post.shareLink]), a tap copies it, offline too, as the web page's floor number does; a
+/// hot reply going to its floor copies it on a long press or a secondary click instead. Without a link: a plain label.
 class _FloorBadge extends StatelessWidget {
   const _FloorBadge(this.post);
 
@@ -1067,15 +1068,31 @@ class _FloorBadge extends StatelessWidget {
       ),
     );
     final link = post.shareLink;
-    if (!post.hot || post.hotFloor == null || link == null || isOfflineFloor(context)) {
+    if (link == null) {
       return badge;
     }
-    return Tooltip(
-      message: context.t.postCard.jumpToHotFloor,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () async => _goToFloor(context, link),
-        child: badge,
+    // The floor number of the web page is the floor's link, and a click on it copies it. Offline too: a copy needs no
+    // network, unlike the jump of a hot reply, whose tap goes to its floor: its link is copied by a long press or a
+    // secondary click.
+    Future<void> copy() async => copyToClipboard(context, link);
+    final jump = post.hot && post.hotFloor != null && !isOfflineFloor(context);
+    return Semantics(
+      button: true,
+      onLongPressHint: jump ? context.t.postCard.share : null,
+      child: Tooltip(
+        message: jump ? context.t.postCard.jumpToHotFloor : context.t.postCard.share,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: jump ? () async => _goToFloor(context, link) : copy,
+          onLongPress: jump ? copy : null,
+          onSecondaryTap: jump ? copy : null,
+          // The 48 box of the app's small targets, the badge at its top end where it was: the header is that tall for
+          // the avatar already.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Align(alignment: AlignmentDirectional.topEnd, widthFactor: 1, heightFactor: 1, child: badge),
+          ),
+        ),
       ),
     );
   }

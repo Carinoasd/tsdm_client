@@ -748,6 +748,8 @@ class SearchedThreadCard extends StatelessWidget {
       forum: thread.forumName,
       author: thread.author,
       publishTime: thread.publishTime,
+      replyCount: thread.replyCount,
+      viewCount: thread.viewCount,
       progress: visitMarkOf(context, '${thread.threadID}'),
       onPick: onPick,
       onStartPicking: onStartPicking,

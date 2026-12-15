@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/chat/bloc/chat_history_bloc.dart';
@@ -7,6 +11,7 @@ import 'package:tsdm_client/features/chat/models/editor_features.dart';
 import 'package:tsdm_client/features/chat/repository/chat_repository.dart';
 import 'package:tsdm_client/features/chat/widgets/chat_frame.dart';
 import 'package:tsdm_client/features/chat/widgets/chat_message_card.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
 import 'package:tsdm_client/features/notification/models/models.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -35,13 +40,54 @@ final class ChatHistoryPage extends StatefulWidget {
   /// User id to chat with.
   final String uid;
 
+  static final _reloadRequests = StreamController<int>.broadcast();
+
+  /// Ask the open conversation with [peerUid] to load its latest page again: a tap on the notification of a message
+  /// from [peerUid] while that conversation is the page on top (`openLocalNoticeTarget`), instead of a second copy
+  /// above it whose back would return to the stale one.
+  static void reloadLatest(int peerUid) => _reloadRequests.add(peerUid);
+
   @override
   State<ChatHistoryPage> createState() => _ChatHistoryPageState();
 }
 
+/// Whether the lists of the notification sync went from [prev] to [curr] with a message of [peerUid] the account
+/// [owner] did not write: the stored conversation is newer, or of the same minute with another last message (times
+/// carry minutes only).
+///
+/// Only between two lists of [owner]: the first lists read after a start or an account switch tell nothing new. A
+/// message the account sent itself is shown by the reload after sending.
+bool _peerWroteMeanwhile(NotificationState prev, NotificationState curr, {required int peerUid, required int? owner}) {
+  if (owner == null || prev.ownerUid != owner || curr.ownerUid != owner) {
+    return false;
+  }
+  PersonalMessageV2? conversationIn(NotificationState s) =>
+      s.personalMessageList.firstWhereOrNull((e) => e.peerUid == peerUid);
+  final now = conversationIn(curr);
+  if (now == null || now.sender) {
+    return false;
+  }
+  final before = conversationIn(prev);
+  return before == null ||
+      now.timestamp > before.timestamp ||
+      (now.timestamp == before.timestamp && now.data != before.data);
+}
+
+/// How far (logical pixels) the list may be scrolled up from the newest messages while the member still reads them:
+/// less than a message of one line, and more than a scroll that settled a fraction short of the end.
+const _newestMessagesSlack = 48.0;
+
 final class _ChatHistoryPageState extends State<ChatHistoryPage> {
   final _scrollController = ScrollController();
   final _replyBarController = ReplyBarController();
+
+  /// Held here rather than created by its provider: the page itself asks it for the latest page again (a tap on the
+  /// notification of a new message, a newer message stored by the notification sync).
+  late final ChatHistoryBloc _bloc;
+  late final StreamSubscription<int> _reloadRequests;
+
+  /// The notification sync of the app; null where the page is shown without one.
+  NotificationBloc? _notifications;
 
   Widget _buildContent(BuildContext context, ChatHistoryState state) {
     final messages = state.messages;
@@ -103,7 +149,52 @@ final class _ChatHistoryPageState extends State<ChatHistoryPage> {
   @override
   void initState() {
     super.initState();
+    _bloc = ChatHistoryBloc(const ChatRepository())..add(ChatHistoryLoadHistoryRequested(uid: widget.uid, page: null));
+    _reloadRequests = ChatHistoryPage._reloadRequests.stream
+        .where((peerUid) => '$peerUid' == widget.uid)
+        .listen((_) => _refresh());
+    _notifications = context.readOrNull<NotificationBloc>();
     _markConversationRead();
+  }
+
+  /// Load the latest page again as asked (the app bar button, F5 or Ctrl+R, a tap on the notification of a new message
+  /// while the page is on top): it replaces what is shown, older pages loaded included; the messages stay on screen
+  /// until it is in and a failure is told by a snack bar. Nothing while the latest page is loading already.
+  void _refresh() {
+    final status = _bloc.state.status;
+    if (_bloc.isClosed || status == ChatHistoryStatus.initial || status == ChatHistoryStatus.loading) {
+      return;
+    }
+    _bloc.add(ChatHistoryLoadHistoryRequested(uid: widget.uid, page: null));
+  }
+
+  /// The notification sync stored a newer message of the peer while the page is open: load the latest page so it
+  /// shows, and record the conversation read when the member sees the page. Left alone while the member reads earlier
+  /// messages or an earlier page is loading: the latest page would replace them while they are read, the refresh
+  /// button is there for that. That earlier pages are loaded tells nothing of the reading: the list asks the page before
+  /// by itself when its top comes near, on a screen the latest page does not fill as soon as it opens, and again after
+  /// the reload.
+  void _showNewMessage() {
+    if (_bloc.isClosed || _bloc.state.status == ChatHistoryStatus.loadingMore || _readingEarlier()) {
+      return;
+    }
+    _bloc.add(ChatHistoryLoadHistoryRequested(uid: widget.uid, page: null));
+    if (_inView()) {
+      _markConversationRead();
+    }
+  }
+
+  /// Whether the member scrolled up from the newest messages, the start of the reversed list.
+  bool _readingEarlier() => _scrollController.hasClients && _scrollController.offset > _newestMessagesSlack;
+
+  /// Whether the member sees the page: no page or dialog above it, and the app not in the background.
+  bool _inView() {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    return mounted &&
+        (ModalRoute.isCurrentOf(context) ?? true) &&
+        lifecycle != AppLifecycleState.hidden &&
+        lifecycle != AppLifecycleState.paused &&
+        lifecycle != AppLifecycleState.detached;
   }
 
   /// Opening the conversation reads it, however the page was reached (the notification list, a profile, a friend
@@ -120,6 +211,8 @@ final class _ChatHistoryPageState extends State<ChatHistoryPage> {
 
   @override
   void dispose() {
+    unawaited(_reloadRequests.cancel());
+    unawaited(_bloc.close());
     _scrollController.dispose();
     super.dispose();
   }
@@ -127,26 +220,27 @@ final class _ChatHistoryPageState extends State<ChatHistoryPage> {
   @override
   Widget build(BuildContext context) {
     final tr = context.t.chatHistoryPage;
+    final notifications = _notifications;
+    final peerUid = int.tryParse(widget.uid);
     return MultiBlocProvider(
       providers: [
-        RepositoryProvider(create: (context) => const ChatRepository()),
         RepositoryProvider(create: (context) => const ReplyRepository()),
         BlocProvider(create: (context) => ReplyBloc(replyRepository: context.repo())),
-        BlocProvider(
-          create: (context) =>
-              ChatHistoryBloc(context.repo())..add(ChatHistoryLoadHistoryRequested(uid: widget.uid, page: null)),
-        ),
+        BlocProvider.value(value: _bloc),
       ],
       child: MultiBlocListener(
         listeners: [
           // A reload of the latest page that failed keeps the messages on screen and says so (an earlier page that
-          // failed is told at the top of the list).
+          // failed is told at the top of the list), while the member sees the page: the snack bar of a reload made
+          // under another page (a newer message stored by the notification sync) would show on that page and replace
+          // what it told.
           BlocListener<ChatHistoryBloc, ChatHistoryState>(
             listenWhen: (prev, curr) =>
                 prev.status == ChatHistoryStatus.loading &&
                 curr.status == ChatHistoryStatus.success &&
                 !curr.loadMoreFailed &&
-                curr.failure != null,
+                curr.failure != null &&
+                _inView(),
             listener: (context, state) {
               final bloc = context.read<ChatHistoryBloc>();
               showRefreshFailedSnackBar(
@@ -199,6 +293,17 @@ final class _ChatHistoryPageState extends State<ChatHistoryPage> {
               }
             },
           ),
+          if (notifications != null && peerUid != null)
+            BlocListener<NotificationBloc, NotificationState>(
+              bloc: notifications,
+              listenWhen: (prev, curr) => _peerWroteMeanwhile(
+                prev,
+                curr,
+                peerUid: peerUid,
+                owner: context.readOrNull<AuthenticationRepository>()?.currentUser?.uid,
+              ),
+              listener: (_, _) => _showNewMessage(),
+            ),
         ],
         child: BlocBuilder<ChatHistoryBloc, ChatHistoryState>(
           builder: (context, state) {
@@ -227,11 +332,30 @@ final class _ChatHistoryPageState extends State<ChatHistoryPage> {
               );
             }
 
-            return Scaffold(
-              // Required by chat_bottom_container in reply bar.
-              resizeToAvoidBottomInset: false,
-              appBar: AppBar(title: Text(tr.title), bottom: bottom),
-              body: body,
+            return KeyboardPageActions(
+              onRefresh: _refresh,
+              child: Scaffold(
+                // Required by chat_bottom_container in reply bar.
+                resizeToAvoidBottomInset: false,
+                appBar: AppBar(
+                  title: Text(tr.title),
+                  actions: [
+                    IconButton(
+                      tooltip: context.t.chatPage.refresh,
+                      // Never turned off: a button turned off hands the keyboard focus to the one before it (Back),
+                      // where the next Enter leaves the conversation. A press while the latest page loads does nothing
+                      // (_refresh). The spinner shows that load while the messages stay on screen; without messages
+                      // the body has its own.
+                      icon: state.status == ChatHistoryStatus.loading && state.messages.isNotEmpty
+                          ? sizedCircularProgressIndicator
+                          : const Icon(Icons.refresh),
+                      onPressed: _refresh,
+                    ),
+                  ],
+                  bottom: bottom,
+                ),
+                body: body,
+              ),
             );
           },
         ),

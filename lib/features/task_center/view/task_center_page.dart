@@ -8,6 +8,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/features/task_center/cubit/task_center_cubit.dart';
 import 'package:tsdm_client/features/task_center/models/task_center.dart';
 import 'package:tsdm_client/features/task_center/repository/task_center_repository.dart';
@@ -286,7 +287,7 @@ class _TaskCenterPageState extends State<TaskCenterPage> with SingleTickerProvid
           message: tr.loginRequired,
           action: FilledButton.tonalIcon(
             onPressed: () async {
-              await context.pushNamed(ScreenPaths.login);
+              await pushLoginAgain(context);
               if (mounted) await _cubit.load(_tab);
             },
             icon: const Icon(Icons.login),

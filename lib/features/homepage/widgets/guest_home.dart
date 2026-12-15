@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/features/forum/utils/group.dart';
 import 'package:tsdm_client/features/home/cubit/home_cubit.dart';
 import 'package:tsdm_client/features/home/widgets/widgets.dart';
@@ -82,7 +83,7 @@ class HomeGuestCard extends StatelessWidget {
                     style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                     icon: const Icon(Symbols.login_rounded),
                     label: Text(context.t.loginPage.login),
-                    onPressed: () async => context.pushNamed(ScreenPaths.login),
+                    onPressed: () async => pushLoginAgain(context),
                   ),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),

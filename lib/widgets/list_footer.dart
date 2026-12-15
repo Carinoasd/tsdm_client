@@ -2,10 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/layout.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
-import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/widgets/failure_view.dart';
 
@@ -116,7 +115,7 @@ class _ListFooterState extends State<ListFooter> {
   }
 
   Future<void> _login() async {
-    await context.pushNamed(ScreenPaths.login);
+    await pushLoginAgain(context);
     if (mounted) {
       widget.onRetry?.call();
     }

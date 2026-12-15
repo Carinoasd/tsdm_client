@@ -276,11 +276,11 @@ final class LocalDraft {
   /// This draft under [key].
   LocalDraft withKey(LocalDraftKey key) => copyWith(key: key);
 
-  /// This draft with [key], or marked [maybeSent].
-  LocalDraft copyWith({LocalDraftKey? key, bool? maybeSent}) => LocalDraft(
+  /// This draft with [key], marked [maybeSent], or written at [updatedAt].
+  LocalDraft copyWith({LocalDraftKey? key, bool? maybeSent, DateTime? updatedAt}) => LocalDraft(
     key: key ?? this.key,
     body: body,
-    updatedAt: updatedAt,
+    updatedAt: updatedAt ?? this.updatedAt,
     delta: delta,
     subject: subject,
     fid: fid,

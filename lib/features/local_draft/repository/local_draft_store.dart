@@ -318,6 +318,38 @@ final class LocalDraftStore with LoggerMixin {
     );
   }
 
+  /// Put back [draft] of [uid], deleted a moment ago (the user took the deletion back), written now: a deletion the
+  /// cross-device sync recorded meanwhile is older then, it does not delete the draft again. What was written for its
+  /// key since (the editor of its target, another device) stays: [draft] is kept aside then ([LocalDraftKey.backupAt]),
+  /// stamped with its new time, a millisecond later while that key holds another draft. The draft as kept, null when
+  /// nothing was (the account was removed from this device).
+  Future<LocalDraft?> restoreDeleted(int uid, LocalDraft draft) {
+    if (!_writable(uid)) {
+      return Future.value();
+    }
+    return _run<LocalDraft?>('restore ${draft.key.value}', null, () async {
+      final drafts = await _draftsOf(uid);
+      final live = drafts[draft.key.value];
+      if (live != null && live.sameContent(draft)) {
+        return live;
+      }
+      final now = DateTime.now();
+      var key = draft.key;
+      if (live != null) {
+        var stamp = now.millisecondsSinceEpoch;
+        while (!(drafts[key.target.backupAt(stamp).value]?.sameContent(draft) ?? true)) {
+          stamp++;
+        }
+        key = key.target.backupAt(stamp);
+      }
+      final kept = draft.copyWith(key: key, updatedAt: now);
+      drafts[key.value] = kept;
+      _dropOldest(drafts, keep: key);
+      await _write(uid, drafts);
+      return kept;
+    });
+  }
+
   /// Mark the draft of [uid] for [key] as maybe sent ([LocalDraft.maybeSent]): sending it failed after the request
   /// left.
   void markMaybeSent(int uid, LocalDraftKey key) {

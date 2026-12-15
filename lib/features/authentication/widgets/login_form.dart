@@ -14,11 +14,15 @@ import 'package:tsdm_client/features/local_notice/notification_permission_prompt
 import 'package:tsdm_client/features/notification/bloc/auto_notification_cubit.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/shared/providers/net_client_provider/site_check.dart';
 import 'package:tsdm_client/themes/app_themes.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
+import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/debounce_buttons.dart';
+import 'package:tsdm_client/widgets/failure_view.dart';
 
 // TODO: Fetch login questions dynamically from web server.
 /// The forum's login security questions, in the order of their `questionid` (0 is none).
@@ -28,6 +32,10 @@ List<String> _loginQuestions(BuildContext context) {
 }
 
 /// Text telling why a login failed, for the [exception] the authentication bloc reports.
+///
+/// The login's own failures come first: the classifier of failed loads takes each of them for an unknown failure. A
+/// refusal the app does not map (a frozen account, an IP limit) is told in the forum's own words; a failed request (no
+/// network, a timeout, too many requests, the site's browser check) the way every failed load tells it.
 String loginErrorText(BuildContext context, Object? exception) => switch (exception) {
   LoginFormHashNotFoundException() => context.t.loginPage.hashValueNotFound,
   LoginInvalidFormHashException() => context.t.loginPage.failedToGetFormHash,
@@ -37,7 +45,9 @@ String loginErrorText(BuildContext context, Object? exception) => switch (except
   LoginIncorrectSecurityQuestionException() => context.t.loginPage.loginResultIncorrectQuestionOrAnswer,
   LoginAttemptLimitException() => context.t.loginPage.loginResultTooManyLoginAttempts,
   LoginUserInfoNotFoundException() => context.t.loginPage.loginFailed,
+  LoginOtherErrorException(:final message?) when message.trim().isNotEmpty => context.displayText(message.trim()),
   LoginOtherErrorException() => context.t.loginPage.loginResultOtherErrors,
+  final AppException e => failureReason(context, LoadFailure.of(e)),
   _ => context.t.general.failedToLoad,
 };
 
@@ -101,6 +111,15 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
 
   Future<void> _login(BuildContext context, LoginField loginField, AuthenticationState state) async {
     if (state.status == AuthenticationStatus.failure) {
+      // A form the site's browser check refused is refused again until the check is passed, and none starts on its
+      // own for a while after one was closed: Retry shows it, as the failure view does. The form is loaded whatever
+      // the check came to: a site that asks the web view for no check any more ends it unpassed.
+      if (SiteCheck.canPass && LoadFailure.of(state.loginException).kind == LoadFailureKind.challenge) {
+        await SiteCheck.pass(byUser: true);
+        if (!context.mounted) {
+          return;
+        }
+      }
       context.read<AuthenticationBloc>().add(AuthenticationFetchLoginHashRequested());
       return;
     }
@@ -143,7 +162,8 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
   void _leaveLoggedIn(BuildContext context) {
     if (widget.redirectPath == null) {
       debug('login success, redirect back');
-      Navigator.of(context).pop();
+      // True: the page that opened this one tells a login from a page left without one (`NeedLoginPage`).
+      Navigator.of(context).pop(true);
     } else {
       debug(
         'login success, redirect back to: path=${widget.redirectPath} '
@@ -381,7 +401,8 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
                 ),
               ],
             ),
-            if (state.status == AuthenticationStatus.failure) ...[
+            // Also under the form loaded again after a refused login, until the next attempt.
+            if (state.loginException != null) ...[
               const SizedBox(height: appSurfaceGap),
               AppNoticeBanner(message: loginErrorText(context, state.loginException), tone: AppNoticeTone.error),
             ],

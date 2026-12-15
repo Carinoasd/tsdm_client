@@ -152,7 +152,25 @@ class _NoticeDetailPage extends State<NoticeDetailPage> with LoggerMixin {
           listenWhen: (prev, curr) => prev.status != curr.status,
           listener: (context, state) {
             if (state.status == ReplyStatus.success) {
+              // Close the editor through its controller and drop the focus first, the message last, as the chat pages
+              // do: this page does not resize for the keyboard, and a message shown while the keyboard is up is drawn
+              // under it.
+              _replyBarController.closeEditor();
+              // Only while this page is on top: a page opened over it while the reply was on its way (the thread, from
+              // the app bar) keeps the field being typed in and its keyboard.
+              if (ModalRoute.isCurrentOf(context) ?? true) {
+                FocusManager.instance.primaryFocus?.unfocus();
+              }
               showSnackBar(context: context, message: context.t.threadPage.replySuccess);
+              // The next reply answers the floor of the notice again. The reply bar forgets the floor in its own
+              // listeners of this state, which run after this one (they subscribed later): set now, it would be
+              // cleared at once.
+              final cubit = context.read<NotificationDetailCubit>();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  _replyBarController.replyAction = cubit.state.post?.replyAction;
+                }
+              });
             } else if (state.status == ReplyStatus.failure) {
               final tr = context.t.threadPage;
               final tid = _tid ?? state.replyParameters?.tid;

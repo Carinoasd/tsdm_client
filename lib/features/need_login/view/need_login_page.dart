@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
@@ -51,8 +52,8 @@ class NeedLoginPage extends StatelessWidget {
             icon: const Icon(Icons.login_outlined),
             label: Text(t.loginPage.login),
             onPressed: () async {
-              await context.pushNamed(ScreenPaths.login);
-              if (!context.mounted) {
+              // Left without a login: the page stays as it is, neither loaded again nor replaced by a copy of itself.
+              if (!await pushLoginAgain(context) || !context.mounted) {
                 return;
               }
               if (needPop) {
