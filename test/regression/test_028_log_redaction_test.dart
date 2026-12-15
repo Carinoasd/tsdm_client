@@ -777,6 +777,15 @@ void main() {
         'url%3Dhome.php%253Fmod%253Dspace%2526uid%253D1001%2526username%253DBob%2526do%253Dprofile',
         'url%3Dhome.php%253Fmod%253Dspace%2526uid%253D$redactionMask%2526username%253D$redactionMask%2526do%253Dprofile',
       );
+      // The handle of a chat, and a thread read as one member's floors, in an url encoded twice.
+      expectRedacted(
+        'url%3Dhome.php%253Fmod%253Dspacecp%2526handlekey%253Dshowmsg_1001%2526pmid%253D0',
+        'url%3Dhome.php%253Fmod%253Dspacecp%2526handlekey%253Dshowmsg_$redactionMask%2526pmid%253D0',
+      );
+      expectRedacted(
+        'url%3Dforum.php%253Fmod%253Dviewthread%2526tid%253D5%2526authorid%253D1001',
+        'url%3Dforum.php%253Fmod%253Dviewthread%2526tid%253D5%2526authorid%253D$redactionMask',
+      );
       for (final (field, value) in [
         ('uid', '1001'),
         ('touid', '1001'),
@@ -784,6 +793,8 @@ void main() {
         ('username', '%E7%88%B1%E4%B8%BD%E4%B8%9D'),
         ('uids', '1001'),
         ('usernames', 'Alice%250ABob'),
+        ('authorid', '1001'),
+        ('noticeauthor', '1001'),
       ]) {
         expectRedacted('url=forum.php%3F$field%3D$value', 'url=forum.php%3F$field%3D$redactionMask');
         expectRedacted(
@@ -795,7 +806,8 @@ void main() {
       for (final line in [
         'url=forum.php%3Fmod%3Dviewthread%26tid%3D5%26pid%3D6%26fid%3D2',
         'url=forum.php%3Fa%3D1%26hasUid%3Dtrue',
-        'notes%26uid',
+        // A field name only ends in `uid`: the name before the encoded `=` is not the field's.
+        'notes%26myuidx%3D1001',
       ]) {
         expect(redactSensitive(line), line);
       }
@@ -818,6 +830,10 @@ void main() {
       expectRedacted(
         'url=https%3A%2F%2Fwww.example.com%2Fspace-uid-1001.html',
         'url=https%3A%2F%2Fwww.example.com%2Fspace-uid-$redactionMask.html',
+      );
+      expectRedacted(
+        'url%3Dhttps%253A%252F%252Fwww.example.com%252Fspace-uid-1001.html',
+        'url%3Dhttps%253A%252F%252Fwww.example.com%252Fspace-uid-$redactionMask.html',
       );
       for (final line in [
         'https://www.example.com/workspace-uid-1001.html',

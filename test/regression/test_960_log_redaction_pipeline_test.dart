@@ -1745,10 +1745,15 @@ void main() {
           'handlekey=${'a_' * 100000}x',
           'handlekey=a_' * 30000,
           'handlekey:${' ' * 100000}x',
+          '%2526handlekey%253D${'a_' * 100000}x',
+          // Encoded fields of members with no `&` after them, many of them.
+          '%26authorid%3D${'1' * 200000}',
+          '%2526authorid%253D1' * 30000,
           // Profile addresses with no `.html` after them, many of them in one run of characters.
           'space-uid-${'a' * 200000}',
           '.space-uid-a' * 30000,
           '%2Fspace-uid-a' * 30000,
+          '%252Fspace-uid-a' * 30000,
           '/space-username-a' * 30000,
         ];
         // Each pass is timed on its own, as the other tests of linear time are: well under a second each here.

@@ -675,33 +675,34 @@ final _uidListRe = RegExp(
 );
 
 /// A window of the forum whose handle ends in the uid of the member it is about: `handlekey=showmsg_1001` of a chat,
-/// also in an url-encoded url (`%26handlekey%3Dshowmsg_1001`) and printed (`handleKey: showmsg_1001` of a model,
+/// also in an url-encoded url, encoded once or twice (`%26handlekey%3Dshowmsg_1001`, `%2526handlekey%253Dshowmsg_1001`),
+/// and printed (`handleKey: showmsg_1001` of a model,
 /// `"handlekey":"showmsg_1001"`). The uid is masked; the name of the window stays (`handlekey=login`, a handle of no
 /// member, is left as it is).
 final _handleKeyUidRe = RegExp(
-  '(?<key>(?:(?<=%26|%3F)|(?<![\\w-]))["\']?handlekey["\']?(?:\\s*[:=]\\s*|%3D)["\']?[a-z_]*_)'
+  '(?<key>(?:(?<=%26|%3F|%2526|%253F)|(?<![\\w-]))["\']?handlekey["\']?(?:\\s*[:=]\\s*|%3D|%253D)["\']?[a-z_]*_)'
   r'(?<value>\d+)(?![\w-])',
   caseSensitive: false,
 );
 
-/// A field of a member ([_memberNameEnds]) in an url-encoded url (`url=…%3Fmod%3Dspacecp%26touid%3D1001%26pmid%3D0`, a
+/// A field of a member ([_memberNameEnds], and the forum's `authorid` and `noticeauthor`) in an url-encoded url (`url=…%3Fmod%3Dspacecp%26touid%3D1001%26pmid%3D0`, a
 /// chat handed to a page or the in-app browser), after an encoded `?` or `&`, encoded once or twice
 /// (`%2526touid%253D1001`): up to the next encoded `&`. The field patterns read a field only before a plain `=` or `:`,
 /// and every url the app builds with a handle ending in a uid ([_handleKeyUidRe]) carries that uid in such a field too.
 final _encodedMemberRe = RegExp(
-  '(?<key>(?<=%26|%3F|%2526|%253F)(?:$_memberNameEnds)(?:%3D|%253D))'
+  '(?<key>(?<=%26|%3F|%2526|%253F)(?:$_memberNameEnds|authorid|noticeauthor)(?:%3D|%253D))'
   r'''(?<value>(?:(?!%26|%2526)[^&\s;,}\]"'])+)''',
   caseSensitive: false,
 );
 
 /// The short address of a member's profile (`space-uid-1001.html`, `space-username-Bob.html`, also after an url-encoded
-/// `/`): its uid or name, which the field patterns do not read as a field.
+/// `/`, once or twice): its uid or name, which the field patterns do not read as a field.
 ///
 /// The value is looked for in the 200 characters after the head, more than a name of the forum url-encoded takes: an
 /// unbounded value with no `.html` after it would be scanned again from each head before it in the same run of
 /// characters (`.space-uid-a.space-uid-a…`).
 final _spaceLinkRe = RegExp(
-  r'(?<key>(?:(?<=%2F)|(?<![\w-]))space-(?:uid|username)-)(?<value>[^\s/?#&]{1,200}?)(?=\.html)',
+  r'(?<key>(?:(?<=%2F|%252F)|(?<![\w-]))space-(?:uid|username)-)(?<value>[^\s/?#&]{1,200}?)(?=\.html)',
   caseSensitive: false,
 );
 
