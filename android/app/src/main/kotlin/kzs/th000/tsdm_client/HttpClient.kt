@@ -102,15 +102,18 @@ object HttpClient {
     internal fun isFormPostRead(url: String): Boolean = url.toHttpUrlOrNull()?.queryParameter("id") == "formpost:fetch"
 
     // The client of a form post to [url]: the product read of the forms plugin waits longer, and like a single attempt
-    // is never sent twice; a single attempt is never replayed.
-    internal fun postFormClient(url: String, singleAttempt: Boolean): OkHttpClient = when {
+    // is never sent twice; a single attempt is never replayed; a form that follows no redirect answers it as it is.
+    internal fun postFormClient(url: String, singleAttempt: Boolean, followRedirects: Boolean = true): OkHttpClient = when {
         isFormPostRead(url) -> formPostReadClient
         singleAttempt -> singleAttemptClient
+        !followRedirects -> noRedirectClient
         else -> client
     }
 
-    // A read that answers a redirect as it is, for the caller to follow hop by hop (an audio attachment): it shares the
-    // connections and, unlike a single attempt, is sent again on a new one when a kept connection turns out closed.
+    // A request that answers a redirect as it is, for the caller to follow hop by hop (an audio attachment; every
+    // request to the forum, which the Dart side signs for the url of each hop: a redirect followed here would carry
+    // the signature of the first url on). It shares the connections and, unlike a single attempt, is sent again on a
+    // new one when a kept connection turns out closed.
     private val noRedirectClient by lazy { noRedirect(client) }
     private val relaxedNoRedirectClient by lazy { noRedirect(relaxedClient) }
 
@@ -213,6 +216,7 @@ object HttpClient {
         headers: HashMap<String, String>,
         body: HashMap<String, String>,
         singleAttempt: Boolean = false,
+        followRedirects: Boolean = true,
     ): Response {
         val formBody = FormBody.Builder().apply {
             body.forEach { (key, value) -> add(key, value) }
@@ -236,7 +240,7 @@ object HttpClient {
 
         return withContext(Dispatchers.IO) {
             try {
-                postFormClient(url, singleAttempt).newCall(request).execute()
+                postFormClient(url, singleAttempt, followRedirects).newCall(request).execute()
             } catch (e: Exception) {
                 throw e
             }
@@ -248,12 +252,14 @@ object HttpClient {
      * part (the file of a shared image uploaded as an attachment); any other value is sent as its string form.
      *
      * [singleAttempt] as in [postForm]: an upload the server may already have taken is never sent twice.
+     * [followRedirects] false answers a redirect as it is.
      */
     suspend fun postMultipart(
         url: String,
         headers: Map<String, String> = emptyMap(),
         body: Map<String, Any?> = emptyMap(),
         singleAttempt: Boolean = false,
+        followRedirects: Boolean = true,
     ): Response {
         val multipartBody = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
@@ -288,7 +294,7 @@ object HttpClient {
 
         return withContext(Dispatchers.IO) {
             try {
-                (if (singleAttempt) singleAttemptClient else client).newCall(request).execute()
+                pick(relaxed = false, singleAttempt, followRedirects).newCall(request).execute()
             } catch (e: Exception) {
                 throw e
             }
@@ -300,6 +306,7 @@ object HttpClient {
         headers: HashMap<String, String>,
         body: String,
         singleAttempt: Boolean = false,
+        followRedirects: Boolean = true,
     ): Response {
         val jsonBody = body.toRequestBody("application/json; charset=utf-8".toMediaType())
 
@@ -320,7 +327,7 @@ object HttpClient {
 
         return withContext(Dispatchers.IO) {
             try {
-                pick(needsMoreTime(url, headers), singleAttempt).newCall(request).execute()
+                pick(needsMoreTime(url, headers), singleAttempt, followRedirects).newCall(request).execute()
             } catch (e: Exception) {
                 throw e
             }

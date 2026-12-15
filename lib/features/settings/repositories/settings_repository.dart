@@ -446,10 +446,12 @@ final class SettingsRepository with LoggerMixin {
 
     final dio = Dio();
     return dio
-      ..httpClientAdapter = httpClientAdapter
-      // Every client the app builds marks its requests to the forum, see [ClientMarkerInterceptor].
+      // Every client the app builds signs its requests to the forum as they leave, when this build has the key, see
+      // [RequestSignTransport].
+      ..httpClientAdapter = RequestSignTransport(httpClientAdapter)
+      // And marks them, see [ClientMarkerInterceptor].
       ..interceptors.add(const ClientMarkerInterceptor())
-      // And signs them when this build has the key, see [RequestSignInterceptor].
+      // A signature refused for the device's clock is sent again once, see [RequestSignInterceptor].
       ..interceptors.add(RequestSignInterceptor(dio))
       ..options = BaseOptions(
         // The dart:io client has no limit of its own: a request the system holds (the device asleep, the network

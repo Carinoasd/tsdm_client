@@ -39,7 +39,8 @@ const _adminPassword = 'AdminPw-9d2e';
 const _adminAnswer = 'AdminAnswer-5b7a';
 const _adminToken = 'adm1nT0ken0123456789abcdef';
 const _deviceId = '1b4e28ba-2fa1-41d2-883f-0016d3cca427';
-const _requestSign = '1.188.1796880000.5625aae7c652a30e2d0d7e4d0b3a96e00ae24b9f8fcfe85a67d00c297487dded';
+const _requestSign =
+    '2.189.1797000000.0123456789abcdef.117d05c9163e63dd3858b2308496b4785ccdedd1c9807c74bd98bbc1dd49c525';
 const _authCookie = 'a7Fk2%09QxAuthCookieZ';
 const _saltCookie = 'Sa1tKeyCk8';
 const _sidCookie = 'S1dCookieQ4';
