@@ -678,12 +678,47 @@ final _uidListRe = RegExp(
 /// also in an url-encoded url, encoded once or twice (`%26handlekey%3Dshowmsg_1001`, `%2526handlekey%253Dshowmsg_1001`),
 /// and printed (`handleKey: showmsg_1001` of a model,
 /// `"handlekey":"showmsg_1001"`). The uid is masked; the name of the window stays (`handlekey=login`, a handle of no
-/// member, is left as it is).
+/// member, is left as it is). A handle the forum is known to number by something else keeps its number
+/// ([_handleKeysOfOtherIds]); any other handle is masked, as its number may be a uid.
 final _handleKeyUidRe = RegExp(
-  '(?<key>(?:(?<=%26|%3F|%2526|%253F)|(?<![\\w-]))["\']?handlekey["\']?(?:\\s*[:=]\\s*|%3D|%253D)["\']?[a-z_]*_)'
+  '(?<key>(?:(?<=%26|%3F|%2526|%253F)|(?<![\\w-]))["\']?handlekey["\']?(?:\\s*[:=]\\s*|%3D|%253D)["\']?(?<name>[a-z_]*_))'
   r'(?<value>\d+)(?![\w-])',
   caseSensitive: false,
 );
+
+/// The names of the forum's windows ([_handleKeyUidRe]) whose number is not a uid, as the forum and the plugin build
+/// them: a feed (`qreply_704`, `qrelay_704` with `feedid=704`, or the thread in the relay the app sends,
+/// `c_delete_709`), a comment (`editcommenthk_61` with `cid=61`), a doing and its comments (`doinghk_3`, `doing_3` with
+/// `doid=3`, `msg_1` with `docid=1`), a blog
+/// (`delbloghk_15` with `blogid=15`), a group of friends (`edithk_1` with `group=1`), a message (`pmreporthk_878` with
+/// `pmid=878`, `pmignorehk_172` with `plid=172`). Only names whose number is never a member's and never masked itself:
+/// `reportbloghk_` (a report of a member's space), `followbkame_` (`fuid`), `pmdeletehk_` (whose number is not always a
+/// message) and `savephoto_` (an `aid`, masked as a field) are not here, nor is any name not seen yet.
+const _handleKeysOfOtherIds = {
+  'qreply_',
+  'qrelay_',
+  'c_delete_',
+  'replycommenthk_',
+  'editcommenthk_',
+  'delcommenthk_',
+  'reportcommenthk_',
+  'doinghk_',
+  'doing_',
+  'msg_',
+  'lsbloghk_',
+  'delbloghk_',
+  'stickbloghk_',
+  'ignorehk_',
+  'edithk_',
+  'pmreporthk_',
+  'pmignorehk_',
+};
+
+/// [_keep] for [_handleKeyUidRe], keeping the number of a handle in [_handleKeysOfOtherIds].
+String _keepHandleKey(Match m) {
+  final name = (m as RegExpMatch).namedGroup('name')!.toLowerCase();
+  return _handleKeysOfOtherIds.contains(name) ? m[0]! : _keep(m);
+}
 
 /// A field of a member ([_memberNameEnds], and the forum's `authorid` and `noticeauthor`) in an url-encoded url (`url=…%3Fmod%3Dspacecp%26touid%3D1001%26pmid%3D0`, a
 /// chat handed to a page or the in-app browser), after an encoded `?` or `&`, encoded once or twice
@@ -850,7 +885,7 @@ String _redactSensitive(String text) {
   // Before the field patterns, which would end the value at its first comma.
   out = out.replaceAllMapped(_uidListRe, _keep);
   out = _redactCredentials(out, _secretFieldRes);
-  out = out.replaceAllMapped(_handleKeyUidRe, _keep);
+  out = out.replaceAllMapped(_handleKeyUidRe, _keepHandleKey);
   out = out.replaceAllMapped(_encodedMemberRe, _keep);
   out = out.replaceAllMapped(_spaceLinkRe, _keep);
   out = out.replaceAllMapped(_formPostFormRe, _keepContentForm);

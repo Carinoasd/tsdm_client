@@ -765,6 +765,65 @@ void main() {
       }
     });
 
+    test('the number of a window the forum numbers by a feed, comment, doing, blog, group or message is kept', () {
+      // Their numbers are not uids: masking them only hid which window a log line was about.
+      for (final line in [
+        'GET https://www.example.com/home.php?mod=spacecp&ac=follow&op=relay&feedid=704&tid=5&handlekey=qrelay_704',
+        'GET https://www.example.com/forum.php?mod=ajax&action=quickreply&tid=5&handlekey=qreply_704&feedid=704',
+        '{"handlekey":"c_delete_709","values":{}}',
+        'home.php?mod=spacecp&ac=comment&op=reply&cid=30&handlekey=replycommenthk_30',
+        'home.php?mod=spacecp&ac=comment&op=edit&cid=61&handlekey=editcommenthk_61',
+        'home.php?mod=spacecp&ac=comment&op=delete&cid=61&handlekey=delcommenthk_61',
+        'home.php?mod=spacecp&ac=common&op=report&idtype=comment&id=61&handlekey=reportcommenthk_61',
+        'home.php?mod=spacecp&ac=doing&op=delete&doid=3&handlekey=doinghk_3',
+        '"handlekey": "doing_3"',
+        '{"commentsubmit":"true","handlekey":"msg_1"}',
+        'home.php?mod=spacecp&ac=doing&type=blog&id=15&handlekey=lsbloghk_15',
+        'home.php?mod=spacecp&ac=blog&blogid=15&op=delete&handlekey=delbloghk_15',
+        'home.php?mod=spacecp&ac=blog&blogid=15&op=stick&stickflag=1&handlekey=stickbloghk_15',
+        'home.php?mod=spacecp&ac=friend&op=groupignore&group=0&handlekey=ignorehk_0',
+        'home.php?mod=spacecp&ac=friend&op=groupname&group=1&handlekey=edithk_1',
+        'home.php?mod=spacecp&ac=pm&op=pm_report&pmid=878&handlekey=pmreporthk_878',
+        'home.php?mod=spacecp&ac=pm&op=pm_ignore&plid=172&handlekey=pmignorehk_172',
+        // Encoded once and twice, printed, and in another case.
+        'url=https%3A%2F%2Fwww.example.com%2Fhome.php%3Fmod%3Dspacecp%26handlekey%3Dqrelay_704%26feedid%3D704',
+        'url%3Dhome.php%253Fmod%253Dspacecp%2526handlekey%253Dqrelay_704%2526feedid%253D704',
+        '(handlekey: qrelay_704, url: home.php)',
+        'handleKey=QRelay_704',
+      ]) {
+        expect(redactSensitive(line), line);
+      }
+      // The windows the forum numbers by a member, and any name not known, are still masked in every encoding.
+      for (final name in [
+        'showmsg',
+        'addfriendhk',
+        'adduserhk',
+        'afr',
+        'a_friend',
+        'propokehk',
+        'qcwall',
+        'fbkname',
+        'followbkame',
+        'hotuserhk',
+        'editgrouphk',
+        'editnote',
+        'delfriendhk',
+        'reportbloghk',
+        'pmdeletehk',
+        // An attachment id, masked as a field of its own.
+        'savephoto',
+        'reply',
+        'xqrelay',
+        'qrelayx',
+      ]) {
+        expectRedacted('handlekey=${name}_1001&inajax=1', 'handlekey=${name}_$redactionMask&inajax=1');
+        expectRedacted('%26handlekey%3D${name}_1001%26', '%26handlekey%3D${name}_$redactionMask%26');
+        expectRedacted('%2526handlekey%253D${name}_1001%2526', '%2526handlekey%253D${name}_$redactionMask%2526');
+        expectRedacted('(handleKey: ${name}_1001, url: )', '(handleKey: ${name}_$redactionMask, url: )');
+        expectRedacted('{"handlekey":"${name}_1001"}', '{"handlekey":"${name}_$redactionMask"}');
+      }
+    });
+
     test('the fields of members in an url-encoded url, encoded once or twice', () {
       // A chat handed to the in-app browser: the uid of its handle is in its `touid` too.
       expectRedacted(
