@@ -66,6 +66,17 @@ const _pinnedTabIndex = 0;
 const _threadTabIndex = 1;
 const _subredditTabIndex = 2;
 
+/// Whether [state] is a forum without threads, which opens its sub forums tab: not a filter that left none, nor what
+/// the forum answered instead of a page (a notice, its login prompt). Such an answer is shown alone and holds no
+/// threads, but the tab stays where it was for the list that comes back once it is asked again.
+@visibleForTesting
+bool opensSubforumsTab(ForumState state) =>
+    state.status == ForumStatus.success &&
+    state.havePermission &&
+    !state.needLogin &&
+    state.normalThreadList.isEmpty &&
+    !state.filterState.isFiltering();
+
 const Cubic _backToTopCurve = Curves.ease;
 const Duration _backToTopAnimationDuration = duration500;
 
@@ -1091,11 +1102,7 @@ class _ForumPageState extends State<ForumPage> with SingleTickerProviderStateMix
           // switching in the builder notified the tab listener (setState) during the build, and forced the tab back on
           // every rebuild.
           BlocListener<ForumBloc, ForumState>(
-            listenWhen: (_, state) =>
-                state.status == ForumStatus.success &&
-                state.normalThreadList.isEmpty &&
-                // Do not switch tab if filtering but filtering non result left.
-                !state.filterState.isFiltering(),
+            listenWhen: (_, state) => opensSubforumsTab(state),
             listener: (context, state) {
               if (!mounted || tabController.index == _subredditTabIndex) {
                 return;

@@ -24,6 +24,7 @@ import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/forum/bloc/forum_bloc.dart';
 import 'package:tsdm_client/features/forum/models/models.dart';
 import 'package:tsdm_client/features/forum/repository/forum_repository.dart';
+import 'package:tsdm_client/features/forum/view/forum_page.dart';
 import 'package:tsdm_client/features/forum/utils/forum_page_parser.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
@@ -226,10 +227,13 @@ void main() {
         final answered = (await _through(bloc, const ForumLoadMoreRequested(2))).last;
         expect(answered.status, ForumStatus.success);
         expect(!answered.havePermission || answered.needLogin, isTrue, reason: 'the page shows the answer alone');
-        // The keys that move through the thread tab and open a thread (Up, Down, Enter), and the threads a moderator
+        // The keys that move through the thread tab and open a thread (J, K, Enter), and the threads a moderator
         // picks, go by these lists: threads kept under the answer would be reached though not shown.
         expect(answered.normalThreadList, isEmpty);
         expect(answered.listStickThreadList, isEmpty);
+        // Nor does the page switch to its sub forums tab, as for a forum without threads: the list that comes back
+        // once asked again would open on that tab.
+        expect(opensSubforumsTab(answered), isFalse);
 
         // Asked again (the notice's retry, F5), the first page: the list again.
         final states = await _through(bloc, ForumRefreshRequested());
@@ -239,6 +243,18 @@ void main() {
         expect(forum.asked, [1, 2, 1]);
       });
     }
+
+    test('a forum without threads opens its sub forums tab; a notice instead of the list does not', () async {
+      final forum = _Forum([_answer(_page()), _answer(_list()), _answer(_notice())]);
+      bloc = ForumBloc(fid: '4', forumRepository: forum);
+      final empty = (await _through(bloc, const ForumLoadMoreRequested(1))).last;
+      expect(empty.normalThreadList, isEmpty);
+      expect(opensSubforumsTab(empty), isTrue);
+      await _through(bloc, ForumRefreshRequested());
+      final notice = (await _through(bloc, ForumRefreshRequested())).last;
+      expect(notice.havePermission, isFalse);
+      expect(opensSubforumsTab(notice), isFalse);
+    });
 
     test('a list on screen stays while asked again, and stays when that fails (unchanged)', () async {
       final forum = _Forum([_answer(_list()), _failing(503)]);
