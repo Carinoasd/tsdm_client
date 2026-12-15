@@ -251,11 +251,13 @@ class _UserBlockPageState extends State<UserBlockPage> {
           ],
         ),
         sizedBoxW8H8,
-        // Always visible and apart from the header, disabled while a request is running.
+        // Always visible and apart from the header. Never turned off: a button turned off hands the keyboard focus to
+        // the control before it, where the next Enter does something else. _loadRules does nothing while a request
+        // runs; the spinner of the header shows it.
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
-            onPressed: _busy ? null : _loadRules,
+            onPressed: _loadRules,
             icon: const Icon(Icons.refresh),
             label: Text(loadLabel),
           ),
@@ -303,7 +305,8 @@ class _UserBlockPageState extends State<UserBlockPage> {
           IconButton(
             icon: const Icon(Icons.cloud_sync_outlined),
             tooltip: tr.serverRules.title,
-            onPressed: _busy ? null : _loadRules,
+            // Never turned off, as the load button of the rules (_loadRules does nothing while a request runs).
+            onPressed: _loadRules,
           ),
         ],
       ),

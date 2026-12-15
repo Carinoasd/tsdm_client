@@ -163,7 +163,7 @@ ThreadBloc _bloc(_Thread thread, {bool? reverseOrder}) => ThreadBloc(
   reverseOrder: reverseOrder,
   exactOrder: null,
   threadRepository: thread,
-  currentUid: () => 31,
+  currentUid: () => 1031,
 );
 
 /// Let the bloc handle what was added.
@@ -342,9 +342,9 @@ void main() {
     test('"every author" again drops the author filter', () async {
       final thread = _Thread();
       final bloc = await _openAt(thread, 1);
-      bloc.add(const ThreadOnlyViewAuthorRequested('42'));
+      bloc.add(const ThreadOnlyViewAuthorRequested('1042'));
       await _settled();
-      expect(bloc.state.onlyVisibleUid, '42');
+      expect(bloc.state.onlyVisibleUid, '1042');
       bloc.add(ThreadViewAllAuthorsRequested());
       await _settled();
       expect(bloc.state.onlyVisibleUid, isNull, reason: 'used to be put back');

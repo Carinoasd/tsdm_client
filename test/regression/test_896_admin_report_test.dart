@@ -39,18 +39,18 @@ Future<void> _pump(WidgetTester tester, Widget home) async {
   await tester.pumpAndSettle();
 }
 
-/// The test forum's administrator (uid 32) with the lists.
+/// The test forum's administrator (uid 1032) with the lists.
 FakeAdminForum _forum([Map<String, List<Object?>> more = const {}]) => FakeAdminForum({
   'GET:admin': [adminFixture('admin_founder')],
   'GET:adminreport': [
     (AdminRequest r) => adminFixture(r.data['op'] == 'resolved' ? 'report_resolved' : 'report_new'),
   ],
   ...more,
-})..uid = 32;
+})..uid = 1032;
 
-/// An admin error answered to the administrator (uid 32).
+/// An admin error answered to the administrator (uid 1032).
 Map<String, dynamic> _error(String code, [Map<String, Object?> extra = const {}]) =>
-    adminError(code, extra)..['uid'] = 32;
+    adminError(code, extra)..['uid'] = 1032;
 
 AdminReportList _list(String name, {bool writable = true}) =>
     adminReportFromApi(adminFixture(name), writable: writable, scopes: AdminReportSource.scopes)!;
@@ -65,7 +65,7 @@ final class _PanelSource implements ReportSource {
     return right(
       const ReportReady(
         ReportList(
-          uid: 32,
+          uid: 1032,
           scopes: [(key: '2', label: 'forum 2')],
           scope: '2',
           scopeLabel: 'forum 2',
@@ -102,7 +102,7 @@ void main() {
   group('answer', () {
     test('the reports waiting of the whole forum: forums or none, addresses, the reward, the message limit', () {
       final list = _list('report_new');
-      expect((list.uid, list.scope, list.page, list.pages, list.count), (32, 'new', 1, 1, 9));
+      expect((list.uid, list.scope, list.page, list.pages, list.count), (1032, 'new', 1, 1, 9));
       expect(list.items, hasLength(9));
       expect((list.canResolve, list.canDelete, list.scopeTabs, list.resolved), (true, true, true, false));
       expect(list.messageMax, 100);
@@ -128,7 +128,7 @@ void main() {
       final list = _list('report_resolved');
       expect((list.scope, list.resolved, list.canResolve, list.canDelete), ('resolved', true, false, true));
       final credit = list.items.first.resolution!;
-      expect((credit.operator, credit.time, credit.value, credit.creditTitle), ('ag_admin', 1700000300, 2, '天使币'));
+      expect((credit.operator, credit.time, credit.value, credit.creditTitle), ('Chuck', 1700000300, 2, '天使币'));
       expect(list.items.last.resolution!.value, 0);
 
       final readOnly = _list('report_new', writable: false);
@@ -140,7 +140,7 @@ void main() {
   group('source', () {
     test('the lists are asked with the token, by op and page', () async {
       final forum = _forum();
-      forum.session.keep(32, 'tok-0000');
+      forum.session.keep(1032, 'tok-0000');
       final source = AdminReportSource(repository: forum.repository(), writable: true);
       await source.load();
       await source.load(scope: 'resolved', page: 2);
@@ -163,7 +163,7 @@ void main() {
           _error('busy', {'retry_after': 3}),
           {
             'ok': 1,
-            'uid': 32,
+            'uid': 1032,
             'type': 'adminreport',
             'schema': 29,
             'op': 'resolve',
@@ -172,7 +172,7 @@ void main() {
           },
           {
             'ok': 1,
-            'uid': 32,
+            'uid': 1032,
             'type': 'adminreport',
             'schema': 29,
             'op': 'resolve',
@@ -201,7 +201,7 @@ void main() {
         'msg[168]': '谢谢',
         'ids[1]': '167',
         'opid': posts.first.data['opid'],
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
       });
       expect(posts.map((r) => r.data['opid']).toSet(), hasLength(1), reason: 'failed, busy: the same write');
       expect(posts.first.data['opid'], matches(RegExp(r'^[0-9a-f-]{36}$')));
@@ -221,7 +221,7 @@ void main() {
       });
       // An answer without the ids is done all the same.
       expect(
-        AdminReportSource.outcomeOf(const AdminReply({'ok': 1, 'uid': 32}), op: 'delete', count: 2),
+        AdminReportSource.outcomeOf(const AdminReply({'ok': 1, 'uid': 1032}), op: 'delete', count: 2),
         isA<ReportDone>(),
       );
       // Read-only: nothing sent.
@@ -239,7 +239,7 @@ void main() {
         'POST:adminreport': [
           {
             'ok': 1,
-            'uid': 32,
+            'uid': 1032,
             'type': 'adminreport',
             'op': 'delete',
             'deleted': [171, 170],
@@ -255,9 +255,9 @@ void main() {
         'ids[0]': '${list.items[0].id}',
         'ids[1]': '${list.items[1].id}',
         'opid': forum.of('adminreport', 'POST').single.data['opid'],
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
       });
-      forum.uid = 35;
+      forum.uid = 1035;
       expect((await source.delete(list, list.items)).getLeft().toNullable(), isA<IdentityChangedException>());
       expect(forum.of('adminreport', 'POST'), hasLength(1));
     });
@@ -271,7 +271,7 @@ void main() {
         'POST:adminreport': [
           {
             'ok': 1,
-            'uid': 32,
+            'uid': 1032,
             'type': 'adminreport',
             'op': 'delete',
             'deleted': [169],
@@ -286,7 +286,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(forum.of('adminreport', 'GET').last.data, {'op': 'resolved'});
       expect(find.byKey(const ValueKey('report-resolution-169')), findsOneWidget);
-      expect(find.textContaining('ag_admin'), findsNWidgets(2));
+      expect(find.textContaining('Chuck'), findsNWidgets(2));
       await tester.tap(find.byKey(const ValueKey('report-pick-169')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('report-resolve')), findsNothing);
@@ -337,7 +337,7 @@ void main() {
         'POST:adminreport': [
           {
             'ok': 1,
-            'uid': 32,
+            'uid': 1032,
             'type': 'adminreport',
             'op': 'resolve',
             'resolved': [168],
@@ -352,7 +352,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('report-message-168')), '已处理');
       await tester.tap(find.byKey(const ValueKey('report-resolve')));
       await tester.pumpAndSettle();
-      expect(find.text('ag_t01 · 已处理'), findsOneWidget);
+      expect(find.text('Pal01 · 已处理'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, t.reportHandling.resolve(n: 1)).last);
       await tester.pumpAndSettle();
       final sent = forum.of('adminreport', 'POST').single.data;

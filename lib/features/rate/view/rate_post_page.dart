@@ -15,6 +15,7 @@ import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/utils/logger.dart';
+import 'package:tsdm_client/utils/retry_button.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/custom_alert_dialog.dart';
@@ -156,7 +157,16 @@ class _RatePostPageState extends State<RatePostPage> with LoggerMixin {
     }
 
     if (state.status == RateStatus.failed) {
-      return const CenteredCircularIndicator();
+      // A failure with the forum's reason closes the page (the listener).
+      if (state.shouldRetry == false) {
+        return const CenteredCircularIndicator();
+      }
+      // Loaded again only when the member asks: an answer the app cannot read (a maintenance page) fails the same way
+      // every time, and asking again on each failure would repeat the request as fast as the forum answers.
+      return buildRetryButton(
+        context,
+        () => context.read<RateBloc>().add(RateFetchInfoRequested(pid: widget.pid, rateAction: widget.rateAction)),
+      );
     }
 
     final scoreWidgetList = state.info!.scoreList.map((e) => _buildScoreWidget(context, e)).toList();
@@ -397,20 +407,19 @@ class _RatePostPageState extends State<RatePostPage> with LoggerMixin {
       child: BlocListener<RateBloc, RateState>(
         listener: (context, state) {
           // A refused rate (RateStatus.rateFailed) keeps the form and shows the reason above the submit button.
-          if (state.status == RateStatus.failed) {
-            // Failed to load the rate info: show reason and pop back if we should not retry.
+          if (state.status == RateStatus.failed && state.shouldRetry == false) {
+            // The forum refused the window: its reason, and the page closes. Any other failed load stays on the page,
+            // told by its card with a retry button (the body) and no bar: a bar of it would still be on screen, or
+            // queued, when a quick retry is refused, and the forum's reason would wait behind it. Other bars on screen
+            // (the session expiry notice) are left alone.
             showSnackBar(context: context, message: state.failedReason ?? tr.failedToRate);
-            if (state.shouldRetry == false) {
-              // With a kept window the form is usable before the forum answered: the reason dialog or the template
-              // page may be open above this page, and popping only them would leave this page behind, loading forever.
-              final route = ModalRoute.of(context);
-              if (route != null && !route.isCurrent) {
-                Navigator.of(context).popUntil((r) => r == route);
-              }
-              Navigator.of(context).pop();
-              return;
+            // With a kept window the form is usable before the forum answered: the reason dialog or the template
+            // page may be open above this page, and popping only them would leave this page behind, loading forever.
+            final route = ModalRoute.of(context);
+            if (route != null && !route.isCurrent) {
+              Navigator.of(context).popUntil((r) => r == route);
             }
-            context.read<RateBloc>().add(RateFetchInfoRequested(pid: widget.pid, rateAction: widget.rateAction));
+            Navigator.of(context).pop();
           }
           // An accepted rate keeps the page: the same floor may get another rate right away (RateState.justRated).
         },
@@ -423,7 +432,12 @@ class _RatePostPageState extends State<RatePostPage> with LoggerMixin {
                   IconButton(
                     icon: const Icon(Icons.star_rate_outlined),
                     tooltip: context.t.fastRateTemplate.title,
-                    onPressed: state.status == RateStatus.fetchingInfo || state.status == RateStatus.rating
+                    // A template fills the window's form: none before a window is loaded (a failed load shows its
+                    // card), nor while it loads or a rate is being sent.
+                    onPressed:
+                        state.info == null ||
+                            state.status == RateStatus.fetchingInfo ||
+                            state.status == RateStatus.rating
                         ? null
                         : () => chooseTemplate(state),
                   ),

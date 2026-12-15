@@ -1,7 +1,7 @@
 /// Thread management: stamp, icon, category, copy and repair from the thread page.
 ///
 /// The fixtures under `test/data/moderate` are the test forum's answers to a moderator of forum 13 (Discuz! X5 with
-/// plugin tsdmapp 3.6.0), scrubbed as the other fixtures there (account 31, thread 1234567, form hash `f1f2f3f4`):
+/// plugin tsdmapp 3.6.0), scrubbed as the other fixtures there (account 31, thread 1234567, form hash `XXXXXXXX`):
 ///
 /// * `window_stamp.json`: the window of `action=stamp` (`form#topicadminform`), the thread without a stamp;
 ///   `window_stamp_set.json` once stamped 热帖 (1); `window_stamp_ajax.xml` the AJAX fragment without the plugin;
@@ -42,7 +42,7 @@ Translations get t => LocaleSettings.instance.currentTranslations;
 const _dir = 'test/data/moderate';
 const _tid = '1234567';
 const _fid = 13;
-const _uid = 31;
+const _uid = 1031;
 
 Object? _data(String name) {
   final text = File('$_dir/$name').readAsStringSync();
@@ -143,7 +143,7 @@ void main() {
 
     test('stamp: the stamps of the window, none first, with their pictures', () {
       final form = _window(_data('window_stamp.json'), ModerateOperation.stamp);
-      expect(form.fields, {'formhash': 'f1f2f3f4', 'fid': '13', 'tid': _tid, 'handlekey': 'mods'});
+      expect(form.fields, {'formhash': 'XXXXXXXX', 'fid': '13', 'tid': _tid, 'handlekey': 'mods'});
       expect(form.choices.first, const ModerateChoice(value: '', label: '无图章'));
       expect(form.choices.map((e) => e.value), ['', '0', '1', '2', '3', '4', '5', '6', '7', '8', '19']);
       expect(form.choices[2].label, '热帖');
@@ -333,7 +333,7 @@ void main() {
     test('stamp and icon: none is sent empty', () {
       final stamp = _window(_data('window_stamp_set.json'), ModerateOperation.stamp);
       expect(const ModerateRequest(operation: ModerateOperation.stamp, choice: '19', reason: ' 好 ').body(stamp), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'fid': '13',
         'tid': _tid,
         'handlekey': 'mods',
@@ -383,7 +383,7 @@ void main() {
       expect(types('thread_types_required_ajax.xml'), types('thread_types_required.json'));
       expect(types('thread_types_none.json'), [const ModerateChoice(value: '0', label: '')]);
       expect(
-        ModerateRepository.threadTypesOf(_data('thread_types_none.json'), uid: 32).getLeft().toNullable(),
+        ModerateRepository.threadTypesOf(_data('thread_types_none.json'), uid: 1032).getLeft().toNullable(),
         isA<IdentityChangedException>(),
       );
       expect(ModerateRepository.threadTypesOf(_data('result_succeed.json'), uid: _uid).isLeft(), isTrue);

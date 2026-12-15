@@ -6,6 +6,7 @@ import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/utils/bbcode/spoiler_normalizer.dart';
+import 'package:tsdm_client/utils/logger.dart';
 
 /// The head of an image with a height only as the editor's writer puts it: the `=` is missing (`[img0,300]`, while an
 /// image with a width has `[img=400,0]` or `[img=400,300]`).
@@ -52,6 +53,26 @@ extension BBCodeEditorControllerForum on BBCodeEditorController {
       });
     replaceText(position, length, delta, null);
     moveCursorToPosition(position + 1);
+  }
+
+  /// Run [edit] with none of its changes of the document asking for the keyboard.
+  ///
+  /// On a phone with the keyboard down flutter_quill's editor asks for it at each change (its `requestKeyboard`), and
+  /// that takes the focus back to the editor when it has not got it: from a page opened on top, where what is typed
+  /// next would go into the editor under it. [skipRequestKeyboard] skips one such request, so it is armed again after
+  /// each change: an edit makes several (the cursor moved, the text put in, a toggled style put on it, the cursor after
+  /// it). Taken down at the end, not left for the next request (a tap on the editor): with the keyboard up none was
+  /// made.
+  void editWithoutKeyboard(void Function() edit) {
+    void armAgain() => skipRequestKeyboard = true;
+    skipRequestKeyboard = true;
+    addListener(armAgain);
+    try {
+      edit();
+    } finally {
+      removeListener(armAgain);
+      skipRequestKeyboard = false;
+    }
   }
 
   /// Insert [text] as it is (no BBCode is read from it) at the cursor, replacing the selection, and put the cursor
@@ -101,7 +122,8 @@ extension BBCodeEditorControllerForum on BBCodeEditorController {
           loaded = true;
         }
       } on Object catch (e) {
-        talker.warning('editor: the kept document does not load, the text is parsed again: $e');
+        // Not the document a FormatException quotes: the text of the draft.
+        talker.warning('editor: the kept document does not load, the text is parsed again: ${errorWithoutQuote(e)}');
       }
     }
     if (!loaded) {

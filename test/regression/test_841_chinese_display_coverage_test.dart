@@ -379,7 +379,7 @@ void main() {
   testWidgets('the card of a thread linked in a floor: title and forum', (tester) async {
     ThreadLinkCardRepository.instance = ThreadLinkCardRepository(
       fetchPage: (tid) async => Right(_linkedPage(tid)),
-      currentUid: () => 35,
+      currentUid: () => 1035,
     );
     const url = '$baseUrl/forum.php?mod=viewthread&amp;tid=7';
     const floor = PostTypographyScope(

@@ -82,7 +82,7 @@ final class BroadcastMessageDetailCubit extends Cubit<BroadcastMessageDetailStat
             if (datetime == null || messageNode == null) {
               error(
                 'failed to build broadcast detail message page: '
-                'datetime=$datetime, messageNode=${messageNode?.innerHtml}',
+                'datetime=$datetime, hasMessageNode=${messageNode != null}',
               );
               emit(state.copyWith(status: BroadcastMessageDetailStatus.failed));
               return;

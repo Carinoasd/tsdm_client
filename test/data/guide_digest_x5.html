@@ -57,7 +57,7 @@
 <span class="pipe">|</span><a href="home.php?mod=spacecp">设置</a>
 <span class="pipe">|</span><a href="home.php?mod=space&amp;do=pm" id="pm_ntc">消息</a>
 <span class="pipe">|</span><a href="home.php?mod=space&amp;do=notice" id="myprompt" class="a showmenu" onmouseover="showMenu({'ctrlid':'myprompt'});">提醒</a><span id="myprompt_check"></span>
-<span class="pipe">|</span><a href="javascript:;" onclick="showWindow('dsu_paulsign', 'plugin.php?id=dsu_paulsign:sign&e2fbe9f4')"><font color="red">签到领奖!</font></a> <span class="pipe">|</span><a href="member.php?mod=logging&amp;action=logout&amp;formhash=XXXXXXXX">退出</a>
+<span class="pipe">|</span><a href="javascript:;" onclick="showWindow('dsu_paulsign', 'plugin.php?id=dsu_paulsign:sign&XXXXXXXX')"><font color="red">签到领奖!</font></a> <span class="pipe">|</span><a href="member.php?mod=logging&amp;action=logout&amp;formhash=XXXXXXXX">退出</a>
 </p>
 <p>
 <a href="home.php?mod=spacecp&amp;ac=credit&amp;showcredit=1" id="extcreditmenu" onmouseover="delayShow(this, showCreditmenu);" class="showmenu">积分: 306</a>
@@ -246,7 +246,7 @@ a.atgroup-btn-admin{color:#b8481f}
 <script>
 (function(){
 if(window.agOpenPicker){return;}
-var AG={"fh":"e2fbe9f4","base":"plugin.php?id=atgroup:","canadm":0,"cangrp":0,"vname":"全體管理組","mobile":0}, curkey='fastpost', tab='g';
+var AG={"fh":"XXXXXXXX","base":"plugin.php?id=atgroup:","canadm":0,"cangrp":0,"vname":"全體管理組","mobile":0}, curkey='fastpost', tab='g';
 function el(id){return document.getElementById(id);}
 function mk(){
   if(el('ag_win')){return;}
@@ -498,7 +498,7 @@ if(typeof _ajaxpost=='function'){
 <script>
 (function(){
 if(window.hongbaoOpen) return;
-var HB={base:'plugin.php?id=hongbao:',fh:'e2fbe9f4',cur:null,cat:'🐱'};
+var HB={base:'plugin.php?id=hongbao:',fh:'XXXXXXXX',cur:null,cat:'🐱'};
 function $(id){return document.getElementById(id);}
 function post(url,body){return fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body});}
 window.hongbaoClose=function(){$('hb_mask').classList.remove('show');};

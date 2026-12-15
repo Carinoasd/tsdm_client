@@ -594,10 +594,10 @@ void main() {
       expect(opened, isEmpty, reason: 'a link is not a uid');
       expect(find.text(tr.openInAppPage.uid.invalidUid), findsOneWidget);
 
-      await enter(tester, '42');
+      await enter(tester, '1042');
       await tapOpen(tester);
       expect(opened.values.single.$1, ScreenPaths.profile);
-      expect(opened.values.single.$2, {'uid': '42'});
+      expect(opened.values.single.$2, {'uid': '1042'});
     });
 
     testWidgets('an edited link is the one opened, in the app and in the browser', (tester) async {

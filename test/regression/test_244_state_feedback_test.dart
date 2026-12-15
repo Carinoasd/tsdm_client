@@ -51,6 +51,7 @@ import 'package:tsdm_client/features/forum/view/forum_page.dart';
 import 'package:tsdm_client/features/friend/bloc/friend_bloc.dart';
 import 'package:tsdm_client/features/friend/repository/friend_repository.dart';
 import 'package:tsdm_client/features/homepage/widgets/widgets.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/latest_thread/bloc/latest_thread_bloc.dart';
 import 'package:tsdm_client/features/latest_thread/repository/latest_thread_repository.dart';
 import 'package:tsdm_client/features/latest_thread/view/latest_thread_page.dart';
@@ -92,13 +93,14 @@ import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/card/thread_card/thread_card.dart';
 import 'package:tsdm_client/widgets/failure_view.dart';
 import 'package:tsdm_client/widgets/indicator.dart';
+import 'package:tsdm_client/widgets/list_app_bar/menu_item_id.dart';
 import 'package:tsdm_client/widgets/list_footer.dart';
 import 'package:tsdm_client/widgets/list_skeleton.dart';
 import 'package:universal_html/parsing.dart';
 
 import 'draft_fixtures.dart';
 
-const _alice = UserLoginInfo(username: 'Alice', uid: 31);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1031);
 
 final _options = RequestOptions(path: '$baseUrl/forum.php');
 
@@ -431,10 +433,10 @@ void main() {
 
     test('the details: the exception and its status, secrets left out', () {
       final failure = LoadFailure.of(
-        HttpHandshakeFailedException('failed: forum.php?formhash=a1b2c3d4&mod=post', statusCode: 502),
+        HttpHandshakeFailedException('failed: forum.php?formhash=XXXXXXXX&mod=post', statusCode: 502),
       );
       expect(failure.details, contains('HttpHandshakeFailedException (HTTP 502)'));
-      expect(failure.details, isNot(contains('a1b2c3d4')));
+      expect(failure.details, isNot(contains('XXXXXXXX')));
     });
 
     test('a page that kept no failure tells the last request that failed', () async {
@@ -811,7 +813,7 @@ void main() {
       forum.answer = (o) => failing ? offline(o) : json('friend_v10_me.json');
       final bloc = FriendBloc(
         friendRepository: const FriendRepository(),
-        firstPageUrl: FriendRepository.listUrl(uid: '35'),
+        firstPageUrl: FriendRepository.listUrl(uid: '1035'),
       )..add(const FriendLoadRequested());
       addTearDown(bloc.close);
       final loaded = await bloc.stream.firstWhere((s) => s.status == FriendStatus.success);
@@ -827,7 +829,7 @@ void main() {
 
     test("another member's lists: the next page failed, or answered the forum's message", () async {
       final repository = _MyThreads();
-      final cubit = MemberThreadCubit(repository: repository, uid: '1103', session: () => (uid: 35, generation: 1));
+      final cubit = MemberThreadCubit(repository: repository, uid: '1103', session: () => (uid: 1035, generation: 1));
       addTearDown(cubit.close);
       await cubit.load(MemberThreadTab.thread);
       final rows = cubit.state.thread.items.length;
@@ -836,7 +838,7 @@ void main() {
       await cubit.loadMore(MemberThreadTab.thread);
       expect((cubit.state.thread.loadMoreFailed, cubit.state.thread.items.length), (true, rows));
       expect(cubit.state.thread.failure?.kind, LoadFailureKind.noNetwork);
-      repository.next = right(const TsdmAppStructuredPage({'ok': 0, 'uid': 35, 'message': '抱歉，您沒有權限訪問'}));
+      repository.next = right(const TsdmAppStructuredPage({'ok': 0, 'uid': 1035, 'message': '抱歉，您沒有權限訪問'}));
       await cubit.loadMore(MemberThreadTab.thread);
       expect(cubit.state.thread.failure?.kind, LoadFailureKind.noPermission);
       expect(cubit.state.thread.items.length, rows);
@@ -1038,6 +1040,33 @@ void main() {
       expect(find.text(t.loadState.refreshFailed(reason: t.loadState.failure.noNetwork.title)), findsOneWidget);
     });
 
+    testWidgets("forum: failed to open, the menu's refresh loads it again, marking the failure view reloaded", (
+      tester,
+    ) async {
+      final repository = _Forums(pages: 1)..failing = true;
+      await pumpForum(tester, repository);
+      expect(find.byType(FailureView), findsOneWidget);
+      expect(repository.asked, [1]);
+      // What the view listens to, as for F5: a reload failing at once is told as that reload's (test_1549).
+      final reloads = KeyboardPageActions.reloadsOf(tester.element(find.byType(FailureView)))!;
+      var heard = 0;
+      void hear() => heard++;
+      reloads.addListener(hear);
+      addTearDown(() => reloads.removeListener(hear));
+
+      await tester.tap(find.byType(PopupMenuButton<MenuItemId>));
+      // Pumped, not settled, as in the other cases of the forum page here: the page keeps frames coming.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text(t.networkList.actionRefresh));
+      await settle(tester);
+      expect(heard, 1);
+      // No tab is on screen whose pull would load it: the page itself is loaded again.
+      expect(repository.asked, [1, 1], reason: 'the forum was asked again');
+      expect(find.byType(FailureView), findsOneWidget, reason: 'and failed again');
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('forum: nothing left by the filters is not "no thread", and clears them', (tester) async {
       final repository = _Forums(pages: 1);
       await pumpForum(tester, repository);
@@ -1060,7 +1089,7 @@ void main() {
           Headers.contentTypeHeader: ['text/html; charset=utf-8'],
         },
       );
-      await tester.pumpWidget(app(const MaterialApp(home: SearchPage(authorUid: '35'))));
+      await tester.pumpWidget(app(const MaterialApp(home: SearchPage(authorUid: '1035'))));
       await settle(tester);
       expect(find.text(t.searchPage.result.noData), findsOneWidget);
       expect(find.text(t.searchPage.result.noDataFiltered), findsOneWidget);
@@ -1284,7 +1313,10 @@ void main() {
 
     test('the details leave the account ids and activity stamps out', () {
       final failure = LoadFailure.of(
-        HttpHandshakeFailedException('GET forum.php?uid=31&touid=36&hash=abcd ulastactivity=9b1aXYZ', statusCode: 500),
+        HttpHandshakeFailedException(
+          'GET forum.php?uid=1031&touid=36&hash=abcd ulastactivity=9b1aXYZ',
+          statusCode: 500,
+        ),
       );
       expect(failure.details, isNot(contains('31')));
       expect(failure.details, isNot(contains('9b1aXYZ')));

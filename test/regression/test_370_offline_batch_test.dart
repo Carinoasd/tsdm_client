@@ -61,6 +61,10 @@ final class _FakeSource implements OfflineBatchSource {
   @override
   Future<void> dropPagesAfter(int tid, int page) async => dropped.add((tid, page));
 
+  // The copies here are of the default request only: no page is kept twice.
+  @override
+  Future<bool> dropPagesKeptTwice(int tid) async => false;
+
   @override
   Future<OfflineThreadFacts> fetch(int tid, int page) async {
     onFetch?.call(tid, page);
@@ -463,9 +467,9 @@ void main() {
     setUp(() async {
       db = AppDatabase(NativeDatabase.memory());
       storage = StorageProvider(db, {}, {});
-      await storage.saveCookie(username: 'a', uid: 35, cookie: {'Ystv_2132_auth': 'x'});
+      await storage.saveCookie(username: 'a', uid: 1035, cookie: {'Ystv_2132_auth': 'x'});
       await storage.saveCookie(username: 'b', uid: 36, cookie: {'Ystv_2132_auth': 'y'});
-      offline = OfflineThreadRepository(storage: storage, currentUid: () => 35);
+      offline = OfflineThreadRepository(storage: storage, currentUid: () => 1035);
     });
 
     tearDown(() async => db.close());
@@ -485,36 +489,36 @@ void main() {
     test(
       'one row per thread of the account, the pages of the default request apart, most recently used first',
       () async {
-        await save(35, 1, 1);
-        await save(35, 1, 3);
-        await save(35, 1, 2, orderType: 1);
-        await save(35, 2, 1);
+        await save(1035, 1, 1);
+        await save(1035, 1, 3);
+        await save(1035, 1, 2, orderType: 1);
+        await save(1035, 2, 1);
         await save(36, 3, 1);
 
-        final copies = await offline.copies(35, orderType: 2);
+        final copies = await offline.copies(1035, orderType: 2);
 
         expect(copies.map((c) => c.tid), [2, 1]);
         final first = copies.last;
         expect(first.pageCount, 3);
         expect(first.defaultPages, [1, 3]);
-        expect((await offline.copies(35)).last.defaultPages, isEmpty, reason: 'no order asked: none of them');
+        expect((await offline.copies(1035)).last.defaultPages, isEmpty, reason: 'no order asked: none of them');
         expect(first.size, 'body of 1/1'.length + 'body of 1/3'.length + 'body of 1/2'.length);
         expect(await offline.copies(36), hasLength(1));
-        expect(await offline.copies(37), isEmpty);
+        expect(await offline.copies(1037), isEmpty);
       },
     );
 
     test('the page loaded the longest ago is the probe of a copy', () async {
       final old = DateTime.fromMillisecondsSinceEpoch(1700000000000);
       final fresh = DateTime.fromMillisecondsSinceEpoch(1800000000000);
-      await save(35, 1, 1, at: fresh);
-      await save(35, 1, 2, at: old);
-      await save(35, 1, 3, at: fresh);
+      await save(1035, 1, 1, at: fresh);
+      await save(1035, 1, 2, at: old);
+      await save(1035, 1, 3, at: fresh);
       // Kept without order (the batch of earlier versions): another request for the list.
-      await save(35, 1, 9, orderType: 0, at: old);
-      await save(35, 2, 4, authorId: 36, at: old);
+      await save(1035, 1, 9, orderType: 0, at: old);
+      await save(1035, 2, 4, authorId: 36, at: old);
 
-      final copies = {for (final c in await offline.copies(35, orderType: 2)) c.tid: c};
+      final copies = {for (final c in await offline.copies(1035, orderType: 2)) c.tid: c};
 
       expect(copies[1]!.probePage, 2);
       expect(copies[1]!.defaultPages, [1, 2, 3]);
@@ -524,48 +528,48 @@ void main() {
     });
 
     test('the threads are counted across accounts, as the limit counts them', () async {
-      await save(35, 1, 1);
-      await save(35, 1, 2);
+      await save(1035, 1, 1);
+      await save(1035, 1, 2);
       await save(36, 1, 1);
       await save(36, 2, 1);
 
       expect(await offline.threadCount(), 3);
-      expect(await AppOfflineBatchSource(uid: 35, offline: offline).copyCount(), 3);
+      expect(await AppOfflineBatchSource(uid: 1035, offline: offline).copyCount(), 3);
     });
 
     test('pages after the last one of the default request are deleted, the other requests are kept', () async {
       for (final page in [1, 2, 3]) {
-        await save(35, 1, page);
+        await save(1035, 1, page);
       }
-      await save(35, 1, 5, orderType: 0);
+      await save(1035, 1, 5, orderType: 0);
       await save(36, 1, 3);
 
-      await offline.removePagesAfter(uid: 35, tid: 1, page: 2, orderType: 2);
+      await offline.removePagesAfter(uid: 1035, tid: 1, page: 2, orderType: 2);
 
-      final copy = (await offline.copies(35, orderType: 2)).single;
+      final copy = (await offline.copies(1035, orderType: 2)).single;
       expect(copy.defaultPages, [1, 2]);
       expect(copy.pageCount, 3);
       expect(await offline.copies(36), hasLength(1));
     });
 
     test('peeking does not mark the page used', () async {
-      await save(35, 1, 1, body: 'one');
-      await save(35, 2, 1, body: 'two');
-      final before = (await offline.copies(35)).map((c) => c.tid).toList();
+      await save(1035, 1, 1, body: 'one');
+      await save(1035, 2, 1, body: 'two');
+      final before = (await offline.copies(1035)).map((c) => c.tid).toList();
 
-      final page = await offline.peek(const OfflineThreadKey(uid: 35, tid: 1, page: 1, orderType: 2, authorId: 0));
+      final page = await offline.peek(const OfflineThreadKey(uid: 1035, tid: 1, page: 1, orderType: 2, authorId: 0));
 
       expect(page?.body, 'one');
-      expect((await offline.copies(35)).map((c) => c.tid).toList(), before);
+      expect((await offline.copies(1035)).map((c) => c.tid).toList(), before);
     });
 
     test('the facts of a copy are read from a saved page without marking it used', () async {
-      expect(await AppOfflineBatchSource(uid: 35, offline: offline).copyOf(1), isNull);
-      await save(35, 1, 2, body: File('test/data/tsdmapp/thread_v3_plain.json').readAsStringSync());
-      await save(35, 2, 1, body: 'not a thread page');
+      expect(await AppOfflineBatchSource(uid: 1035, offline: offline).copyOf(1), isNull);
+      await save(1035, 1, 2, body: File('test/data/tsdmapp/thread_v3_plain.json').readAsStringSync());
+      await save(1035, 2, 1, body: 'not a thread page');
 
       // The copies are read once per batch: a source made after the saves.
-      final source = AppOfflineBatchSource(uid: 35, offline: offline);
+      final source = AppOfflineBatchSource(uid: 1035, offline: offline);
       final copy = (await source.copyOf(1))!;
       final unreadable = (await source.copyOf(2))!;
 
@@ -575,16 +579,16 @@ void main() {
       expect(copy.facts.title, contains('FID2'));
       // A page that can not be read leaves no facts: the update loads the thread again.
       expect(unreadable.facts.replyCount, isNull);
-      expect((await offline.copies(35)).map((c) => c.tid), [2, 1]);
+      expect((await offline.copies(1035)).map((c) => c.tid), [2, 1]);
     });
 
     test('removing a copy deletes its pages of that account only', () async {
-      await save(35, 1, 1);
+      await save(1035, 1, 1);
       await save(36, 1, 1);
 
-      await offline.remove(uid: 35, tid: 1);
+      await offline.remove(uid: 1035, tid: 1);
 
-      expect(await offline.copies(35), isEmpty);
+      expect(await offline.copies(1035), isEmpty);
       expect(await offline.copies(36), hasLength(1));
     });
   });

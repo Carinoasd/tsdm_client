@@ -9,6 +9,8 @@ import 'package:tsdm_client/features/authentication/repository/authentication_re
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
 import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/utils/focus_through_reload.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/medal_center/cubit/medal_center_cubit.dart';
 import 'package:tsdm_client/features/medal_center/models/medal_catalog.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
@@ -42,6 +44,11 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
   StreamSubscription<AuthStatus>? _authSubscription;
   bool _actionInProgress = false;
   final _searchController = TextEditingController();
+
+  /// The focus of the pager's previous and next buttons, the same on every page: pressed from the keyboard, the focus
+  /// goes to the button of the page that came ([turnPageFromPager]).
+  final _previousPageFocus = FocusNode(debugLabel: 'medal center previous page');
+  final _nextPageFocus = FocusNode(debugLabel: 'medal center next page');
 
   @override
   void initState() {
@@ -81,7 +88,21 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
     unawaited(_authSubscription?.cancel());
     if (widget.controller == null) unawaited(_cubit.close());
     _searchController.dispose();
+    _previousPageFocus.dispose();
+    _nextPageFocus.dispose();
     super.dispose();
+  }
+
+  /// The page at [url], as the pager's button [pressed] asks ([other] is the other one): nothing while a page loads.
+  Future<void> _turnPage(String? url, FocusNode pressed, FocusNode other) async {
+    if (_cubit.state.loading) return;
+    await turnPageFromPager(pressed: pressed, other: other, load: () => _cubit.load(url));
+  }
+
+  /// The page shown again, as the app bar's refresh asks: nothing while a page loads.
+  void _refresh() {
+    if (_cubit.state.loading) return;
+    unawaited(_cubit.load());
   }
 
   Widget _searchBar(MedalCenterState state, TranslationsMedalCenterEn tr) => AppCenteredList(
@@ -429,7 +450,10 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
     runSpacing: 4,
     children: [
       TextButton.icon(
-        onPressed: catalog.previousUrl == null ? null : () => _cubit.load(catalog.previousUrl),
+        focusNode: _previousPageFocus,
+        onPressed: catalog.previousUrl == null
+            ? null
+            : () => unawaited(_turnPage(catalog.previousUrl, _previousPageFocus, _nextPageFocus)),
         icon: const Icon(Icons.chevron_left),
         label: Text(tr.previous),
       ),
@@ -439,7 +463,10 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
         child: Text(tr.page(number: catalog.page)),
       ),
       TextButton(
-        onPressed: catalog.nextUrl == null ? null : () => _cubit.load(catalog.nextUrl),
+        focusNode: _nextPageFocus,
+        onPressed: catalog.nextUrl == null
+            ? null
+            : () => unawaited(_turnPage(catalog.nextUrl, _nextPageFocus, _previousPageFocus)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [Text(tr.next), sizedBoxW4H4, const Icon(Icons.chevron_right, size: 18)],
@@ -448,8 +475,11 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
     ],
   );
 
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) => BlocConsumer<MedalCenterCubit, MedalCenterState>(
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) => BlocConsumer<MedalCenterCubit, MedalCenterState>(
     bloc: _cubit,
     // Keep the box in step when the search ends elsewhere (category change, account switch) or a result link
     // carries another query; typing alone never changes the state.
@@ -564,7 +594,9 @@ class _MedalCenterPageState extends State<MedalCenterPage> {
             IconButton(
               tooltip: tr.refresh,
               icon: const Icon(Icons.refresh),
-              onPressed: state.loading ? null : _cubit.load,
+              // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where the
+              // next Enter leaves the page. A press meanwhile does nothing (_refresh); the body shows the load.
+              onPressed: _refresh,
             ),
             IconButton(
               tooltip: tr.openBrowser,

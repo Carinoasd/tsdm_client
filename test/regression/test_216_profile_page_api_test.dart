@@ -155,8 +155,8 @@ void main() {
     setUpAll(() => p = _profile('self'));
 
     test('the owner', () {
-      expect(p.username, 'ag_low2');
-      expect(p.uid, '35');
+      expect(p.username, 'Trudy');
+      expect(p.uid, '1035');
       expect(p.avatarUrl, 'https://www.tsdm39.com/data/avatar/noavatar.svg');
       expect(p.online, isTrue);
       expect(p.emailVerified, isFalse);
@@ -168,7 +168,7 @@ void main() {
     test('the friends row: the fragment the page prints, read as before', () {
       final info = parseFriendsInfo(p.friendsCount);
       expect(info.count, '1');
-      expect(info.url, '$baseUrl/home.php?mod=space&uid=35&do=friend&view=me&from=space');
+      expect(info.url, '$baseUrl/home.php?mod=space&uid=1035&do=friend&view=me&from=space');
     });
 
     test('the profile rows, by id', () {
@@ -248,7 +248,7 @@ void main() {
 
     test('the header: unread notices and messages', () {
       final page = ProfileApiPage(_json('profile_v4_self.json'));
-      expect(unreadInfoOf(page), (0, false), reason: 'live: ag_low2 had no unread notice when the fixture was fetched');
+      expect(unreadInfoOf(page), (0, false), reason: 'live: Trudy had no unread notice when the fixture was fetched');
       final withNotices = ProfileApiPage({
         ..._json('profile_v4_self.json'),
         'unread': {'notice': 5, 'pm': 0},
@@ -269,15 +269,15 @@ void main() {
       expect(tsdmAppAnswerWithoutPage(raw), isFalse);
       final web = await buildProfile(tsdmAppPageDocument(raw)).run();
       expect(web.isLeft(), isTrue, reason: 'the document holds no profile');
-      expect(_right(await buildProfilePage(ProfileApiPage(_json('profile_v4_self.json'))).run()).username, 'ag_low2');
+      expect(_right(await buildProfilePage(ProfileApiPage(_json('profile_v4_self.json'))).run()).username, 'Trudy');
     });
   });
 
   group('profileFromApi: other members', () {
     test('an administrator: both groups, the moderated forums, the signature', () {
       final p = _profile('other_admin');
-      expect(p.username, 'ag_admin');
-      expect(p.uid, '32');
+      expect(p.username, 'Chuck');
+      expect(p.uid, '1032');
       // Whether the member is online changes from one capture to the next: follow the sample's 0/1, not a fixed value.
       final online = (_json('profile_v4_other_admin.json')['user'] as Map<String, dynamic>)['online'];
       expect(online, anyOf(0, 1));
@@ -309,8 +309,8 @@ void main() {
 
     test('a member hidden by privacy: fewer rows, every missing one null; negative credits', () {
       final p = _profile('other_low');
-      expect(p.username, 'ag_low');
-      expect(p.uid, '31');
+      expect(p.username, 'Carlos');
+      expect(p.uid, '1031');
       expect(p.avatarUrl, 'https://img.ts-dm.net/images/2024/02/01/2024.02.gif');
       expect(p.gender, '男');
       expect(p.from, isNull, reason: 'the forum did not print the city');
@@ -330,8 +330,8 @@ void main() {
 
     test('a lookup by username: a super moderator', () {
       final p = _profile('username');
-      expect(p.username, 'ag_mid');
-      expect(p.uid, '33');
+      expect(p.username, 'Craig');
+      expect(p.uid, '1033');
       expect(parseHtmlDocument(p.moderatorGroup!).body!.firstEndDeepText()?.trim(), '超级版主');
       expect(parseHtmlDocument(p.userGroup!).body!.querySelector('a')?.attributes['href'], endsWith('gid=2'));
       expect(p.mangedForums, isNull);
@@ -683,7 +683,7 @@ void main() {
     test('the page block of the answer is what the old parser reads', () async {
       // The medal of the forum and the check-in block are also in the block; the old parser reads them as the page.
       final web = _right(await buildProfile(profileHtmlDocumentOf(_json('profile_v4_self.json'))).run());
-      expect(web.username, 'ag_low2');
+      expect(web.username, 'Trudy');
       expect(web.profileMedals, hasLength(107));
       expect(web.checkinRecentTime, '2023-11-15 06:13');
     });
@@ -723,32 +723,32 @@ void main() {
 
     test('schema 4: the structured page of another user, the document never parsed', () async {
       final (repo, forum) = _repository(_raw('profile_v4_other_admin.json'));
-      final page = _right(await repo.fetchProfile(uid: '32').run());
+      final page = _right(await repo.fetchProfile(uid: '1032').run());
       expect(page, isA<ProfileApiPage>());
-      expect(forum.requests.single.uri.toString(), startsWith('${uidProfilePage}32&tsdmapp=json'));
+      expect(forum.requests.single.uri.toString(), startsWith('${uidProfilePage}1032&tsdmapp=json'));
       final p = _right(await buildProfilePage(page).run());
-      expect(p.username, 'ag_admin');
+      expect(p.username, 'Chuck');
       expect(p.mangedForums, hasLength(2));
       expect(repo.hasCache(), isFalse, reason: 'another user is never cached');
     });
 
     test('schema 4 with the garbage document: built from the fields', () async {
       final (repo, _) = _repository(_raw('profile_v4_self.json'));
-      final page = _right(await repo.fetchProfile(uid: '35').run());
+      final page = _right(await repo.fetchProfile(uid: '1035').run());
       expect(page, isA<ProfileApiPage>());
       expect(_right(await buildProfilePage(page).run()).profileMedals, hasLength(107));
     });
 
     test('a lookup by username', () async {
       final (repo, forum) = _repository(_raw('profile_v4_username.json'));
-      final page = _right(await repo.fetchProfile(username: 'ag_mid').run());
-      expect(forum.requests.single.uri.toString(), startsWith('${usernameProfilePage}ag_mid&tsdmapp=json'));
-      expect(_right(await buildProfilePage(page).run()).uid, '33');
+      final page = _right(await repo.fetchProfile(username: 'Craig').run());
+      expect(forum.requests.single.uri.toString(), startsWith('${usernameProfilePage}Craig&tsdmapp=json'));
+      expect(_right(await buildProfilePage(page).run()).uid, '1033');
     });
 
     test('the messages of plugin 2.2.0 are pages: the guest, the unknown user', () async {
       final (guestRepo, _) = _repository(_raw('profile_v4_guest.json'));
-      final guest = _right(await guestRepo.fetchProfile(uid: '32').run());
+      final guest = _right(await guestRepo.fetchProfile(uid: '1032').run());
       expect(guest, isA<ProfileApiPage>());
       expect(guest.loggedIn, isFalse);
       expect((await buildProfilePage(guest).run()).getLeft().toNullable(), isA<ProfileNeedLoginException>());
@@ -764,7 +764,7 @@ void main() {
 
     test('an older plugin (no schema) and the web page are parsed from the document as before', () async {
       final (olderRepo, _) = _repository(_raw('s3_profile.json'));
-      final older = _right(await olderRepo.fetchProfile(uid: '35').run());
+      final older = _right(await olderRepo.fetchProfile(uid: '1035').run());
       expect(older, isA<ProfileWebPage>());
       final fromOlder = _right(await buildProfilePage(older).run());
       final direct = _right(await buildProfile(tsdmAppPageDocument(_raw('s3_profile.json'))).run());
@@ -772,7 +772,7 @@ void main() {
       await getIt.unregister<NetClientProvider>();
 
       final (webRepo, _) = _repository(_raw('s3_profile.html'), contentType: 'text/html; charset=utf-8');
-      final web = _right(await webRepo.fetchProfile(uid: '35').run());
+      final web = _right(await webRepo.fetchProfile(uid: '1035').run());
       expect(web, isA<ProfileWebPage>());
       expect(_right(await buildProfilePage(web).run()), direct);
     });
@@ -784,7 +784,7 @@ void main() {
       ]) {
         final (repo, _) = _repository(body, contentType: type);
         expect(
-          (await repo.fetchProfile(uid: '35').run()).getLeft().toNullable(),
+          (await repo.fetchProfile(uid: '1035').run()).getLeft().toNullable(),
           isA<HttpRequestFailedException>(),
           reason: label,
         );
@@ -806,8 +806,8 @@ void main() {
         ..registerSingleton<StorageProvider>(storage)
         ..registerSingleton<SettingsRepository>(settings);
       await settings.init();
-      await settings.setValue<int>(SettingsKeys.loginUid, 35);
-      await settings.setValue<String>(SettingsKeys.loginUsername, 'ag_low2');
+      await settings.setValue<int>(SettingsKeys.loginUid, 1035);
+      await settings.setValue<String>(SettingsKeys.loginUsername, 'Trudy');
       TsdmAppApi.reset();
     });
 

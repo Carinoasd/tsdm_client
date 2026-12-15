@@ -17,6 +17,7 @@ import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/platform.dart';
 import 'package:tsdm_client/widgets/reply_bar/repository/reply_repository.dart';
 
@@ -88,17 +89,24 @@ String directReplyTag(int slot, String key) => '$_tagPrefix$slot:$key';
 
 const _tagPrefix = 'dr:';
 
-/// The group ([localNoticeGroupOf]) of the notification posted with [tag] ([directReplyTag]): the one of the account
-/// of its target; null when [tag] is not one of these.
-String? _groupOfTag(String tag) {
-  if (!tag.startsWith(_tagPrefix)) {
+/// The account of the target of the notification posted with [tag] ([directReplyTag]), whatever slot announced it;
+/// null when [tag] is not one of these.
+int? directReplyAccountOfTag(String? tag) {
+  if (tag == null || !tag.startsWith(_tagPrefix)) {
     return null;
   }
   // `dr:<slot>:<uid>:…`
   final parts = tag.substring(_tagPrefix.length).split(':');
   final uid = parts.length > 2 ? int.tryParse(parts[1]) : null;
-  return uid == null || uid <= 0 ? null : localNoticeGroupOf(uid);
+  return uid == null || uid <= 0 ? null : uid;
 }
+
+/// The group ([localNoticeGroupOf]) of the notification posted with [tag] ([directReplyTag]): the one of the account
+/// of its target; null when [tag] is not one of these.
+String? _groupOfTag(String tag) => switch (directReplyAccountOfTag(tag)) {
+  final uid? => localNoticeGroupOf(uid),
+  null => null,
+};
 
 /// Which target each id of the notifications offering the direct reply was given to, kept in the settings table so the
 /// app and the background message service (which both post them) and the isolate of the reply (which checks them)
@@ -147,7 +155,8 @@ final class DirectReplyPins {
         }
       }
     } on Object catch (e) {
-      talker.warning('direct reply: pinned notices unreadable, started over: $e');
+      // Not the setting a FormatException quotes: its keys name the account and the member a message went to.
+      talker.warning('direct reply: pinned notices unreadable, started over: ${errorWithoutQuote(e)}');
     }
     return pins;
   }
@@ -188,6 +197,13 @@ final class DirectReplyPins {
   /// Whether [id] was given to the target [key] ([claim]): the action of the notification under [id] answers that
   /// target and no other.
   Future<bool> holds(int id, String key) async => (await _read())['$id']?.key == key;
+
+  /// When [id] was last given to its target ([claim], right before its notification is posted), null when it is given
+  /// to none (never, or more than [keepFor] ago).
+  Future<DateTime?> claimedAt(int id) async => switch ((await _read())['$id']) {
+    final pin? => DateTime.fromMillisecondsSinceEpoch(pin.at),
+    null => null,
+  };
 }
 
 /// Take back the notifications of the auto sync [slot] a new one replaces, before it is posted under [id] (with [tag]

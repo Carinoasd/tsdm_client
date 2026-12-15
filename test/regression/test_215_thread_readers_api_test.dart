@@ -61,12 +61,12 @@ String _raw(String name) => File('$_dir/$name').readAsStringSync();
 
 Map<String, dynamic> _json(String name) => jsonDecode(_raw(name)) as Map<String, dynamic>;
 
-/// The thread of `thread_v3_plain.json`: tid 9199345 in forum 2, started by uid 32, served to uid 35, whose first
-/// floor is pid 3938 and whose reply pid 3954 is by uid 33.
+/// The thread of `thread_v3_plain.json`: tid 9199345 in forum 2, started by uid 1032, served to uid 1035, whose first
+/// floor is pid 3938 and whose reply pid 3954 is by uid 1033.
 const _plainTid = '9199345';
 const _plainFid = 2;
-const _plainUid = 35;
-const _plainAuthor = '32';
+const _plainUid = 1035;
+const _plainAuthor = '1032';
 const _plainFirstPid = 3938;
 const _plainReplyPid = 3954;
 
@@ -397,7 +397,7 @@ void main() {
         final reason = 'json ${answer.json}';
         expect(state.status, NotificationDetailStatus.success, reason: reason);
         expect(state.post?.postID, '$_plainReplyPid', reason: reason);
-        expect(state.post?.author.uid, '33', reason: reason);
+        expect(state.post?.author.uid, '1033', reason: reason);
         expect(state.tid, _plainTid, reason: reason);
         expect(state.pid, '$_plainReplyPid', reason: reason);
         expect(state.page, '1', reason: reason);
@@ -469,7 +469,7 @@ void main() {
       expect((await confirms(draftThread(), owner: 1000)).$1, isTrue);
       expect((await confirms(draftThread(draft: false), owner: 1000)).$1, isFalse);
       expect((await confirms(draftThread(uid: 1001), owner: 1000)).$1, isFalse);
-      expect((await confirms(_raw('thread_plain.html'), owner: 31)).$1, isFalse, reason: 'not a draft');
+      expect((await confirms(_raw('thread_plain.html'), owner: 1031)).$1, isFalse, reason: 'not a draft');
     });
 
     test('an answer without a page, a failed request: not confirmed', () async {
@@ -567,7 +567,7 @@ void main() {
   });
 
   group('a report prepared on a fresh thread page (PostReportRepository.prepare)', () {
-    /// The reply of `thread_v3_plain.json`, by another member, offered to uid 35 to report.
+    /// The reply of `thread_v3_plain.json`, by another member, offered to uid 1035 to report.
     const target = PostReportTarget(pid: _plainReplyPid, tid: 9199345, fid: _plainFid, viewerUid: _plainUid);
     final form = reportFormAjax(
       pid: _plainReplyPid,

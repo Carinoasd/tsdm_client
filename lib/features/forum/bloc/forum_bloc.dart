@@ -106,6 +106,12 @@ class ForumBloc extends Bloc<ForumEvent, ForumState> with LoggerMixin {
   /// threads of another page than the one asked are not added (the list holds them, or they belong before it), the
   /// list is at its end, and its last page is the one the forum names.
   ForumState _loadedMore(ForumPageData page, int pageNumber) {
+    if (!page.havePermission || page.needLogin) {
+      // What the forum answered instead of the next page (a notice, its login page) is shown alone, as after a refresh:
+      // the threads listed before it go, or the keys that move through the thread tab and open a thread, and the
+      // threads a moderator picks, would still reach them under the answer.
+      return _mergePage(page, pageNumber, from: state.copyWith(normalThreadList: []));
+    }
     final answered = page.currentPage;
     if (answered == null || answered == pageNumber || state.normalThreadList.isEmpty) {
       return _mergePage(page, pageNumber);
@@ -123,7 +129,10 @@ class ForumBloc extends Bloc<ForumEvent, ForumState> with LoggerMixin {
 
   Future<void> _onForumRefreshRequested(ForumRefreshRequested event, ForumEmitter emit) async {
     // A list on screen stays while its first page is asked again, and stays when that fails (the page tells it).
-    final shown = state.status == ForumStatus.success && state.hasContent;
+    // What the forum answered instead of a list (a notice, its login page) is shown alone, whatever lists an earlier
+    // page left behind ([_mergePage] keeps the pinned threads and the subforums): asked again, it gives way to the
+    // loading page, and a failure shows what failed with its retry, not the answer before.
+    final shown = state.status == ForumStatus.success && state.hasContent && state.havePermission && !state.needLogin;
     if (shown && state.refreshing) {
       return;
     }

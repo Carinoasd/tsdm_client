@@ -734,7 +734,7 @@ void main() {
                       onLoadNext: () {},
                       onLoadPrevious: () {},
                       onRefresh: () {},
-                      onTopFloorChanged: (_, {required atThreadTop}) {},
+                      onTopFloorChanged: (_, {required atThreadTop, permille}) {},
                     ),
                   );
                 },

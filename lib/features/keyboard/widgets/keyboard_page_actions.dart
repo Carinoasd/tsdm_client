@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tsdm_client/features/keyboard/models/keyboard_intents.dart';
+import 'package:tsdm_client/features/keyboard/utils/focus_through_reload.dart';
 import 'package:tsdm_client/features/keyboard/utils/hardware_keyboard_presence.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
 
@@ -76,14 +77,62 @@ class KeyboardPageActions extends StatefulWidget {
   /// Ctrl+Shift+C.
   final VoidCallback? onCopyLink;
 
+  /// The reloads asked with the keys of the page around [context] (F5, Ctrl+R), null outside a page or below
+  /// [outsideReloads]: one notification each, sent before the page's [onRefresh] runs. The caller depends on the page:
+  /// moved to another one, it is told to ask again ([State.didChangeDependencies]).
+  ///
+  /// Read by the failure views of the page (`FailureView`), which take the failure handed to them next for the
+  /// reload's, as after their own retry. Kept here with the keys rather than with the failure view in `lib/widgets`:
+  /// the keys need not know who listens, and the widgets there that answer the keys (the two panes, the reply bar)
+  /// already depend on this feature.
+  static Listenable? reloadsOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PageReloads>()?.reloads;
+
+  /// [child] out of the reloads of the page around it ([reloadsOf] answers null below it): for a part of the page that
+  /// the page's reload does not load again, such as the emoji panel of a reply box. Its failure view would otherwise
+  /// take the failure it reads next, the app's last one, for the reload's, and show and announce it again.
+  static Widget outsideReloads({required Widget child}) => _PageReloads(reloads: null, child: child);
+
+  /// Tells what listens to the reloads of the page around [context] ([reloadsOf]) of one asked another way than the
+  /// keys: the refresh button of the app bar, the refresh of the page's menu. Call it right before the page's reload,
+  /// as the keys do: a reload failing at once, before a frame showed the page loading (offline), is then told by the
+  /// page's failure view as after F5 or its own retry, rather than leaving it as it was, as if the button did nothing.
+  ///
+  /// [context] is one below the page's actions (the app bar's, a builder's inside the page), not the one of the
+  /// page's state that builds them: nothing is found above. Nothing is done outside a page or once [context] is gone.
+  static void markReload(BuildContext context) {
+    if (!context.mounted) {
+      return;
+    }
+    context.getInheritedWidgetOfExactType<_PageReloads>()?.reloads?.value++;
+  }
+
   @override
   State<KeyboardPageActions> createState() => _KeyboardPageActionsState();
+}
+
+/// The reloads asked with the keys of a page, for the widgets below it ([KeyboardPageActions.reloadsOf]).
+///
+/// Built inside the page's global key, in both builds of the actions (with the keys and without): it moves with the
+/// page when a hardware keyboard comes or goes, and what listens to it keeps listening.
+class _PageReloads extends InheritedWidget {
+  const _PageReloads({required this.reloads, required super.child});
+
+  /// None below [KeyboardPageActions.outsideReloads].
+  final ValueNotifier<int>? reloads;
+
+  @override
+  bool updateShouldNotify(_PageReloads oldWidget) => reloads != oldWidget.reloads;
 }
 
 class _KeyboardPageActionsState extends State<KeyboardPageActions> {
   /// The scope of the page, so a text input giving the focus up (a click outside it) leaves it on the page, below its
   /// actions, rather than on the route above them.
   final _scopeNode = FocusScopeNode(debugLabel: 'KeyboardPageActions');
+
+  /// Counts the reloads asked with the keys or marked by the page ([KeyboardPageActions.markReload]), each heard by
+  /// what listens ([KeyboardPageActions.reloadsOf]).
+  final _reloads = ValueNotifier<int>(0);
 
   /// Keeps the state of the page when the actions are put around it.
   final GlobalKey _childKey = GlobalKey(debugLabel: 'KeyboardPageActions.child');
@@ -120,6 +169,7 @@ class _KeyboardPageActionsState extends State<KeyboardPageActions> {
   void dispose() {
     HardwareKeyboardPresence.seen.removeListener(_onKeyboardSeen);
     _scopeNode.dispose();
+    _reloads.dispose();
     super.dispose();
   }
 
@@ -150,6 +200,18 @@ class _KeyboardPageActionsState extends State<KeyboardPageActions> {
   /// Enter opens the item moved to only while the focus is on the page itself: a focused button keeps its Enter.
   bool _canOpenItem() => FocusManager.instance.primaryFocus == _scopeNode && (widget.canOpenItem?.call() ?? true);
 
+  /// [onRefresh] (F5, Ctrl+R), once the page forgot the controls focused before the one with the focus: the content a
+  /// reload replaces would take the focused control with it and hand the focus back to one of them, often the app bar's
+  /// "Open in browser" ([forgetEarlierFocus]).
+  ///
+  /// What listens to the page's reloads hears of it first ([KeyboardPageActions.reloadsOf]): a reload failing at once,
+  /// or before a frame showed the page loading (offline), hands the page's failure view its failure as the reload's.
+  void _refresh(VoidCallback onRefresh) {
+    forgetEarlierFocus();
+    _reloads.value++;
+    onRefresh();
+  }
+
   /// A click on the page puts the keys on it, when they are not on it already: two pages side by side (a list and the
   /// thread beside it) follow the mouse.
   void _onPointerDown(PointerDownEvent event) {
@@ -165,7 +227,10 @@ class _KeyboardPageActionsState extends State<KeyboardPageActions> {
   @override
   Widget build(BuildContext context) {
     final widget = this.widget;
-    final child = KeyedSubtree(key: _childKey, child: widget.child);
+    final child = KeyedSubtree(
+      key: _childKey,
+      child: _PageReloads(reloads: _reloads, child: widget.child),
+    );
     if (!keyboardShortcutsEnabled) {
       return child;
     }
@@ -181,7 +246,7 @@ class _KeyboardPageActionsState extends State<KeyboardPageActions> {
     final onScrollToEnd = widget.onScrollToEnd;
     return Actions(
       actions: {
-        if (onRefresh != null) RefreshPageIntent: KeyboardAction<RefreshPageIntent>(onRefresh),
+        if (onRefresh != null) RefreshPageIntent: KeyboardAction<RefreshPageIntent>(() => _refresh(onRefresh)),
         if (onCopyLink != null) CopyPageLinkIntent: KeyboardAction<CopyPageLinkIntent>(onCopyLink),
         if (onNextItem != null) NextItemIntent: KeyboardAction<NextItemIntent>(onNextItem, singleKey: true),
         if (onPreviousItem != null)

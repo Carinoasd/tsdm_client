@@ -2,8 +2,8 @@
   "ok": 1,
   "api": 1,
   "time": 1700000000,
-  "uid": 31,
-  "formhash": "f1f2f3f4",
+  "uid": 1031,
+  "formhash": "XXXXXXXX",
   "type": "result",
   "schema": 13,
   "kind": "handle",
@@ -12,7 +12,7 @@
   "url": "https://forum.test/./",
   "handlekey": "followmod",
   "values": {
-    "fuid": "35",
+    "fuid": "1035",
     "type": "add",
     "special": "0",
     "from": "list"

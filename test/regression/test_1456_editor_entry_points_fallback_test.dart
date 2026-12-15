@@ -78,7 +78,7 @@ const _stickerUrl = 'https://example.com/[free][img]';
 const _guard = 'lib/extensions/bbcode_editor_controller.dart';
 
 /// The account of the recorded forms.
-const _uid = 31;
+const _uid = 1031;
 
 const _alice = UserLoginInfo(username: 'Alice', uid: _uid);
 

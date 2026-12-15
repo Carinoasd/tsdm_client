@@ -31,7 +31,7 @@ void main() {
     const cookie = 'a7Fk2QxAuthCookieZ';
     final archive = _bundle(
       'The thread page goes blank.\n'
-      'My mail is $email, the request was formhash=f1f2f3f4&password=$password\n'
+      'My mail is $email, the request was formhash=XXXXXXXX&password=$password\n'
       'Cookie: Ystv_2132_auth=$cookie\n',
       logs,
     );
@@ -39,7 +39,7 @@ void main() {
     expect(file, isNotNull);
     final text = utf8.decode(file!.content as List<int>);
     expect(text, contains('The thread page goes blank.'));
-    for (final secret in [email, password, cookie, 'f1f2f3f4']) {
+    for (final secret in [email, password, cookie, 'XXXXXXXX']) {
       expect(text, isNot(contains(secret)), reason: secret);
     }
     expect(archive.findFile(diagnosticsInfoName), isNotNull);

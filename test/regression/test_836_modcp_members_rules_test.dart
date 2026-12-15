@@ -55,7 +55,7 @@ import 'package:tsdm_client/instance.dart';
 import 'package:universal_html/parsing.dart';
 
 const _dir = 'test/data/modcp';
-const _uid = 31;
+const _uid = 1031;
 
 String _text(String name) => File('$_dir/$name').readAsStringSync();
 
@@ -193,7 +193,7 @@ void main() {
       final member = _ban('', html: html).member!;
       final visit = member.choices.firstWhere((e) => e.value == '5');
       expect(member.body(visit, days: 3, reason: ' 广告 '), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'username': '',
         'uid': '102',
         'bannew': '5',
@@ -269,7 +269,7 @@ void main() {
       expect(list.entries.last.admin, '测试超版');
       expect(list.message, isEmpty);
       expect(list.addBody('192.0.2.9 ', 7), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'ipnew': '192.0.2.9',
         'validitynew': '7',
         'ipbansubmit': 'true',
@@ -332,9 +332,9 @@ void main() {
       // The forum escapes the reason twice: shown as the website shows it.
       expect(delta.reason, '多行理由&lt;b&gt;粗&lt;/b&gt; &amp; 符號');
       expect(list.items.every((e) => e.canDelete), isTrue);
-      expect(list.formHash, 'f1f2f3f4');
+      expect(list.formHash, 'XXXXXXXX');
       expect(list.body(MemberReviewAction.ignore, ['91', '92'], reason: ' 不符 '), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'filter': '0',
         'modact': 'ignore',
         'modsubmit': '1',
@@ -392,7 +392,7 @@ void main() {
       expect(locked.rules, '[b]版主改的規則[/b]');
       expect(locked.note, '抱歉，您所在的用户组不允许修改版规！');
       expect(_rules('rules_notmoderated.html').fid, 0);
-      expect(editable.body('x'), {'formhash': 'f1f2f3f4', 'fid': '9', 'rulesnew': 'x', 'editsubmit': 'true'});
+      expect(editable.body('x'), {'formhash': 'XXXXXXXX', 'fid': '9', 'rulesnew': 'x', 'editsubmit': 'true'});
     });
 
     test('saved: the editor drawn again holds it', () async {
@@ -430,7 +430,7 @@ void main() {
       expect(list.blank!.id, 0);
       expect(list.blank!.start, isNotEmpty);
       final body = list.deleteBody(['3']);
-      expect(body, {'formhash': 'f1f2f3f4', 'delete[0]': '3', 'submit': 'true'});
+      expect(body, {'formhash': 'XXXXXXXX', 'delete[0]': '3', 'submit': 'true'});
       expect(
         ModcpRepository.memberLookupOf(_text('announcement_noperm.html'), uid: _uid).getRight().toNullable(),
         isA<ModcpRefused<ModcpMemberLookup>>(),
@@ -443,7 +443,7 @@ void main() {
       expect(form.type, AnnouncementType.text);
       expect(form.message, '[b]內容[/b]\n第二行');
       expect(form.body(subject: 'a', type: AnnouncementType.link, start: '', end: '', message: 'https://x\n'), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'id': '5',
         'displayorder': '0',
         'subject': 'a',

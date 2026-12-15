@@ -8,7 +8,7 @@
 /// once `status`, asked with the cookies the logout left (the forum deletes the auth cookie), says a guest, whatever
 /// the page says; the switch takes the account `status` names (the name kept from the saved login, `status` has none).
 /// Without the API (no plugin, a failed or busy request) the pages are read as before. The test forum answered
-/// `status` uid 31 before the logout and uid 0 right after it (2026-11-13).
+/// `status` uid 1031 before the logout and uid 0 right after it (2026-11-13).
 library;
 
 import 'dart:convert';
@@ -48,10 +48,10 @@ final _authRe = RegExp('Ystv_2132_auth=([a-z]+)');
 
 String _authedPage(UserLoginInfo user) =>
     '<html><body><div id="inner_stat"><strong><a href="home.php?mod=space&amp;uid=${user.uid}">${user.username}</a> '
-    '</strong></div><input type="hidden" name="formhash" value="0a0b0c0d" /></body></html>';
+    '</strong></div><input type="hidden" name="formhash" value="XXXXXXXX" /></body></html>';
 
 const _guestPage =
-    '<html><body><form id="lsform" method="post"><input type="hidden" name="formhash" value="0a0b0c0d" /> '
+    '<html><body><form id="lsform" method="post"><input type="hidden" name="formhash" value="XXXXXXXX" /> '
     '<input name="username" /></form><div id="messagetext"><p>请先登录后才能继续浏览</p></div></body></html>';
 
 String _logoutPage(String text) =>
@@ -104,7 +104,7 @@ final class _Forum implements HttpClientAdapter {
           'api': 1,
           'version': '3.9.0',
           'uid': asked.any((e) => e.startsWith('logout')) ? user?.uid ?? 0 : statusUidBeforeLogout ?? user?.uid ?? 0,
-          'formhash': 'a1b2c3d4',
+          'formhash': 'YYYYYYYY',
         }),
         _Status.none => _html(user == null ? _guestPage : _authedPage(user)),
         _Status.busy => ResponseBody.fromString(
@@ -222,7 +222,7 @@ void main() {
           final forum = _Forum(logoutText: text);
           final auth = authWith(forum);
           expect((await auth.logout().run()).isRight(), isTrue, reason: text);
-          expect(forum.asked, ['status', 'logout a1b2c3d4', 'status'], reason: 'the settings page is not read');
+          expect(forum.asked, ['status', 'logout YYYYYYYY', 'status'], reason: 'the settings page is not read');
           expect(await rows(), [1001], reason: 'her saved login removed ($text)');
           // The next round starts with Alice again.
           await storage.saveCookie(username: 'Alice', uid: 1000, cookie: _jar(_alice));
@@ -245,7 +245,7 @@ void main() {
       final forum = _Forum(statusUidBeforeLogout: 1001);
       final auth = authWith(forum);
       expect((await auth.logout().run()).isRight(), isTrue);
-      expect(forum.asked, ['status', 'spacecp', 'logout 0a0b0c0d', 'status'], reason: 'its hash is not used');
+      expect(forum.asked, ['status', 'spacecp', 'logout XXXXXXXX', 'status'], reason: 'its hash is not used');
       expect(await rows(), [1001]);
     });
 
@@ -260,7 +260,7 @@ void main() {
     test('without the API: the settings page and the words of the logout page, as before', () async {
       final ok = _Forum(status: _Status.none);
       expect((await authWith(ok).logout().run()).isRight(), isTrue);
-      expect(ok.asked, ['status', 'spacecp', 'logout 0a0b0c0d'], reason: 'status answered a page: not asked again');
+      expect(ok.asked, ['status', 'spacecp', 'logout XXXXXXXX'], reason: 'status answered a page: not asked again');
       expect(await rows(), [1001]);
 
       await storage.saveCookie(username: 'Alice', uid: 1000, cookie: _jar(_alice));
@@ -274,7 +274,7 @@ void main() {
     test('status too soon for longer than is waited for: the pages, as before', () async {
       final forum = _Forum(status: _Status.busy);
       expect((await authWith(forum).logout().run()).isRight(), isTrue);
-      expect(forum.asked, ['status', 'spacecp', 'logout 0a0b0c0d', 'status']);
+      expect(forum.asked, ['status', 'spacecp', 'logout XXXXXXXX', 'status']);
       expect(await rows(), [1001]);
     });
   });

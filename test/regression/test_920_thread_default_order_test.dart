@@ -102,7 +102,7 @@ Future<ThreadBloc> _open(_Thread thread, {bool? reverseOrder, int? exactOrder}) 
     reverseOrder: reverseOrder,
     exactOrder: exactOrder,
     threadRepository: thread,
-    currentUid: () => 31,
+    currentUid: () => 1031,
   )..add(const ThreadLoadMoreRequested(1));
   addTearDown(bloc.close);
   await _settled();

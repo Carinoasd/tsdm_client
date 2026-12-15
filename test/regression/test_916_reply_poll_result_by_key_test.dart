@@ -66,7 +66,7 @@ final class _Forum implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-const _reply = ReplyParameters(fid: '25', tid: '9202864', postTime: '1700000000', formHash: 'f1f2f3f4', subject: '');
+const _reply = ReplyParameters(fid: '25', tid: '9202864', postTime: '1700000000', formHash: 'XXXXXXXX', subject: '');
 
 /// The quick reply posted to a forum answering [body].
 Future<Either<AppException, PostedReply>> _quickReply(Object body) {

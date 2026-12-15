@@ -224,7 +224,8 @@
       },
       "unknown": {
         "title": "加载失败",
-        "hint": "请再试一次；一直失败的话，可以展开下方的详细信息反馈。"
+        "hint": "请再试一次；一直失败的话，可以展开下方的详细信息反馈。",
+        "hintNoDetails": "请再试一次。"
       }
     },
     "details": "详细信息",
@@ -1119,7 +1120,7 @@
       "success": "签到成功：$msg",
       "failedNotAuthorized": "登录已过期，请重新登录后再签到",
       "failedRequest": "网络请求错误：状态码=$err",
-      "failedRateLimited": "论坛限制了请求频率（429），下次打开应用时再试",
+      "failedRateLimited": "论坛限制了请求频率（429），请稍后再试",
       "failedFormHashNotFound": "未找到form hash",
       "failedAlreadyCheckedIn": "今天已经签过到了",
       "failedEarlyInTime": "还没到签到时间",
@@ -1330,6 +1331,7 @@
     },
     "resume": {
       "message": "上次看到第 ${floor: int} 楼",
+      "messageInFloor": "上次看到第 ${floor: int} 楼约 ${percent: int}% 处",
       "action": "继续",
       "close": "关闭"
     },
@@ -2856,6 +2858,7 @@
     "title": "自动签到",
     "detail": "为所有登记过的用户自动签到",
     "running": "进行中",
+    "checkinRemaining": "为今日未签到的账户签到",
     "user": {
       "waiting": "等待中",
       "running": "进行中",
@@ -3190,7 +3193,8 @@
     "lengthCountNoMax": "${count: int} 字节",
     "tooShort": "太短：至少 ${min: int} 字节，引用不计（目前 ${count: int}）",
     "tooLong": "太长：最多 ${max: int} 字节（目前 ${count: int}）",
-    "floodWait": "论坛要再等 ${seconds: int} 秒才接受下一次发表"
+    "floodWait": "论坛要再等 ${seconds: int} 秒才接受下一次发表",
+    "uploadingPicture": "正在上传图片…"
   },
   "workaroundRedirect": "查看对话",
   "threadCard": {
@@ -4316,7 +4320,7 @@
       "quickOpen": "快速跳转",
       "settings": "设置",
       "back": "关闭对话框、返回",
-      "refresh": "刷新",
+      "refresh": "刷新（主页、版块、帖子、通知，以及顶栏有刷新按钮的页面）",
       "nextFloor": "下一楼",
       "previousFloor": "上一楼",
       "nextPage": "下一页",
@@ -4746,6 +4750,9 @@
     "queued": "等待中",
     "cancelled": "已取消",
     "failedGeneric": "下载失败",
+    "downloaded": "「$name」下载完成",
+    "downloadFailed": "「$name」下载失败",
+    "downloadFailedReason": "「$name」下载失败：$reason",
     "open": "打开",
     "share": "分享",
     "saveAs": "另存",
@@ -4757,10 +4764,13 @@
     "purchase": "购买",
     "deleteTitle": "删除下载",
     "deleteMessage": "同时删除文件「$name」",
+    "deleteFileFailed": "已从列表移除，但无法删除文件「$name」",
     "largeTitle": "正在使用移动网络",
     "largeMessage": "「$name」大小 $size，确定下载？",
     "saved": "已保存到 $path",
     "openFailed": "没有可以打开此文件的应用",
+    "otherAccount": "这个下载属于切换前的账号，切回该账号才能重试或购买。",
+    "actionFailed": "无法完成「$action」",
     "threadFallback": "帖子 $tid"
   },
   "adminTools": {

@@ -480,7 +480,7 @@ void main() {
 
       test("another member's lists from $source: no thread and no reply twice", () async {
         final repository = _MyThreads(lists);
-        final cubit = MemberThreadCubit(repository: repository, uid: '31', session: () => (uid: 35, generation: 1));
+        final cubit = MemberThreadCubit(repository: repository, uid: '1031', session: () => (uid: 1035, generation: 1));
         addTearDown(cubit.close);
         for (final tab in MemberThreadTab.values) {
           await cubit.load(tab);

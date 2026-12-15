@@ -2,7 +2,9 @@
 ///
 /// Logs (in-app viewer, log files, exported logs, console) must never carry session cookies, passwords, security
 /// answers, captcha answers, `formhash` values, the forum's admin token, the device id of the app API, WebDAV
-/// credentials, email addresses or the contents of private forms (replies, messages, notes). Every log line passes
+/// credentials, email addresses, the contents of private forms (replies, messages, notes) or who other members are
+/// (their names and uids in urls and printed models, the uid in the path of an avatar, the row of a statement SQLite
+/// refused): logs go into bug reports. Every log line passes
 /// through [redactSensitive] before it is stored or written (`RedactingTalker`, `RedactingLogObserver`); a log text
 /// written before (an older version of the app, a file of a previous run) goes through [redactLogText] before it is
 /// shown or exported.
@@ -14,9 +16,15 @@
 /// * url query strings and url-encoded form bodies (`formhash=…&password=…`);
 /// * Dart map dumps and JSON (`{password: …}`, `"token":"…"`, escaped quotes included);
 /// * Discuz! html form inputs (`<input name="formhash" value="…">`, in either attribute order);
-/// * credentials in a url (`https://user:pass@host/`), `Basic`/`Bearer` tokens anywhere, email addresses.
+/// * credentials in a url (`https://user:pass@host/`), `Basic`/`Bearer` tokens anywhere, email addresses;
+/// * the uid in the path of a forum avatar (`data/avatar/000/00/10/01_avatar_middle.jpg`);
+/// * the uids of several members in one value (`uids=1000,1001`), the uid a window's handle ends in
+///   (`handlekey=showmsg_1001`), the uid or name in the short address of a profile (`space-uid-1001.html`), and the
+///   fields of members in an url-encoded url (`%26touid%3D1001`);
+/// * the parameters `SqliteException` prints after the statement it refused (`Causing statement: …, parameters: …`).
 ///
-/// Field names are matched conservatively: besides the known names, any name containing `pass`, `pwd`, `token`,
+/// Field names are matched conservatively: besides the known names (`authorid`, `noticeauthor`, …) and any name ending
+/// in `uid`, `uids`, `username`, `usernames`, `uname` or `unames`, any name containing `pass`, `pwd`, `token`,
 /// `secret`, `auth` (not `author…`), `cookie`, `hash`, `answer`, `seccode`, `secverify`, `saltkey`, `email` or
 /// `clearance` (the cookie of the site in front of the forum, `cf_clearance`) is a secret ([sensitiveNamePattern]).
 library;
@@ -28,27 +36,43 @@ const redactionMask = '<redacted>';
 
 /// Pieces of a field name that make it a secret, wherever they appear in the name (`newpassword2`, `secanswer`,
 /// `answernew`, `x-csrf-token`, `seccodehash`, `emailnew`, …). Words that only look alike are left out: `author…`
-/// (`authorid` is in every thread url), `passed`, `answered`.
+/// (`author` alone is a word of prose; `authorid` is one of [_secretNameWords]), `passed`, `answered`.
 const _secretNameParts =
     r'pass(?!ed\b|es\b|ing\b)|pwd|token|secret|auth(?!or)|cookie|hash|answer(?!ed\b|s\b)|seccode|secverify|'
     'saltkey|email|clearance';
 
-/// Whole field names that are secrets (or identify the account), alone or behind a Discuz! cookie prefix
-/// (`Ystv_2132_sid`): the session ids, the account ids, the activity stamp, the security question picked. Not the word
-/// `session` alone: log lines say "a previous account or session: GET /forum.php". The `aid` of an attachment's
-/// download address is a token (`base64(aid|key|time|uid|tid)`, see `attachment_protocol.dart`) that downloads the
-/// attachment as the account for an hour.
-const _secretNameWords = r'sid|uid|touid|aid|ulastactivity|questionid\w*|session_?id|phpsessid';
+/// Whole field names that are secrets (or tell who a member is), alone or behind a Discuz! cookie prefix
+/// (`Ystv_2132_sid`), in any letter case: the session ids, the activity stamp, the security question picked; the
+/// forum's `authorid` (a thread read as one member's floors) and `noticeauthor` (the author of the floor a reply
+/// quotes, encrypted by the forum: a field of the reply form). Not the word `session` alone: log lines say "a previous
+/// account or session: GET /forum.php". The `aid` of an attachment's download address is a token
+/// (`base64(aid|key|time|uid|tid)`, see `attachment_protocol.dart`) that downloads the attachment as the account for an
+/// hour.
+const _secretNameWords = r'sid|authorid|noticeauthor|aid|ulastactivity|questionid\w*|session_?id|phpsessid';
 
-/// A field name that is a secret, see [_secretNameParts] and [_secretNameWords]. Exposed for tests.
-const sensitiveNamePattern = '(?:[\\w-]*?(?:$_secretNameParts)[\\w-]*|(?:[\\w-]*_)?(?:$_secretNameWords))';
+/// Field names that tell who a member is by how they end: any name ending in `uid`, `username` or `uname`, or the
+/// plural of one, in any letter case, whatever comes before (the forum's `uid`, `touid`, `fromuid`, `username`,
+/// `tousername`, the `srchuname` of a search by author, and the `uids` and `usernames` of several members at once,
+/// which the lookup of the admin tools sends together; the app's `viewerUid`, `authorUid`, `peerUid`, `peer_uid`,
+/// `peerUsername`; a cookie's `Ystv_2132_uid`), so a model or a field added later is covered without its name listed
+/// here. A list of uids in one value is [_uidListRe]'s. Not a flag of whether there is one (`hasUid`,
+/// `hasPeerUsername`): its value tells what is missing, not who. A GUID or a UUID (`guid`, `uuid`) ends so too and is
+/// masked as well, which costs a log nothing; `tid`, `pid`, `fid` and the `aid` of [_secretNameWords] are other names.
+const _memberNameEnds = r'(?!has)[\w-]*?(?:uids?|usernames?|unames?)';
+
+/// A field name that is a secret, see [_secretNameParts], [_secretNameWords] and [_memberNameEnds]. Exposed for tests.
+const sensitiveNamePattern =
+    '(?:[\\w-]*?(?:$_secretNameParts)[\\w-]*|(?:[\\w-]*_)?(?:$_secretNameWords)|$_memberNameEnds)';
 
 /// Names of private form fields whose value is user content: replies, messages, notes, signatures.
 ///
 /// Only matched as a form field (`message=`) or a map / JSON entry, never as a word of prose ("chat message: …").
 /// `mirror_url` and `mirror_note` are the download link and the extraction code of an exchanged thread's mirror (the
-/// exchange plugin's form): they open the paid content.
-const _contentNames = 'message|pmmessage|subject|description|comment|note|sightml|signature|mirror_url|mirror_note';
+/// exchange plugin's form): they open the paid content. `noticetrimstr` and `noticeauthormsg` are the fields of the
+/// reply form that quote the floor replied to and an excerpt of it: another member's name and words.
+const _contentNames =
+    'message|pmmessage|subject|description|comment|note|sightml|signature|mirror_url|mirror_note|noticetrimstr|'
+    'noticeauthormsg';
 
 /// Form fields whose value is user content only when they are fields of a form (`?data=`, `&text=`, a form body at the
 /// start of a line or after a space): the document of the cross-device sync, the text of a draft. As map keys these names are too common to be told apart.
@@ -634,6 +658,144 @@ final _emailRe = RegExp(
   caseSensitive: false,
 );
 
+/// The directories and file name of a member's avatar on the forum (`data/avatar/000/00/10/01_avatar_middle.jpg`, also
+/// url-encoded): the nine digits of the member's uid, spread over them. Replaced with `…`; the size stays.
+final _avatarPathRe = RegExp(
+  r'(?<key>(?:(?<![\w-])|(?<=%2F))data(?:/|%2F)avatar(?:/|%2F))\d{3}(?:/|%2F)\d{2}(?:/|%2F)\d{2}(?:/|%2F)\d{2}(?=_)',
+  caseSensitive: false,
+);
+
+/// The uids of several members in one value of a field ending in `uids` ([_memberNameEnds]): `uids=1000,1001` of a url
+/// or a form, `uids%3D1000%2C1001` in an url-encoded one, `uids: 1000, 1001` printed. The field patterns end a value at
+/// its first comma, which left the uids after it; the list is redacted whole first.
+final _uidListRe = RegExp(
+  '(?<key>(?:(?<=%26|%3F)|(?<![\\w-]))["\']?[\\w-]*?uids["\']?(?:\\s*[:=]\\s*|%3D))'
+  r'(?<value>\d+(?:\s*(?:,|%2C)\s*\d+)+)',
+  caseSensitive: false,
+);
+
+/// A window of the forum whose handle ends in the uid of the member it is about: `handlekey=showmsg_1001` of a chat,
+/// also in an url-encoded url, encoded once or twice (`%26handlekey%3Dshowmsg_1001`, `%2526handlekey%253Dshowmsg_1001`),
+/// and printed (`handleKey: showmsg_1001` of a model,
+/// `"handlekey":"showmsg_1001"`). The uid is masked; the name of the window stays (`handlekey=login`, a handle of no
+/// member, is left as it is). A handle the forum is known to number by something else keeps its number
+/// ([_handleKeysOfOtherIds]); any other handle is masked, as its number may be a uid.
+final _handleKeyUidRe = RegExp(
+  '(?<key>(?:(?<=%26|%3F|%2526|%253F)|(?<![\\w-]))["\']?handlekey["\']?(?:\\s*[:=]\\s*|%3D|%253D)["\']?(?<name>[a-z_]*_))'
+  r'(?<value>\d+)(?![\w-])',
+  caseSensitive: false,
+);
+
+/// The names of the forum's windows ([_handleKeyUidRe]) whose number is not a uid, as the forum and the plugin build
+/// them: a feed (`qreply_704`, `qrelay_704` with `feedid=704`, or the thread in the relay the app sends,
+/// `c_delete_709`), a comment (`editcommenthk_61` with `cid=61`), a doing and its comments (`doinghk_3`, `doing_3` with
+/// `doid=3`, `msg_1` with `docid=1`), a blog
+/// (`delbloghk_15` with `blogid=15`), a group of friends (`edithk_1` with `group=1`), a message (`pmreporthk_878` with
+/// `pmid=878`, `pmignorehk_172` with `plid=172`). Only names whose number is never a member's and never masked itself:
+/// `reportbloghk_` (a report of a member's space), `followbkame_` (`fuid`), `pmdeletehk_` (whose number is not always a
+/// message) and `savephoto_` (an `aid`, masked as a field) are not here, nor is any name not seen yet.
+const _handleKeysOfOtherIds = {
+  'qreply_',
+  'qrelay_',
+  'c_delete_',
+  'replycommenthk_',
+  'editcommenthk_',
+  'delcommenthk_',
+  'reportcommenthk_',
+  'doinghk_',
+  'doing_',
+  'msg_',
+  'lsbloghk_',
+  'delbloghk_',
+  'stickbloghk_',
+  'ignorehk_',
+  'edithk_',
+  'pmreporthk_',
+  'pmignorehk_',
+};
+
+/// [_keep] for [_handleKeyUidRe], keeping the number of a handle in [_handleKeysOfOtherIds].
+String _keepHandleKey(Match m) {
+  final name = (m as RegExpMatch).namedGroup('name')!.toLowerCase();
+  return _handleKeysOfOtherIds.contains(name) ? m[0]! : _keep(m);
+}
+
+/// A field of a member ([_memberNameEnds], and the forum's `authorid` and `noticeauthor`) in an url-encoded url (`url=…%3Fmod%3Dspacecp%26touid%3D1001%26pmid%3D0`, a
+/// chat handed to a page or the in-app browser), after an encoded `?` or `&`, encoded once or twice
+/// (`%2526touid%253D1001`): up to the next encoded `&`. The field patterns read a field only before a plain `=` or `:`,
+/// and every url the app builds with a handle ending in a uid ([_handleKeyUidRe]) carries that uid in such a field too.
+final _encodedMemberRe = RegExp(
+  '(?<key>(?<=%26|%3F|%2526|%253F)(?:$_memberNameEnds|authorid|noticeauthor)(?:%3D|%253D))'
+  r'''(?<value>(?:(?!%26|%2526)[^&\s;,}\]"'])+)''',
+  caseSensitive: false,
+);
+
+/// The short address of a member's profile (`space-uid-1001.html`, `space-username-Bob.html`, also after an url-encoded
+/// `/`, once or twice): its uid or name, which the field patterns do not read as a field.
+///
+/// The value is looked for in the 200 characters after the head, more than a name of the forum url-encoded takes: an
+/// unbounded value with no `.html` after it would be scanned again from each head before it in the same run of
+/// characters (`.space-uid-a.space-uid-a…`).
+final _spaceLinkRe = RegExp(
+  r'(?<key>(?:(?<=%2F|%252F)|(?<![\w-]))space-(?:uid|username)-)(?<value>[^\s/?#&]{1,200}?)(?=\.html)',
+  caseSensitive: false,
+);
+
+/// The statement `SqliteException` prints with its text (`Causing statement: INSERT …, parameters: 1001, Bob`).
+final _sqlStatementRe = RegExp(r'Causing statement(?: \(at position \d+\))?: ');
+
+/// What `SqliteException` prints between the statement and its parameters.
+const _sqlParametersMark = ', parameters: ';
+
+/// Where the parameters of a statement ([_maskSqlParameters]) end before the end of the text: a line break before a
+/// stack trace (talker's `StackTrace: `, a frame such as `#0      main (package:…)`) or before the head of the next
+/// log entry ([_logEntryHeadRe]).
+final _sqlParametersEndRe = RegExp(
+  r'\r?\n(?=StackTrace: |#\d+ +[^\r\n]*\((?:dart|package|file|org-dartlang-sdk):[^\r\n]*\)[ \t]*(?:\r?\n|$)|'
+  r'\[[^\]\r\n]{1,40}\] \| \d)',
+);
+
+/// [text] with the parameters of the statements SQLite refused redacted: the values of the row, printed raw (a
+/// member's name, a draft or a post kept offline, over as many lines as it has). The statement stays: it tells the
+/// table and the columns. A statement without parameters, or whose parameters are already redacted, is left as it is.
+String _maskSqlParameters(String text) {
+  if (!text.contains('Causing statement')) {
+    return text;
+  }
+  final out = StringBuffer();
+  var copied = 0;
+  var from = 0;
+  for (;;) {
+    final statement = _sqlStatementRe.allMatches(text, from).firstOrNull;
+    if (statement == null) {
+      break;
+    }
+    final stop = _sqlParametersEndRe.allMatches(text, statement.end).firstOrNull?.start ?? text.length;
+    from = stop;
+    // The line breaks ending the text (the last entry of a file) stay.
+    var end = stop;
+    while (end > statement.end && (text.codeUnitAt(end - 1) == _lf || text.codeUnitAt(end - 1) == _cr)) {
+      end--;
+    }
+    // Searched up to that end only: a statement without parameters is not given those of a later log entry, and no
+    // part of the text is searched twice.
+    final at = text.substring(statement.end, end).indexOf(_sqlParametersMark);
+    if (at < 0) {
+      continue;
+    }
+    final start = statement.end + at + _sqlParametersMark.length;
+    final value = text.substring(start, end);
+    if (value.isEmpty || value == redactionMask) {
+      continue;
+    }
+    out
+      ..write(text.substring(copied, start))
+      ..write(redactionMask);
+    copied = end;
+  }
+  return copied == 0 ? text : (out..write(text.substring(copied))).toString();
+}
+
 /// IPv4 addresses (each part checked to be at most 255 when replacing).
 final _ipv4Re = RegExp(r'(?<![\w.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\w.]|\.\d)');
 
@@ -718,7 +880,14 @@ String redactSensitive(String text) => text.isEmpty ? text : _guarded(text, _red
 
 /// [redactSensitive], which can throw.
 String _redactSensitive(String text) {
-  var out = _redactCredentials(text, _secretFieldRes);
+  // First, so that the parameters of a statement are redacted whole: the passes below read their text as fields.
+  var out = _maskSqlParameters(text);
+  // Before the field patterns, which would end the value at its first comma.
+  out = out.replaceAllMapped(_uidListRe, _keep);
+  out = _redactCredentials(out, _secretFieldRes);
+  out = out.replaceAllMapped(_handleKeyUidRe, _keepHandleKey);
+  out = out.replaceAllMapped(_encodedMemberRe, _keep);
+  out = out.replaceAllMapped(_spaceLinkRe, _keep);
   out = out.replaceAllMapped(_formPostFormRe, _keepContentForm);
   out = _maskMapValues(out, _formPostMapKeyRe);
   out = out.replaceAllMapped(_contentFormRe, _keepContentForm);
@@ -734,6 +903,7 @@ String _redactSensitive(String text) {
   out = _redactRepairForm(out);
   out = _redactFormPostLines(out);
   out = out.replaceAllMapped(_emailRe, (_) => redactionMask);
+  out = out.replaceAllMapped(_avatarPathRe, (m) => '${(m as RegExpMatch).namedGroup('key')}…');
   return _maskWholeValues(out, opened);
 }
 

@@ -2,8 +2,8 @@
   "ok": 1,
   "api": 1,
   "time": 1700000000,
-  "uid": 70,
-  "formhash": "f1f2f3f4",
+  "uid": 1070,
+  "formhash": "XXXXXXXX",
   "checknewpm": "",
   "type": "modcp_report",
   "schema": 28,
@@ -53,7 +53,7 @@
     "url": "forum.php?mod=modcp&action=report&fid=2",
     "method": "POST",
     "fields": {
-      "formhash": "f1f2f3f4",
+      "formhash": "XXXXXXXX",
       "reportsubmit": "true"
     },
     "ids_field": "reportids[]",

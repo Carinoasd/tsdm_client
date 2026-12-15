@@ -250,7 +250,7 @@ void main() {
       expect(alice?.savedAt, now);
       expect((await store.load(SavedAnswerKind.homepage, uid: 4243))?.answer['uid'], 4243);
       expect((await store.load(SavedAnswerKind.homepage, uid: null))?.answer['uid'], 0);
-      expect(await store.load(SavedAnswerKind.homepage, uid: 37), isNull);
+      expect(await store.load(SavedAnswerKind.homepage, uid: 1037), isNull);
       expect(await store.load(SavedAnswerKind.guide, uid: 4242), isNull, reason: 'another kind');
     });
 

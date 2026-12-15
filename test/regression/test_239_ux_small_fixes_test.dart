@@ -105,7 +105,7 @@ import 'package:tsdm_client/widgets/reply_bar/bloc/reply_bloc.dart';
 import 'package:tsdm_client/widgets/reply_bar/reply_bar.dart';
 import 'package:tsdm_client/widgets/reply_bar/repository/reply_repository.dart';
 
-const _alice = UserLoginInfo(username: 'Alice', uid: 31);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1031);
 
 /// A request the fake forum saw.
 typedef _Request = ({String method, Uri uri, String body, bool singleAttempt});
@@ -342,9 +342,9 @@ const _replyParameters = ReplyParameters(
   fid: '2',
   tid: '9600001',
   postTime: '1700000000',
-  formHash: 'f1f2f3f4',
+  formHash: 'XXXXXXXX',
   subject: '',
-  viewerUid: 31,
+  viewerUid: 1031,
 );
 
 void main() {
@@ -515,11 +515,11 @@ void main() {
       await repository
           .replyHistoryPersonalMessage(
             targetUrl: '$baseUrl/home.php?mod=spacecp&ac=pm&op=send&pmid=1&daterange=0&pmsubmit=yes&inajax=1',
-            formHash: 'f1f2f3f4',
+            formHash: 'XXXXXXXX',
             message: 'hi',
           )
           .run();
-      await repository.replyPersonalMessage('1000', {'formhash': 'f1f2f3f4', 'message': 'hi'}).run();
+      await repository.replyPersonalMessage('1000', {'formhash': 'XXXXXXXX', 'message': 'hi'}).run();
       final posts = forum.requests.where((r) => r.method == 'POST').toList();
       expect(posts, hasLength(4));
       expect(posts.map((r) => r.singleAttempt), everyElement(isTrue));
@@ -1332,7 +1332,7 @@ void main() {
       forum.answer = (r) => _json({
         'ok': 0,
         'api': 1,
-        'uid': 31,
+        'uid': 1031,
         'error': 'message',
         'login': 0,
         'type': 'thread',
@@ -1423,7 +1423,7 @@ void main() {
     test('N4. an exception while sending is a failed upload, not "uploading" for good', () async {
       final form = jsonDecode(File('test/data/tsdmapp/post_v16_newthread.json').readAsStringSync()) as Object;
       final repository = PostEditRepository.withTransport(
-        currentUid: () => 31,
+        currentUid: () => 1031,
         getPage: (url) async => right(
           Response<dynamic>(requestOptions: RequestOptions(), data: jsonEncode(form), statusCode: 200),
         ),
@@ -1526,13 +1526,13 @@ void main() {
     });
 
     test('N5. offline, a page asked past the last one reads the last page saved', () async {
-      await storage.saveCookie(username: 'Alice', uid: 31, cookie: {'Ystv_2132_auth': 'x31'});
+      await storage.saveCookie(username: 'Alice', uid: 1031, cookie: {'Ystv_2132_auth': 'x31'});
       await settings.setValue(SettingsKeys.offlineThreads, true);
-      final offline = OfflineThreadRepository(storage: storage, settings: settings, currentUid: () => 31);
+      final offline = OfflineThreadRepository(storage: storage, settings: settings, currentUid: () => 1031);
       final repository = ThreadRepository(offline: offline);
       final answer =
           jsonDecode(File('test/data/tsdmapp/thread_v3_plain.json').readAsStringSync()) as Map<String, dynamic>
-            ..['uid'] = 31
+            ..['uid'] = 1031
             ..['page'] = 3
             ..['pages'] = 3;
       final tid = '${(answer['thread'] as Map<String, dynamic>)['tid']}';
@@ -1784,7 +1784,7 @@ void main() {
 const _replyWindow = '''
 <?xml version="1.0" encoding="utf-8"?>
 <root><![CDATA[<form method="post" id="postform" action="forum.php?mod=post&amp;action=reply&amp;fid=2&amp;tid=9600001&amp;extra=page%3D1&amp;replysubmit=yes&amp;infloat=yes&amp;handlekey=reply">
-<input type="hidden" name="formhash" value="f1f2f3f4" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 <input type="hidden" name="handlekey" value="reply" />
 <input type="hidden" name="noticeauthor" value="x" />
 <input type="hidden" name="noticetrimstr" value="y" />

@@ -297,7 +297,10 @@ class _ForumSectionState extends State<_ForumSection> {
                   excludeFromSemantics: true,
                   child: TextButton.icon(
                     key: const ValueKey('forum-watch-forum-add'),
-                    onPressed: _loading ? null : _add,
+                    // Never turned off while the forums of the index load: a button turned off hands the keyboard
+                    // focus to the control before it, where the next Enter does something else. _add does nothing
+                    // meanwhile.
+                    onPressed: _add,
                     icon: _loading
                         ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(Icons.add),
@@ -552,7 +555,8 @@ class _ScopeSectionState extends State<_ScopeSection> {
                   ),
                 TextButton.icon(
                   key: const ValueKey('forum-watch-scope-pick'),
-                  onPressed: _loading ? null : _pick,
+                  // Never turned off, as the add button of the forums (_pick does nothing while the index loads).
+                  onPressed: _pick,
                   icon: _loading
                       ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.edit_outlined),

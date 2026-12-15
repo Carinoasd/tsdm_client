@@ -42,7 +42,7 @@ Response<dynamic> _response(Object? data) =>
     Response<dynamic>(requestOptions: RequestOptions(), data: data, statusCode: 200);
 
 String _page({String? aid = '1601', bool form = true}) =>
-    "<html><head><script>var discuz_uid = '31';</script></head><body>"
+    "<html><head><script>var discuz_uid = '1031';</script></head><body>"
     '${form ? '<form id="postform">' : '<div>'}'
     '${aid == null ? '' : '<input type="hidden" name="activityaid" id="activityaid" value="$aid" />'}'
     '${form ? '</form>' : '</div>'}'
@@ -64,8 +64,8 @@ Map<String, dynamic> _edited(int tid, int pid) => {
   'ok': 1,
   'api': 1,
   'time': 1792705300,
-  'uid': 31,
-  'formhash': 'f1f2f3f4',
+  'uid': 1031,
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': 'redirect',
@@ -87,7 +87,7 @@ final class _Harness {
   final posts = <(String, Map<String, String>)>[];
 
   late final repo = PostEditRepository.withTransport(
-    currentUid: () => 31,
+    currentUid: () => 1031,
     getPage: (url) async {
       gets.add(url);
       if (url.contains('tsdmapp=json')) {
@@ -289,7 +289,7 @@ void main() {
           'error': 'message',
           'message': '抱歉，裁判已进行过评判，您不能再进行编辑',
           'login': 0,
-          'uid': 31,
+          'uid': 1031,
           'message_key': 'debate_umpire_comment_invalid',
         },
         page: right(_page()),

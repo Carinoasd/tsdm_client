@@ -1,17 +1,22 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:tsdm_client/extensions/string.dart';
+import 'package:tsdm_client/features/local_notice/account_notice_id.dart';
 import 'package:tsdm_client/features/local_notice/direct_reply.dart';
 import 'package:tsdm_client/features/local_notice/keys.dart';
 import 'package:tsdm_client/features/local_notice/opt_in_notifications.dart';
+import 'package:tsdm_client/features/local_notice/take_back.dart';
 import 'package:tsdm_client/features/notification/models/models.dart';
 import 'package:tsdm_client/features/notification/utils/notice_info.dart';
+import 'package:tsdm_client/features/notification/utils/notice_page_tab.dart';
 import 'package:tsdm_client/features/notification/utils/push_rules.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/utils/platform.dart';
+
+export 'package:tsdm_client/features/local_notice/account_notice_id.dart';
 
 /// Id of the notification channel carrying auto sync results.
 ///
@@ -71,18 +76,16 @@ bool get autoSyncPostsNotifications => systemNotificationGate.posts;
 /// and the setting to announce them. The opt-in platforms (iOS, macOS, Linux) announce the account in use only.
 bool get alwaysPostsNotifications => systemNotificationGate.platform.alwaysPosts;
 
-/// Id of the notification of account [uid] while the auto sync announces every logged-in account
-/// (`SettingsKeys.backgroundSyncAllAccounts`): one notification per account, a newer result replacing only that
-/// account's. Never [localNoticeId], nor the persistent notification of the service (`backgroundSyncNotificationId`).
-int localNoticeIdOf(int uid) => _accountIdBase | (uid & _accountIdMask);
-
-const _accountIdBase = 0x10000000;
-const _accountIdMask = 0x0FFFFFFF;
-
 /// Whether [id] is the id of an auto sync notification: [localNoticeId], one of [localNoticeIdOf], or one offering the
 /// direct reply ([directReplyNoticeIdOf]).
 bool isLocalNoticeId(int? id) =>
-    id == localNoticeId || (id != null && (id & ~_accountIdMask) == _accountIdBase) || isDirectReplyNoticeId(id);
+    id == localNoticeId ||
+    (id != null && (id & ~localNoticeAccountIdMask) == localNoticeAccountIdBase) ||
+    isDirectReplyNoticeId(id);
+
+/// The kind of the auto sync notification [id] in a log line, never the number (the id of an account's notification
+/// holds its uid): `shared` ([localNoticeId]), `reply` (one offering the direct reply) or `own` ([localNoticeIdOf]).
+String localNoticeIdKind(int id) => id == localNoticeId ? 'shared' : (isDirectReplyNoticeId(id) ? 'reply' : 'own');
 
 /// Group (Android) of the notifications about account [uid] (0 when none is known): the auto sync's and the ones of
 /// a reply typed in a notification that was not sent.
@@ -112,10 +115,10 @@ int? _uidOfGroup(String? group) {
 }
 
 /// Id of the summary of the group of account [uid] ([localNoticeGroupOf]).
-int localNoticeGroupSummaryIdOf(int uid) => _summaryIdBase | ((uid > 0 ? uid : 0) & _accountIdMask);
+int localNoticeGroupSummaryIdOf(int uid) => _summaryIdBase | ((uid > 0 ? uid : 0) & localNoticeAccountIdMask);
 
 /// Whether [id] is the id of the summary of a group ([localNoticeGroupSummaryIdOf]).
-bool isLocalNoticeGroupSummaryId(int? id) => id != null && (id & ~_accountIdMask) == _summaryIdBase;
+bool isLocalNoticeGroupSummaryId(int? id) => id != null && (id & ~localNoticeAccountIdMask) == _summaryIdBase;
 
 const _summaryIdBase = 0x70000000;
 
@@ -280,7 +283,7 @@ LocalNotificationContent localNotificationContentOf(
     title: title,
     body: several ? '${head.body}\n$counts' : head.body,
     payload: target == null
-        ? base
+        ? LocalNoticeKeys.withTab(base, _tabOf(info))
         : LocalNoticeKeys.withTarget(LocalNoticeKeys.openNotificationOf(account!.uid), target),
     lines: several ? [for (final line in info.lines) _lineOf(translations, line)] : const [],
     summary: several
@@ -358,6 +361,18 @@ LocalNoticeTarget? _targetOf(NotificationAutoSyncInfo info, {bool named = false}
   };
   return target == null || target.isEmpty ? null : target;
 }
+
+/// The tab of the notice page a tap on the notification of [info] opens on when it names no single item to open: the
+/// private messages or the broadcast messages when they are the only kind new. Notices name none: a pushed page starts
+/// on them and the home shell's tab keeps the one it shows; such a payload stays the plain one every version reads.
+NoticePageTab? _tabOf(NotificationAutoSyncInfo info) => switch (noticePageTabOfCounts(
+  notice: info.notice,
+  personalMessage: info.personalMessage,
+  broadcastMessage: info.broadcastMessage,
+)) {
+  NoticePageTab.notice || null => null,
+  final tab => tab,
+};
 
 /// The counts of new items of [info], the kinds with none left out: "2 条提醒 · 1 条私信".
 String _countsOf(Translations translations, NotificationAutoSyncInfo info) {
@@ -605,8 +620,13 @@ Future<void> showLocalNotificationWith({
   if (shown != null) {
     await replaceDirectReplySlot(plugin, slot: slot, sharedId: content.id, id: id, tag: tag, shown: shown);
   }
-  // The target stays out of the log (the tag names it): only whether this one offers the direct reply.
-  talker.debug('posting auto sync notification id=$id reply=${tag != null}');
+  // Neither the target (the tag names it) nor the id (an account's holds its uid) goes in the log: only its kind.
+  talker.debug('posting auto sync notification: ${localNoticeIdKind(id)}');
+  if (tag == null) {
+    // Which account the id announces from now on, for taking it back once read ([takeBackSyncNotifications]); one
+    // offering the direct reply has its time in its pin.
+    await recordLocalNoticePost(storage, id: id, uid: account?.uid);
+  }
   final nd = buildLocalNotificationDetails(
     channelName: noticeChannelName(translations, category),
     category: category,

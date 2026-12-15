@@ -15,6 +15,7 @@ import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/utils/clipboard.dart';
 import 'package:tsdm_client/utils/export_file.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 
 /// Floors under which the export is built on the UI isolate: starting an isolate costs more than it saves.
@@ -360,8 +361,9 @@ Future<void> writeExportFile(
         message: tr.saved(filePath: filePath),
       );
     }
-  } on Exception catch (e, st) {
-    talker.handle(e, st, 'failed to export a thread');
+  } on Exception catch (e) {
+    // Not handled with its own text: a file error names the file chosen to save to, under the home directory.
+    talker.warning('failed to export a thread: ${errorWithoutQuote(e)}');
     if (context.mounted) {
       showSnackBar(context: context, message: tr.failed);
     }

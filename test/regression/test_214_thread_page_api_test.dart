@@ -58,7 +58,7 @@ Post _post(String name, int pid) => _page(name).postList.firstWhere((e) => e.pos
 Map<String, Object?> _unknown(String document) => {
   'ok': 0,
   'error': 'unknown',
-  'formhash': 'abcd1234',
+  'formhash': 'YYYYYYYY',
   'head': '<link href="forum.php?mod=viewthread&amp;tid=9199345" rel="canonical" />',
   'document': document,
 };
@@ -196,7 +196,7 @@ void main() {
       expect(reply.fid, '2');
       expect(reply.tid, '9199345');
       expect(reply.postTime, '1700000000');
-      expect(reply.formHash, 'f1f2f3f4');
+      expect(reply.formHash, 'XXXXXXXX');
       expect(reply.subject, '');
 
       // The medal menus of the page, one per menu.
@@ -328,11 +328,11 @@ void main() {
       expect(reversed.postList.map((e) => e.postFloor).skip(1), [302, 301, 300, 299, 298, 297, 296, 295, 294]);
 
       final author = _page('thread_v3_long_author.json');
-      expect(_json('thread_v3_long_author.json')['authorid'], 31);
+      expect(_json('thread_v3_long_author.json')['authorid'], 1031);
       expect(author.totalPages, 1);
       expect(author.postList.map((e) => e.postID), ['4043']);
       expect(author.postList.single.postFloor, 1, reason: 'the position the forum numbers the filtered list with');
-      expect(author.postList.single.author.uid, '31');
+      expect(author.postList.single.author.uid, '1031');
     });
 
     test('a page past the last one: the forum answers the last page', () {
@@ -355,7 +355,7 @@ void main() {
       expect(page.replyCount, 3);
 
       // Built on its own, the placeholder is an empty floor, nothing thrown on the null fields.
-      final post = Post.fromApi(deleted, tid: '9199091', fid: 6, viewerUid: 35, page: 1);
+      final post = Post.fromApi(deleted, tid: '9199091', fid: 6, viewerUid: 1035, page: 1);
       expect(post.postID, '3208');
       expect(post.postFloor, 3);
       expect(post.author.uid, isNull);
@@ -414,9 +414,9 @@ void main() {
       final floor = _floor('thread_v3_plain.json', 3938);
       expect(post.postID, '3938');
       expect(post.postFloor, 1);
-      expect(post.author.name, 'ag_admin');
-      expect(post.author.uid, '32');
-      expect(post.author.url, '$baseUrl/home.php?mod=space&uid=32');
+      expect(post.author.name, 'Chuck');
+      expect(post.author.uid, '1032');
+      expect(post.author.url, '$baseUrl/home.php?mod=space&uid=1032');
       expect(post.author.avatarUrl, '$baseUrl/data/avatar/noavatar.svg');
       // The forum's wall clock (+8, the answer's `timeoffset`), as the page prints it, whatever the device's zone.
       expect(post.publishTime, tsdmAppWallClockTime(1790763526, 8));
@@ -444,7 +444,7 @@ void main() {
       expect(report.pid, 3938);
       expect(report.tid, 9199345);
       expect(report.fid, 2);
-      expect(report.viewerUid, 35);
+      expect(report.viewerUid, 1035);
 
       // The rate table.
       final rate = post.rate!;
@@ -453,9 +453,9 @@ void main() {
       expect(rate.attrList, ['威望', '理由']);
       expect(rate.rateStatus, '威望 +2');
       expect(rate.records, hasLength(1));
-      expect(rate.records.single.user.name, 'ag_low');
-      expect(rate.records.single.user.uid, '31');
-      expect(rate.records.single.user.url, '$baseUrl/home.php?mod=space&uid=31');
+      expect(rate.records.single.user.name, 'Carlos');
+      expect(rate.records.single.user.uid, '1031');
+      expect(rate.records.single.user.url, '$baseUrl/home.php?mod=space&uid=1031');
       expect(rate.records.single.user.avatarUrl, startsWith('https://'), reason: 'an external avatar, as it is');
       expect(rate.records.single.attrValueList, ['+ 2', '']);
 
@@ -468,7 +468,7 @@ void main() {
 
     test('a reply of the viewer: editable, not reportable; the sticky reply; a reply hidden from the viewer', () {
       final own = _post('thread_v3_plain.json', 3942);
-      expect(own.author.uid, '35');
+      expect(own.author.uid, '1035');
       expect(own.editUrl, '$baseUrl/forum.php?mod=post&action=edit&fid=2&tid=9199345&pid=3942&page=1');
       expect(own.reportTarget, isNull, reason: 'can.report 0: own post');
       expect(own.postFloor, 3);
@@ -480,7 +480,7 @@ void main() {
       expect(sticky.shareLink, '$baseUrl/forum.php?mod=redirect&goto=findpost&ptid=9199345&pid=3954');
       expect(sticky.replyAction, isNotNull, reason: 'can.reply 1');
       expect(sticky.reportTarget?.pid, 3954);
-      expect(sticky.data, contains('https://www.tsdm39.com/home.php?mod=space&amp;uid=35'));
+      expect(sticky.data, contains('https://www.tsdm39.com/home.php?mod=space&amp;uid=1035'));
 
       // "回帖仅作者可见": a reply hidden from the viewer has no content, no rate and no reply, as the page shows it.
       final hidden = _post('thread_v3_plain.json', 3940);
@@ -496,8 +496,8 @@ void main() {
       expect(rate.userCount, 1);
       expect(rate.attrList, ['威望', '理由']);
       expect(rate.rateStatus, '威望 +1');
-      expect(rate.records.single.user.name, 'ag_admin');
-      expect(rate.records.single.user.uid, '32');
+      expect(rate.records.single.user.name, 'Chuck');
+      expect(rate.records.single.user.uid, '1032');
       expect(rate.records.single.attrValueList, ['+ 1', 'ratenotify 驗收：預設通知']);
       expect(_post('thread_v3_rated.json', 200007).rate, isNull);
       expect(_post('thread_v3_rated.json', 200010).rate?.rateStatus, '威望 +20');
@@ -531,7 +531,7 @@ void main() {
         },
         tid: '1125',
         fid: 6,
-        viewerUid: 35,
+        viewerUid: 1035,
         page: 1,
       ).rate!;
       expect(two.userCount, 2);
@@ -547,7 +547,7 @@ void main() {
 
     test('the last edit', () {
       final post = _post('thread_v3_edited.json', 4436);
-      expect(post.lastEditUsername, 'ag_mid');
+      expect(post.lastEditUsername, 'Craig');
       expect(post.lastEditTime, '2026-10-16 02:02');
       expect(post.data, contains('pstatus'), reason: "the content keeps the page's edit line");
 
@@ -556,18 +556,18 @@ void main() {
         {..._floor('thread_v3_edited.json', 4436), 'lastedit': lastedit},
         tid: '9199773',
         fid: 11,
-        viewerUid: 35,
+        viewerUid: 1035,
         page: 1,
       );
-      final relative = withEdit({'username': 'ag_mid', 'time': '昨天 12:00', 'text': 'x'});
-      expect(relative.lastEditUsername, 'ag_mid');
+      final relative = withEdit({'username': 'Craig', 'time': '昨天 12:00', 'text': 'x'});
+      expect(relative.lastEditUsername, 'Craig');
       expect(relative.lastEditTime, '昨天 12:00');
       final seconds = withEdit({'username': 'a b', 'time': '2026-10-16 02:02:33'});
       expect(seconds.lastEditUsername, 'a b');
       expect(seconds.lastEditTime, '2026-10-16 02:02:33');
       for (final unread in [
         {'username': '', 'time': '', 'text': '本帖最后由 x 编辑'},
-        {'username': 'ag_mid', 'time': ''},
+        {'username': 'Craig', 'time': ''},
         {'username': '', 'time': '2026-10-16 02:02'},
       ]) {
         final post = withEdit(unread);
@@ -594,7 +594,7 @@ void main() {
         _floor('thread_v3_paid.json', 3055),
         tid: '9199057',
         fid: 25,
-        viewerUid: 35,
+        viewerUid: 1035,
         page: 1,
         pay: const {'price': 5, 'need_pay': 0, 'payers': 3},
       );
@@ -603,7 +603,7 @@ void main() {
         _floor('thread_v3_paid.json', 3055),
         tid: '9199057',
         fid: 25,
-        viewerUid: 35,
+        viewerUid: 1035,
         page: 1,
         pay: const {'price': 5, 'need_pay': 0, 'payers': null},
       );
@@ -612,7 +612,7 @@ void main() {
         {..._floor('thread_v3_paid.json', 3055), 'first': 0, 'position': 2},
         tid: '9199057',
         fid: 25,
-        viewerUid: 35,
+        viewerUid: 1035,
         page: 1,
         pay: const {'price': 5, 'need_pay': 1, 'payers': 3},
       );
@@ -621,7 +621,7 @@ void main() {
         _floor('thread_v3_paid.json', 3055),
         tid: '9199057',
         fid: 25,
-        viewerUid: 35,
+        viewerUid: 1035,
         page: 1,
         pay: const {'price': 5, 'need_pay': 1, 'payers': 3},
       );
@@ -641,7 +641,7 @@ void main() {
       expect(post.poll, isNotNull);
       expect(post.poll!.form, startsWith('<form id="poll"'));
       expect(post.poll!.form, _floor('thread_v3_poll.json', 3217)['poll_html']);
-      expect(post.poll!.viewerUid, 35);
+      expect(post.poll!.viewerUid, 1035);
       expect(post.rate?.rateStatus, '威望 +3', reason: 'the first floor rated');
 
       final guest = Post.fromApi(_floor('thread_v3_poll.json', 3217), tid: '9199099', fid: 2, viewerUid: 0, page: 1);
@@ -655,7 +655,7 @@ void main() {
         {...base, 'anonymous': 1, 'avatar': '', 'group': null},
         tid: '9199345',
         fid: 2,
-        viewerUid: 35,
+        viewerUid: 1035,
         page: 1,
       );
       expect(anonymous.author.name, '匿名');
@@ -666,10 +666,10 @@ void main() {
       expect(anonymous.postFloor, 2);
       // A moderator is given the real authorid of an anonymous floor: still anonymous, no uid to navigate to.
       final moderated = Post.fromApi(
-        {...base, 'anonymous': 1, 'author': '', 'avatar': '', 'authorid': 31},
+        {...base, 'anonymous': 1, 'author': '', 'avatar': '', 'authorid': 1031},
         tid: '9199345',
         fid: 2,
-        viewerUid: 32,
+        viewerUid: 1032,
         page: 1,
       );
       expect(moderated.author.name, '匿名');
@@ -678,7 +678,7 @@ void main() {
       expect(moderated.author.avatarUrl, isNull);
       expect(moderated.reportTarget, isNull);
 
-      final hot = Post.fromApi({...base, 'position': -1}, tid: '9199345', fid: 2, viewerUid: 35, page: 1);
+      final hot = Post.fromApi({...base, 'position': -1}, tid: '9199345', fid: 2, viewerUid: 1035, page: 1);
       expect(hot.postFloor, isNull);
 
       final refused = Post.fromApi(
@@ -688,7 +688,7 @@ void main() {
         },
         tid: '9199345',
         fid: 2,
-        viewerUid: 35,
+        viewerUid: 1035,
         page: 1,
       );
       expect(refused.replyAction, isNull);
@@ -703,7 +703,7 @@ void main() {
         },
         tid: '9199345',
         fid: 2,
-        viewerUid: 35,
+        viewerUid: 1035,
         page: 3,
       );
       final urls = base['urls'] as Map<String, dynamic>;
@@ -723,13 +723,13 @@ void main() {
         },
         tid: '9199345',
         fid: 2,
-        viewerUid: 32,
+        viewerUid: 1032,
         page: 1,
         draft: true,
       );
       expect(draft.isDraft, isTrue);
       expect(
-        Post.fromApi(first, tid: '9199345', fid: 2, viewerUid: 35, page: 1, draft: true).isDraft,
+        Post.fromApi(first, tid: '9199345', fid: 2, viewerUid: 1035, page: 1, draft: true).isDraft,
         isFalse,
         reason: 'not editable',
       );
@@ -750,7 +750,7 @@ void main() {
         },
         tid: '9199345',
         fid: 2,
-        viewerUid: 35,
+        viewerUid: 1035,
         page: 1,
       );
       final open = withPacket('static/image/post/rp-1.svg');
@@ -764,7 +764,7 @@ void main() {
         {...base, 'body_html': '<div id="ts_packet"><a href="x"><img src="static/image/post/rp-2.svg" /></a></div>'},
         tid: '9199345',
         fid: 2,
-        viewerUid: 35,
+        viewerUid: 1035,
         page: 1,
       );
       expect(inBody.packetUrl, isNull);
@@ -795,7 +795,7 @@ void main() {
       expect(page.tid, '9199345');
       expect(page.postList.map((e) => e.postID), contains('3954'));
       expect(page.postList.map((e) => e.postID), isNot(contains('1')), reason: 'the garbage document');
-      expect(page.replyParameters?.formHash, 'f1f2f3f4');
+      expect(page.replyParameters?.formHash, 'XXXXXXXX');
     });
 
     test('the message of the plugin: the login prompt', () async {
@@ -819,7 +819,7 @@ void main() {
           await _repository(
             html,
             contentType: 'text/html; charset=utf-8',
-          ).fetchThreadPage(tid: '9199345', pageNumber: 5, pageFallback: 1, onlyVisibleUid: '31').run(),
+          ).fetchThreadPage(tid: '9199345', pageNumber: 5, pageFallback: 1, onlyVisibleUid: '1031').run(),
         );
         expect(page.currentPage, 1);
         expect(page.totalPages, 1);
@@ -865,7 +865,7 @@ void main() {
     });
 
     test('the antitheft challenge (unknown without the posts) is still an answer without content', () {
-      final challenge = _unknown('<form id="x"><input name="formhash" value="abcd1234" /></form>');
+      final challenge = _unknown('<form id="x"><input name="formhash" value="YYYYYYYY" /></form>');
       expect(tsdmAppAnswerWithoutContent(challenge), isTrue);
       expect(tsdmAppAnswerWithoutContent(jsonEncode(challenge)), isTrue);
       expect(tsdmAppAnswerWithoutPage(challenge), isFalse);

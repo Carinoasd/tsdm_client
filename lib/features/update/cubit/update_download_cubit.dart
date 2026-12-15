@@ -10,6 +10,7 @@ import 'package:tsdm_client/features/update/repository/release_update_repository
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/git_info.dart';
+import 'package:tsdm_client/utils/logger.dart';
 
 export 'package:tsdm_client/features/update/repository/release_update_repository.dart'
     show UpdateDownloadFailure, UpdateTarget;
@@ -175,7 +176,7 @@ class UpdateDownloadCubit extends Cubit<UpdateDownloadState> with DropEmitAfterC
       _warn('update restore failed: ${error.failure}');
       if (_token == token && !token.isCancelled) _stage(UpdateDownloadStatus.failed, failure: error.failure);
     } on Exception catch (error) {
-      _warn('update restore failed: $error');
+      _warn('update restore failed: ${_told(error)}');
       if (_token == token && !token.isCancelled) {
         _stage(UpdateDownloadStatus.failed, failure: UpdateDownloadFailure.network);
       }
@@ -228,7 +229,7 @@ class UpdateDownloadCubit extends Cubit<UpdateDownloadState> with DropEmitAfterC
       _warn('update download failed: ${error.failure}');
       if (_token == token && !token.isCancelled) _stage(UpdateDownloadStatus.failed, failure: error.failure);
     } on Exception catch (error) {
-      _warn('update download failed: $error');
+      _warn('update download failed: ${_told(error)}');
       if (_token == token && !token.isCancelled) {
         _stage(UpdateDownloadStatus.failed, failure: UpdateDownloadFailure.network);
       }
@@ -268,7 +269,7 @@ class UpdateDownloadCubit extends Cubit<UpdateDownloadState> with DropEmitAfterC
         _stage(UpdateDownloadStatus.failed, failure: UpdateDownloadFailure.install);
       }
     } on Exception catch (error) {
-      _warn('update install failed: $error');
+      _warn('update install failed: ${_told(error)}');
       _stage(UpdateDownloadStatus.failed, failure: UpdateDownloadFailure.install);
     }
   }
@@ -284,6 +285,10 @@ class UpdateDownloadCubit extends Cubit<UpdateDownloadState> with DropEmitAfterC
       _stage(UpdateDownloadStatus.failed, failure: UpdateDownloadFailure.install);
     }
   }
+
+  /// [error] as a failure line tells it: a file error without its paths (the folder of the updates, under the home
+  /// directory of the user of the device), a network error whole (the address of the release).
+  static String _told(Exception error) => error is io.FileSystemException ? errorWithoutQuote(error) : '$error';
 
   /// Failures are logged for reports (GitHub #172); logging must not throw where no logger was set up (tests).
   static void _warn(String message) {

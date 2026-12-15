@@ -39,7 +39,7 @@ import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.d
 
 String _data(String name) => File('test/data/$name').readAsStringSync();
 
-const _uid = 31;
+const _uid = 1031;
 const _tid = 9202774;
 
 FollowedThread _thread(int tid, {int seen = 0, int known = 0, DateTime? checked, bool notified = false}) =>

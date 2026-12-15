@@ -10,7 +10,7 @@
 </h3>
 <div class="c" id="hkey_magics">
 <div id="return_magics"></div>
-<input type="hidden" name="formhash" value="f1f2f3f4" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 <input type="hidden" name="handlekey" value="magics" />
 <input type="hidden" name="operation" value="use" />
 <input type="hidden" name="magicid" value="32" />

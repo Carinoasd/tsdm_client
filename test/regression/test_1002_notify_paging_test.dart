@@ -26,7 +26,7 @@ import 'package:tsdm_client/features/tsdmapp/v4.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 34;
+const _uid = 1034;
 final int _now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
 /// The bound a poll stored a day ago: every notice below is newer.
@@ -104,7 +104,7 @@ final class _Notify {
       'version': version,
       'time': pageTime,
       'uid': _uid,
-      'formhash': 'f1f2f3f4',
+      'formhash': 'XXXXXXXX',
       'timeoffset': 8,
       'notices': slice,
       'limit': limit,
@@ -120,7 +120,7 @@ final class _Notify {
     'version': version,
     'time': time ?? _now,
     'uid': _uid,
-    'formhash': 'f1f2f3f4',
+    'formhash': 'XXXXXXXX',
     'timeoffset': 8,
     'counts': {'notice': all.length, 'pm': 0, 'announce': 0},
     'pm_last': 0,
@@ -234,7 +234,7 @@ void main() {
         'version': '4.0.0',
         'time': _now,
         'uid': _uid,
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'timeoffset': 8,
         'notices': notices.skip(200).take(200).toList(),
         'limit': 200,

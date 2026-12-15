@@ -14,6 +14,7 @@ import 'package:tsdm_client/features/local_notice/keys.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/utils/log_redaction.dart';
+import 'package:tsdm_client/utils/logger.dart';
 
 /// The text of a reply typed in a notification that was not sent, kept the moment it fails.
 ///
@@ -106,7 +107,7 @@ final class DirectReplyDraftInbox {
       await temp.rename(file.path);
       return id;
     } on Object catch (e) {
-      _warn('direct reply: the text was not kept for the app: $e');
+      _warn('direct reply: the text was not kept for the app: ${errorWithoutQuote(e)}');
       return null;
     }
   }
@@ -119,7 +120,7 @@ final class DirectReplyDraftInbox {
     try {
       return _file(await _directory(), '$id.done').existsSync();
     } on Object catch (e) {
-      _warn('direct reply: inbox not read: $e');
+      _warn('direct reply: inbox not read: ${errorWithoutQuote(e)}');
       return false;
     }
   }
@@ -137,7 +138,7 @@ final class DirectReplyDraftInbox {
         await _file(dir, '$id.done').writeAsString('', flush: true);
       }
     } on Object catch (e) {
-      _warn('direct reply: inbox not marked: $e');
+      _warn('direct reply: inbox not marked: ${errorWithoutQuote(e)}');
     }
   }
 
@@ -200,7 +201,7 @@ final class DirectReplyDraftInbox {
           }
           pending.add(item..file = file);
         } on Object catch (e) {
-          _warn('direct reply: inbox file skipped: $e');
+          _warn('direct reply: inbox file skipped: ${errorWithoutQuote(e)}');
         }
       }
       pending.sort((a, b) => a.at.compareTo(b.at));
@@ -238,11 +239,11 @@ final class DirectReplyDraftInbox {
           await _file(dir, '${item.id}.done').writeAsString('', flush: true);
           await item.file.delete();
         } on Object catch (e) {
-          _warn('direct reply: inbox item not moved, left for later: $e');
+          _warn('direct reply: inbox item not moved, left for later: ${errorWithoutQuote(e)}');
         }
       }
     } on Object catch (e) {
-      _warn('direct reply: inbox not read: $e');
+      _warn('direct reply: inbox not read: ${errorWithoutQuote(e)}');
     }
     return moved;
   }
@@ -391,6 +392,9 @@ Future<void> keepFailedReplyDraft(
 
 /// Log [message] without ever throwing: in the failing isolate the log may be what could not be set up (`talker` is
 /// then not set), and the notification telling the reply was not sent must still be posted.
+///
+/// An error of the files of the inbox goes in as [errorWithoutQuote] tells it: their names start with the uid of the
+/// account, and they hold the text typed.
 void _warn(String message, {bool info = false}) {
   try {
     if (info) {

@@ -760,6 +760,9 @@ class _AppState extends State<App> with WindowListener, WidgetsBindingObserver, 
                       );
                       // The current account may be one of them: its button shows the recorded check-in.
                       context.read<CheckinBloc>().add(const CheckinStatusRequested());
+                      // A run started by the action that checks in the remaining accounts ends on the details page:
+                      // no action to open it again on top of itself.
+                      final onPage = context.read<RootLocationCubit>().currentPath == ScreenPaths.autoCheckinDetail;
                       showSnackBar(
                         context: context,
                         message: autoCheckinSummary(context.t, state),
@@ -768,10 +771,12 @@ class _AppState extends State<App> with WindowListener, WidgetsBindingObserver, 
                         // No close icon: with it the bar wrapped onto two rows on small screens (issue #4); swipe,
                         // the action and the timeout still dismiss it.
                         actionOverflowThreshold: 0.6,
-                        action: SnackBarAction(
-                          label: tr.viewDetail,
-                          onPressed: () async => router.pushNamed(ScreenPaths.autoCheckinDetail),
-                        ),
+                        action: onPage
+                            ? null
+                            : SnackBarAction(
+                                label: tr.viewDetail,
+                                onPressed: () async => router.pushNamed(ScreenPaths.autoCheckinDetail),
+                              ),
                       );
                     }
                   },

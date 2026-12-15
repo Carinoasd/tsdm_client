@@ -96,7 +96,7 @@ void main() {
 
   testWidgets('each separate reply with the same credit reward reaches the notification listener', (tester) async {
     await pumpHost(tester, home: false);
-    const cookie = '0D1D1D0D0D0D0D0D0D2234424';
+    const cookie = '0D1D1D0D0D0D0D0D0D1443';
     final tr = LocaleSettings.instance.currentTranslations.pointsChangesDialog;
     final message = [tr.points.ww(value: '+1'), tr.points.tsb(value: '+1')].join(tr.sep);
     pointsChangesStream.add(cookie);
@@ -141,13 +141,13 @@ void main() {
   testWidgets('zero and malformed awards show nothing and do not break the next valid reward', (tester) async {
     await pumpHost(tester, home: false);
     pointsChangesStream
-      ..add('0D0D0D0D0D0D0D0D0D42')
+      ..add('0D0D0D0D0D0D0D0D0D1042')
       ..add('invalid')
-      ..add('0DxD1D0D0D0D0D0D0D42');
+      ..add('0DxD1D0D0D0D0D0D0D1042');
     await tester.pumpAndSettle();
     expect(find.byType(SnackBar), findsNothing);
     expect(rewards, isEmpty);
-    pointsChangesStream.add('0D0D0D0D0D0D0D0D2D42');
+    pointsChangesStream.add('0D0D0D0D0D0D0D0D2D1042');
     await tester.pumpAndSettle();
     expect(
       find.text(LocaleSettings.instance.currentTranslations.pointsChangesDialog.points.specialAttr2(value: '+2')),
@@ -160,12 +160,12 @@ void main() {
   testWidgets('disposing and remounting the singleton does not leak a points subscription', (tester) async {
     await pumpHost(tester, home: false);
     await tester.pumpWidget(const SizedBox.shrink());
-    pointsChangesStream.add('0D1D1D0D0D0D0D0D0D42');
+    pointsChangesStream.add('0D1D1D0D0D0D0D0D0D1042');
     await tester.pump();
     expect(rewards, isEmpty);
     expect(tester.takeException(), isNull);
     await pumpHost(tester, home: false);
-    pointsChangesStream.add('0D1D1D0D0D0D0D0D0D42');
+    pointsChangesStream.add('0D1D1D0D0D0D0D0D0D1042');
     await tester.pumpAndSettle();
     expect(rewards, hasLength(1));
     await tester.pumpWidget(const SizedBox.shrink());
@@ -201,7 +201,7 @@ void main() {
     expect(find.text(tr.updatePage.availableDialog.version(version: '99.0.0')), findsOneWidget);
     expect(location.isIn(DialogPaths.updateNotice), isTrue);
     expect(find.text('Important update notes'), findsOneWidget);
-    pointsChangesStream.add('0D1D1D0D0D0D0D0D0D42');
+    pointsChangesStream.add('0D1D1D0D0D0D0D0D0D1042');
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
@@ -225,7 +225,7 @@ void main() {
     );
     final title = LocaleSettings.instance.currentTranslations.updatePage.availableDialog.title;
     expect(find.text(title), findsOneWidget);
-    pointsChangesStream.add('0D1D1D0D0D0D0D0D0D42');
+    pointsChangesStream.add('0D1D1D0D0D0D0D0D0D1042');
     await tester.pumpAndSettle();
     expect(find.text(title), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());

@@ -2,8 +2,8 @@
  "ok": 1,
  "api": 1,
  "time": 1700000000,
- "uid": 31,
- "formhash": "f1f2f3f4",
+ "uid": 1031,
+ "formhash": "XXXXXXXX",
  "checknewpm": "",
  "timeoffset": 8,
  "type": "credit_base",
@@ -153,7 +153,7 @@
    ],
    "type": "expense",
    "detail": "向 测试会员 进行积分转账",
-   "url": "home.php?mod=space&uid=38",
+   "url": "home.php?mod=space&uid=1038",
    "dateline": 1795365110
   },
   {
@@ -179,7 +179,7 @@
    ],
    "type": "expense",
    "detail": "向 测试会员 进行积分转账",
-   "url": "home.php?mod=space&uid=37",
+   "url": "home.php?mod=space&uid=1037",
    "dateline": 1795364336
   },
   {
@@ -205,7 +205,7 @@
    ],
    "type": "expense",
    "detail": "向 测试会员 进行积分转账",
-   "url": "home.php?mod=space&uid=37",
+   "url": "home.php?mod=space&uid=1037",
    "dateline": 1795364336
   },
   {
@@ -305,7 +305,7 @@
    ],
    "type": "expense",
    "detail": "向 测试会员 进行积分转账",
-   "url": "home.php?mod=space&uid=37",
+   "url": "home.php?mod=space&uid=1037",
    "dateline": 1795364280
   },
   {

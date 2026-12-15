@@ -25,7 +25,7 @@ import 'package:tsdm_client/features/moderate/view/modcp_forum_access_page.dart'
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 
-Map<String, dynamic> _fixture(String name, {int uid = 33}) => {
+Map<String, dynamic> _fixture(String name, {int uid = 1033}) => {
   ...jsonDecode(File('test/data/tsdmapp_390/$name.json').readAsStringSync()) as Map<String, dynamic>,
   'uid': uid,
 };
@@ -42,8 +42,8 @@ Map<String, dynamic> _entry(int uid, String name, {int view = 0, int post = 0, i
   'getimage': 0,
   'postattach': 0,
   'postimage': 0,
-  'adminuid': 33,
-  'admin': 'ag_mid',
+  'adminuid': 1033,
+  'admin': 'Craig',
   'dateline': 1700000000,
 };
 
@@ -76,7 +76,7 @@ ModcpPagesRepository _repo({
 }) {
   Future<Either<AppException, ({int statusCode, Object? data})>> get(String url) async {
     asked?.add(url);
-    return right((statusCode: 200, data: answer?.call(url) ?? _page(entries: [_entry(35, 'ag_low2', post: -1)])));
+    return right((statusCode: 200, data: answer?.call(url) ?? _page(entries: [_entry(35, 'Trudy', post: -1)])));
   }
 
   Future<Either<AppException, ({int statusCode, Object? data})>> post(String url, Map<String, String> body) async {
@@ -90,10 +90,10 @@ ModcpPagesRepository _repo({
   }
 
   return ModcpPagesRepository(
-    panel: ModcpRepository(get: get, post: post, currentUid: () => 33),
+    panel: ModcpRepository(get: get, post: post, currentUid: () => 1033),
     get: get,
     post: post,
-    currentUid: () => 33,
+    currentUid: () => 1033,
   );
 }
 
@@ -117,15 +117,15 @@ void main() {
       expect((page.page, page.pages, page.count), (1, 1, 0));
       final add = page.addForm!;
       expect(add.form.url, '$baseUrl/forum.php?mod=modcp&action=forumaccess');
-      expect(add.form.fields, {'formhash': 'f1f2f3f4', 'op': '', 'addsubmit': 'true'});
+      expect(add.form.fields, {'formhash': 'XXXXXXXX', 'op': '', 'addsubmit': 'true'});
       expect(add.denyFields[ModcpAccessRight.postimage], 'new_postimage');
-      expect(page.searchForm!.form.fields, {'formhash': 'f1f2f3f4', 'searchsubmit': 'true'});
+      expect(page.searchForm!.form.fields, {'formhash': 'XXXXXXXX', 'searchsubmit': 'true'});
     });
 
     test('the members: denied, allowed by the admin centre, the user group otherwise', () {
-      final page = _read(_page(entries: [_entry(35, 'ag_low2', post: -1, reply: -1, getattach: 1)]));
+      final page = _read(_page(entries: [_entry(35, 'Trudy', post: -1, reply: -1, getattach: 1)]));
       final entry = page.entries.single;
-      expect((entry.uid, entry.username, entry.admin), (35, 'ag_low2', 'ag_mid'));
+      expect((entry.uid, entry.username, entry.admin), (35, 'Trudy', 'Craig'));
       expect(entry.denied, {ModcpAccessRight.post, ModcpAccessRight.reply});
       expect(entry.allowed, {ModcpAccessRight.getattach});
     });
@@ -174,25 +174,25 @@ void main() {
 
     test('the bodies: the whole set denied, viewing denies all, nothing denied restores', () {
       final form = _read(_fixture('modcp_access_fid2')).addForm!;
-      expect(form.body(2, ' ag_low2 ', {ModcpAccessRight.post, ModcpAccessRight.getimage}), {
-        'formhash': 'f1f2f3f4',
+      expect(form.body(2, ' Trudy ', {ModcpAccessRight.post, ModcpAccessRight.getimage}), {
+        'formhash': 'XXXXXXXX',
         'op': '',
         'addsubmit': 'true',
         'fid': '2',
-        'new_user': 'ag_low2',
+        'new_user': 'Trudy',
         'new_post': '-1',
         'new_getimage': '-1',
       });
       expect(
-        form.body(2, 'ag_low2', {ModcpAccessRight.view}).keys.where((k) => k.startsWith('new_') && k != 'new_user'),
+        form.body(2, 'Trudy', {ModcpAccessRight.view}).keys.where((k) => k.startsWith('new_') && k != 'new_user'),
         ['new_view', 'new_post', 'new_reply', 'new_getattach', 'new_getimage', 'new_postattach', 'new_postimage'],
       );
-      expect(form.restoreBody(2, 'ag_low2'), {
-        'formhash': 'f1f2f3f4',
+      expect(form.restoreBody(2, 'Trudy'), {
+        'formhash': 'XXXXXXXX',
         'op': '',
         'addsubmit': 'true',
         'fid': '2',
-        'new_user': 'ag_low2',
+        'new_user': 'Trudy',
         'deleteaccess': '1',
       });
     });
@@ -205,14 +205,14 @@ void main() {
       final repo = _repo(
         asked: asked,
         posted: posted,
-        reply: _page(keyword: 'ag_low2'),
+        reply: _page(keyword: 'Trudy'),
       );
       await repo.fetchAccess(fid: 2, page: 2).run();
       expect(asked.last, '$baseUrl/forum.php?mod=modcp&action=forumaccess&fid=2&page=2&tsdmapp=json&nodoc=1');
-      final found = await repo.searchAccess(_read(_page()), 'ag_low2').run();
+      final found = await repo.searchAccess(_read(_page()), 'Trudy').run();
       expect(posted.single.$1, '$baseUrl/forum.php?mod=modcp&action=forumaccess&tsdmapp=json');
-      expect(posted.single.$2, {'formhash': 'f1f2f3f4', 'searchsubmit': 'true', 'fid': '2', 'suser': 'ag_low2'});
-      expect((((found as Right).value as ModcpReady).value as ModcpAccessPage).keyword, 'ag_low2');
+      expect(posted.single.$2, {'formhash': 'XXXXXXXX', 'searchsubmit': 'true', 'fid': '2', 'suser': 'Trudy'});
+      expect((((found as Right).value as ModcpReady).value as ModcpAccessPage).keyword, 'Trudy');
     });
 
     test("the panel's \"no permission\" in its words", () async {
@@ -223,7 +223,7 @@ void main() {
     test('done only when the panel says so; its reasons; nothing said is not done', () async {
       final shown = _read(_page());
       final posted = <(String, Map<String, String>)>[];
-      final done = await _repo(posted: posted).setAccess(shown, 'ag_low2', {ModcpAccessRight.post}).run();
+      final done = await _repo(posted: posted).setAccess(shown, 'Trudy', {ModcpAccessRight.post}).run();
       expect(posted.single.$2['new_post'], '-1');
       expect(((done as Right).value as ModcpPosted<ModcpAccessPage>).outcome, isA<ModcpWriteDone>());
 
@@ -238,7 +238,7 @@ void main() {
       expect(((silent as Right).value as ModcpPosted<ModcpAccessPage>).outcome, isA<ModcpWriteUnknown>());
 
       final restored = <(String, Map<String, String>)>[];
-      await _repo(posted: restored).setAccess(shown, 'ag_low2', {}).run();
+      await _repo(posted: restored).setAccess(shown, 'Trudy', {}).run();
       expect(restored.single.$2['deleteaccess'], '1');
       expect(restored.single.$2.keys.where((k) => k.startsWith('new_') && k != 'new_user'), isEmpty);
     });
@@ -276,7 +276,7 @@ void main() {
         _repo(
           posted: posted,
           answer: (url) => url.contains('fid=2') ? _page() : _fixture('modcp_access_nofid'),
-          reply: _page(done: 1, entries: [_entry(35, 'ag_low2', post: -1)]),
+          reply: _page(done: 1, entries: [_entry(35, 'Trudy', post: -1)]),
         ),
       );
       await tester.tap(find.byKey(const ValueKey('modcp-forum-2')));
@@ -284,13 +284,13 @@ void main() {
       expect(find.text('No members with special permissions'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('modcp-access-add')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('modcp-access-name')), 'ag_low2');
+      await tester.enterText(find.byKey(const ValueKey('modcp-access-name')), 'Trudy');
       await tester.tap(find.byKey(const ValueKey('modcp-access-deny-post')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('modcp-access-save')));
       await tester.pumpAndSettle();
       expect(posted, isEmpty);
-      expect(find.text('ag_low2 · 公告与新手报到'), findsOneWidget);
+      expect(find.text('Trudy · 公告与新手报到'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(posted.single.$2, containsPair('new_post', '-1'));
@@ -314,7 +314,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Restore defaults'));
       await tester.pumpAndSettle();
       expect(posted.single.$2, containsPair('deleteaccess', '1'));
-      expect(posted.single.$2['new_user'], 'ag_low2');
+      expect(posted.single.$2['new_user'], 'Trudy');
       expect(find.text('Set in the admin center; moderators cannot change it'), findsOneWidget);
     });
 
@@ -330,17 +330,17 @@ void main() {
               login = false;
               return {
                 ..._fixture('modcp_report_login'),
-                'uid': 33,
-                'head': "<script>var discuz_uid = '33';</script>",
+                'uid': 1033,
+                'head': "<script>var discuz_uid = '1033';</script>",
               };
             }
-            return _page(keyword: body['suser'] ?? '', entries: [_entry(35, 'ag_low2', post: -1)]);
+            return _page(keyword: body['suser'] ?? '', entries: [_entry(35, 'Trudy', post: -1)]);
           },
         ),
       );
       await tester.tap(find.byKey(const ValueKey('modcp-access-search')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('modcp-access-search-name')), 'ag_low2');
+      await tester.enterText(find.byKey(const ValueKey('modcp-access-search-name')), 'Trudy');
       await tester.tap(find.byKey(const ValueKey('modcp-access-search-submit')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'pw');
@@ -348,7 +348,7 @@ void main() {
       await tester.pumpAndSettle();
       final searches = posted.where((e) => e.$2.containsKey('suser')).toList();
       expect(searches.length, 2);
-      expect(searches.last.$2['suser'], 'ag_low2');
+      expect(searches.last.$2['suser'], 'Trudy');
       expect(find.byKey(const ValueKey('modcp-access-clear-search')), findsOneWidget);
     });
 
@@ -366,19 +366,19 @@ void main() {
               login = false;
               return {
                 ..._fixture('modcp_report_login'),
-                'uid': 33,
-                'head': "<script>var discuz_uid = '33';</script>",
+                'uid': 1033,
+                'head': "<script>var discuz_uid = '1033';</script>",
               };
             }
-            return _page(entries: [_entry(35, 'ag_low2', post: -1)]);
+            return _page(entries: [_entry(35, 'Trudy', post: -1)]);
           },
           reply: (Map<String, String> body) =>
-              _page(keyword: body['suser'] ?? '', entries: [_entry(35, 'ag_low2', post: -1)]),
+              _page(keyword: body['suser'] ?? '', entries: [_entry(35, 'Trudy', post: -1)]),
         ),
       );
       await tester.tap(find.byKey(const ValueKey('modcp-access-search')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('modcp-access-search-name')), 'ag_low2');
+      await tester.enterText(find.byKey(const ValueKey('modcp-access-search-name')), 'Trudy');
       await tester.tap(find.byKey(const ValueKey('modcp-access-search-submit')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('modcp-access-clear-search')), findsOneWidget);
@@ -394,7 +394,7 @@ void main() {
     });
 
     testWidgets('a permission the admin centre allowed can not be ticked', (tester) async {
-      await pump(tester, _repo(answer: (_) => _page(entries: [_entry(35, 'ag_low2', getattach: 1)])));
+      await pump(tester, _repo(answer: (_) => _page(entries: [_entry(35, 'Trudy', getattach: 1)])));
       await tester.tap(find.byKey(const ValueKey('modcp-access-35')));
       await tester.pumpAndSettle();
       final tile = tester.widget<CheckboxListTile>(find.byKey(const ValueKey('modcp-access-deny-getattach')));

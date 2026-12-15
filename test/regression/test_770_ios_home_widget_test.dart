@@ -118,13 +118,13 @@ void main() {
 
     test('the whole state in one call, a logout as no account', () async {
       const widget = HomeWidgetChannel(enabled: true);
-      await widget.update(uid: 31, notice: 120, personalMessage: 0, checkedInDay: '2026-11-09');
-      await widget.update(uid: 31, notice: null, personalMessage: null, checkedInDay: null);
+      await widget.update(uid: 1031, notice: 120, personalMessage: 0, checkedInDay: '2026-11-09');
+      await widget.update(uid: 1031, notice: null, personalMessage: null, checkedInDay: null);
       await widget.clear();
       expect(calls.map((e) => e.method), everyElement(HomeWidgetChannel.updateMethod));
       expect(calls.map((e) => e.arguments), [
-        {'uid': 31, 'notice': 120, 'personalMessage': 0, 'checkedInDay': '2026-11-09'},
-        {'uid': 31, 'notice': null, 'personalMessage': null, 'checkedInDay': null},
+        {'uid': 1031, 'notice': 120, 'personalMessage': 0, 'checkedInDay': '2026-11-09'},
+        {'uid': 1031, 'notice': null, 'personalMessage': null, 'checkedInDay': null},
         {'uid': null, 'notice': 0, 'personalMessage': 0, 'checkedInDay': null},
       ]);
     });

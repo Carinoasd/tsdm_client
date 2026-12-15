@@ -2,9 +2,9 @@
   "ok": 1,
   "api": 1,
   "time": 1700000000,
-  "uid": 31,
+  "uid": 1031,
   "installed": 1,
-  "formhash": "f1f2f3f4",
+  "formhash": "XXXXXXXX",
   "type": "bggrant",
   "schema": 31,
   "supported": 1,
@@ -85,7 +85,7 @@
     "url": "plugin.php?id=background:memcp&ac=slotadd",
     "method": "POST",
     "fields": {
-      "formhash": "f1f2f3f4",
+      "formhash": "XXXXXXXX",
       "slotaddsubmit": "true"
     },
     "url_field": "slotaddurl",

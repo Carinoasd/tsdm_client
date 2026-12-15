@@ -89,14 +89,14 @@ return true;
 <input type="hidden" name="tids[]" value="9199035">
 <input type="hidden" name="inajax" value="1">
 <input type="hidden" name="handlekey" value="">
-<input type="hidden" name="formhash" id="formhash" value="f1f2f3f4" />
+<input type="hidden" name="formhash" id="formhash" value="XXXXXXXX" />
 <input type="hidden" name="addthread" id="addthread" value="1" />
 <button type="submit" name="submitaddthread" id="btn_submitaddthread" onclick="return checkreasonlen();" class="pn pnc"><span>添加到淘专辑</span></button>
 </div>
 </form>
 <div style="display:none;">
 <form action="forum.php?mod=collection&amp;action=edit&amp;op=add" method="post" id="fastcreateform">
-<input type="hidden" name="formhash" id="formhash" value="f1f2f3f4" />
+<input type="hidden" name="formhash" id="formhash" value="XXXXXXXX" />
 <input type="hidden" name="collectionsubmit" value="1" />
 <input type="hidden" name="submitcollection" value="1" />
 <input type="hidden" name="title" id="submitnewtitle" value="" />

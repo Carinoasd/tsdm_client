@@ -13,7 +13,7 @@
 ///
 /// Test data:
 /// * `tsdmapp/index_v5_favorites.json`: plugin 2.8.1, from the plugin's fixture tool (group `index_fav`): the test
-///   forum's account ag_low2 favorited a subforum (15, under 2, with an icon and a description), a forum with that
+///   forum's account Trudy favorited a subforum (15, under 2, with an icon and a description), a forum with that
 ///   subforum (2), a forum hidden from them (26, the forum hides such forums: `hideprivate`), a forum (7), a link
 ///   forum (29) and a group's forum (28).
 /// * `index_favorites_panel_x5.json`: the same page of the same moment asked without `nodoc=1` (the answer keeps its
@@ -101,7 +101,7 @@ Forum _inCategories(Map<String, dynamic> json, int fid) => forumGroupsFromApi(
 /// The time the web page printed, read by its reader as the wall clock of the forum, to the minute.
 (int, int, int, int, int) _pageMinute(DateTime time) => (time.year, time.month, time.day, time.hour, time.minute);
 
-const _viewer = UserLoginInfo(uid: 35, username: 'ag_low2');
+const _viewer = UserLoginInfo(uid: 1035, username: 'Trudy');
 
 /// One answer of the fake forum.
 typedef _Answer = ({String body, bool json, int status});
@@ -215,7 +215,7 @@ const _listLayoutPage = '''
 <td class="fl_i"><span class="xi2">27</span><span class="xg1"> / <span title="12300">1万</span></span></td>
 <td class="fl_by">
 <div>
-<a href="forum.php?mod=redirect&amp;tid=9199201&amp;goto=lastpost#lastpost" class="xi2">ATP JSON 89328</a> <cite>2026-9-23 21:58 <a href="home.php?mod=space&username=ag_low2">ag_low2</a></cite>
+<a href="forum.php?mod=redirect&amp;tid=9199201&amp;goto=lastpost#lastpost" class="xi2">ATP JSON 89328</a> <cite>2026-9-23 21:58 <a href="home.php?mod=space&username=Trudy">Trudy</a></cite>
 </div>
 </td>
 </tr>
@@ -284,7 +284,7 @@ void main() {
       expect((sub.threadCount, sub.replyCount), (10, 10));
       expect(sub.latestThreadUrl, '$baseUrl/forum.php?mod=redirect&tid=9199857&goto=lastpost');
       expect(sub.latestThreadTitle, '1.9.0 子版发帖 758113');
-      expect(sub.latestThreadUserName, 'ag_low2');
+      expect(sub.latestThreadUserName, 'Trudy');
       expect(sub.latestThreadTime, DateTime.fromMillisecondsSinceEpoch(1792256772 * 1000));
       expect(sub.isPrivate, isFalse);
       expect(sub.redirectUrl, isNull);
@@ -295,7 +295,7 @@ void main() {
       final groupForum = groups.first.forumList.last;
       expect(groupForum.name, 'BU群組855956');
       expect((groupForum.threadCount, groupForum.replyCount), (3, 3));
-      expect(groupForum.latestThreadUserName, 'ag_mid');
+      expect(groupForum.latestThreadUserName, 'Craig');
     });
 
     test('a forum with subforums: its own counts, where the categories (and the panel before) add the subforums', () {
@@ -441,7 +441,7 @@ void main() {
       expect((normal.threadCount, normal.replyCount, normal.threadTodayCount), (27, 12300, 3));
       expect(normal.iconUrl, 'data/attachment/common/7.png');
       expect(normal.latestThreadTitle, 'ATP JSON 89328');
-      expect(normal.latestThreadUserName, 'ag_low2');
+      expect(normal.latestThreadUserName, 'Trudy');
       expect(_pageMinute(normal.latestThreadTime!), (2026, 9, 23, 21, 58));
       expect((normal.isPrivate, normal.redirectUrl), (false, null));
 
@@ -539,7 +539,7 @@ void main() {
         _listLayoutPage
             .replaceFirst(
               '<a href="forum.php?mod=redirect&amp;tid=9199201&amp;goto=lastpost#lastpost" class="xi2">ATP JSON 89328</a> '
-                  '<cite>2026-9-23 21:58 <a href="home.php?mod=space&username=ag_low2">ag_low2</a></cite>',
+                  '<cite>2026-9-23 21:58 <a href="home.php?mod=space&username=Trudy">Trudy</a></cite>',
               '<a href="forum.php?mod=redirect&amp;tid=9199201&amp;goto=lastpost#lastpost" class="xi2">ATP JSON 89328</a> '
                   '<cite>2026-9-23 21:58 匿名</cite>',
             )
@@ -582,7 +582,7 @@ void main() {
       // A recent time in its `<span title>`, the anonymous author after it.
       final recent = parseHtmlDocument(
         _listLayoutPage.replaceFirst(
-          '<cite>2026-9-23 21:58 <a href="home.php?mod=space&username=ag_low2">ag_low2</a></cite>',
+          '<cite>2026-9-23 21:58 <a href="home.php?mod=space&username=Trudy">Trudy</a></cite>',
           '<cite><span title="2026-10-20 12:00">昨天&nbsp;12:00</span> 匿名</cite>',
         ),
       );
@@ -694,7 +694,7 @@ void main() {
       expect(forum.homepage[1].uri.queryParameters.keys.toSet(), {'tsdmapp', 'mobile'}, reason: 'no nodoc');
       final full = repo.getCache()! as ForumHomeApiPage;
       expect(full.json['document'], isA<String>());
-      expect(full.servedUid, 35);
+      expect(full.servedUid, 1035);
       expect(_panel(full.json).map((e) => (e.forumID, e.threadCount)), [
         (15, 10),
         (2, 47),
@@ -830,7 +830,7 @@ void main() {
 
       // A new session of the same account (a login with the password).
       getIt.registerSingleton<CookieProvider>(cookie = CookieProvider(_viewer, {}));
-      await storage.saveCookie(username: 'ag_low2', uid: 35, cookie: {'cdb_auth': 'A2'});
+      await storage.saveCookie(username: 'Trudy', uid: 1035, cookie: {'cdb_auth': 'A2'});
       forum = olderForum()..onFull = () => cookie.loadCookieFromStorage(_viewer);
       repo = repositoryOf(forum);
       page = _right(await repo.fetchHomePage().run());
@@ -914,7 +914,7 @@ void main() {
       expect(forum.homepage, hasLength(2));
       expect(forum.withDocument, hasLength(1));
       for (final fid in [15, 2, 26, 7, 29, 28]) {
-        expect(favorites.isForumFavorited(uid: 35, fid: '$fid'), isTrue, reason: 'seeded: $fid');
+        expect(favorites.isForumFavorited(uid: 1035, fid: '$fid'), isTrue, reason: 'seeded: $fid');
       }
 
       // The homepage starts from the same page: nothing asked.
@@ -981,7 +981,7 @@ void main() {
       expect(loaded.forumGroupList.first.forumList.map((e) => e.forumID), [15, 2, 26, 7, 29, 28]);
       expect(forum.homepage, hasLength(1));
       for (final fid in [15, 2, 26, 7, 29, 28]) {
-        expect(favorites.isForumFavorited(uid: 35, fid: '$fid'), isTrue, reason: 'seeded: $fid');
+        expect(favorites.isForumFavorited(uid: 1035, fid: '$fid'), isTrue, reason: 'seeded: $fid');
       }
     });
   });

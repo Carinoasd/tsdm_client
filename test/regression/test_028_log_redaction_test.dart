@@ -37,28 +37,28 @@ void main() {
         '{Ystv_2132_auth: <redacted>, Ystv_2132_saltkey: <redacted>, Ystv_2132_lastvisit: 1}',
       );
       expect(
-        redactSensitive('member.php?mod=logging&action=logout&formhash=abcd1234&x=1'),
+        redactSensitive('member.php?mod=logging&action=logout&formhash=YYYYYYYY&x=1'),
         'member.php?mod=logging&action=logout&formhash=<redacted>&x=1',
       );
       expect(
-        redactSensitive('formhash=abcd1234&password=p%40ss&username=Alice&loginsubmit=true'),
-        'formhash=<redacted>&password=<redacted>&username=Alice&loginsubmit=true',
+        redactSensitive('formhash=YYYYYYYY&password=p%40ss&username=Alice&loginsubmit=true'),
+        'formhash=<redacted>&password=<redacted>&username=<redacted>&loginsubmit=true',
       );
       // The cookie of the site in front of the forum, kept by the app outside of the forum's cookies.
       expect(redactSensitive('cf_clearance=aBc.1-2_3; path=/'), 'cf_clearance=<redacted>; path=/');
       expect(redactSensitive('{cf_clearance: aBc.1-2_3, tid: 1}'), '{cf_clearance: <redacted>, tid: 1}');
       expect(redactSensitive('"cf_clearance":"aBc.1-2_3"'), '"cf_clearance":<redacted>');
-      expect(redactSensitive("'formhash': 'abcd1234'"), "'formhash': <redacted>");
-      expect(redactSensitive('formHash: abcd1234, tid: 1'), 'formHash: <redacted>, tid: 1');
+      expect(redactSensitive("'formhash': 'YYYYYYYY'"), "'formhash': <redacted>");
+      expect(redactSensitive('formHash: YYYYYYYY, tid: 1'), 'formHash: <redacted>, tid: 1');
       expect(
-        redactSensitive('<input type="hidden" name="formhash" value="abcd1234" />'),
+        redactSensitive('<input type="hidden" name="formhash" value="YYYYYYYY" />'),
         '<input type="hidden" name="formhash" value="<redacted>" />',
       );
     });
 
     test('private form contents', () {
       expect(
-        redactSensitive('{message: hello there, subject: hi, formhash: abcd1234, tid: 5}'),
+        redactSensitive('{message: hello there, subject: hi, formhash: YYYYYYYY, tid: 5}'),
         '{message: <redacted>, subject: <redacted>, formhash: <redacted>, tid: 5}',
       );
       expect(
@@ -71,7 +71,7 @@ void main() {
       // The mirror of an exchanged thread (the exchange plugin's form): its link and code open the paid content.
       expect(
         redactSensitive(
-          'formhash=abcd1234&tid=5&hhmirror_submit=1&mirror_url=https%3A%2F%2Fexample.com%2Fs%2Fab&mirror_note=code+1234',
+          'formhash=YYYYYYYY&tid=5&hhmirror_submit=1&mirror_url=https%3A%2F%2Fexample.com%2Fs%2Fab&mirror_note=code+1234',
         ),
         'formhash=<redacted>&tid=5&hhmirror_submit=1&mirror_url=<redacted>&mirror_note=<redacted>',
       );
@@ -83,7 +83,7 @@ void main() {
       // a line of that form only, `url` elsewhere is a link the log keeps.
       expect(
         redactSensitive(
-          'formhash=abcd1234&alertid=3&hhalert_repair=1&url=https%3A%2F%2Fexample.com%2Fs%2Fab&note=code+1234',
+          'formhash=YYYYYYYY&alertid=3&hhalert_repair=1&url=https%3A%2F%2Fexample.com%2Fs%2Fab&note=code+1234',
         ),
         'formhash=<redacted>&alertid=3&hhalert_repair=1&url=<redacted>&note=<redacted>',
       );
@@ -512,7 +512,21 @@ void main() {
       expect(redactSensitive(status), status);
       expect(redactSensitive(''), '');
       expect(containsSensitive('nothing here'), isFalse);
-      expect(containsSensitive('formhash=abcd1234'), isTrue);
+      expect(containsSensitive('formhash=YYYYYYYY'), isTrue);
+    });
+
+    test('the record of what a notification of the auto sync announces, in the text of a database error', () {
+      // `recordLocalNoticePost`: the account it announces and when, refused by the database.
+      const text =
+          'SqliteException(1811): while executing statement, refused, constraint failed (code 1811)\n'
+          '  Causing statement: INSERT INTO "settings" ("name", "string_value") VALUES (?, ?), '
+          'parameters: localNoticePosted.0, {"uid":1000,"at":1797000000000}';
+      final redacted = redactSensitive(text);
+      expect(redacted, isNot(contains('1000')));
+      // The parameters of a statement SQLite refused are redacted whole, the record with them: any value of the row
+      // may be private.
+      expect(redacted, endsWith('parameters: $redactionMask'));
+      expect(containsSensitive(text), isTrue);
     });
   });
 
@@ -536,7 +550,7 @@ void main() {
       expectRedacted('{password: abc}, next: {tid: 5}', '{password: $redactionMask}, next: {tid: 5}');
       expectRedacted(
         'login {username: Alice, password: abc}\nnext line',
-        'login {username: Alice, password: $redactionMask}\nnext line',
+        'login {username: $redactionMask, password: $redactionMask}\nnext line',
       );
     });
 
@@ -605,6 +619,403 @@ void main() {
     });
   });
 
+  group('who other members are', () {
+    /// [text] redacted to [redacted], which a second redaction leaves as it is.
+    void expectRedacted(String text, String redacted) {
+      final once = redactSensitive(text);
+      expect(once, redacted, reason: text);
+      expect(redactSensitive(once), once, reason: 'again: $text');
+    }
+
+    test('names and uids in urls, printed models and JSON', () {
+      expectRedacted(
+        'dispatch url: https://www.example.com/home.php?mod=space&username=Alice',
+        'dispatch url: https://www.example.com/home.php?mod=space&username=$redactionMask',
+      );
+      // A name in another script, url-encoded.
+      expectRedacted(
+        'dispatch url: https://www.example.com/home.php?mod=space&username=%E7%88%B1%E4%B8%BD%E4%B8%9D',
+        'dispatch url: https://www.example.com/home.php?mod=space&username=$redactionMask',
+      );
+      expectRedacted(
+        'GET https://www.example.com/forum.php?mod=viewthread&tid=5&authorid=1001&page=2 answered 503',
+        'GET https://www.example.com/forum.php?mod=viewthread&tid=5&authorid=$redactionMask&page=2 answered 503',
+      );
+      // The value of a field runs to the end of its word, as a secret's does: the `)` closing the model goes with it.
+      expectRedacted(
+        'offline page kept: OfflineThreadKey(tid=5, page=2, ordertype=1, authorid=1001)',
+        'offline page kept: OfflineThreadKey(tid=5, page=2, ordertype=1, authorid=$redactionMask',
+      );
+      expectRedacted('Filter(tid: 5, authorId: 1001, page: 2)', 'Filter(tid: 5, authorId: $redactionMask, page: 2)');
+      expectRedacted(
+        'mark notice: RecordMarkPersonalMessage(uid: 1000, peerUid: 1001, alreadyRead: false)',
+        'mark notice: RecordMarkPersonalMessage(uid: $redactionMask, peerUid: $redactionMask, alreadyRead: false)',
+      );
+      expectRedacted('{peer_uid: 1001, peerUsername: Bob}', '{peer_uid: $redactionMask, peerUsername: $redactionMask}');
+      expectRedacted(
+        '{"touid":"1001","tousername":"Bob","username":"Alice","tid":5}',
+        '{"touid":$redactionMask,"tousername":$redactionMask,"username":$redactionMask,"tid":5}',
+      );
+    });
+
+    test('any name ending in uid or username, as a form field, a printed model and JSON', () {
+      for (final name in [
+        'viewerUid',
+        'targetUid',
+        'authorUid',
+        'servedUid',
+        'fromuid',
+        'touid',
+        'peerUid',
+        'peer_uid',
+        'tousername',
+        'peerUsername',
+        'UID',
+      ]) {
+        final value = name.toLowerCase().endsWith('username') ? 'Bob' : '1001';
+        expectRedacted('$name=$value', '$name=$redactionMask');
+        expectRedacted('$name: $value', '$name: $redactionMask');
+        expectRedacted('"$name": "$value"', '"$name": $redactionMask');
+        expectRedacted('Target(tid: 5, $name: $value, page: 2)', 'Target(tid: 5, $name: $redactionMask, page: 2)');
+      }
+    });
+
+    test('the author of a search by name: srchuname in the url of a failed search', () {
+      expectRedacted(
+        'GET https://www.example.com/search.php?mod=forum&srchuname=Alice&page=2 answered 503',
+        'GET https://www.example.com/search.php?mod=forum&srchuname=$redactionMask&page=2 answered 503',
+      );
+      // A name in another script, url-encoded.
+      expectRedacted(
+        'GET https://www.example.com/search.php?mod=forum&srchuname=%E7%88%B1%E4%B8%BD%E4%B8%9D&page=2 answered 503',
+        'GET https://www.example.com/search.php?mod=forum&srchuname=$redactionMask&page=2 answered 503',
+      );
+    });
+
+    test('the uids of several members in one value: a url, an encoded url, a form and a printed list', () {
+      expectRedacted(
+        'GET https://www.example.com/plugin.php?id=medal&uids=1000,1001&mids=3,4 answered 503',
+        'GET https://www.example.com/plugin.php?id=medal&uids=$redactionMask&mids=3,4 answered 503',
+      );
+      expectRedacted(
+        'url=https%3A%2F%2Fwww.example.com%2Fplugin.php%3Fid%3Dmedal%26uids%3D1000%2C1001%26mids%3D3',
+        'url=https%3A%2F%2Fwww.example.com%2Fplugin.php%3Fid%3Dmedal%26uids%3D$redactionMask%26mids%3D3',
+      );
+      expectRedacted(
+        'admin form: op=credit&uids=1000,1001,1002&amount=5',
+        'admin form: op=credit&uids=$redactionMask&amount=5',
+      );
+      expectRedacted('grant lookup for uids: 1000, 1001', 'grant lookup for uids: $redactionMask');
+      expectRedacted('{"uids": [1000, 1001], "mids": [3]}', '{"uids": $redactionMask, "mids": [3]}');
+      expectRedacted('{uids: 1000,1001, mids: 3}', '{uids: $redactionMask, mids: 3}');
+      // The lookup of the admin tools sends the names of the members with their uids.
+      expectRedacted(
+        'GET https://www.example.com/plugin.php?id=tsdmapp%3Aapi&action=admincredit&uids=1000%2C1001&usernames=Alice%0ABob',
+        'GET https://www.example.com/plugin.php?id=tsdmapp%3Aapi&action=admincredit&uids=$redactionMask&usernames=$redactionMask',
+      );
+      expectRedacted(
+        '{uids: [1000, 1001], usernames: [Alice, Bob]}',
+        '{uids: $redactionMask, usernames: $redactionMask}',
+      );
+      // One uid, and a list named otherwise, as before.
+      expectRedacted('touids=1001', 'touids=$redactionMask');
+      for (final line in ['mids=3,4&tids=5,6', 'the uids are not known yet']) {
+        expect(redactSensitive(line), line);
+      }
+    });
+
+    test('the uid at the end of the handle of a chat window, the name of the window kept', () {
+      expectRedacted(
+        [
+          'GET https://www.example.com/home.php?mod=spacecp',
+          'ac=pm',
+          'op=showmsg',
+          'handlekey=showmsg_1001',
+          'touid=1001',
+          'pmid=0 answered 503',
+        ].join('&'),
+        [
+          'GET https://www.example.com/home.php?mod=spacecp',
+          'ac=pm',
+          'op=showmsg',
+          'handlekey=showmsg_$redactionMask',
+          'touid=$redactionMask',
+          'pmid=0 answered 503',
+        ].join('&'),
+      );
+      expectRedacted(
+        'url=https%3A%2F%2Fwww.example.com%2Fhome.php%3Fmod%3Dspacecp%26handlekey%3Dshowmsg_1001%26pmid%3D0',
+        'url=https%3A%2F%2Fwww.example.com%2Fhome.php%3Fmod%3Dspacecp%26handlekey%3Dshowmsg_$redactionMask%26pmid%3D0',
+      );
+      // Printed with the model that keeps it, and as JSON.
+      expectRedacted(
+        'ChatInfo(handleKey: showmsg_1001, touid: 1001, pmid: 0)',
+        'ChatInfo(handleKey: showmsg_$redactionMask, touid: $redactionMask, pmid: 0)',
+      );
+      expectRedacted('{"handlekey":"showmsg_1001","pmid":0}', '{"handlekey":"showmsg_$redactionMask","pmid":0}');
+      // Handles of no member stay.
+      for (final line in [
+        'POST https://www.example.com/member.php?mod=logging&action=login&handlekey=login&inajax=1 answered 503',
+        'handlekey=pokereply&inajax=1',
+        'handlekey=showmsg_&inajax=1',
+        'handlekey=reply_2b&inajax=1',
+        'myhandlekey=showmsg_1001',
+      ]) {
+        expect(redactSensitive(line), line);
+      }
+    });
+
+    test('the number of a window the forum numbers by a feed, comment, doing, blog, group or message is kept', () {
+      // Their numbers are not uids: masking them only hid which window a log line was about.
+      for (final line in [
+        'GET https://www.example.com/home.php?mod=spacecp&ac=follow&op=relay&feedid=704&tid=5&handlekey=qrelay_704',
+        'GET https://www.example.com/forum.php?mod=ajax&action=quickreply&tid=5&handlekey=qreply_704&feedid=704',
+        '{"handlekey":"c_delete_709","values":{}}',
+        'home.php?mod=spacecp&ac=comment&op=reply&cid=30&handlekey=replycommenthk_30',
+        'home.php?mod=spacecp&ac=comment&op=edit&cid=61&handlekey=editcommenthk_61',
+        'home.php?mod=spacecp&ac=comment&op=delete&cid=61&handlekey=delcommenthk_61',
+        'home.php?mod=spacecp&ac=common&op=report&idtype=comment&id=61&handlekey=reportcommenthk_61',
+        'home.php?mod=spacecp&ac=doing&op=delete&doid=3&handlekey=doinghk_3',
+        '"handlekey": "doing_3"',
+        '{"commentsubmit":"true","handlekey":"msg_1"}',
+        'home.php?mod=spacecp&ac=doing&type=blog&id=15&handlekey=lsbloghk_15',
+        'home.php?mod=spacecp&ac=blog&blogid=15&op=delete&handlekey=delbloghk_15',
+        'home.php?mod=spacecp&ac=blog&blogid=15&op=stick&stickflag=1&handlekey=stickbloghk_15',
+        'home.php?mod=spacecp&ac=friend&op=groupignore&group=0&handlekey=ignorehk_0',
+        'home.php?mod=spacecp&ac=friend&op=groupname&group=1&handlekey=edithk_1',
+        'home.php?mod=spacecp&ac=pm&op=pm_report&pmid=878&handlekey=pmreporthk_878',
+        'home.php?mod=spacecp&ac=pm&op=pm_ignore&plid=172&handlekey=pmignorehk_172',
+        // Encoded once and twice, printed, and in another case.
+        'url=https%3A%2F%2Fwww.example.com%2Fhome.php%3Fmod%3Dspacecp%26handlekey%3Dqrelay_704%26feedid%3D704',
+        'url%3Dhome.php%253Fmod%253Dspacecp%2526handlekey%253Dqrelay_704%2526feedid%253D704',
+        '(handlekey: qrelay_704, url: home.php)',
+        'handleKey=QRelay_704',
+      ]) {
+        expect(redactSensitive(line), line);
+      }
+      // The windows the forum numbers by a member, and any name not known, are still masked in every encoding.
+      for (final name in [
+        'showmsg',
+        'addfriendhk',
+        'adduserhk',
+        'afr',
+        'a_friend',
+        'propokehk',
+        'qcwall',
+        'fbkname',
+        'followbkame',
+        'hotuserhk',
+        'editgrouphk',
+        'editnote',
+        'delfriendhk',
+        'reportbloghk',
+        'pmdeletehk',
+        // An attachment id, masked as a field of its own.
+        'savephoto',
+        'reply',
+        'xqrelay',
+        'qrelayx',
+      ]) {
+        expectRedacted('handlekey=${name}_1001&inajax=1', 'handlekey=${name}_$redactionMask&inajax=1');
+        expectRedacted('%26handlekey%3D${name}_1001%26', '%26handlekey%3D${name}_$redactionMask%26');
+        expectRedacted('%2526handlekey%253D${name}_1001%2526', '%2526handlekey%253D${name}_$redactionMask%2526');
+        expectRedacted('(handleKey: ${name}_1001, url: )', '(handleKey: ${name}_$redactionMask, url: )');
+        expectRedacted('{"handlekey":"${name}_1001"}', '{"handlekey":"${name}_$redactionMask"}');
+      }
+    });
+
+    test('the fields of members in an url-encoded url, encoded once or twice', () {
+      // A chat handed to the in-app browser: the uid of its handle is in its `touid` too.
+      expectRedacted(
+        'url=https%3A%2F%2Fwww.example.com%2Fhome.php%3Fmod%3Dspacecp%26ac%3Dpm%26op%3Dshowmsg'
+            '%26handlekey%3Dshowmsg_1001%26touid%3D1001%26pmid%3D0',
+        'url=https%3A%2F%2Fwww.example.com%2Fhome.php%3Fmod%3Dspacecp%26ac%3Dpm%26op%3Dshowmsg'
+            '%26handlekey%3Dshowmsg_$redactionMask%26touid%3D$redactionMask%26pmid%3D0',
+      );
+      expectRedacted(
+        'url%3Dhome.php%253Fmod%253Dspace%2526uid%253D1001%2526username%253DBob%2526do%253Dprofile',
+        'url%3Dhome.php%253Fmod%253Dspace%2526uid%253D$redactionMask%2526username%253D$redactionMask%2526do%253Dprofile',
+      );
+      // The handle of a chat, and a thread read as one member's floors, in an url encoded twice.
+      expectRedacted(
+        'url%3Dhome.php%253Fmod%253Dspacecp%2526handlekey%253Dshowmsg_1001%2526pmid%253D0',
+        'url%3Dhome.php%253Fmod%253Dspacecp%2526handlekey%253Dshowmsg_$redactionMask%2526pmid%253D0',
+      );
+      expectRedacted(
+        'url%3Dforum.php%253Fmod%253Dviewthread%2526tid%253D5%2526authorid%253D1001',
+        'url%3Dforum.php%253Fmod%253Dviewthread%2526tid%253D5%2526authorid%253D$redactionMask',
+      );
+      for (final (field, value) in [
+        ('uid', '1001'),
+        ('touid', '1001'),
+        ('username', 'Bob'),
+        ('username', '%E7%88%B1%E4%B8%BD%E4%B8%9D'),
+        ('uids', '1001'),
+        ('usernames', 'Alice%250ABob'),
+        ('authorid', '1001'),
+        ('noticeauthor', '1001'),
+      ]) {
+        expectRedacted('url=forum.php%3F$field%3D$value', 'url=forum.php%3F$field%3D$redactionMask');
+        expectRedacted(
+          'url=forum.php%3Fa%3D1%26$field%3D$value%26b%3D2',
+          'url=forum.php%3Fa%3D1%26$field%3D$redactionMask%26b%3D2',
+        );
+      }
+      // The other fields stay, and a name that only starts after an encoded `&` elsewhere in a word.
+      for (final line in [
+        'url=forum.php%3Fmod%3Dviewthread%26tid%3D5%26pid%3D6%26fid%3D2',
+        'url=forum.php%3Fa%3D1%26hasUid%3Dtrue',
+        // A field name only ends in `uid`: the name before the encoded `=` is not the field's.
+        'notes%26myuidx%3D1001',
+      ]) {
+        expect(redactSensitive(line), line);
+      }
+    });
+
+    test("the uid or name in the short address of a member's profile", () {
+      expectRedacted(
+        'GET https://www.example.com/space-uid-1001.html answered 503',
+        'GET https://www.example.com/space-uid-$redactionMask.html answered 503',
+      );
+      expectRedacted(
+        'open link: https://www.example.com/space-username-Bob.html?from=space',
+        'open link: https://www.example.com/space-username-$redactionMask.html?from=space',
+      );
+      // A name in another script, url-encoded; a link inside an url-encoded url.
+      expectRedacted(
+        'https://www.example.com/space-username-%E7%88%B1%E4%B8%BD%E4%B8%9D.html',
+        'https://www.example.com/space-username-$redactionMask.html',
+      );
+      expectRedacted(
+        'url=https%3A%2F%2Fwww.example.com%2Fspace-uid-1001.html',
+        'url=https%3A%2F%2Fwww.example.com%2Fspace-uid-$redactionMask.html',
+      );
+      expectRedacted(
+        'url%3Dhttps%253A%252F%252Fwww.example.com%252Fspace-uid-1001.html',
+        'url%3Dhttps%253A%252F%252Fwww.example.com%252Fspace-uid-$redactionMask.html',
+      );
+      for (final line in [
+        'https://www.example.com/workspace-uid-1001.html',
+        'https://www.example.com/space-uid-1001.htm',
+        'https://www.example.com/thread-5-1-1.html',
+      ]) {
+        expect(redactSensitive(line), line);
+      }
+    });
+
+    test('tid, pid, fid, the cookie prefix and prose about a uid as before', () {
+      for (final line in [
+        'tid=123&pid=123&fid=123',
+        'Post(tid: 123, pid: 123, fid: 123)',
+        '{"tid": 123, "pid": 123, "fid": 123}',
+        'the uid of the account is not known yet, the guest page is shown',
+      ]) {
+        expect(redactSensitive(line), line);
+      }
+      expectRedacted('served to uid: 1000', 'served to uid: $redactionMask');
+      expectRedacted(
+        '{Ystv_2132_sid: S1d, Ystv_2132_uid: 1001, Ystv_2132_lastvisit: 1}',
+        '{Ystv_2132_sid: $redactionMask, Ystv_2132_uid: $redactionMask, Ystv_2132_lastvisit: 1}',
+      );
+    });
+
+    test('the encrypted author of the floor a reply quotes, and the quote', () {
+      expectRedacted(
+        [
+          'reply form: formhash=XXXXXXXX',
+          'noticeauthor=Code-9z8y',
+          'noticetrimstr=%5Bquote%5DBob+said%5B%2Fquote%5D',
+          'noticeauthormsg=Excerpt-1a2b',
+          'reppid=7',
+        ].join('&'),
+        [
+          'reply form: formhash=$redactionMask',
+          'noticeauthor=$redactionMask',
+          'noticetrimstr=$redactionMask',
+          'noticeauthormsg=$redactionMask',
+          'reppid=7',
+        ].join('&'),
+      );
+      expectRedacted(
+        '<input type="hidden" name="noticeauthor" value="Code-9z8y">',
+        '<input type="hidden" name="noticeauthor" value="$redactionMask">',
+      );
+      expectRedacted(
+        '{noticeAuthor: Code-9z8y, noticetrimstr: Bob said hello, noticeauthormsg: Excerpt-1a2b, reppid: 7}',
+        '{noticeAuthor: $redactionMask, noticetrimstr: $redactionMask, noticeauthormsg: $redactionMask, reppid: 7}',
+      );
+      expectRedacted(
+        '{"noticeauthor":"Code-9z8y","noticetrimstr":"[quote]Bob[/quote]","noticeauthormsg":"Excerpt-1a2b","reppid":7}',
+        '{"noticeauthor":$redactionMask,"noticetrimstr":$redactionMask,"noticeauthormsg":$redactionMask,"reppid":7}',
+      );
+    });
+
+    test('the flags and the prose about them stay', () {
+      for (final line in [
+        'failed to build personal message v2: hasPeerUid=true, hasPeerUsername=false, time=1',
+        'warning when build UserBriefProfile: username or avatarUrl not found',
+        'rate row skipped: hasUsername=true, hasUid=false',
+        'failed to fetch reply to post parameters: handleKey=null, hasNoticeAuthor=true, error=null',
+        'failed to fetch reply to post parameters: hasNoticeAuthorMsg=true, hasReplyUid=false, reppid=7, reppost=7',
+        'search with args: keyword=x, hasAuthorUid=false, hasAuthorName=false, fid=2, filter=null, page=1',
+        'failed to build chat state: hasTouid=false',
+        'failed to build chat message: author not found',
+        'GET https://www.example.com/uc_server/images/noavatar_middle.gif answered 404',
+      ]) {
+        expect(redactSensitive(line), line);
+      }
+    });
+
+    test('the uid in the path of an avatar', () {
+      expectRedacted(
+        'https://www.example.com/data/avatar/000/00/10/01_avatar_middle.jpg image: status code: 404',
+        'https://www.example.com/data/avatar/…_avatar_middle.jpg image: status code: 404',
+      );
+      expectRedacted(
+        'src="./data/avatar/000/00/10/01_real_avatar_small.jpg"',
+        'src="./data/avatar/…_real_avatar_small.jpg"',
+      );
+      expectRedacted(
+        'url=https%3A%2F%2Fwww.example.com%2Fuc_server%2Fdata%2Favatar%2F000%2F00%2F10%2F01_avatar_big.jpg',
+        'url=https%3A%2F%2Fwww.example.com%2Fuc_server%2Fdata%2Favatar%2F…_avatar_big.jpg',
+      );
+    });
+
+    test('the parameters of a statement SQLite refused, over their lines; a stack trace or the next entry stays', () {
+      const error =
+          'SqliteException(1811): while executing statement, refused, constraint failed (code 1811)\n'
+          '  Causing statement: INSERT INTO draft (uid, peer, text) VALUES (?, ?, ?), parameters: 1001, Bob, '
+          'Draft-1a2b\nDraft-3c4d';
+      const redacted =
+          'SqliteException(1811): while executing statement, refused, constraint failed (code 1811)\n'
+          '  Causing statement: INSERT INTO draft (uid, peer, text) VALUES (?, ?, ?), parameters: $redactionMask';
+      expectRedacted(error, redacted);
+      expectRedacted('$error\n', '$redacted\n');
+      for (final after in [
+        'StackTrace: #0      main (file:///draft_test.dart:1:1)',
+        '#0      main (package:tsdm_client/main.dart:1:1)\n#1      run (dart:async/zone.dart:2:2)',
+        '[debug] | 12:00:00 000ms | next entry',
+      ]) {
+        expectRedacted('$error\n$after', '$redacted\n$after');
+        expectRedacted('$error\r\n$after', '$redacted\r\n$after');
+      }
+      // A line of the member's text that only begins like a frame does not end them.
+      expectRedacted('$error\n#1 is mine\nDraft-5e6f', redacted);
+      // Without parameters, or with none, nothing to redact.
+      for (final line in [
+        'SqliteException(1): while preparing statement, no such table: draft\n  Causing statement: SELECT * FROM draft',
+        'SqliteException(19): constraint failed\n  Causing statement (at position 7): DELETE FROM draft, parameters: ',
+      ]) {
+        expectRedacted(line, line);
+      }
+      // A statement without parameters is not given those of a later entry.
+      expectRedacted(
+        '[error] | 1 | Causing statement: SELECT 1\n[error] | 2 | Causing statement: SELECT ?, parameters: Bob',
+        '[error] | 1 | Causing statement: SELECT 1\n[error] | 2 | Causing statement: SELECT ?, parameters: $redactionMask',
+      );
+    });
+  });
+
   group('a redaction that fails', () {
     setUp(() => addTearDown(() => redactionFaultForTest = null));
 
@@ -642,12 +1053,12 @@ void main() {
     test('messages are redacted before they reach the history', () {
       talker
         ..debug('build cookie: {Ystv_2132_auth: abc123}')
-        ..info('POST forum.php formhash=abcd1234 message=hello')
+        ..info('POST forum.php formhash=YYYYYYYY message=hello')
         ..error('Cookie: a=b', Exception('Cookie: c=d'))
         ..log('token=xyz', logLevel: LogLevel.warning);
       final texts = talker.history.map((e) => e.generateTextMessage()).join('\n');
       expect(texts, isNot(contains('abc123')));
-      expect(texts, isNot(contains('abcd1234')));
+      expect(texts, isNot(contains('YYYYYYYY')));
       expect(texts, isNot(contains('hello')));
       expect(texts, isNot(contains('a=b')));
       expect(texts, isNot(contains('c=d')));
@@ -657,13 +1068,13 @@ void main() {
 
     test('handled exceptions keep their type name, lose the secret', () {
       talker.handle(
-        const FormatException('bad formhash=abcd1234'),
+        const FormatException('bad formhash=YYYYYYYY'),
         StackTrace.current,
         'while posting message=zz9secret',
       );
       final data = talker.history.single;
       final text = data.generateTextMessage();
-      expect(text, isNot(contains('abcd1234')));
+      expect(text, isNot(contains('YYYYYYYY')));
       expect(text, isNot(contains('zz9secret')));
       expect(text, contains('FormatException'));
       expect(data.exception, isA<RedactedException>());

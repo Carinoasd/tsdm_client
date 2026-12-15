@@ -165,7 +165,7 @@ Future<void> _navigated(WidgetTester tester) async {
   await _settle(tester, rounds: 10);
 }
 
-const _shareLink = '$baseUrl/forum.php?mod=redirect&goto=findpost&ptid=1264966&pid=77983102&fromuid=42';
+const _shareLink = '$baseUrl/forum.php?mod=redirect&goto=findpost&ptid=1264966&pid=77983102&fromuid=1042';
 const _cleanLink = '$baseUrl/forum.php?mod=redirect&goto=findpost&ptid=1264966&pid=77983102';
 
 /// The floor of the fixture as a post with [body].

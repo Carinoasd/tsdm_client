@@ -219,8 +219,8 @@ class _SearchPageState extends State<SearchPage> with LoggerMixin, ListThreadPic
     required int page,
   }) async {
     debug(
-      'search with args: keyword=$keyword, authorUid=$authorUid, authorName=$authorName, '
-      'fid=$fid, filter=$filter, page=$page',
+      'search with args: keyword=$keyword, hasAuthorUid=${authorUid.isNotEmpty}, '
+      'hasAuthorName=${authorName.isNotEmpty}, fid=$fid, filter=$filter, page=$page',
     );
 
     context.read<SearchBloc>().add(

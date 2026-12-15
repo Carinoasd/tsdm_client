@@ -71,10 +71,13 @@ final class OfflineBatchState {
   /// Threads loaded (a new copy, or a copy brought up to date).
   final int saved;
 
-  /// Threads left alone: they have a copy already (download) or nothing new (update).
+  /// Threads left alone: they have a whole copy already (download) or nothing new (update).
   final int skipped;
 
-  /// Threads left alone because the offline copies kept are at their limit: saving them would push others out.
+  /// Threads left without a whole copy for a limit of what is kept: a thread with no copy while the copies kept are at
+  /// their limit (saving it would push another one out), or a copy the limit of the pages of a thread leaves short of
+  /// the pages a download completes it to (each one more would push out a page it keeps: read past those, another
+  /// request's), whether some pages were loaded or none.
   final int overLimit;
 
   /// Threads that could not be loaded.
@@ -257,8 +260,22 @@ final class OfflineBatchCubit extends Cubit<OfflineBatchState> with LoggerMixin,
   int _lastPageOf(OfflineThreadFacts facts) =>
       facts.totalPages < _source.pagesPerThread ? facts.totalPages : _source.pagesPerThread;
 
+  /// How many pages thread [copy] (null: none kept) can be given before each one pushes out the least recently used
+  /// page it keeps (see [OfflineBatchSource.pagesPerThread]), page one counted as given unless kept, or kept without
+  /// order only: a page the copy has without order only (`unordered`) is replaced where it is and takes none.
+  int _roomOf(OfflineCopyFacts? copy) {
+    final kept = copy?.pages ?? const <int>[];
+    final unordered = copy?.unordered ?? const <int>[];
+    return _source.pagesPerThread - (copy?.pageCount ?? 0) - (kept.contains(1) || unordered.contains(1) ? 0 : 1);
+  }
+
   Future<_Outcome> _work(OfflineBatchJob job, {required bool Function() canAdd}) async {
-    final copy = await _source.copyOf(job.tid);
+    final listed = await _source.copyOf(job.tid);
+    // A page kept in the reading order and without order as well counts twice in the pages of the thread but once in
+    // the copy: the room left would read too low, for good. The page without order goes before any room is counted.
+    final copy = listed != null && listed.pages.isNotEmpty && await _source.dropPagesKeptTwice(job.tid)
+        ? await _source.copyOf(job.tid)
+        : listed;
     // The pages of the default request the copy has; none for a thread kept for another request only.
     final kept = copy?.pages ?? const <int>[];
     switch (state.mode) {
@@ -271,15 +288,43 @@ final class OfflineBatchCubit extends Cubit<OfflineBatchState> with LoggerMixin,
             return _Outcome.skipped;
           }
         }
+        final unordered = copy?.unordered ?? const <int>[];
+        // No room left with page one kept, and no page kept without order to move into the reading order where it is:
+        // nothing more fits without pushing out a page the thread keeps, so nothing is asked (not page one again on
+        // every run), and the copy, not whole, is over the limit.
+        if (copy != null &&
+            kept.contains(1) &&
+            _roomOf(copy) <= 0 &&
+            !unordered.any((page) => page >= 2 && page <= _lastPageOf(copy.facts))) {
+          return _Outcome.overLimit;
+        }
         final first = copy == null;
         if (first && !canAdd()) {
           return _Outcome.overLimit;
         }
+        // Page one is loaded in any case: the thread opens there from the favorites, and it tells the pages. The others
+        // go only into the room left, as an update adds them: past it each would push out a page the thread keeps (the
+        // pages read past those a copy is completed to, the author's floors).
         final page1 = await _request(job.tid, 1);
-        for (var page = 2; page <= _lastPageOf(page1); page += 1) {
-          if (!kept.contains(page)) {
+        final last = _lastPageOf(page1);
+        final loaded = {1};
+        var room = _roomOf(copy);
+        for (var page = 2; page <= last; page += 1) {
+          if (!kept.contains(page) && (unordered.contains(page) || room > 0)) {
+            if (!unordered.contains(page)) {
+              room -= 1;
+            }
             await _request(job.tid, page);
+            loaded.add(page);
           }
+        }
+        // Whole when every page up to the most a copy is completed to is kept: those it had and those loaded, or only
+        // those loaded once page one, loaded without room, pushed out the page used the longest ago (maybe one it had).
+        // Short of one, the room of the thread is used up: more would need pages it keeps to go, which a download never
+        // makes.
+        final whole = room < 0 ? loaded : {...kept, ...loaded};
+        if (![for (var page = 1; page <= last; page += 1) page].every(whole.contains)) {
+          return _Outcome.overLimit;
         }
         return first ? _Outcome.addedFirst : _Outcome.saved;
       case OfflineBatchMode.update:
@@ -297,7 +342,7 @@ final class OfflineBatchCubit extends Cubit<OfflineBatchState> with LoggerMixin,
         // Past the limit of the pages of a thread, every page added pushes the least recently used one out, maybe one
         // the user read beyond the pages a copy is completed to: pages are added only into the room left (page one
         // too, when it was not kept). A page kept, or kept without order, is replaced where it is.
-        var room = _source.pagesPerThread - copy.pageCount - (kept.contains(1) || copy.unordered.contains(1) ? 0 : 1);
+        var room = _roomOf(copy);
         final pages = <int>[];
         for (var page = 2; page <= page1.totalPages; page += 1) {
           if (kept.contains(page)) {

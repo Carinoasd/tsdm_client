@@ -76,8 +76,8 @@ ChatDialogInfo? parseChatDialog(uh.Document document) {
   if (username == null || chatHistoryUrl == null || userspaceUrl == null) {
     talker.error(
       'failed to build chat state: '
-      'username=$username, userspaceUrl=$userspaceUrl, '
-      'chatHistoryUrl=$chatHistoryUrl',
+      'hasUsername=${username != null}, hasUserspaceUrl=${userspaceUrl != null}, '
+      'hasChatHistoryUrl=${chatHistoryUrl != null}',
     );
     return null;
   }
@@ -109,7 +109,7 @@ ChatDialogInfo? parseChatDialog(uh.Document document) {
   final messageAppend = formNode.querySelector('input[name="messageappend"]')?.attributes['value'];
 
   if (touid == null || formHash == null) {
-    talker.error('failed to build chat state: touid=$touid formHash=$formHash');
+    talker.error('failed to build chat state: hasTouid=${touid != null} formHash=$formHash');
     return null;
   }
 

@@ -17,6 +17,7 @@ import 'package:tsdm_client/features/forum_watch/repository/forum_watch_store.da
 import 'package:tsdm_client/features/local_draft/models/local_draft.dart';
 import 'package:tsdm_client/features/local_draft/repository/local_draft_store.dart';
 import 'package:tsdm_client/features/read_later/models/read_later_sync.dart';
+import 'package:tsdm_client/features/reading_progress/repository/reading_places.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/features/sync/models/sync_removals.dart';
 import 'package:tsdm_client/features/sync/models/sync_settings.dart';
@@ -27,6 +28,7 @@ import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/logger.dart';
 
 /// A visit record of a thread as the sync sees it: the visit and where the reading stopped.
 @immutable
@@ -415,7 +417,7 @@ abstract interface class SyncLocalStore {
 }
 
 /// [SyncLocalStore] on the app's storage: the visit records, the settings, the block lists.
-final class StorageSyncLocalStore implements SyncLocalStore {
+final class StorageSyncLocalStore with LoggerMixin implements SyncLocalStore {
   /// Constructor.
   const StorageSyncLocalStore({
     required StorageProvider storage,
@@ -497,18 +499,38 @@ final class StorageSyncLocalStore implements SyncLocalStore {
   }
 
   @override
-  Future<void> saveProgress(int uid, SyncVisit visit) => _storage.updateThreadVisitProgress(
-    uid: uid,
-    tid: visit.tid,
-    page: visit.page,
-    pid: visit.pid,
-    floor: visit.floor,
-    seenReplies: visit.seenReplies,
-    progressUpdated: visit.progressUpdated > 0 ? DateTime.fromMillisecondsSinceEpoch(visit.progressUpdated) : null,
-  );
+  Future<void> saveProgress(int uid, SyncVisit visit) async {
+    // The sync carries no place inside the floor: the one kept here was in the reading position replaced. Forgotten
+    // first, so the record written next is read back without it.
+    await _forgetPlace(uid, visit.tid);
+    await _storage.updateThreadVisitProgress(
+      uid: uid,
+      tid: visit.tid,
+      page: visit.page,
+      pid: visit.pid,
+      floor: visit.floor,
+      seenReplies: visit.seenReplies,
+      progressUpdated: visit.progressUpdated > 0 ? DateTime.fromMillisecondsSinceEpoch(visit.progressUpdated) : null,
+    );
+  }
 
   @override
-  Future<void> deleteVisit(int uid, int tid) => _storage.deleteThreadVisitHistory(uid: uid, tid: tid);
+  Future<void> deleteVisit(int uid, int tid) async {
+    await _storage.deleteThreadVisitHistory(uid: uid, tid: tid);
+    // The place inside the floor kept for the record goes with it: the places list the threads read.
+    await _forgetPlace(uid, tid);
+  }
+
+  /// Forget the place inside the floor kept for thread [tid] of account [uid] ([forgetReadingPlace]). A failure (the
+  /// database held by the other isolate past the retries) is logged and the sync goes on: a place left behind is read
+  /// back only while the record stays on its floor.
+  Future<void> _forgetPlace(int uid, int tid) async {
+    try {
+      await forgetReadingPlace(_storage, uid, tid);
+    } on Object catch (e, st) {
+      error('failed to forget the place inside the floor of thread $tid: $e', e, st);
+    }
+  }
 
   @override
   Future<List<String>> phrases() async => decodeQuickPhrases(_settings.currentSettings.editorQuickPhrases);

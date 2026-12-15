@@ -30,8 +30,8 @@ import 'package:tsdm_client/instance.dart';
 Map<String, dynamic> _json(String path) =>
     jsonDecode(File('test/data/$path.json').readAsStringSync()) as Map<String, dynamic>;
 
-/// The plugin's management result `admin_succeed` served to the administrator (uid 32).
-Map<String, dynamic> _succeed() => _json('moderate/result_succeed')..['uid'] = 32;
+/// The plugin's management result `admin_succeed` served to the administrator (uid 1032).
+Map<String, dynamic> _succeed() => _json('moderate/result_succeed')..['uid'] = 1032;
 
 /// A refusal of the forum as a write result.
 Map<String, dynamic> _refused(String key, String message) => {
@@ -50,7 +50,7 @@ ThreadAdminRepository _repo({
   Object? result,
   List<String>? asked,
   List<_Posted>? posted,
-  int uid = 32,
+  int uid = 1032,
 }) => ThreadAdminRepository(
   get: (url) async {
     asked?.add(url);
@@ -145,7 +145,7 @@ void main() {
       expect(
         (form.uid, form.tid, form.subject, form.price, form.solved, form.creditTitle),
         (
-          32,
+          1032,
           9203116,
           'tsdmapp 3.9.0 reward thread',
           5,
@@ -188,7 +188,7 @@ void main() {
     test('a form posting elsewhere, of another thread, or served to another account is never used', () async {
       Future<Either<AppException, ThreadAdminWindow<ThreadAdminForm>>> fetch(
         Map<String, dynamic> json, {
-        int uid = 32,
+        int uid = 1032,
       }) => _repo(window: json, uid: uid).fetchForm(ThreadAdminAction.removeReward, fid: 2, tid: 9203116);
       Map<String, dynamic> withUrl(String url) {
         final json = _json('moderate/removereward_form');
@@ -203,7 +203,7 @@ void main() {
       );
       expect((await fetch(_json('moderate/removereward_form')..['tid'] = 1)).isLeft(), isTrue);
       expect(
-        (await fetch(_json('moderate/removereward_form'), uid: 35)).getLeft().toNullable(),
+        (await fetch(_json('moderate/removereward_form'), uid: 1035)).getLeft().toNullable(),
         isA<IdentityChangedException>(),
       );
       // The window of the other operation is not this one.
@@ -234,7 +234,7 @@ void main() {
         ('removereward', 'yes', '1', 'json'),
       );
       expect(sent.body, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'fid': '2',
         'tid': '9203116',
         'handlekey': 'mods',
@@ -254,10 +254,10 @@ void main() {
         result: _refused('reward_end', '抱歉，该主题已经不是悬赏主题'),
       ).submit(await form());
       expect(refused.getRight().toNullable(), (done: false, message: '抱歉，该主题已经不是悬赏主题'));
-      final other = await _repo(window: null, result: _succeed()..['uid'] = 35).submit(await form());
+      final other = await _repo(window: null, result: _succeed()..['uid'] = 1035).submit(await form());
       expect(other.getLeft().toNullable(), isA<IdentityChangedException>());
       final posted = <_Posted>[];
-      final changed = await _repo(window: null, posted: posted, uid: 35).submit(await form());
+      final changed = await _repo(window: null, posted: posted, uid: 1035).submit(await form());
       expect(changed.isLeft(), isTrue);
       expect(posted, isEmpty, reason: 'the account changed since the window was served');
     });

@@ -9,6 +9,7 @@ import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/activities/models/forum_activity.dart';
 import 'package:tsdm_client/features/homepage/utils/homepage_api.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/shared/repositories/forum_home_repository/forum_home_repository.dart';
 import 'package:tsdm_client/utils/retry_button.dart';
@@ -36,6 +37,12 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   @override
   void initState() {
     super.initState();
+    unawaited(_load());
+  }
+
+  /// The activities again, as the app bar's refresh asks: nothing while they load.
+  void _refresh() {
+    if (_loading) return;
     unawaited(_load());
   }
 
@@ -88,8 +95,11 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     return parseForumActivitiesFromApi(full.json);
   }
 
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) {
     final tr = context.t.activitiesPage;
     return Scaffold(
       appBar: AppBar(
@@ -98,7 +108,9 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
           IconButton(
             tooltip: tr.refresh,
             icon: const Icon(Icons.refresh),
-            onPressed: _loading ? null : _load,
+            // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where the
+            // next Enter leaves the page. A press meanwhile does nothing (_refresh); the body shows the load.
+            onPressed: _refresh,
           ),
           IconButton(
             tooltip: tr.openForum,

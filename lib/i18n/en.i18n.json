@@ -224,7 +224,8 @@
       },
       "unknown": {
         "title": "Failed to load",
-        "hint": "Try again; if it keeps failing, the details below help to report it."
+        "hint": "Try again; if it keeps failing, the details below help to report it.",
+        "hintNoDetails": "Try again."
       }
     },
     "details": "Details",
@@ -1119,7 +1120,7 @@
       "success": "Checked in: $msg",
       "failedNotAuthorized": "Your login has expired. Log in again to check in",
       "failedRequest": "Request failed: status code $err",
-      "failedRateLimited": "The forum rate-limited the request (429), try again next time the app starts",
+      "failedRateLimited": "The forum rate-limited the request (429), try again later",
       "failedFormHashNotFound": "Form hash not found",
       "failedAlreadyCheckedIn": "Already checked in today",
       "failedEarlyInTime": "Check-in has not opened yet",
@@ -1330,6 +1331,7 @@
     },
     "resume": {
       "message": "Last read: floor ${floor: int}",
+      "messageInFloor": "Last read: floor ${floor: int}, about ${percent: int}% in",
       "action": "Continue",
       "close": "Dismiss"
     },
@@ -2856,6 +2858,7 @@
     "title": "Automatic check-in",
     "detail": "Check in automatically for all saved accounts",
     "running": "Running…",
+    "checkinRemaining": "Check in accounts not checked in today",
     "user": {
       "waiting": "Waiting",
       "running": "Running",
@@ -3190,7 +3193,8 @@
     "lengthCountNoMax": "${count: int} bytes",
     "tooShort": "Too short: at least ${min: int} bytes, quotes not counted (now ${count: int})",
     "tooLong": "Too long: up to ${max: int} bytes (now ${count: int})",
-    "floodWait": "The forum accepts the next post in ${seconds: int} s"
+    "floodWait": "The forum accepts the next post in ${seconds: int} s",
+    "uploadingPicture": "Uploading picture…"
   },
   "workaroundRedirect": "View conversation",
   "threadCard": {
@@ -4316,7 +4320,7 @@
       "quickOpen": "Quick open",
       "settings": "Settings",
       "back": "Close dialog, go back",
-      "refresh": "Refresh",
+      "refresh": "Refresh (home, forums, threads, notifications and pages with a refresh button in the app bar)",
       "nextFloor": "Next floor",
       "previousFloor": "Previous floor",
       "nextPage": "Next page",
@@ -4746,6 +4750,9 @@
     "queued": "Waiting",
     "cancelled": "Canceled",
     "failedGeneric": "Download failed",
+    "downloaded": "Downloaded \"$name\"",
+    "downloadFailed": "Failed to download \"$name\"",
+    "downloadFailedReason": "Failed to download \"$name\": $reason",
     "open": "Open",
     "share": "Share",
     "saveAs": "Save as",
@@ -4757,10 +4764,13 @@
     "purchase": "Buy",
     "deleteTitle": "Delete download",
     "deleteMessage": "The file \"$name\" is deleted too",
+    "deleteFileFailed": "Removed from the list, but the file \"$name\" could not be deleted",
     "largeTitle": "On mobile data",
     "largeMessage": "\"$name\" is $size. Download it?",
     "saved": "Saved to $path",
     "openFailed": "No app can open this file",
+    "otherAccount": "This download belongs to the account you switched from. Switch back to it to retry or buy.",
+    "actionFailed": "Could not finish \"$action\"",
     "threadFallback": "Thread $tid"
   },
   "adminTools": {

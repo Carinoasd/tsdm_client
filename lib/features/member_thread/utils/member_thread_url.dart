@@ -69,7 +69,7 @@ String? myThreadTabOf(Map<String, String> queryParameters) {
 
 /// A member's name as the forum compares it: the forum looks a name up in its member table, whose collation
 /// (`utf8mb4_unicode_ci`) ignores the case, the trailing blanks and the full-width forms of the ASCII letters
-/// (`AG_LOW`, `ag_low `, `ａｇ_low` all find `ag_low` on the test forum).
+/// (`CARLOS`, `carlos `, `ｃａｒlos` all find `Carlos` on the test forum).
 String forumUsernameKey(String name) {
   final buffer = StringBuffer();
   for (final rune in name.trimRight().runes) {

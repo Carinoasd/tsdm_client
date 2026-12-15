@@ -4,6 +4,7 @@ import 'dart:io' if (dart.libaray.js) 'package:web/web.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/local_draft/models/local_draft.dart';
 import 'package:tsdm_client/features/local_draft/utils/draft_text.dart';
 import 'package:tsdm_client/instance.dart';
@@ -102,6 +103,10 @@ final class LocalDraftStore with LoggerMixin {
   /// A draft kept by no editor arrived ([announceArrived]): an editor open on its target offers it.
   Stream<({int uid, LocalDraftKey key})> get arrived => _arrived.stream;
 
+  /// Whether something still listens to [arrived] (tests: an editor whose page is gone listens no more).
+  @visibleForTesting
+  bool get arrivedListened => _arrived.hasListener;
+
   /// Tell the editors that the draft of [uid] under [key] was just written by no editor (the text of a reply typed in
   /// a notification that was not sent): one open on its target offers it as it offers a draft found when it opened,
   /// never in place of what it holds. Call once the draft is written.
@@ -145,8 +150,14 @@ final class LocalDraftStore with LoggerMixin {
       try {
         done.complete(await op());
       } on Object catch (e, st) {
-        warning('local drafts: failed to $what: $e');
-        handleRaw(e, st);
+        if (e is FileSystemException || e is FormatException) {
+          // Without what it quotes ([errorWithoutQuote]): the path of the file, named after the account's uid, or the
+          // text of its drafts.
+          warning('local drafts: failed to $what: ${errorWithoutQuote(e)}');
+        } else {
+          warning('local drafts: failed to $what: $e');
+          handleRaw(e, st);
+        }
         done.complete(fallback);
       }
     });
@@ -159,7 +170,15 @@ final class LocalDraftStore with LoggerMixin {
       return drafts;
     }
     final drafts = <String, LocalDraft>{};
-    final text = await _files.read(uid);
+    final String? text;
+    try {
+      text = await _files.read(uid);
+    } on FormatException catch (e) {
+      // No UTF-8 text: no draft either, as a file that does not parse. An error of the disk is not caught here: the
+      // file is read again at the next use.
+      await _keepUnreadable(uid, e);
+      return _accounts[uid] = drafts;
+    }
     if (text != null) {
       try {
         final saved = jsonDecode(text);
@@ -172,7 +191,7 @@ final class LocalDraftStore with LoggerMixin {
             final draft = draftKey == null ? null : LocalDraft.fromJson(draftKey, value);
             if (draft != null && isReplyBoxHint(draft.body)) {
               // The hint of a closed thread written as a draft by 1.47.0 (GitHub #235): no draft.
-              debug('local drafts: dropped the reply box hint kept as the draft ${draftKey!.value}');
+              debug('local drafts: dropped the reply box hint kept as the draft ${_logged(draftKey!)}');
               continue;
             }
             if (draft != null) {
@@ -180,18 +199,22 @@ final class LocalDraftStore with LoggerMixin {
             }
           }
         } else {
-          warning('local drafts: file of uid $uid not read (another format or account)');
+          warning('local drafts: file of uid ${"$uid".obscured(4)} not read (another format or account)');
           await _files.keepAside(uid);
           _setAside.add(uid);
         }
       } on Object catch (e) {
-        warning('local drafts: file of uid $uid unreadable: $e');
-        // Kept beside, not written over by the next draft.
-        await _files.keepAside(uid);
-        _setAside.add(uid);
+        await _keepUnreadable(uid, e);
       }
     }
     return _accounts[uid] = drafts;
+  }
+
+  /// Keep the file of [uid] beside, unreadable for [error]: not written over by the next draft.
+  Future<void> _keepUnreadable(int uid, Object error) async {
+    warning('local drafts: file of uid ${"$uid".obscured(4)} unreadable: ${errorWithoutQuote(error)}');
+    await _files.keepAside(uid);
+    _setAside.add(uid);
   }
 
   /// Write the drafts of [uid] to its file (delete it when there are none) and tell [changes].
@@ -253,7 +276,7 @@ final class LocalDraftStore with LoggerMixin {
       return;
     }
     unawaited(
-      _run('save ${draft.key.value}', null, () async {
+      _run('save ${_logged(draft.key)}', null, () async {
         final drafts = await _draftsOf(uid);
         drafts[draft.key.value] = draft;
         _dropOldest(drafts, keep: draft.key);
@@ -265,21 +288,22 @@ final class LocalDraftStore with LoggerMixin {
   /// Keep the draft of [uid] for [key] aside before something else is written for its target (an earlier version of
   /// it, restored): stamped with its own time ([LocalDraftKey.backupAt]) as the autosaver stamps a copy, so that kept
   /// again it is the same copy; a millisecond later while that key holds another draft, which stays. Nothing when there
-  /// is no such draft or it holds the same as one of [sameAs] (what is written in its place, a copy kept already).
+  /// is no such draft or it holds the same as one of [sameAs] (what is written in its place, a copy kept already), its
+  /// settings included ([LocalDraft.sameDraft]).
   void keepAside(int uid, LocalDraftKey key, {Iterable<LocalDraft> sameAs = const []}) {
     if (!_writable(uid) || key.isBackup) {
       return;
     }
     final same = List.of(sameAs);
     unawaited(
-      _run('keep ${key.value} aside', null, () async {
+      _run('keep ${_logged(key)} aside', null, () async {
         final drafts = await _draftsOf(uid);
         final live = drafts[key.value];
-        if (live == null || same.any(live.sameContent)) {
+        if (live == null || same.any(live.sameDraft)) {
           return;
         }
         var stamp = live.updatedAt.millisecondsSinceEpoch;
-        while (!(drafts[key.backupAt(stamp).value]?.sameContent(live) ?? true)) {
+        while (!(drafts[key.backupAt(stamp).value]?.sameDraft(live) ?? true)) {
           stamp++;
         }
         final aside = live.withKey(key.backupAt(stamp));
@@ -309,7 +333,7 @@ final class LocalDraftStore with LoggerMixin {
       return;
     }
     unawaited(
-      _run('delete ${key.value}', null, () async {
+      _run('delete ${_logged(key)}', null, () async {
         final drafts = await _draftsOf(uid);
         if (drafts.remove(key.value) != null) {
           await _write(uid, drafts);
@@ -327,17 +351,17 @@ final class LocalDraftStore with LoggerMixin {
     if (!_writable(uid)) {
       return Future.value();
     }
-    return _run<LocalDraft?>('restore ${draft.key.value}', null, () async {
+    return _run<LocalDraft?>('restore ${_logged(draft.key)}', null, () async {
       final drafts = await _draftsOf(uid);
       final live = drafts[draft.key.value];
-      if (live != null && live.sameContent(draft)) {
+      if (live != null && live.sameDraft(draft)) {
         return live;
       }
       final now = DateTime.now();
       var key = draft.key;
       if (live != null) {
         var stamp = now.millisecondsSinceEpoch;
-        while (!(drafts[key.target.backupAt(stamp).value]?.sameContent(draft) ?? true)) {
+        while (!(drafts[key.target.backupAt(stamp).value]?.sameDraft(draft) ?? true)) {
           stamp++;
         }
         key = key.target.backupAt(stamp);
@@ -357,7 +381,7 @@ final class LocalDraftStore with LoggerMixin {
       return;
     }
     unawaited(
-      _run('mark ${key.value}', null, () async {
+      _run('mark ${_logged(key)}', null, () async {
         final drafts = await _draftsOf(uid);
         final draft = drafts[key.value];
         if (draft != null && !draft.maybeSent) {
@@ -428,15 +452,21 @@ final class LocalDraftStore with LoggerMixin {
   }
 }
 
+/// [key] as the logs name it: the member a message is for left out (logs go into bug reports); the thread, the floor,
+/// the forum or the post of the other kinds kept, as is the stamp of a draft moved aside.
+String _logged(LocalDraftKey key) =>
+    key.kind == LocalDraftKind.message ? '${key.kind.prefix}:…${key.isBackup ? '~${key.backup}' : ''}' : key.value;
+
 /// Where the file of each account is kept.
 abstract interface class _DraftFiles {
+  /// The text of the file of [uid], null when there is none; a [FormatException] when it holds no UTF-8 text.
   Future<String?> read(int uid);
 
   Future<void> write(int uid, String text);
 
   Future<void> delete(int uid);
 
-  /// Keep the file of [uid] aside (`.bad`): it could not be read.
+  /// Keep the file of [uid] aside (`.bad`, `.bad-<time>` beside a file set aside before): it could not be read.
   Future<void> keepAside(int uid);
 }
 
@@ -454,7 +484,9 @@ final class _DirectoryDraftFiles implements _DraftFiles {
   @override
   Future<String?> read(int uid) async {
     final file = await _fileOf(uid);
-    return file.existsSync() ? file.readAsString() : null;
+    // Decoded here, not by readAsString: bytes that are no UTF-8 text are then a FormatException, not the
+    // FileSystemException an error of the disk is (a file damaged for good, not one to read again later).
+    return file.existsSync() ? utf8.decode(await file.readAsBytes()) : null;
   }
 
   @override
@@ -478,7 +510,11 @@ final class _DirectoryDraftFiles implements _DraftFiles {
   Future<void> keepAside(int uid) async {
     final file = await _fileOf(uid);
     if (file.existsSync()) {
-      await file.rename('${file.path}.bad');
+      // Not over a file set aside before, which a rename would replace: that one holds drafts of its own, kept for
+      // the user to take back by hand. Anything at that name counts, a folder too: a rename onto one fails.
+      final aside = '${file.path}.bad';
+      final taken = FileSystemEntity.typeSync(aside, followLinks: false) != FileSystemEntityType.notFound;
+      await file.rename(taken ? '$aside-${DateTime.now().millisecondsSinceEpoch}' : aside);
     }
   }
 }

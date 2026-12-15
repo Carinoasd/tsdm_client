@@ -25,7 +25,7 @@ import 'package:tsdm_client/i18n/strings.g.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 /// The `status` of 4.1.0 (the recorded one of 4.0.0 with `credit_forms`).
 Map<String, dynamic> _status() => v4Status({'version': '4.1.0', 'credit_forms': 1});
@@ -101,7 +101,7 @@ void main() {
       expect(guest, isA<CreditFormMessage<CreditTransferForm>>());
 
       final other = await _repository(
-        V4Forum((o) => V4Reply({...v4Json('credit_transfer_v72.json'), 'uid': 35})),
+        V4Forum((o) => V4Reply({...v4Json('credit_transfer_v72.json'), 'uid': 1035})),
       ).fetchTransfer().run();
       expect(other.getLeft().toNullable(), isA<IdentityChangedException>());
 
@@ -234,9 +234,9 @@ void main() {
 
     test('another account: switched before sending (nothing sent), or answered for another', () async {
       final before = V4Forum((o) => V4Reply(_result('transfer_succeed')));
-      expect(await transfer(before, uid: 35), isA<CreditFormAccountChanged>());
+      expect(await transfer(before, uid: 1035), isA<CreditFormAccountChanged>());
       expect(before.requests, isEmpty);
-      final other = V4Forum((o) => V4Reply({..._result('transfer_succeed'), 'uid': 35}));
+      final other = V4Forum((o) => V4Reply({..._result('transfer_succeed'), 'uid': 1035}));
       expect(await transfer(other), isA<CreditFormAccountChanged>());
       final loggedOut = V4Forum((o) => V4Reply({..._result('transfer_password'), 'uid': 0, 'login': 1}));
       expect(await transfer(loggedOut), isA<CreditFormAccountChanged>());

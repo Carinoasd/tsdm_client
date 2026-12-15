@@ -18,6 +18,8 @@ import 'package:tsdm_client/features/attachment_download/repository/attachment_d
 import 'package:tsdm_client/features/floor_bookmark/repository/floor_bookmark_store.dart';
 import 'package:tsdm_client/features/form_post/repository/form_post_last_values_store.dart';
 import 'package:tsdm_client/features/local_draft/repository/local_draft_store.dart';
+import 'package:tsdm_client/features/local_notice/account_notice_id.dart';
+import 'package:tsdm_client/features/reading_progress/repository/reading_places.dart';
 import 'package:tsdm_client/features/sync/models/sync_removals.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/models/notification_type.dart';
@@ -274,6 +276,14 @@ class StorageProvider with LoggerMixin {
   /// milliseconds since epoch.
   static String forumWatchCheckedAtKey(int uid) => 'forumWatchCheckedAt.$uid';
 
+  /// Settings name of what the notification of the auto sync under [id] was last posted for (`recordLocalNoticePost`):
+  /// the account it announces and when. The row of an account's own id ([localNoticeIdOf]) goes with the account.
+  static String localNoticePostedKey(int id) => '$localNoticePostedPrefix$id';
+
+  /// The start of the names of [localNoticePostedKey]: records of this device's notifications, which no backup takes
+  /// to another device (`BackupRepository.stripCredentials`).
+  static const localNoticePostedPrefix = 'localNoticePosted.';
+
   /// How many times the cookie of each uid was saved or removed through this provider: a read of its row that one of
   /// them overtook does not put what it read into the cache ([fetchCookieOfUid]).
   final _cookieWrites = <int, int>{};
@@ -286,7 +296,9 @@ class StorageProvider with LoggerMixin {
   /// pages, the times it was polled for notifications, the threads it follows, the forums and keywords it watches
   /// (`ForumWatchStore`), the pages saved for the next start ([SavedAnswerStore]), the drafts its editors kept
   /// ([LocalDraftStore]), what it sent last with the forms plugin's forms ([FormPostLastValuesStore]), the time it
-  /// spent reading and its floor bookmarks ([FloorBookmarkStore]).
+  /// spent reading, the places inside long floors where it stopped reading ([readingPlacesKey]), its floor bookmarks
+  /// ([FloorBookmarkStore]) and what its own notification of the auto sync was last posted for
+  /// ([localNoticePostedKey]).
   Future<void> _deleteAccountMarks(int uid) async {
     _wroteCookieOf(uid);
     // The pages saved to show at the next start (the homepage, the guide) were served to the account.
@@ -307,6 +319,10 @@ class StorageProvider with LoggerMixin {
     await settings.deleteByName(forumWatchKey(uid));
     await settings.deleteByName(forumWatchStateKey(uid));
     await settings.deleteByName(forumWatchCheckedAtKey(uid));
+    await settings.deleteByName(readingPlacesKey(uid));
+    // The row of the shared id stays: it names whichever account was announced last, and reading it before a delete
+    // would race with the background message service writing it.
+    await settings.deleteByName(localNoticePostedKey(localNoticeIdOf(uid)));
     // The floor bookmarks (and the sync's records of the removed ones): the store forgets them at once (a write it has
     // queued waits for this transaction), the row goes here.
     FloorBookmarkStore.app?.forget(uid);
@@ -763,6 +779,9 @@ class StorageProvider with LoggerMixin {
   /// Get string type value of specified key.
   Future<String?> getString(String key) async => SettingsDao(_db).getValueByName<String>(key);
 
+  /// [getString] that does not log a missing row: for a row most databases do not hold, read again and again.
+  Future<String?> getStringQuietly(String key) async => SettingsDao(_db).getStringQuietly(key);
+
   /// Save string type value of specified key.
   Future<void> saveString(String key, String value) async {
     await SettingsDao(_db).setValue<String>(key, value);
@@ -840,9 +859,16 @@ class StorageProvider with LoggerMixin {
   AsyncEither<List<ThreadVisitHistoryEntity>> fetchThreadVisitHistoryByUid(int uid) =>
       AsyncEither(() async => Right(await ThreadVisitHistoryDao(_db).selectByUid(uid)));
 
-  /// Delete a history record specified by [uid] and [tid].
+  /// Delete a history record specified by [uid] and [tid], with the place inside the floor kept for it
+  /// ([forgetReadingPlace]): the places list the threads read.
   AsyncVoidEither deleteByUidAndTid({required int uid, required int tid}) => AsyncVoidEither(() async {
     await ThreadVisitHistoryDao(_db).deleteByUidOrTid(uid: uid, tid: tid);
+    try {
+      await forgetReadingPlace(this, uid, tid);
+    } on Object catch (e, st) {
+      // The record is gone all the same: a place is read back only with the record of its floor.
+      error('failed to forget the place inside the floor of thread $tid: $e', e, st);
+    }
     return rightVoid();
   });
 
@@ -895,13 +921,19 @@ class StorageProvider with LoggerMixin {
     progressUpdated: progressUpdated,
   );
 
+  /// Whether the visit of user [uid] to thread [tid] is recorded.
+  Future<bool> hasThreadVisit({required int uid, required int tid}) async =>
+      (await ThreadVisitHistoryDao(_db).selectByTid(tid)).any((e) => e.uid == uid);
+
   /// Delete thread visit history with [uid] and [tid].
   Future<void> deleteThreadVisitHistory({int? uid, int? tid}) async =>
       ThreadVisitHistoryDao(_db).deleteByUidOrTid(uid: uid, tid: tid);
 
-  /// Delete all thread visit history.
+  /// Delete all thread visit history, with the places inside the floors kept for it ([readingPlacesKey]) of every
+  /// account: the places list the threads read.
   AsyncVoidEither deleteAllThreadVisitHistory() => AsyncVoidEither(() async {
     await ThreadVisitHistoryDao(_db).deleteAll();
+    await SettingsDao(_db).deleteByNamePrefix(readingPlacesKeyPrefix);
     return rightVoid();
   });
 
@@ -1224,6 +1256,17 @@ class StorageProvider with LoggerMixin {
   }) async => OfflineThreadDao(
     _db,
   ).deletePageKeptTwice(uid: uid, tid: tid, page: page, orderType: orderType, keptOrderType: keptOrderType);
+
+  /// Delete every page of thread [tid] for user [uid] kept under [orderType] that is kept under [keptOrderType] as well
+  /// ([OfflineThreadDao.deletePagesKeptTwice]).
+  Future<int> deleteOfflineThreadPagesKeptTwice({
+    required int uid,
+    required int tid,
+    required int orderType,
+    required int keptOrderType,
+  }) async => OfflineThreadDao(
+    _db,
+  ).deletePagesKeptTwice(uid: uid, tid: tid, orderType: orderType, keptOrderType: keptOrderType);
 
   /// Delete every saved page of user [uid].
   Future<int> deleteOfflineThreadsByUid(int uid) async => OfflineThreadDao(_db).deleteByUid(uid);

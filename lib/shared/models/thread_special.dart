@@ -87,8 +87,10 @@ final class SpecialRequest {
   /// result is only done with one of these, or shown as a success (`alert` right).
   final Set<String> doneKeys;
 
+  /// The names of the [fields] only, never their values: a failed request is logged, and an activity application
+  /// carries the account's own answers to the organiser's form (a real name, a phone number, an id card number…).
   @override
-  String toString() => 'SpecialRequest(${method.name} $url $fields)';
+  String toString() => 'SpecialRequest(${method.name} $url fields: ${fields.keys.join(', ')})';
 }
 
 /// The url [relative] (a forum url of an answer, relative or on the forum's host) on the forum's canonical host,

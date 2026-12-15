@@ -45,7 +45,7 @@ final String _boxPage = File('$_dir/post_hongbao_box.html').readAsStringSync();
 
 /// The web page of the red packet form with the plugin's [notice] instead of the form.
 String _noticePage(String notice) =>
-    "<html><head><script>var discuz_uid = '31';</script></head><body>"
+    "<html><head><script>var discuz_uid = '1031';</script></head><body>"
     ' <form method="post" id="postform" action="forum.php?mod=post&amp;action=newthread&amp;fid=7&amp;topicsubmit=yes">'
     ' <div class="specialpost s_clear"><div class="hb-postbox">$notice</div></div></form></body></html>';
 
@@ -56,8 +56,8 @@ Map<String, dynamic> _redirectTo(int tid) => {
   'ok': 1,
   'api': 1,
   'time': 1792705300,
-  'uid': 31,
-  'formhash': 'f1f2f3f4',
+  'uid': 1031,
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': 'redirect',
@@ -79,7 +79,7 @@ final class _Harness {
   final posts = <(String, Map<String, String>)>[];
 
   late final repo = PostEditRepository.withTransport(
-    currentUid: () => 31,
+    currentUid: () => 1031,
     getPage: (url) async {
       gets.add(url);
       return right(_response(page(url)));
@@ -384,7 +384,7 @@ void main() {
       final harness = _Harness(
         page: (url) => url.contains('tsdmapp=json')
             ? _form('hongbao')
-            : '<html><head><script>var discuz_uid = \'31\';</script></head><body><form id="postform"></form></body></html>',
+            : '<html><head><script>var discuz_uid = \'1031\';</script></head><body><form id="postform"></form></body></html>',
       );
       final bloc = await _load(harness, const ThreadPubFetchInfoRequested(fid: '7', kind: ThreadKind.hongbao));
       expect(bloc.state.status, PostEditStatus.unsupported);

@@ -39,7 +39,7 @@ Map<String, dynamic> _active({int time = 1700000000, int expires = 1700000900}) 
   'ok': 1,
   'uid': 96,
   'time': time,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   'session': {'active': 1, 'expires': expires, 'ttl': 900, 'max': 7200, 'checkip': 1},
 };
 

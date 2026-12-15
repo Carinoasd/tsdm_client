@@ -2,8 +2,8 @@
   "ok": 1,
   "api": 1,
   "time": 1700000000,
-  "uid": 31,
-  "formhash": "f1f2f3f4",
+  "uid": 1031,
+  "formhash": "XXXXXXXX",
   "type": "batchrate_confirm",
   "schema": 33,
   "mode": 2,
@@ -67,7 +67,7 @@
       "authorid": 6,
       "author": "gl_carol",
       "status": "skip_author_rated",
-      "status_text": "gl_carol 已在第 3 樓拿過分（ag_mid，2026-10-17），跳過",
+      "status_text": "gl_carol 已在第 3 樓拿過分（Craig，2026-10-17），跳過",
       "mult": 1,
       "url": "forum.php?mod=redirect&goto=findpost&ptid=1019&pid=38"
     },
@@ -89,7 +89,7 @@
     "url": "plugin.php?id=batchrate:rate",
     "method": "POST",
     "fields": {
-      "formhash": "f1f2f3f4",
+      "formhash": "XXXXXXXX",
       "brmode": "2",
       "fid": "2",
       "tid": "1019",

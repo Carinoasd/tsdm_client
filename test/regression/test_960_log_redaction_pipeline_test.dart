@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:talker/talker.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
@@ -45,7 +46,7 @@ const _saltCookie = 'Sa1tKeyCk8';
 const _sidCookie = 'S1dCookieQ4';
 const _stCookie = 'StSign9a7c';
 const _siteClearance = 'CfClear.7x-Q_9a1c';
-const _formHash = 'f0e1d2c3';
+const _formHash = 'YYYYYYYY';
 const _webdavUser = 'davuser.secret';
 const _webdavPassword = 'DavPass-31x!';
 const _digestResponse = 'DigestResp6629fae4';
@@ -197,7 +198,7 @@ final class _Forum implements HttpClientAdapter {
       case ('/plugin.php', 'tsdmapp', 'admin'):
         return _json({'ok': 0, 'error': 'forbidden', 'token': _adminToken, 'formhash': _formHash}, 403);
       case ('/plugin.php', 'tsdmapp', 'notify'):
-        return _json({'ok': 0, 'error': 'device_revoked', 'uid': 31, 'device': _deviceId}, 200);
+        return _json({'ok': 0, 'error': 'device_revoked', 'uid': 1031, 'device': _deviceId}, 200);
       case ('/plugin.php', 'tsdmapp', 'sync'):
         return _json({'ok': 0, 'error': 'too_large', 'data': _syncDocument, 'formhash': _formHash}, 413);
       case ('/home.php', 'spacecp', 'profile'):
@@ -749,7 +750,7 @@ void main() {
           expect(output, isNot(contains(secret)), reason: '$name leaked "$secret"');
         }
         for (final kept in [
-          '{username: Alice, password: $redactionMask, tid: 5}',
+          '{username: $redactionMask, password: $redactionMask, tid: 5}',
           '{password: $redactionMask, tid: 5}',
           'POST member.php password=$redactionMask&answer=$redactionMask',
           'saved password: $redactionMask and more',
@@ -878,7 +879,7 @@ void main() {
     'device id': (
       request: requestWith('tsdmapp_device', _deviceId, path: '/plugin.php')..headers['X-Tsdmapp-Device'] = _deviceId,
       headers: const {},
-      answer: '{"ok":0,"error":"device_revoked","uid":31,"device":"$_deviceId"}',
+      answer: '{"ok":0,"error":"device_revoked","uid":1031,"device":"$_deviceId"}',
       name: 'tsdmapp_device',
     ),
     'request signature': (
@@ -1526,11 +1527,16 @@ void main() {
         '{"data":"${'a' * 300000}"}',
         '{message: "${'a' * 300000}"}',
       ];
-      final watch = Stopwatch()..start();
-      final outputs = [
-        for (final input in inputs) ...[redactLogText(input), redactUserText(input)],
-      ];
-      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      // Each pass is timed on its own: the 26 passes take about 3.5 s together, over 5 s beside other test files, while
+      // a pass that scans the rest of the input again from each of its braces or quotes takes 17 s to a minute on them.
+      final outputs = <String>[];
+      for (final input in inputs) {
+        for (final redact in [redactLogText, redactUserText]) {
+          final watch = Stopwatch()..start();
+          outputs.add(redact(input));
+          expect(watch.elapsed, lessThan(const Duration(seconds: 5)), reason: input.substring(0, 24));
+        }
+      }
       // Redacted, not withheld: no pass failed on them.
       for (final output in outputs) {
         expect(output, isNot(startsWith('<withheld:')));
@@ -1538,10 +1544,75 @@ void main() {
     });
   });
 
+  group('a statement SQLite refused', () {
+    /// What SQLite throws when a trigger refuses a row of a member's draft, its text on two lines.
+    (SqliteException, StackTrace) refusedInsert() {
+      final db = sqlite3.openInMemory();
+      addTearDown(db.dispose);
+      db
+        ..execute('CREATE TABLE draft (uid INTEGER, peer TEXT, text TEXT)')
+        ..execute(
+          "CREATE TRIGGER refuse BEFORE INSERT ON draft BEGIN SELECT RAISE(ABORT, 'drafts are read only'); END",
+        );
+      try {
+        db.execute('INSERT INTO draft (uid, peer, text) VALUES (?, ?, ?)', [1001, 'Bob', 'Draft-1a2b\nDraft-3c4d']);
+      } on SqliteException catch (e, st) {
+        return (e, st);
+      }
+      fail('the trigger let the row in');
+    }
+
+    const row = ['1001', 'Bob', 'Draft-1a2b', 'Draft-3c4d'];
+
+    test('its parameters are in no output; the statement, the reason and the stack trace stay', () {
+      final (error, stackTrace) = refusedInsert();
+      expect(error.toString(), contains('parameters: 1001, Bob, Draft-1a2b\nDraft-3c4d'));
+      talker.handle(error, stackTrace, 'saving a draft failed');
+      _Repository().error('saving a draft failed', error, stackTrace);
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (name, output) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final value in row) {
+          expect(output, isNot(contains(value)), reason: '$name leaked "$value"');
+        }
+        for (final kept in [
+          'SqliteException',
+          'drafts are read only',
+          'INSERT INTO draft (uid, peer, text) VALUES (?, ?, ?), parameters: $redactionMask',
+          'test_960_log_redaction_pipeline_test.dart',
+        ]) {
+          expect(output, contains(kept), reason: '$name lost "$kept"');
+        }
+      }
+    });
+
+    test('in a log written before: its parameters redacted, the stack trace and the next entry kept', () {
+      final (error, stackTrace) = refusedInsert();
+      final frames = stackTrace.toString().trimRight();
+      for (final file in [
+        '[exception] | 12:00:00 000ms | saving a draft failed\n$error\nStackTrace: $frames\n[info] | 12:00:01 000ms | next',
+        '[exception] | 12:00:00 000ms | saving a draft failed\n$error\n$frames\n[info] | 12:00:01 000ms | next',
+      ]) {
+        final out = redactLogText(file);
+        for (final value in row) {
+          expect(out, isNot(contains(value)), reason: 'leaked "$value"');
+        }
+        expect(out, contains('parameters: $redactionMask\n'));
+        expect(out, contains(frames.split('\n').first));
+        expect(out, contains('test_960_log_redaction_pipeline_test.dart'));
+        expect(out, endsWith('[info] | 12:00:01 000ms | next'));
+        expect(redactLogText(out), out);
+      }
+    });
+  });
+
   group('what a log is for stays', () {
     test('names, paths, statuses and harmless values are not redacted', () {
       for (final line in [
-        'GET https://www.tsdm39.com/forum.php?mod=viewthread&tid=1264928&authorid=5&page=2 answered 200 in 120 ms',
+        'GET https://www.tsdm39.com/forum.php?mod=viewthread&tid=1264928&page=2 answered 200 in 120 ms',
         'drop request of a previous account or session: GET /forum.php',
         'the forum answered a message: ok',
         'check passed: true',
@@ -1556,5 +1627,145 @@ void main() {
         expect(redactSensitive(line), line);
       }
     });
+  });
+
+  group('names ending in uid or username', () {
+    const names = [
+      'viewerUid',
+      'targetUid',
+      'authorUid',
+      'servedUid',
+      'fromuid',
+      'touid',
+      'peerUid',
+      'peer_uid',
+      'tousername',
+      'peerUsername',
+      'uids',
+    ];
+
+    /// A value of its own for each of [names], telling which one leaked.
+    String valueOf(int i) => 'Member-${i}x9';
+
+    test('their values are in no output, as a form field, a printed model and JSON; tid, pid, fid and prose stay', () {
+      for (final (i, name) in names.indexed) {
+        talker
+          ..debug('GET https://www.example.com/home.php?mod=space&$name=${valueOf(i)}&tid=123')
+          ..info('Target(pid: 123, $name: ${valueOf(i)}, fid: 123)')
+          ..warning('{"$name": "${valueOf(i)}", "tid": 123}');
+      }
+      talker.info('the uid of the account is not known yet, the guest page is shown');
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (output, text) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final (i, name) in names.indexed) {
+          expect(text, isNot(contains(valueOf(i))), reason: '$output leaked $name');
+          for (final masked in ['&$name=$redactionMask&tid=123', '(pid: 123, $name: $redactionMask, fid: 123)']) {
+            expect(text, contains(masked), reason: '$output: $masked');
+          }
+          expect(text, contains('{"$name": $redactionMask, "tid": 123}'), reason: output);
+        }
+        expect(text, contains('the uid of the account is not known yet, the guest page is shown'), reason: output);
+      }
+    });
+
+    test('in a log written before as well, twice changing nothing more', () {
+      final file = [
+        for (final (i, name) in names.indexed) '[debug] | 12:00:00 000ms | GET /home.php?$name=${valueOf(i)}&tid=123',
+      ].join('\n');
+
+      final out = redactLogText(file);
+
+      for (final (i, name) in names.indexed) {
+        expect(out, isNot(contains(valueOf(i))), reason: name);
+        expect(out, contains('?$name=$redactionMask&tid=123'));
+      }
+      expect(redactLogText(out), out);
+    });
+
+    test('a list of uids, the handle of a chat window and the short address of a profile are in no output', () {
+      talker
+        ..warning('GET https://www.example.com/plugin.php?id=medal&uids=1000,1001,7001&mids=3 answered 503')
+        ..info('admin form: op=credit&uids=1000%2C1001%2C7002&amount=5')
+        ..error('GET https://www.example.com/home.php?mod=spacecp&ac=pm&handlekey=showmsg_7003&touid=7003 answered 503')
+        ..debug('open link: https://www.example.com/space-uid-7004.html, then space-username-Member7005.html');
+      final history = talker.history.map((e) => e.generateTextMessage()).join('\n');
+      for (final (output, text) in [
+        ('console', _console.join('\n')),
+        ('log file', _fileLines.join()),
+        ('history', history),
+      ]) {
+        for (final uid in ['1001', '7001', '7002', '7003', '7004', '7005']) {
+          expect(text, isNot(contains(uid)), reason: '$output leaked $uid');
+        }
+        for (final kept in [
+          'uids=$redactionMask&mids=3',
+          'uids=$redactionMask&amount=5',
+          'handlekey=showmsg_$redactionMask&touid=$redactionMask',
+          'space-uid-$redactionMask.html',
+          'space-username-$redactionMask.html',
+        ]) {
+          expect(text, contains(kept), reason: '$output: $kept');
+        }
+      }
+    });
+
+    test('the same in a log written before, twice changing nothing more', () {
+      const file =
+          '[warning] | 12:00:00 000ms | GET /plugin.php?uids=1000,7001&mids=3\n'
+          '[error] | 12:00:01 000ms | GET /home.php?handlekey=showmsg_7003&touid=7003\n'
+          '[debug] | 12:00:02 000ms | url=https%3A%2F%2Fwww.example.com%2Fspace-uid-7004.html';
+
+      final out = redactLogText(file);
+
+      for (final uid in ['7001', '7003', '7004']) {
+        expect(out, isNot(contains(uid)));
+      }
+      expect(out, contains('uids=$redactionMask&mids=3'));
+      expect(out, contains('handlekey=showmsg_$redactionMask&touid=$redactionMask'));
+      expect(out, contains('%2Fspace-uid-$redactionMask.html'));
+      expect(redactLogText(out), out);
+    });
+
+    test(
+      'lists of uids, handles and profile addresses of the shapes a backtracking pattern stalls on: linear time',
+      () {
+        final inputs = [
+          // Long lists, many keys with no list after them, a key after a long word.
+          'uids=${'1,' * 100000}1',
+          'uids: ${'1, ' * 100000}x',
+          'uids%3D${'1%2C' * 100000}1',
+          'uids: ' * 50000,
+          '${'a' * 200000}uids=1,2',
+          '%26uids%3D1%2C' * 30000,
+          // Handles with long names, many handles, a handle after many spaces.
+          'handlekey=${'a_' * 100000}x',
+          'handlekey=a_' * 30000,
+          'handlekey:${' ' * 100000}x',
+          '%2526handlekey%253D${'a_' * 100000}x',
+          // Encoded fields of members with no `&` after them, many of them.
+          '%26authorid%3D${'1' * 200000}',
+          '%2526authorid%253D1' * 30000,
+          // Profile addresses with no `.html` after them, many of them in one run of characters.
+          'space-uid-${'a' * 200000}',
+          '.space-uid-a' * 30000,
+          '%2Fspace-uid-a' * 30000,
+          '%252Fspace-uid-a' * 30000,
+          '/space-username-a' * 30000,
+        ];
+        // Each pass is timed on its own, as the other tests of linear time are: well under a second each here.
+        for (final input in inputs) {
+          for (final redact in [redactLogText, redactSensitive]) {
+            final watch = Stopwatch()..start();
+            final output = redact(input);
+            expect(watch.elapsed, lessThan(const Duration(seconds: 5)), reason: input.substring(0, 24));
+            expect(output, isNot(startsWith('<withheld:')), reason: input.substring(0, 24));
+          }
+        }
+      },
+    );
   });
 }

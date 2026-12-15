@@ -16,6 +16,7 @@ import 'package:tsdm_client/features/exchange_message/repository/exchange_messag
 import 'package:tsdm_client/features/home/cubit/home_cubit.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/local_notice/notification_permission_prompt.dart';
+import 'package:tsdm_client/features/local_notice/take_back.dart';
 import 'package:tsdm_client/features/multi_user/widgets/current_account_avatar.dart';
 import 'package:tsdm_client/features/notification/bloc/auto_notification_cubit.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
@@ -24,6 +25,7 @@ import 'package:tsdm_client/features/notification/bloc/notification_sync_all_cub
 import 'package:tsdm_client/features/notification/utils/notice_info.dart';
 import 'package:tsdm_client/features/notification/utils/notice_page_tab.dart';
 import 'package:tsdm_client/features/notification/utils/relative_time.dart';
+import 'package:tsdm_client/features/notification/widgets/sync_notice_take_back.dart';
 import 'package:tsdm_client/features/root/stream/scroll_to_top_stream.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
@@ -53,11 +55,20 @@ enum _Actions { markAllNoticeAsRead, markAllPersonalMessageAsRead, markAllBroadc
 /// offers one.
 class NotificationPage extends StatefulWidget {
   /// Constructor.
-  const NotificationPage({this.asTab = false, super.key});
+  const NotificationPage({this.asTab = false, this.tab, super.key});
+
+  /// The page opened above other pages (`ScreenPaths.rootNotice`) on the tab its [query] names ([noticePageTabKey]),
+  /// the first tab for none or an unknown one.
+  factory NotificationPage.fromQuery(Map<String, String> query) =>
+      NotificationPage(tab: NoticePageTab.named(query[noticePageTabKey]));
 
   /// Shown as the notifications tab of the home shell: the navigation is under it, the page has no "back to the
   /// homepage" button, and a double tap on its tab scrolls the list in view to top.
   final bool asTab;
+
+  /// The tab to open on, asked for by the route of a page opened above other pages (`ScreenPaths.rootNotice`, its
+  /// [noticePageTabKey]); null for the one asked for through [noticePageTabRequest], else the first.
+  final NoticePageTab? tab;
 
   @override
   State<NotificationPage> createState() => _NotificationPageState();
@@ -256,8 +267,9 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
     _noticeRefreshController = EasyRefreshController(controlFinishLoad: true);
     _personalMessageRefreshController = EasyRefreshController(controlFinishLoad: true);
     _broadcastMessageRefreshController = EasyRefreshController(controlFinishLoad: true);
-    // A tab another page asked for (the private messages entry of the "me" tab) before this page was built.
-    final requested = noticePageTabRequest.value;
+    // The tab the route asked for, else one asked for before this page was built (the private messages entry of the
+    // "me" tab, a tap showing the tab of the home shell on its first visit). An older ask is done with either way.
+    final requested = widget.tab ?? noticePageTabRequest.value;
     noticePageTabRequest.value = null;
     _tabController = TabController(vsync: this, length: 3, initialIndex: requested?.index ?? 0);
     noticePageTabRequest.addListener(_onTabRequested);
@@ -318,14 +330,29 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
     });
   }
 
-  /// Show the tab another page asked for while this page is built ([noticePageTabRequest]).
+  /// Whether this page is the notice page in front: its route the current one, and its ticker on (off while a page
+  /// covers it, and for the tab of the home shell while another tab is selected or a page covers the shell).
+  bool get _inFront => TickerMode.valuesOf(context).enabled && (ModalRoute.of(context)?.isCurrent ?? true);
+
+  /// Show the tab asked for while this page is built ([noticePageTabRequest]), when this page is the one in front; a
+  /// hidden one leaves it to the page in front, or takes it once it comes in front ([didChangeDependencies]).
   void _onTabRequested() {
     final requested = noticePageTabRequest.value;
-    if (requested == null || !mounted) {
+    if (requested == null || !mounted || !_inFront) {
       return;
     }
     noticePageTabRequest.value = null;
     _tabController.animateTo(requested.index);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // In front again (a page above it closed, its tab of the home shell selected) with a tab asked for meanwhile:
+    // shown after the frame that brings it in front.
+    if (_inFront && noticePageTabRequest.value != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _onTabRequested());
+    }
   }
 
   /// How long [_refresh] waits for the end of the sync it asked for. The bloc skips a request without a new state (no
@@ -462,7 +489,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
       child: KeyboardPageActions(
         active: TickerMode.valuesOf(context).enabled,
         onRefresh: () => unawaited(_refresh()),
-        child: _buildPage(context),
+        child: SyncNoticeTakeBack(uid: uid, child: _buildPage(context)),
       ),
     );
   }
@@ -650,10 +677,16 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
                     icon: const Icon(Icons.done_all_outlined),
                     tooltip: tr.markAllRead,
                     onPressed: () async {
+                      // What was posted until now announces what the marks cover; what comes later stays.
+                      final readAt = DateTime.now();
+                      final uid = _accountUid;
                       final done = Completer<bool>();
                       context.read<NotificationBloc>().add(NotificationMarkAllReadRequested(done: done));
                       // Said once the marks are written, not before; a write that failed says so.
                       final written = await done.future;
+                      if (written && uid != null && uid == _accountUid) {
+                        unawaited(takeBackSyncNotificationsInApp(uid, readAt: readAt));
+                      }
                       if (context.mounted) {
                         showSnackBar(context: context, message: written ? tr.markAllReadDone : tr.markAllReadFailed);
                       }

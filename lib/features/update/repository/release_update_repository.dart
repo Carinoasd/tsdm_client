@@ -11,6 +11,7 @@ import 'package:tsdm_client/features/update/models/update_channel.dart';
 import 'package:tsdm_client/features/update/repository/cloudreve_mirror.dart';
 import 'package:tsdm_client/features/update/repository/windows_update_installer.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/utils/logger.dart';
 
 /// Actionable failures, translated by the update page instead of exposing raw network errors.
 enum UpdateDownloadFailure {
@@ -652,17 +653,18 @@ class ReleaseUpdateRepository {
           }
         }
       }
-    } on Exception catch (e, st) {
+    } on Exception catch (e) {
       // Leftovers are retried at the next check; they never block an update. Besides file system errors this also
       // covers a native side that has no update folder (UpdateDownloadException, MissingPluginException): the
       // result is awaited by nobody at startup, so nothing may escape from here.
-      _logCleanupFailure(e, st);
+      _logCleanupFailure(e);
     }
   }
 
-  static void _logCleanupFailure(Exception error, StackTrace stackTrace) {
+  static void _logCleanupFailure(Exception error) {
     try {
-      talker.warning('update cache cleanup failed: $error', error, stackTrace);
+      // Not the error itself: a file error names the folder of the updates, under the home directory.
+      talker.warning('update cache cleanup failed: ${errorWithoutQuote(error)}');
       // Logging must not throw either, also where no logger was set up (tests, a check before initLogger).
       // ignore: avoid_catching_errors
     } on Error {

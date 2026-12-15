@@ -101,7 +101,7 @@ void main() {
         expect(form.title, '猫娘卡');
         expect(form.hidden['operation'], 'buy');
         expect(form.hidden['mid'], 'prankmagic:pkcat');
-        expect(form.hidden['formhash'], 'f1f2f3f4');
+        expect(form.hidden['formhash'], 'XXXXXXXX');
         expect(form.hidden['operatesubmit'], 'yes');
         expect(form.fields.single.name, 'magicnum');
         expect(form.fields.single.role, MagicFieldRole.number);
@@ -126,7 +126,7 @@ void main() {
       expect(form.fields.single.label, contains('主题 ID'));
       expect(form.notes.single, contains('请先在该主题回帖'));
       expect(form.body({'tid': '1000'}), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'handlekey': 'magics',
         'operation': 'use',
         'magicid': '1',

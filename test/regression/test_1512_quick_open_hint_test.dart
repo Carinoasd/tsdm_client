@@ -1,5 +1,5 @@
 /// The quick open box tells what can be typed in it and is named for a screen reader (find-7): the empty box shows a
-/// short hint (an ID, a link or a keyword), and its field is named after the box ("快速跳轉"), shown once as its
+/// short hint (an ID, a link or a keyword), and its field is named after the box ("快速開啟"), shown once as its
 /// label. Typing lists the candidates as before.
 ///
 /// On a phone 320 dp wide the hint is shown whole, also with large text, where it takes a second line: it is never cut

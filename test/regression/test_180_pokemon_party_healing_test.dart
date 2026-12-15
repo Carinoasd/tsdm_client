@@ -231,7 +231,7 @@ void main() {
 String _answer(Uri uri, List<Map<String, dynamic>> party) {
   final action = uri.queryParameters['action'];
   if (uri.queryParameters['id'] == 'pokemon:game') {
-    return '<input type="hidden" name="formhash" value="deadbeef">';
+    return '<input type="hidden" name="formhash" value="XXXXXXXX">';
   }
   switch (action) {
     case 'list':

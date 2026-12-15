@@ -27,7 +27,7 @@ import 'package:tsdm_client/instance.dart';
 
 const _dir = 'test/data/moderate';
 const _fid = 10;
-const _uid = 31;
+const _uid = 1031;
 const _asked = ['1234567', '1234568', '1'];
 
 Object? _data(String name) {
@@ -71,7 +71,7 @@ void main() {
       expect(batch.window.uid, _uid);
       expect(batch.window.fields, {
         'frommodcp': '',
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'fid': '10',
         'redirect': 'https://forum.test/./',
         'handlekey': 'mods',
@@ -319,7 +319,7 @@ void main() {
           posts++;
           return right((statusCode: 200, data: _data('result_succeed.json')));
         },
-        currentUid: () => 32,
+        currentUid: () => 1032,
       );
       final report = await repo.runBatch(
         _window('batch_window_stick_digest.json', ModerateOperation.stick),

@@ -261,6 +261,29 @@ final class OfflineThreadDao extends DatabaseAccessor<AppDatabase> with _$Offlin
     updateKind: UpdateKind.delete,
   );
 
+  /// [deletePageKeptTwice] for every page of thread [tid] for user [uid] in one statement: each page kept under
+  /// [orderType] and [keptOrderType] alike, both without an author filter, keeps the one under [keptOrderType]. The
+  /// same order on both sides deletes nothing (a page is not kept twice under one key). Returns the number of pages
+  /// deleted.
+  Future<int> deletePagesKeptTwice({
+    required int uid,
+    required int tid,
+    required int orderType,
+    required int keptOrderType,
+  }) async => customUpdate(
+    'DELETE FROM offline_thread WHERE uid = ?1 AND tid = ?2 AND order_type = ?3 AND author_id = 0 AND ?3 <> ?4 '
+    'AND EXISTS (SELECT 1 FROM offline_thread AS kept WHERE kept.uid = ?1 AND kept.tid = ?2 '
+    'AND kept.page = offline_thread.page AND kept.order_type = ?4 AND kept.author_id = 0)',
+    variables: [
+      Variable.withInt(uid),
+      Variable.withInt(tid),
+      Variable.withInt(orderType),
+      Variable.withInt(keptOrderType),
+    ],
+    updates: {offlineThread},
+    updateKind: UpdateKind.delete,
+  );
+
   /// Delete every saved page of user [uid].
   Future<int> deleteByUid(int uid) async => (delete(offlineThread)..where((e) => e.uid.equals(uid))).go();
 

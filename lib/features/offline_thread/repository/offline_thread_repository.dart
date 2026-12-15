@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
@@ -271,7 +272,7 @@ class OfflineThreadRepository with LoggerMixin {
     try {
       return await _store.fetchOfflineThreadCopies(uid, orderType: orderType);
     } on Object catch (e, st) {
-      error('offline threads: failed to list the copies of $uid: $e');
+      error('offline threads: failed to list the copies of ${"$uid".obscured(4)}: $e');
       handleRaw(e, st);
       return const [];
     }
@@ -301,6 +302,28 @@ class OfflineThreadRepository with LoggerMixin {
       await _store.deleteOfflineThreadPagesAfter(uid: uid, tid: tid, page: page, orderType: orderType);
     });
     return _writes;
+  }
+
+  /// Delete the pages of thread [tid] of account [uid] kept under [orderType] without an author filter that are kept
+  /// under [keptOrderType] without one as well, after the writes queued before: each page is kept once, as [save] keeps
+  /// it with `replacing`. Completes with the number of pages deleted, 0 when the write failed.
+  Future<int> removePagesKeptTwice({
+    required int uid,
+    required int tid,
+    required int orderType,
+    required int keptOrderType,
+  }) async {
+    var deleted = 0;
+    _queue('delete the pages of $tid kept twice', () async {
+      deleted = await _store.deleteOfflineThreadPagesKeptTwice(
+        uid: uid,
+        tid: tid,
+        orderType: orderType,
+        keptOrderType: keptOrderType,
+      );
+    });
+    await _writes;
+    return deleted;
   }
 
   /// Completes once every write queued so far is done.

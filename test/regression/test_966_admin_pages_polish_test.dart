@@ -224,7 +224,7 @@ void main() {
       final login = jsonDecode(
         jsonEncode(
           _fixture390('modcp_report_login'),
-        ).replaceAll('"uid":34', '"uid":33').replaceAll("discuz_uid = '34'", "discuz_uid = '33'"),
+        ).replaceAll('"uid":1034', '"uid":1033').replaceAll("discuz_uid = '1034'", "discuz_uid = '1033'"),
       );
       Future<Either<AppException, ({int statusCode, Object? data})>> get(String url) async => right((
         statusCode: 200,
@@ -235,7 +235,7 @@ void main() {
                       'counts': {'moderate': 4, 'notes': 2, 'forums': 20},
                     }
                   : login)
-            : "<script>var discuz_uid = '33';</script>",
+            : "<script>var discuz_uid = '1033';</script>",
       ));
       Future<Either<AppException, ({int statusCode, Object? data})>> post(String url, Map<String, String> body) async {
         posted.add((url, body));
@@ -243,7 +243,7 @@ void main() {
         return right((statusCode: 302, data: null));
       }
 
-      final panel = ModcpRepository(get: get, post: post, currentUid: () => 33);
+      final panel = ModcpRepository(get: get, post: post, currentUid: () => 1033);
       await tester.pumpWidget(
         TranslationProvider(
           child: MaterialApp(
@@ -252,7 +252,7 @@ void main() {
               staffTools: () async => (grant: false, issue: false),
               panelTools: () async => (background: false, modcpReport: false),
               modcpPages: () async => {'home'},
-              pagesRepository: ModcpPagesRepository(panel: panel, get: get, post: post, currentUid: () => 33),
+              pagesRepository: ModcpPagesRepository(panel: panel, get: get, post: post, currentUid: () => 1033),
             ),
           ),
         ),
@@ -298,7 +298,7 @@ void main() {
             posted.add(data);
             return _fixture390(name);
           },
-          currentUid: () => 31,
+          currentUid: () => 1031,
         );
         await _pump(tester, BackgroundGrantPage(repository: repo, initialMembers: '35'));
         TextEditingController field(String key) => tester.widget<TextField>(find.byKey(ValueKey(key))).controller!;

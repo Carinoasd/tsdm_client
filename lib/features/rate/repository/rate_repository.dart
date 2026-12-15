@@ -73,7 +73,11 @@ final class RateRepository with LoggerMixin {
         final reason = tds[3].innerText.trim();
 
         if (attrValue == null || username == null || uid == null || time == null) {
-          warning('incomplete rate log item: attrValue=$attrValue, username=$username, uid=$uid, time=$time');
+          // Which field is missing, not whose rate it is: logs are shared in bug reports.
+          warning(
+            'incomplete rate log item: attrValue=$attrValue, hasUsername=${username != null}, hasUid=${uid != null}, '
+            'time=$time',
+          );
           return null;
         }
 

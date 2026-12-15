@@ -23,7 +23,7 @@ import 'package:tsdm_client/instance.dart';
 const _base = 'https://forum.test';
 
 String _urlOf(int aid) =>
-    '$_base/forum.php?mod=attachment&aid=${base64.encode(utf8.encode('$aid|f1f2f3f4|1700000000|31|1000'))}';
+    '$_base/forum.php?mod=attachment&aid=${base64.encode(utf8.encode('$aid|XXXXXXXX|1700000000|1031|1000'))}';
 
 /// The forum: each address answers a file with the `Content-Disposition` given.
 final class _FakeFetcher extends ChangeNotifier implements AttachmentFetcher {
@@ -192,7 +192,7 @@ void main() {
     // A download kept by an older version (its name as the post had it) is shown the same way.
     final old = AttachmentDownload(
       id: '1',
-      uid: 31,
+      uid: 1031,
       url: _urlOf(1),
       filename: 'photo\u202egpj.exe',
       createdAt: DateTime(2026),
@@ -224,9 +224,9 @@ void main() {
     test('a name from the post is kept without the marks while it waits', () async {
       final url = _urlOf(40);
       final manager = managerOf(_FakeFetcher({url: 'attachment; filename="a.zip"'}));
-      final item = await manager.start(uid: 31, url: url, filename: 'photo\u202egpj.exe');
+      final item = await manager.start(uid: 1031, url: url, filename: 'photo\u202egpj.exe');
       expect(item.filename, 'photogpj.exe');
-      await _until(manager, () => !manager.find(31, item.id)!.status.active);
+      await _until(manager, () => !manager.find(1031, item.id)!.status.active);
     });
 
     test('whatever name the forum sends, the file is written in the downloads folder', () async {
@@ -247,11 +247,11 @@ void main() {
       dispositions[_urlOf(49)] = "attachment; filename*=utf-8''..%2F..%2F..%2Fevil5.sh";
       final manager = managerOf(_FakeFetcher(dispositions));
       final items = [
-        for (final url in dispositions.keys) await manager.start(uid: 31, url: url, filename: 'x.zip'),
+        for (final url in dispositions.keys) await manager.start(uid: 1031, url: url, filename: 'x.zip'),
       ];
-      await _until(manager, () => manager.itemsOf(31).every((e) => !e.status.active));
+      await _until(manager, () => manager.itemsOf(1031).every((e) => !e.status.active));
       for (final item in items) {
-        final done = manager.find(31, item.id)!;
+        final done = manager.find(1031, item.id)!;
         expect(done.status, AttachmentDownloadStatus.completed, reason: done.url);
         expect(p.dirname(done.path!), dir.path, reason: done.path);
         expect(p.basename(done.path!), done.filename);

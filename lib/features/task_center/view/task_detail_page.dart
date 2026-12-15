@@ -10,6 +10,7 @@ import 'package:tsdm_client/features/authentication/repository/authentication_re
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
 import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/task_center/cubit/task_detail_cubit.dart';
 import 'package:tsdm_client/features/task_center/models/task_center.dart';
 import 'package:tsdm_client/features/task_center/models/task_detail.dart';
@@ -83,6 +84,13 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     unawaited(_authSubscription?.cancel());
     if (widget.controller == null) unawaited(_cubit.close());
     super.dispose();
+  }
+
+  /// The page again, as the app bar's refresh asks: nothing while it loads or something is being sent.
+  void _refresh() {
+    final state = _cubit.state;
+    if (state.busy != null || state.loading) return;
+    unawaited(_cubit.load());
   }
 
   Widget _html(String html) => widget.htmlBuilder?.call(html) ?? MunchedHtml(html);
@@ -448,8 +456,11 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     );
   }
 
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) => BlocBuilder<TaskDetailCubit, TaskDetailState>(
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) => BlocBuilder<TaskDetailCubit, TaskDetailState>(
     bloc: _cubit,
     builder: (context, state) {
       final tr = context.t.taskCenter;
@@ -490,7 +501,10 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
               IconButton(
                 tooltip: tr.refresh,
                 icon: const Icon(Icons.refresh),
-                onPressed: state.busy != null || state.loading ? null : _cubit.load,
+                // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where
+                // the next Enter leaves the page. A press meanwhile does nothing (_refresh); the bar below or the body
+                // shows the load.
+                onPressed: _refresh,
               ),
               IconButton(
                 tooltip: tr.openBrowser,

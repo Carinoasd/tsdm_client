@@ -9,6 +9,7 @@ import 'package:tsdm_client/features/authentication/repository/authentication_re
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
 import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/magic/cubit/magic_center_cubit.dart';
 import 'package:tsdm_client/features/magic/models/magic_models.dart';
 import 'package:tsdm_client/features/magic/repository/magic_repository.dart';
@@ -75,6 +76,14 @@ class _MagicCenterPageState extends State<MagicCenterPage> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  /// The shop and the box again, as the app bar's refresh asks: nothing while they load or an item is being bought
+  /// or used.
+  void _refresh() {
+    final state = _cubit.state;
+    if (state.loading || state.busy) return;
+    unawaited(_cubit.load());
   }
 
   Widget _image(String? url, double size) => SizedBox.square(
@@ -313,8 +322,11 @@ class _MagicCenterPageState extends State<MagicCenterPage> {
     );
   }
 
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) => BlocBuilder<MagicCenterCubit, MagicCenterState>(
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) => BlocBuilder<MagicCenterCubit, MagicCenterState>(
     bloc: _cubit,
     builder: (context, state) {
       final tr = context.t.magicCenter;
@@ -378,7 +390,9 @@ class _MagicCenterPageState extends State<MagicCenterPage> {
               IconButton(
                 tooltip: tr.refresh,
                 icon: const Icon(Icons.refresh),
-                onPressed: state.loading || state.busy ? null : _cubit.load,
+                // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where
+                // the next Enter leaves the page. A press meanwhile does nothing (_refresh); the bar below shows it.
+                onPressed: _refresh,
               ),
               IconButton(
                 tooltip: tr.openBrowser,

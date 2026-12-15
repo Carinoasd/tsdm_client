@@ -22,7 +22,7 @@ import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 34;
+const _uid = 1034;
 final int _now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 final int _since = _now - 3600;
 
@@ -36,7 +36,7 @@ Map<String, Object?> _nothingNew() => {
   'version': '4.0.0',
   'time': _now,
   'uid': _uid,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   'timeoffset': 8,
   'counts': {'notice': 0, 'pm': 0, 'announce': 0},
   'notices': <Object>[],

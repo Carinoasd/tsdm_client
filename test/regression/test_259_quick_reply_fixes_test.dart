@@ -72,7 +72,7 @@ import 'package:tsdm_client/widgets/reply_bar/repository/reply_repository.dart';
 
 Translations get tr => LocaleSettings.instance.currentTranslations;
 
-const _alice = UserLoginInfo(username: 'Alice', uid: 31);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1031);
 
 const _tid = '1264975';
 const _pid = 11;
@@ -252,21 +252,21 @@ void main() {
       );
       // The file 1.47.0 left: the hint kept as the draft of the thread, beside a real draft.
       Directory('${tmp.path}/drafts').createSync();
-      File('${tmp.path}/drafts/31.json').writeAsStringSync(
+      File('${tmp.path}/drafts/1031.json').writeAsStringSync(
         jsonEncode({
           'v': LocalDraftStore.formatVersion,
-          'uid': 31,
+          'uid': 1031,
           'drafts': {hint.key.value: hint.toJson(), real.key.value: real.toJson()},
         }),
       );
       final store = LocalDraftStore(directory: () async => Directory('${tmp.path}/drafts'));
-      expect((await store.list(31)).map((e) => e.body), ['写到一半']);
-      expect(await store.load(31, hint.key), isNull);
+      expect((await store.list(1031)).map((e) => e.body), ['写到一半']);
+      expect(await store.load(1031, hint.key), isNull);
 
       // Saving is not judged by the text: the reply box tells its hint by its state, a reply is kept as written.
-      store.save(31, LocalDraft(key: LocalDraftKey.threadReply('9'), body: '回复', updatedAt: DateTime(2026)));
+      store.save(1031, LocalDraft(key: LocalDraftKey.threadReply('9'), body: '回复', updatedAt: DateTime(2026)));
       await store.pendingWrites;
-      expect((await store.load(31, LocalDraftKey.threadReply('9')))?.body, '回复');
+      expect((await store.load(1031, LocalDraftKey.threadReply('9')))?.body, '回复');
       await store.dispose();
     });
 
@@ -328,7 +328,7 @@ void main() {
       await _settle(tester);
       await tester.pumpWidget(const SizedBox());
       await _wait(tester, drafts.pendingWrites);
-      expect(await _wait(tester, drafts.list(31)), isEmpty, reason: 'no draft was kept');
+      expect(await _wait(tester, drafts.list(1031)), isEmpty, reason: 'no draft was kept');
     });
 
     testWidgets('a closed thread keeps the hint, locked, and keeps no draft', (tester) async {
@@ -340,7 +340,7 @@ void main() {
       expect(RouteDrafts.hasDraft(route), isFalse);
       await tester.pumpWidget(const SizedBox());
       await _wait(tester, drafts.pendingWrites);
-      expect(await _wait(tester, drafts.list(31)), isEmpty);
+      expect(await _wait(tester, drafts.list(1031)), isEmpty);
     });
 
     group('the notice page', () {
@@ -453,7 +453,7 @@ void main() {
 
         await tester.pumpWidget(const SizedBox());
         await _wait(tester, drafts.pendingWrites);
-        expect(await _wait(tester, drafts.list(31)), isEmpty);
+        expect(await _wait(tester, drafts.list(1031)), isEmpty);
         await tester.pump(const Duration(seconds: 2));
       });
     });
@@ -663,7 +663,7 @@ void main() {
       'api': 1,
       'version': '3.5.0',
       'time': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      'uid': 31,
+      'uid': 1031,
       'notices': <Object>[],
       'announces': <Object>[],
       'pms': <Object>[],

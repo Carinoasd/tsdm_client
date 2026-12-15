@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/local_notice/tap.dart';
+import 'package:tsdm_client/features/notification/utils/notice_page_tab.dart';
 import 'package:tsdm_client/features/shortcuts/models/app_shortcut.dart';
 import 'package:tsdm_client/routes/page_stack.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
@@ -12,10 +13,13 @@ sealed class AppShortcutAction {
   const AppShortcutAction();
 }
 
-/// No account in use and the shortcut needs one: open the login page.
+/// No account in use and the shortcut needs one, or the login of the account in use expired: open the login page.
 final class AppShortcutLogin extends AppShortcutAction {
   /// Constructor.
-  const AppShortcutLogin();
+  const AppShortcutLogin({this.username});
+
+  /// Name filled in the form: the account in use whose login expired. Null for an empty form.
+  final String? username;
 }
 
 /// Show the homepage and start the check-in, whose button there tells the result.
@@ -92,7 +96,8 @@ AppShortcutAction decideAppShortcut(ShortcutTarget shortcut, {required bool logg
 ///   can be closed quietly are closed, a form stays; then the check-in starts, and the button of the homepage tells the
 ///   result.
 /// * The notices follow the tap on the auto sync notification ([openNoticePageForTap]): the notifications tab when the
-///   home shell is alone, else the notice page above the page on top.
+///   home shell is alone, else the notice page above the page on top; on [noticeTab] when given, the tab of the only
+///   kind with unread items ([noticePageTabOfUnread]), the home screen widget included (it opens this shortcut).
 /// * A pinned forum or thread opens as a link tapped on the page in view: a thread goes to the detail pane of the list
 ///   page in view while it shows two panes ([listInView], see [twoPaneListContextInView]), anything else is pushed
 ///   above the page on top, unless that page is the one on top already.
@@ -101,17 +106,22 @@ void performAppShortcut(
   AppShortcutAction action, {
   required VoidCallback checkin,
   required bool hasPopup,
+  NoticePageTab? noticeTab,
   BuildContext? Function() listInView = twoPaneListContextInView,
 }) {
   switch (action) {
-    case AppShortcutLogin():
-      _pushUnlessOnTop(router, ScreenPaths.login);
+    case AppShortcutLogin(:final username):
+      _pushUnlessOnTop(
+        router,
+        ScreenPaths.login,
+        queryParameters: {if (username != null && username.isNotEmpty) 'username': username},
+      );
     case AppShortcutOpenPage(:final path):
       _pushUnlessOnTop(router, path);
     case AppShortcutOpenRoute(:final route):
       _openRoute(router, route, listInView: listInView);
     case AppShortcutNotice():
-      openNoticePageForTap(router, loggedIn: true, hasPopup: hasPopup);
+      openNoticePageForTap(router, loggedIn: true, hasPopup: hasPopup, tab: noticeTab);
     case AppShortcutHome():
       if (!hasPopup) {
         returnToHome(router);
@@ -124,12 +134,13 @@ void performAppShortcut(
   }
 }
 
-void _pushUnlessOnTop(GoRouter router, String path) {
+/// The location compared has no query: a login page on top is not pushed again for a name.
+void _pushUnlessOnTop(GoRouter router, String path, {Map<String, String> queryParameters = const {}}) {
   if (routerTopLocation(router) == path) {
     return;
   }
   // Completes only when the pushed page is closed, nothing to wait for.
-  router.pushNamed(path).ignore();
+  router.pushNamed(path, queryParameters: queryParameters).ignore();
 }
 
 void _openRoute(GoRouter router, RecognizedRoute route, {required BuildContext? Function() listInView}) {

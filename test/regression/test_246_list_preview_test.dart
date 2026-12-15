@@ -106,7 +106,7 @@ Map<String, Object?> _status(String version, {bool preview = false}) => {
   'api': 1,
   'version': version,
   'time': 1700000000,
-  'uid': 35,
+  'uid': 1035,
   'nodoc': 1,
   'actions': ['status', 'notify'],
   if (preview) 'preview': 1,
@@ -364,11 +364,11 @@ void main() {
       await search.searchWithParameters(keyword: 'k', fid: '0', uid: '0', pageNumber: 1).run();
       await search.searchWithParameters(keyword: 'k', fid: '0', uid: '0', pageNumber: 2).run();
       await MyThreadRepository().fetchPage(myThreadThreadUrl).run();
-      await MyThreadRepository().fetchPage(memberThreadUrl(MemberThreadTab.thread, uid: '31')).run();
+      await MyThreadRepository().fetchPage(memberThreadUrl(MemberThreadTab.thread, uid: '1031')).run();
       final lists = [...app.forum.requests];
       app.forum.requests.clear();
       await MyThreadRepository().fetchPage(myThreadReplyUrl).run();
-      await MyThreadRepository().fetchPage(memberThreadUrl(MemberThreadTab.reply, uid: '31')).run();
+      await MyThreadRepository().fetchPage(memberThreadUrl(MemberThreadTab.reply, uid: '1031')).run();
       await LatestThreadRepository().fetchPage('${guideUrl('my')}&type=reply').run();
       await const GuideIndexRepository().fetchGuideIndex().run();
       return (lists: lists, others: [...app.forum.requests]);
@@ -393,7 +393,7 @@ void main() {
         expect(asked.lists.every((e) => e.uri.queryParameters['tsdmapp'] == 'json'), isTrue);
         expect(asked.lists.first.uri.queryParameters, containsPair('forumdefstyle', 'yes'));
         expect(asked.lists[4].uri.queryParameters, containsPair('searchid', '1'), reason: 'page 2 of the same search');
-        expect(asked.lists[6].uri.queryParameters, containsPair('uid', '31'));
+        expect(asked.lists[6].uri.queryParameters, containsPair('uid', '1031'));
         expect(asked.others, hasLength(4));
         expect(asked.others.where(_asksPreview), isEmpty, reason: '${asked.others.map((e) => e.uri)}');
       },
@@ -1157,7 +1157,7 @@ void main() {
         ..physicalSize = const Size(390, 1900)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final auth = AuthenticationRepository(user: const UserLoginInfo(username: 'Alice', uid: 35));
+      final auth = AuthenticationRepository(user: const UserLoginInfo(username: 'Alice', uid: 1035));
       addTearDown(auth.dispose);
       final router = GoRouter(
         routes: [GoRoute(path: '/', builder: (_, _) => page)],

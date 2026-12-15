@@ -59,7 +59,7 @@ import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.d
 import 'package:universal_html/parsing.dart';
 
 const _dir = 'test/data/modcp';
-const _uid = 31;
+const _uid = 1031;
 const _fid = 15;
 
 String _text(String name) => File(name.contains('/') ? 'test/data/$name' : '$_dir/$name').readAsStringSync();
@@ -191,7 +191,7 @@ void main() {
       expect(bin.uid, _uid);
       expect(bin.canDelete, isFalse);
       expect(bin.hasNext, isFalse);
-      expect(bin.fields, {'formhash': 'f1f2f3f4'});
+      expect(bin.fields, {'formhash': 'XXXXXXXX'});
       expect(bin.items.map((e) => e.id), ['9202823', '9202822']);
       final item = bin.items.first;
       expect(item.title, '回收站測試主題 3');
@@ -213,7 +213,7 @@ void main() {
     test('the reply bin: the text, the author, the time, the thread', () {
       final bin = _bin('recyclebin_posts.html', RecycleBinKind.posts);
       expect(bin.canDelete, isFalse);
-      expect(bin.fields, {'formhash': 'f1f2f3f4', 'posttableid': '0'});
+      expect(bin.fields, {'formhash': 'XXXXXXXX', 'posttableid': '0'});
       expect(bin.items.map((e) => e.id), ['11269', '11270']);
       final item = bin.items.first;
       expect(item.title, '回收站測試回帖 1，之後會被刪除。');
@@ -241,7 +241,7 @@ void main() {
         '$baseUrl/forum.php?mod=modcp&action=recyclebin&fid=$_fid&page=1',
       );
       expect(threads.body(RecycleBinAction.restore, ['9202822', '9202823']), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'op': 'restore',
         'oldop': 'list',
         'dosubmit': 'submit',
@@ -251,7 +251,7 @@ void main() {
       final posts = _bin('recyclebin_posts.html', RecycleBinKind.posts);
       expect(posts.submitUrl, '$baseUrl/forum.php?mod=modcp&action=recyclebinpost&fid=$_fid&page=1');
       expect(posts.body(RecycleBinAction.delete, ['11270']), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'posttableid': '0',
         'op': 'delete',
         'oldop': 'list',
@@ -273,7 +273,7 @@ void main() {
         (refused.getRight().toNullable()! as ModcpRefused).message,
         '抱歉，您没有权限访问管理面板，请重新登录站点，然后重试',
       );
-      final other = ModcpRepository.logOf(_text('log_entries.html'), uid: 32);
+      final other = ModcpRepository.logOf(_text('log_entries.html'), uid: 1032);
       expect(other.getLeft().toNullable(), isA<IdentityChangedException>());
     });
 
@@ -399,7 +399,7 @@ void main() {
           forum.posts.add((url, body));
           return right(_ok(''));
         },
-        currentUid: () => 32,
+        currentUid: () => 1032,
       );
       final bin = _bin('recyclebin_threads.html', RecycleBinKind.threads);
       final outcome = await repo.submitRecycleBin(bin, RecycleBinAction.restore, ['9202822']).run();
@@ -664,7 +664,7 @@ void main() {
     testWidgets('an account of a management group: the panel in a row under the account card, opening it', (
       tester,
     ) async {
-      await pump(tester, 'profile_v4_other_admin.json', uid: 32);
+      await pump(tester, 'profile_v4_other_admin.json', uid: 1032);
       final entry = find.descendant(
         of: find.byKey(const ValueKey('me-account-rows')),
         matching: find.byKey(const ValueKey('me-moderator-panel')),
@@ -689,7 +689,7 @@ void main() {
     });
 
     testWidgets('any other account: no panel', (tester) async {
-      await pump(tester, 'profile_v4_other_low.json', uid: 31);
+      await pump(tester, 'profile_v4_other_low.json', uid: 1031);
       // The profile was read: the account card shows its group.
       expect(find.textContaining('AG低權組'), findsWidgets);
       await tester.scrollUntilVisible(

@@ -33,7 +33,7 @@ Translations get t => LocaleSettings.instance.currentTranslations;
 const _dir = 'test/data/moderate';
 const _tid = '1234567';
 const _fid = 10;
-const _uid = 31;
+const _uid = 1031;
 
 Object? _data(String name) {
   final text = File('$_dir/$name').readAsStringSync();
@@ -123,7 +123,7 @@ void main() {
       expect(none.highlight!.marksTitle, isFalse);
       expect(none.fields, {
         'frommodcp': '',
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'fid': '10',
         'redirect': 'https://forum.test/./',
         'handlekey': 'mods',
@@ -145,7 +145,7 @@ void main() {
     test('highlight: the AJAX fragment of a forum without the plugin', () {
       final form = _window(_data('window_highlight_ajax.xml'), ModerateOperation.highlight);
       expect(form.highlight, const ModerateHighlight());
-      expect(form.fields['formhash'], 'f1f2f3f4');
+      expect(form.fields['formhash'], 'XXXXXXXX');
     });
 
     test('highlight: a color out of the palette is none, the background kept as the forum kept it', () {

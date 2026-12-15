@@ -25,7 +25,7 @@ import 'package:tsdm_client/features/moderate/view/modcp_posts_page.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 
-Map<String, dynamic> _fixture(String name, {int uid = 33}) => {
+Map<String, dynamic> _fixture(String name, {int uid = 1033}) => {
   ...jsonDecode(File('test/data/tsdmapp_390/$name.json').readAsStringSync()) as Map<String, dynamic>,
   'uid': uid,
 };
@@ -70,10 +70,10 @@ ModcpPagesRepository _repo({
   }
 
   return ModcpPagesRepository(
-    panel: ModcpRepository(get: get, post: post, currentUid: () => 33),
+    panel: ModcpRepository(get: get, post: post, currentUid: () => 1033),
     get: get,
     post: post,
-    currentUid: () => 33,
+    currentUid: () => 1033,
   );
 }
 
@@ -94,7 +94,7 @@ void main() {
       expect((page.allowDelete, page.canDelete), (true, true));
       expect(page.deleteForm!.ids.form.url, '$baseUrl/forum.php?mod=modcp&action=thread&op=post');
       expect(page.deleteForm!.ids.form.fields, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'fid': '2',
         'do': 'delete',
         'posttableid': '0',
@@ -103,7 +103,7 @@ void main() {
     });
 
     test('a moderator without bulk deletion, all its forums', () {
-      final page = _read(_fixture('modcp_post_area', uid: 34));
+      final page = _read(_fixture('modcp_post_area', uid: 1034));
       expect((page.fid, page.allowDelete, page.canDelete), (0, false, false));
       expect(page.limits.days, 7);
     });
@@ -183,7 +183,7 @@ void main() {
     test('the body: the pids indexed, the credits kept only when asked', () {
       final form = _read(_fixture('modcp_post_fid2')).deleteForm!;
       expect(form.body([16018, 16013]), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'fid': '2',
         'do': 'delete',
         'posttableid': '0',
@@ -345,8 +345,8 @@ void main() {
               login = false;
               return {
                 ..._fixture('modcp_report_login'),
-                'uid': 33,
-                'head': "<script>var discuz_uid = '33';</script>",
+                'uid': 1033,
+                'head': "<script>var discuz_uid = '1033';</script>",
               };
             }
             return _fixture('modcp_post_search');

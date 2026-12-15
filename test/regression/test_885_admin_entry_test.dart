@@ -121,7 +121,7 @@ void main() {
 
       final other = FakeAdminForum({
         'admin': [adminFixture('admin_adminid')],
-      })..uid = 31;
+      })..uid = 1031;
       final no = await AdminAccessCache.check(31, repository: other.repository(), switchOn: on);
       expect(no!.eligible, isFalse);
       expect(AdminAccessCache.cached(31), no, reason: 'eligible 0 is an answer');
@@ -131,7 +131,7 @@ void main() {
     test('the switch off is kept without asking action=admin; a switch or entry not told is not kept', () async {
       final forum = FakeAdminForum({
         'admin': [adminFixture('admin_founder')],
-      })..uid = 32;
+      })..uid = 1032;
       expect(
         await AdminAccessCache.check(32, repository: forum.repository(), switchOn: () async => false),
         AdminAccess.off,
@@ -143,7 +143,7 @@ void main() {
       expect(AdminAccessCache.cached(32), isNull);
       expect(forum.requests, isEmpty);
 
-      final failing = FakeAdminForum()..uid = 32;
+      final failing = FakeAdminForum()..uid = 1032;
       expect(await AdminAccessCache.check(32, repository: failing.repository(), switchOn: () async => true), isNull);
       expect(AdminAccessCache.cached(32), isNull);
 
@@ -185,7 +185,7 @@ void main() {
     test('an ordinary member sends no request; a manager asks once', () async {
       final forum = FakeAdminForum({
         'admin': [adminFixture('admin_member_manager')],
-      })..uid = 35;
+      })..uid = 1035;
       var profiles = 0;
       Future<bool?> notManager() async {
         profiles++;

@@ -2,7 +2,7 @@
 <root><![CDATA[
 <div class="f_c">
 <h3 class="flb">
-<em id="return_viewwarning">ag_low 警告记录</em>
+<em id="return_viewwarning">Carlos 警告记录</em>
 <span>
 <a href="javascript:;" class="flbc" onclick="hideWindow('viewwarning')" title="关闭">关闭</a></span>
 </h3>
@@ -28,7 +28,7 @@
 </div>
 </div>
 <div class="o pns">
-ag_low 已被累计警告 2 次，30 天内累计被警告 3 次，将被自动禁止发帖 30 天
+Carlos 已被累计警告 2 次，30 天内累计被警告 3 次，将被自动禁止发帖 30 天
 </div>
 
 ]]></root>

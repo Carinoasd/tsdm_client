@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/method_channel.dart';
 import 'package:tsdm_client/utils/platform.dart';
 import 'package:tsdm_client/utils/zone_identifier.dart';
@@ -155,7 +156,8 @@ Future<bool> openDownloadedFile(
         return true;
       }
     } on Object catch (e) {
-      talker.warning('failed to open downloaded attachment: $e');
+      // Not what the system's refusal names: the file.
+      talker.warning('failed to open downloaded attachment: ${errorWithoutQuote(e)}');
     }
     return shareDownloadedFile(path, origin: origin);
   }
@@ -239,7 +241,9 @@ Future<bool> revealDownloadedFile(
         }
     }
   } on Object catch (e) {
-    talker.warning('failed to show the downloaded file in its folder: $e');
+    // Not the command line a program that did not start is told with: the file (under the home directory of the user
+    // of the device) is one of its arguments.
+    talker.warning('failed to show the downloaded file in its folder: ${errorWithoutQuote(e)}');
   }
   final context = windows ? p.windows : p.posix;
   return (launch ?? launchUrl)(Uri.directory(context.dirname(path), windows: windows));

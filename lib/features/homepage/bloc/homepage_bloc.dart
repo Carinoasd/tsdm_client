@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/extensions/fp.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/extensions/universal_html.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
@@ -431,7 +432,9 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
     emit(state.copyWith(checkingDailyRedPacket: true));
     final result = await _forumHomeRepository.fetchHomePage(force: true).run();
     if (!stillCurrent()) {
-      debug('drop the daily red packet check for uid $uid: the page or the account changed meanwhile');
+      debug(
+        'drop the daily red packet check for uid ${"$uid".obscured(4)}: the page or the account changed meanwhile',
+      );
       if (state.checkingDailyRedPacket) {
         emit(state.copyWith(checkingDailyRedPacket: false));
       }
@@ -442,7 +445,7 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
         handle(value);
         emit(state.copyWith(checkingDailyRedPacket: false));
       case Right(:final value) when value.servedUid != uid:
-        debug('drop the daily red packet check for uid $uid: the page belongs to another account');
+        debug('drop the daily red packet check for uid ${"$uid".obscured(4)}: the page belongs to another account');
         emit(state.copyWith(checkingDailyRedPacket: false));
       case Right(:final value):
         // The page the packet was read from is the page the daily rewards may replace now.

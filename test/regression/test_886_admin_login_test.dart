@@ -51,7 +51,7 @@ void main() {
       // The form hash came from the entry, asked first.
       expect(forum.requests.map((r) => '${r.method}:${r.action}'), ['GET:admin', 'POST:admin']);
       final post = forum.of('admin', 'POST').single;
-      expect(post.data, {'op': 'login', 'password': 'secret-pass', 'formhash': 'f1f2f3f4'});
+      expect(post.data, {'op': 'login', 'password': 'secret-pass', 'formhash': 'XXXXXXXX'});
       expect(post.data.containsKey('questionid'), isFalse);
       expect(post.data.containsKey('answer'), isFalse);
 
@@ -61,7 +61,7 @@ void main() {
         'password': 'p',
         'questionid': '3',
         'answer': 'city',
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
       });
     });
 
@@ -205,7 +205,7 @@ void main() {
         'adminban': [adminError('admin_login')],
       });
       forum.session.keep(96, _token);
-      await forum.repository().request(AdminActions.ban, query: {'uid': '33'});
+      await forum.repository().request(AdminActions.ban, query: {'uid': '1033'});
       expect(forum.session.tokenFor(96), isNull);
     });
 
@@ -214,7 +214,7 @@ void main() {
         'admingroup': [adminFixture('group_member')],
       });
       forum.session.keep(96, _token);
-      forum.uid = 31;
+      forum.uid = 1031;
       await forum.repository().request(AdminActions.group, query: {'uid': '101'});
       expect(forum.requests.single.headers, isEmpty, reason: 'the token of 96 never goes with 31');
       expect(forum.session.tokenFor(96), isNull);
@@ -223,7 +223,7 @@ void main() {
       final switching = FakeAdminForum();
       switching.answers['admingroup'] = [
         (AdminRequest _) {
-          switching.uid = 35;
+          switching.uid = 1035;
           return adminFixture('group_member');
         },
       ];
@@ -234,7 +234,7 @@ void main() {
       // An answer served to another account.
       final served = FakeAdminForum({
         'admingroup': [
-          {...adminFixture('group_member'), 'uid': 32},
+          {...adminFixture('group_member'), 'uid': 1032},
         ],
       });
       expect((await served.repository().request(AdminActions.group)).identityChanged, isTrue);
@@ -279,7 +279,7 @@ void main() {
       forum.session.keep(96, _token);
       await forum.repository().logout();
       final post = forum.of('admin', 'POST').single;
-      expect(post.data, {'op': 'logout', 'formhash': 'f1f2f3f4'});
+      expect(post.data, {'op': 'logout', 'formhash': 'XXXXXXXX'});
       expect(post.headers, {adminTokenHeader: _token});
       expect(forum.session.tokenFor(96), isNull);
       // Nothing kept: nothing sent.
@@ -305,7 +305,7 @@ void main() {
       expect(forum.session.tokenFor(96), isNull);
 
       forum.session.keep(96, _token);
-      forum.uid = 35;
+      forum.uid = 1035;
       await repo.logout();
       expect(forum.of('admin', 'POST'), hasLength(1), reason: 'switched: dropped here, not sent with 35');
       expect(forum.session.holds(96), isFalse);

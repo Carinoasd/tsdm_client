@@ -278,6 +278,12 @@ class _PollCardState extends State<PollCard> {
     super.dispose();
   }
 
+  /// The poll again, as its refresh button asks: nothing while the card asks the forum (a load or a vote).
+  void _refresh() {
+    if (_cubit.state.busy) return;
+    unawaited(_cubit.load());
+  }
+
   /// Open the login page, then load the poll when the account in use is still the same one.
   ///
   /// A login of another account changes the account: the thread page reloads with its floors once it shows again, a
@@ -474,7 +480,10 @@ class _PollCardState extends State<PollCard> {
                     ),
                 if (!offline)
                   TextButton.icon(
-                    onPressed: state.busy ? null : _cubit.load,
+                    // Never turned off: a button turned off hands the keyboard focus to the control before it, where
+                    // the next Enter does something else. A press meanwhile does nothing (_refresh); the spinner of
+                    // the header shows the request.
+                    onPressed: _refresh,
                     icon: const Icon(Icons.refresh),
                     label: Text(tr.refresh),
                   ),

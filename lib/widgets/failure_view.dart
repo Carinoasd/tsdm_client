@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/site_check.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
@@ -53,7 +54,12 @@ const ValueKey<String> failureSiteCheckKey = ValueKey('failure-site-check');
       hint: null,
     ),
     LoadFailureKind.accountChanged => (title: tr.accountChanged.title, hint: tr.accountChanged.hint),
-    LoadFailureKind.unknown => (title: tr.unknown.title, hint: tr.unknown.hint),
+    // The hint points at the details below, which are only there when the app kept some (not for an answer it could
+    // not read).
+    LoadFailureKind.unknown => (
+      title: tr.unknown.title,
+      hint: failure.details == null ? tr.unknown.hintNoDetails : tr.unknown.hint,
+    ),
   };
 }
 
@@ -118,6 +124,33 @@ void showRefreshFailedSnackBar(BuildContext context, LoadFailure? failure, {Void
     );
 }
 
+/// Runs [retry] for a retry button whose focus node is [button], owned by the state of [context]: the keyboard focus
+/// leaves the button first when the button has it.
+///
+/// A retry usually swaps the failure for the page loading, and Flutter hands the focus of a button taken away to the
+/// control focused before it (Back, open in the browser): the next Enter would run that. Pressed from the keyboard, the
+/// button hands the focus to the page around it, still below the page's keys (F5). After a click or a tap the page has
+/// the focus already and keeps it: handed on, it would go to the route, above those keys.
+///
+/// A retry that leaves the button in place (it failed before a frame showed the page loading) gives the focus back to
+/// it once the frame is built, unless something else took it meanwhile, so Enter retries again.
+void runRetry(BuildContext context, FocusNode button, VoidCallback retry) {
+  if (!button.hasPrimaryFocus) {
+    retry();
+    return;
+  }
+  final page = button.enclosingScope;
+  button.unfocus();
+  retry();
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    // A node disposed with its state, or no longer built, is not asked: it would take the focus whenever it is built
+    // again.
+    if (context.mounted && button.parent != null && FocusManager.instance.primaryFocus == page) {
+      button.requestFocus();
+    }
+  });
+}
+
 /// A page or a section that failed to load: what went wrong in one sentence, what to do (retry, log in, wait, pass
 /// the site's browser check), the forum's own words when it gave any, and the technical details folded away.
 ///
@@ -154,11 +187,35 @@ class FailureView extends StatefulWidget {
   State<FailureView> createState() => _FailureViewState();
 }
 
-class _FailureViewState extends State<FailureView> {
+class _FailureViewState extends State<FailureView> with SingleTickerProviderStateMixin {
   late LoadFailure _failure;
   bool _showDetails = false;
   Timer? _timer;
   int _waitLeft = 0;
+
+  /// A load was started from this view (its retry, or one after the login or the site check), or by the keys of the
+  /// page around it ([_pageReloads]): the failure it is handed next is read again, even the same one or none
+  /// ([LoadFailure.lastRequest]), as that load's.
+  bool _reloaded = false;
+
+  /// Failures of those loads read so far: the title is a live region of its own for each.
+  int _reloads = 0;
+
+  /// The reloads asked with the keys of the page around the view (F5, Ctrl+R; [KeyboardPageActions.reloadsOf]), null
+  /// outside one: each marks the view as its retry does ([markReloaded]), as the page loads again what failed.
+  ///
+  /// A reload leaving the view untouched (skipped by the page, or for another part of it) leaves the mark until the
+  /// view is next built by its page, read then as that reload's, as after a retry that started nothing. It is not
+  /// dropped after a frame: a page's reload may hand the view its failure only a few frames later.
+  Listenable? _pageReloads;
+
+  /// The focus of the retry button, whichever is built ([runRetry]).
+  final _retryFocus = FocusNode(debugLabel: 'FailureView.retry');
+
+  /// Shows the view fading back in once a load started from it (or by the keys of its page) failed again. One that
+  /// fails before a frame showed the page loading (offline, in a few milliseconds) changes nothing else on screen when
+  /// it fails the same way, and the retry would look dead.
+  late final AnimationController _shown;
 
   void _startCountdown() {
     _timer?.cancel();
@@ -183,31 +240,65 @@ class _FailureViewState extends State<FailureView> {
   @override
   void initState() {
     super.initState();
+    _shown = AnimationController(vsync: this, duration: const Duration(milliseconds: 300), value: 1);
     _failure = widget.failure ?? LoadFailure.lastRequest();
     _startCountdown();
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final pageReloads = KeyboardPageActions.reloadsOf(context);
+    if (pageReloads != _pageReloads) {
+      _pageReloads?.removeListener(markReloaded);
+      pageReloads?.addListener(markReloaded);
+      _pageReloads = pageReloads;
+    }
+  }
+
+  @override
   void didUpdateWidget(FailureView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.failure, widget.failure)) {
+    if (_reloaded || !identical(oldWidget.failure, widget.failure)) {
       _failure = widget.failure ?? LoadFailure.lastRequest();
       _showDetails = false;
       _startCountdown();
+      if (_reloaded) {
+        _reloaded = false;
+        _reloads++;
+        unawaited(_shown.forward(from: 0));
+      }
     }
   }
 
   @override
   void dispose() {
+    _pageReloads?.removeListener(markReloaded);
     _timer?.cancel();
+    _shown.dispose();
+    _retryFocus.dispose();
     super.dispose();
+  }
+
+  /// Marks that a load was started from this view, or by the keys of its page ([_reloaded]).
+  void markReloaded() => _reloaded = true;
+
+  /// Load again ([FailureView.onRetry]). A page without one loads nothing, so nothing is marked to be read again: the
+  /// next build of the view, whatever it is for, would fade it in for a load never run.
+  void _reload() {
+    final onRetry = widget.onRetry;
+    if (onRetry == null) {
+      return;
+    }
+    markReloaded();
+    runRetry(context, _retryFocus, onRetry);
   }
 
   /// Show the browser check of the site in the web view; once passed, load again.
   Future<void> _passSiteCheck() async {
     final passed = await SiteCheck.pass(byUser: true);
     if (passed && mounted) {
-      widget.onRetry?.call();
+      _reload();
     }
   }
 
@@ -218,7 +309,7 @@ class _FailureViewState extends State<FailureView> {
     }
     await pushLoginAgain(context);
     if (mounted) {
-      widget.onRetry?.call();
+      _reload();
     }
   }
 
@@ -241,9 +332,10 @@ class _FailureViewState extends State<FailureView> {
         ? null
         : FilledButton.tonalIcon(
             key: failureRetryKey,
+            focusNode: _retryFocus,
             icon: const Icon(Icons.refresh_outlined),
             label: Text(_waitLeft > 0 ? tr.retryIn(seconds: _waitLeft) : context.t.general.retry),
-            onPressed: _waitLeft > 0 ? null : widget.onRetry,
+            onPressed: _waitLeft > 0 ? null : _reload,
           );
     final actions = <Widget>[
       if (failure.kind == LoadFailureKind.needLogin) ...[
@@ -254,7 +346,12 @@ class _FailureViewState extends State<FailureView> {
           onPressed: _login,
         ),
         if (widget.onRetry != null)
-          TextButton(key: failureRetryKey, onPressed: widget.onRetry, child: Text(context.t.general.retry)),
+          TextButton(
+            key: failureRetryKey,
+            focusNode: _retryFocus,
+            onPressed: _reload,
+            child: Text(context.t.general.retry),
+          ),
       ] else if (failure.kind == LoadFailureKind.challenge && SiteCheck.canPass) ...[
         // The check comes first: a retry without it is refused the same way.
         FilledButton.icon(
@@ -264,7 +361,12 @@ class _FailureViewState extends State<FailureView> {
           onPressed: _passSiteCheck,
         ),
         if (widget.onRetry != null)
-          TextButton(key: failureRetryKey, onPressed: widget.onRetry, child: Text(context.t.general.retry)),
+          TextButton(
+            key: failureRetryKey,
+            focusNode: _retryFocus,
+            onPressed: _reload,
+            child: Text(context.t.general.retry),
+          ),
       ] else
         ?retry,
     ];
@@ -290,10 +392,18 @@ class _FailureViewState extends State<FailureView> {
             ),
           ),
           sizedBoxW16H16,
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          // Read out by screen readers when it shows up or its words change (a live region). Made anew for the failure
+          // of each load started from the view, so a retry failing the same way is heard too; any other build keeps
+          // it, silent while its words stay.
+          Semantics(
+            key: ValueKey(_reloads),
+            container: true,
+            liveRegion: true,
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
           if (hint != null) ...[
             sizedBoxW8H8,
@@ -358,13 +468,16 @@ class _FailureViewState extends State<FailureView> {
         ],
       ),
     );
+    // One child, faded in place: nothing is shown twice while it fades, and screen readers keep it (and the focused
+    // button) while it is transparent.
+    final shown = FadeTransition(opacity: _shown, alwaysIncludeSemantics: true, child: content);
     if (!widget.scrollable) {
       return Center(
-        child: Padding(padding: edgeInsetsL24T24R24B24, child: content),
+        child: Padding(padding: edgeInsetsL24T24R24B24, child: shown),
       );
     }
     return Center(
-      child: SingleChildScrollView(padding: edgeInsetsL24T24R24B24, child: content),
+      child: SingleChildScrollView(padding: edgeInsetsL24T24R24B24, child: shown),
     );
   }
 }

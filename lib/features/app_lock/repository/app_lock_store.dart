@@ -43,7 +43,8 @@ class AppLockStore with LoggerMixin {
       }
       warning('app lock: unknown file format, no lock');
     } on Object catch (e) {
-      warning('app lock: file unreadable, no lock: $e');
+      // Without its path (under the home directory of the user of the device) nor what it quotes (the salt).
+      warning('app lock: file unreadable, no lock: ${errorWithoutQuote(e)}');
     }
     return const AppLockConfig();
   }
@@ -66,7 +67,7 @@ class AppLockStore with LoggerMixin {
       }
       warning('app lock: unknown file format, counted as locked');
     } on Object catch (e) {
-      warning('app lock: file unreadable, counted as locked: $e');
+      warning('app lock: file unreadable, counted as locked: ${errorWithoutQuote(e)}');
     }
     return true;
   }

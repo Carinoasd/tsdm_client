@@ -514,7 +514,7 @@ void main() {
 
     String remaining(String score) => t.ratePostPage.scoreTodayRemaining(score: score);
 
-    setUp(() => settings.setValue(SettingsKeys.loginUid, 35));
+    setUp(() => settings.setValue(SettingsKeys.loginUid, 1035));
 
     testWidgets('the next floor of the thread shows the form at once, with what the last rate took off', (
       tester,
@@ -725,7 +725,7 @@ void main() {
       RateWindowCache.put(info, now: t0);
       await settings.setValue(SettingsKeys.loginUid, 36);
       expect(RateWindowCache.get('1264975', now: t0), isNull, reason: 'another account');
-      await settings.setValue(SettingsKeys.loginUid, 35);
+      await settings.setValue(SettingsKeys.loginUid, 1035);
       expect(RateWindowCache.get('1264975', now: t0), isNotNull);
     });
   });

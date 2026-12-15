@@ -3,7 +3,7 @@
 <head>
 <title>普通上传 -  测试论坛 -  Powered by Discuz!</title>
 <base href="https://forum.test/" />
-<script type="text/javascript">var STYLEID = '2', discuz_uid = '31', cookiepre = 'test_';</script>
+<script type="text/javascript">var STYLEID = '2', discuz_uid = '1031', cookiepre = 'test_';</script>
 </head>
 <body id="nv_home">
 <div id="wp" class="wp">
@@ -15,7 +15,7 @@
 <ul class="tb cl">
 <li class="a"><a href="home.php?mod=spacecp&amp;ac=upload&amp;albumid=0">普通上传</a></li>
 <!-- <li><a href="home.php?mod=spacecp&amp;ac=upload&amp;op=cam&amp;albumid=0">大头贴</a></li> -->
-<li class="y"><a href="home.php?mod=space&amp;uid=31&amp;do=album&amp;view=me">&laquo; 返回我的相册</a></li>
+<li class="y"><a href="home.php?mod=space&amp;uid=1031&amp;do=album&amp;view=me">&laquo; 返回我的相册</a></li>
 </ul>
 
 <form method="post" autocomplete="off" id="albumform" action="home.php?mod=spacecp&amp;ac=upload" onsubmit="return validate(this);">
@@ -35,7 +35,7 @@
 var upload = new SWFUpload({
 // Backend Settings
 upload_url: "https://forum.test/misc.php?mod=swfupload&action=swfupload&operation=album",
-post_params: {"uid" : "31", "hash":"0123456789abcdef0123456789abcdef"},
+post_params: {"uid" : "1031", "hash":"0123456789abcdef0123456789abcdef"},
 
 // File Upload Settings
 file_size_limit : "2000",	// 100MB
@@ -172,7 +172,7 @@ $('albumname').select();
 <div class="mtm hm">
 <input type="hidden" name="albumsubmit" id="albumsubmit" value="true" />
 <button type="submit" name="albumsubmit_btn" id="albumsubmit_btn" class="pn pnc" value="true"><strong>开始上传</strong></button>
-<input type="hidden" name="formhash" value="f1f2f3f4" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 </div>
 </form>
 

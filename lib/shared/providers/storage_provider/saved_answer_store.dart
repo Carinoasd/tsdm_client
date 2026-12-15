@@ -81,13 +81,26 @@ final class SavedAnswerStore with LoggerMixin {
     return File('${dir.path}${Platform.pathSeparator}${kind.name}_$uid.json');
   }
 
+  /// [error] of reading an answer as the log tells it: not the answer a [FormatException] quotes (the page as the forum
+  /// served it to the account, other members in it), nor the path of the file a [FileSystemException] names (its uid
+  /// in it), see [errorWithoutQuote]; any other error in full (where to keep the answers not found, a time out of
+  /// range), as it names neither.
+  static String _told(Object error) =>
+      error is FileSystemException || error is FormatException ? errorWithoutQuote(error) : '$error';
+
   void _queue(String what, Future<void> Function() write) {
     _writes = _writes.then((_) async {
       try {
         await write();
       } on Object catch (e, st) {
-        warning('saved answers: failed to $what: $e');
-        handleRaw(e, st);
+        if (e is FileSystemException || e is FormatException) {
+          // Without what it quotes ([errorWithoutQuote]): the path of the file, named after the account's uid, or the
+          // answer it holds.
+          warning('saved answers: failed to $what: ${errorWithoutQuote(e)}');
+        } else {
+          warning('saved answers: failed to $what: $e');
+          handleRaw(e, st);
+        }
       }
     });
   }
@@ -146,7 +159,7 @@ final class SavedAnswerStore with LoggerMixin {
         return null;
       }
     } on Object catch (e) {
-      warning('saved answers: no directory for ${kind.name}: $e');
+      warning('saved answers: no directory for ${kind.name}: ${_told(e)}');
       return null;
     }
     String? dropped;
@@ -171,7 +184,7 @@ final class SavedAnswerStore with LoggerMixin {
         }
       }
     } on Object catch (e) {
-      dropped = 'unreadable: $e';
+      dropped = 'unreadable: ${_told(e)}';
     }
     debug('saved answers: ${kind.name} not used ($dropped)');
     _queue('drop ${kind.name}', () async {

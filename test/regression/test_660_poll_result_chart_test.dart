@@ -68,7 +68,7 @@ void main() {
   group('voters window', () {
     test('lists the voters with their ids and no next page', () {
       final page = parsePollVoters(_voters())!;
-      expect(page.voters.map((e) => (e.uid, e.name)), [(31, '测试用户甲'), (35, '测试用户乙')]);
+      expect(page.voters.map((e) => (e.uid, e.name)), [(1031, '测试用户甲'), (1035, '测试用户乙')]);
       expect(page.hasNext, isFalse);
     });
 
@@ -98,7 +98,7 @@ void main() {
   });
 
   group('cubit', () {
-    PollCubit build({required List<String> asked, int uid = 31}) {
+    PollCubit build({required List<String> asked, int uid = 1031}) {
       final repo = PollRepository(
         getPage: (_) async => '',
         postForm: (_, _) async => '',
@@ -124,7 +124,7 @@ void main() {
 
     test('an account that is not listed marks nothing', () async {
       final cubit = build(asked: [], uid: 99);
-      // The page was served to uid 31: nothing is adopted for another account, and nothing is read for it.
+      // The page was served to uid 1031: nothing is adopted for another account, and nothing is read for it.
       expect(cubit.state.poll, isNull);
       await expectLater(cubit.loadVoters('263'), throwsFormatException);
       expect(cubit.mine, isEmpty);
@@ -134,7 +134,7 @@ void main() {
     test("a vote the forum did not count is not marked as the account's own", () async {
       final page = File('test/data/tsdmapp/special_v15_poll_single_before.json').readAsStringSync();
       final repo = PollRepository(getPage: (_) async => page, postForm: (_, _) async => '');
-      final cubit = PollCubit(url: 'poll', currentUid: () => 35, repository: () => repo)
+      final cubit = PollCubit(url: 'poll', currentUid: () => 1035, repository: () => repo)
         ..adoptSpecial(_special('single_before'));
       final choice = cubit.state.poll!.options.first.id!;
       cubit.select(choice, selected: true);
@@ -148,7 +148,7 @@ void main() {
     test('a poll without a voters page reads no voters', () async {
       final cubit = PollCubit(
         url: 'poll',
-        currentUid: () => 31,
+        currentUid: () => 1031,
         repository: () => PollRepository(getPage: (_) async => '', postForm: (_, _) async => ''),
       )..adoptSpecial(_special('single_after_vote'));
       await expectLater(cubit.loadVoters('1'), throwsFormatException);
@@ -168,7 +168,8 @@ void main() {
           return _voters();
         },
       );
-      final cubit = PollCubit(url: 'poll', currentUid: () => 31, repository: () => repo)..adoptSpecial(_special(name));
+      final cubit = PollCubit(url: 'poll', currentUid: () => 1031, repository: () => repo)
+        ..adoptSpecial(_special(name));
       await tester.pumpWidget(
         TranslationProvider(
           child: MaterialApp(

@@ -234,7 +234,7 @@ void main() {
       for (final (locale, public, private) in [
         (AppLocale.en, 'Public', 'Private'),
         (AppLocale.zhCn, '公共', '私人'),
-        (AppLocale.zhTw, '公用', '私人'),
+        (AppLocale.zhTw, '公共', '私人'),
       ]) {
         final tr = await locale.build();
         expect(tr.noticeSearchPage.type.bm, contains(public), reason: '$locale');

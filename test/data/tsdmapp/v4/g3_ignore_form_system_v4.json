@@ -2,8 +2,8 @@
  "ok": 1,
  "api": 1,
  "time": 1794538527,
- "uid": 31,
- "formhash": "f1f2f3f4",
+ "uid": 1031,
+ "formhash": "XXXXXXXX",
  "type": "form",
  "schema": 17,
  "form": "ignore",
@@ -19,7 +19,7 @@
   "fields": {
    "handlekey": "noticeignore",
    "ignoresubmit": "true",
-   "formhash": "f1f2f3f4",
+   "formhash": "XXXXXXXX",
    "referer": "https://www.tsdm39.com/./",
    "feedignoresubmit": "true"
   }

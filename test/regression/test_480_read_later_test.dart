@@ -42,42 +42,42 @@ void main() {
 
   group('the stored list', () {
     test('the latest put aside comes first, and putting a thread aside again moves it up', () async {
-      await storage.addReadLater(uid: 31, tid: 1, title: 'one', time: DateTime(2026));
+      await storage.addReadLater(uid: 1031, tid: 1, title: 'one', time: DateTime(2026));
       await storage.addReadLater(
-        uid: 31,
+        uid: 1031,
         tid: 2,
         title: 'two',
         author: 'Bob',
         forumName: 'forum',
         time: DateTime(2026, 1, 2),
       );
-      expect((await storage.fetchReadLater(31)).map((e) => e.tid), [2, 1]);
-      final two = (await storage.fetchReadLater(31)).first;
+      expect((await storage.fetchReadLater(1031)).map((e) => e.tid), [2, 1]);
+      final two = (await storage.fetchReadLater(1031)).first;
       expect((two.threadTitle, two.author, two.forumName), ('two', 'Bob', 'forum'));
 
-      await storage.addReadLater(uid: 31, tid: 1, title: 'one again', time: DateTime(2026, 1, 3));
-      final rows = await storage.fetchReadLater(31);
+      await storage.addReadLater(uid: 1031, tid: 1, title: 'one again', time: DateTime(2026, 1, 3));
+      final rows = await storage.fetchReadLater(1031);
       expect(rows.map((e) => e.tid), [1, 2]);
       expect(rows.first.threadTitle, 'one again');
     });
 
     test('every account has its own list', () async {
-      await storage.addReadLater(uid: 31, tid: 1, title: 'one');
-      await storage.addReadLater(uid: 32, tid: 1, title: 'one');
-      await storage.removeReadLater(31, 1);
-      expect(await storage.fetchReadLater(31), isEmpty);
-      expect((await storage.fetchReadLater(32)).single.tid, 1);
-      await storage.clearReadLater(32);
-      expect(await storage.fetchReadLater(32), isEmpty);
+      await storage.addReadLater(uid: 1031, tid: 1, title: 'one');
+      await storage.addReadLater(uid: 1032, tid: 1, title: 'one');
+      await storage.removeReadLater(1031, 1);
+      expect(await storage.fetchReadLater(1031), isEmpty);
+      expect((await storage.fetchReadLater(1032)).single.tid, 1);
+      await storage.clearReadLater(1032);
+      expect(await storage.fetchReadLater(1032), isEmpty);
     });
 
     test('clear empties only the list of the account', () async {
-      await storage.addReadLater(uid: 31, tid: 1, title: 'one');
-      await storage.addReadLater(uid: 31, tid: 2, title: 'two');
-      await storage.addReadLater(uid: 32, tid: 3, title: 'three');
-      await storage.clearReadLater(31);
-      expect(await storage.fetchReadLater(31), isEmpty);
-      expect((await storage.fetchReadLater(32)).single.tid, 3);
+      await storage.addReadLater(uid: 1031, tid: 1, title: 'one');
+      await storage.addReadLater(uid: 1031, tid: 2, title: 'two');
+      await storage.addReadLater(uid: 1032, tid: 3, title: 'three');
+      await storage.clearReadLater(1031);
+      expect(await storage.fetchReadLater(1031), isEmpty);
+      expect((await storage.fetchReadLater(1032)).single.tid, 3);
     });
   });
 
@@ -90,8 +90,8 @@ void main() {
     }
 
     test('follows the list of its account', () async {
-      await storage.addReadLater(uid: 31, tid: 1, title: 'one', time: DateTime(2000));
-      final cubit = ReadLaterCubit(storageProvider: storage, uid: 31);
+      await storage.addReadLater(uid: 1031, tid: 1, title: 'one', time: DateTime(2000));
+      final cubit = ReadLaterCubit(storageProvider: storage, uid: 1031);
       addTearDown(cubit.close);
       await settle();
       expect(cubit.state.loaded, isTrue);
@@ -115,22 +115,22 @@ void main() {
 
     test('threads put aside within one second keep the later thread id first', () async {
       final at = DateTime(2026, 5, 5, 10);
-      await storage.addReadLater(uid: 31, tid: 3, title: 'three', time: at);
-      await storage.addReadLater(uid: 31, tid: 9, title: 'nine', time: at);
-      await storage.addReadLater(uid: 31, tid: 5, title: 'five', time: at);
-      expect((await storage.fetchReadLater(31)).map((e) => e.tid), [9, 5, 3]);
+      await storage.addReadLater(uid: 1031, tid: 3, title: 'three', time: at);
+      await storage.addReadLater(uid: 1031, tid: 9, title: 'nine', time: at);
+      await storage.addReadLater(uid: 1031, tid: 5, title: 'five', time: at);
+      expect((await storage.fetchReadLater(1031)).map((e) => e.tid), [9, 5, 3]);
     });
 
     test('a removed entry is gone from the state at once', () async {
-      await storage.addReadLater(uid: 31, tid: 1, title: 'one');
-      final cubit = ReadLaterCubit(storageProvider: storage, uid: 31);
+      await storage.addReadLater(uid: 1031, tid: 1, title: 'one');
+      final cubit = ReadLaterCubit(storageProvider: storage, uid: 1031);
       addTearDown(cubit.close);
       await settle();
       final removal = cubit.remove(1);
       expect(cubit.state.contains(1), isFalse);
       await removal;
 
-      await storage.addReadLater(uid: 31, tid: 2, title: 'two');
+      await storage.addReadLater(uid: 1031, tid: 2, title: 'two');
       await settle();
       final clearing = cubit.clear();
       expect(cubit.state.items, isEmpty);
@@ -138,9 +138,9 @@ void main() {
     });
 
     test('a write that fails puts the list back', () async {
-      await storage.addReadLater(uid: 31, tid: 1, title: 'one');
+      await storage.addReadLater(uid: 1031, tid: 1, title: 'one');
       final failing = _FailingStorage(db);
-      final cubit = ReadLaterCubit(storageProvider: failing, uid: 31);
+      final cubit = ReadLaterCubit(storageProvider: failing, uid: 1031);
       addTearDown(cubit.close);
       await settle();
       expect(cubit.state.contains(1), isTrue);
@@ -157,7 +157,7 @@ void main() {
       expect(await cubit.add(tid: 1, title: 'one'), isFalse);
       await cubit.remove(1);
       await cubit.clear();
-      expect(await storage.fetchReadLater(31), isEmpty);
+      expect(await storage.fetchReadLater(1031), isEmpty);
     });
   });
 

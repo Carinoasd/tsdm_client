@@ -19,17 +19,21 @@ final class _Harness {
   _Harness({Completer<String>? answer}) : _answer = answer;
 
   final Completer<String>? _answer;
-  var owned = false;
+  bool owned = false;
+  int pages = 0;
   final posts = <Map<String, String>>[];
 
   late final cubit = TitleShopCubit(
     currentUid: () => 1000,
     repository: () => TitleShopRepository(
-      getPage: (_) async => shopPage([
-        if (owned) ownedRow(9001, '虚构作品-甲', '3800') else buyRow(9001, '虚构作品-甲', '3800'),
-        ownedRow(9002, '虚构作品-乙', '4500'),
-        buyRow(9003, '很长的虚构作品名称' * 5, '4294967295'),
-      ]),
+      getPage: (_) async {
+        pages++;
+        return shopPage([
+          if (owned) ownedRow(9001, '虚构作品-甲', '3800') else buyRow(9001, '虚构作品-甲', '3800'),
+          ownedRow(9002, '虚构作品-乙', '4500'),
+          buyRow(9003, '很长的虚构作品名称' * 5, '4294967295'),
+        ]);
+      },
       postForm: (_, body) async {
         posts.add(body);
         final answer = _answer;
@@ -137,7 +141,11 @@ void main() {
     for (final button in tester.widgetList<FilledButton>(find.byType(FilledButton))) {
       expect(button.onPressed, isNull, reason: 'no second purchase while one is pending');
     }
-    expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.refresh)).onPressed, isNull);
+    // The refresh does nothing meanwhile: no page is loaded under the purchase.
+    final pages = h.pages;
+    await tester.tap(find.byTooltip(t.titleShop.refresh));
+    await tester.pump();
+    expect(h.pages, pages, reason: 'the refresh waits for the purchase');
     answer.complete(messagePage('操作完成'));
     await tester.pumpAndSettle();
     expect(h.posts, hasLength(1));

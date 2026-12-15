@@ -288,7 +288,8 @@ final class AppLockCubit extends Cubit<AppLockState> with LoggerMixin, DropEmitA
       emit(state.copyWith(config: config));
     }
     return _writes = _writes.then((_) => _store.save(config)).catchError((Object e) {
-      error('app lock: failed to save: $e');
+      // Not the error's own text alone: a FileSystemException names the file, under the home directory.
+      error('app lock: failed to save: ${errorWithoutQuote(e)}');
     });
   }
 

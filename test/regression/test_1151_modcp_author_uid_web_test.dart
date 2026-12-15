@@ -31,7 +31,7 @@ String _binRow(RecycleBinItem e) =>
 
 /// The queue of replies of forum 25 with every author printed as [author] does it with the name.
 ModerateQueueList _replies(String Function(String name) author) {
-  final html = _read('q_replies_25.html').replaceAll('<span class="xi2">ag_low2</span>', author('ag_low2'));
+  final html = _read('q_replies_25.html').replaceAll('<span class="xi2">Trudy</span>', author('Trudy'));
   return parseModerateQueue(parseHtmlDocument(html), ModerateQueueKind.replies, fid: 25, uid: _admin)!;
 }
 
@@ -41,16 +41,16 @@ void main() {
 
     test('an author linked either way: the same rows as the app API, uid included', () {
       for (final link in [
-        'home.php?mod=space&amp;uid=35',
-        'home.php?mod=space&amp;uid=35&amp;do=profile',
-        'https://forum.test/home.php?mod=space&amp;uid=35',
-        'space-uid-35.html',
-        'https://forum.test/space-uid-35.html',
+        'home.php?mod=space&amp;uid=1035',
+        'home.php?mod=space&amp;uid=1035&amp;do=profile',
+        'https://forum.test/home.php?mod=space&amp;uid=1035',
+        'space-uid-1035.html',
+        'https://forum.test/space-uid-1035.html',
       ]) {
         final web = _replies((name) => '<span class="xi2"><a href="$link" target="_blank">$name</a></span>');
         expect(web.items, hasLength(4), reason: link);
         expect(web.items.map(_row), api.items.map(_row), reason: link);
-        expect(web.items.map((e) => e.authorUid), everyElement(35), reason: link);
+        expect(web.items.map((e) => e.authorUid), everyElement(1035), reason: link);
       }
     });
 

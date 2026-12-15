@@ -3,13 +3,13 @@ import 'package:tsdm_client/features/root/bloc/points_changes_cubit.dart';
 
 /// Reply and other actions that change credits (积分规则, e.g. 回复主题 威望+1
 /// 天使币+1) are answered by Discuz! X5 through the `creditnotice` Set-Cookie,
-/// a `D`-separated list like `0D1D1D0D0D0D0D0D0D2234424` (leading unknown, the
+/// a `D`-separated list like `0D1D1D0D0D0D0D0D0D1443` (leading unknown, the
 /// eight credit kinds, trailing uid). The app parses it into
 /// [PointsChangesValue] and shows the changed kinds as a toast.
 void main() {
   group('PointsChangesValue.fromCreditNotice', () {
     test('parses the reply reward (威望 +1, 天使币 +1)', () {
-      final value = PointsChangesValue.fromCreditNotice('0D1D1D0D0D0D0D0D0D2234424');
+      final value = PointsChangesValue.fromCreditNotice('0D1D1D0D0D0D0D0D0D1443');
       expect(value, isNotNull);
       expect(value!.ww, 1);
       expect(value.tsb, 1);
@@ -37,16 +37,16 @@ void main() {
     test('rejects a value that is not ten segments', () {
       expect(PointsChangesValue.fromCreditNotice('0D1D1D0D0D0D0D0D0'), isNull);
       expect(PointsChangesValue.fromCreditNotice(''), isNull);
-      expect(PointsChangesValue.fromCreditNotice('0D1D1D0D0D0D0D0D0D0D2234424'), isNull);
+      expect(PointsChangesValue.fromCreditNotice('0D1D1D0D0D0D0D0D0D0D1443'), isNull);
     });
 
     test('rejects a value with a non-integer kind', () {
-      expect(PointsChangesValue.fromCreditNotice('0DaD1D0D0D0D0D0D0D2234424'), isNull);
-      expect(PointsChangesValue.fromCreditNotice('0D1DxD0D0D0D0D0D0D2234424'), isNull);
+      expect(PointsChangesValue.fromCreditNotice('0DaD1D0D0D0D0D0D0D1443'), isNull);
+      expect(PointsChangesValue.fromCreditNotice('0D1DxD0D0D0D0D0D0D1443'), isNull);
     });
 
     test('defaults a missing trailing seasonal value to zero', () {
-      final value = PointsChangesValue.fromCreditNotice('0D1D1D0D0D0D0D0DD2234424');
+      final value = PointsChangesValue.fromCreditNotice('0D1D1D0D0D0D0D0DD1443');
       expect(value, isNotNull);
       expect(value!.specialAttr2, 0);
       expect(value.ww, 1);

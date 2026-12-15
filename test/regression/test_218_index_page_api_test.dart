@@ -70,7 +70,7 @@ Map<String, dynamic> _member([Map<String, Object?> changes = const {}]) => {
 };
 
 /// The viewer of the member's answer.
-const _viewer = UserLoginInfo(uid: 35, username: 'ag_low2');
+const _viewer = UserLoginInfo(uid: 1035, username: 'Trudy');
 
 /// The titles of the `Kahrpba` tabs of the member's answer, in the order the website shows them.
 const _tabs = ['最新活动', '见习天使', '动漫新闻', '最新主题', '今日话题', '动漫讨论', '发帖排行'];
@@ -226,17 +226,17 @@ void main() {
       expect(state.forumStatus.yesterdayCount, '50');
       expect(state.forumStatus.threadCount, '4815');
       final user = state.loggedUserInfo!;
-      expect(user.username, 'ag_low2');
+      expect(user.username, 'Trudy');
       expect(user.avatarUrl, 'https://www.tsdm39.com/data/avatar/noavatar.svg', reason: 'the answer names it');
       expect(user.relatedLinkPairList, [('我的帖子', 'home.php?mod=space&do=thread&view=me')]);
-      expect(state.unreadNoticeCount, 0, reason: 'live: ag_low2 had no unread notice when the fixture was fetched');
+      expect(state.unreadNoticeCount, 0, reason: 'live: Trudy had no unread notice when the fixture was fetched');
       expect(state.hasUnreadMessage, isFalse);
       final withNotices = homepageStateFromApi({
         ..._json('index_v5_member.json'),
         'unread': {'notice': 5, 'pm': 0},
       }, _viewer.username);
       expect(withNotices.unreadNoticeCount, 5);
-      expect(state.formHash, 'f1f2f3f4');
+      expect(state.formHash, 'XXXXXXXX');
       expect(state.scrollSwiper, isTrue);
       expect(state.checkingDailyRedPacket, isFalse);
       expect(state.pinnedThreadGroupList.map((e) => e.title), isNot(contains('garbage')));
@@ -249,7 +249,7 @@ void main() {
       // No account from the app: the one the answer names.
       final named = homepageStateFromApi(_json('index_v5_member.json'), null);
       expect(named.status, HomepageStatus.success);
-      expect(named.loggedUserInfo!.username, 'ag_low2');
+      expect(named.loggedUserInfo!.username, 'Trudy');
     });
 
     test('the Kahrpba tabs: the order given, the rank by id, every row', () {
@@ -261,22 +261,22 @@ void main() {
       final latest = groups[0].threadList.first;
       expect(latest.threadUrl, 'forum.php?mod=viewthread&tid=9199892');
       expect(latest.threadTitle, startsWith('[BD][Jsum@U2]'));
-      expect(latest.authorName, '神代小祈');
-      expect(latest.authorUrl, 'home.php?mod=space&uid=83');
+      expect(latest.authorName, 'Nym002');
+      expect(latest.authorUrl, 'home.php?mod=space&uid=1083');
 
       // 见习天使 on this forum links the report thread, not the member's space: the member stays the name.
       final newcomer = groups[1].threadList.first;
       expect(newcomer.threadUrl, 'forum.php?mod=viewthread&tid=9199970');
-      expect(newcomer.threadTitle, '欢迎ag_t21加入~');
-      expect(newcomer.authorName, 'ag_t21');
+      expect(newcomer.threadTitle, '欢迎Pal21加入~');
+      expect(newcomer.authorName, 'Pal21');
       expect(newcomer.authorUrl, isEmpty);
 
       // The rank: the member as the row, the count as its "author", as the page parser keeps them.
       final rank = groups.last.threadList.first;
-      expect(rank.threadUrl, 'home.php?mod=space&uid=33');
-      expect(rank.threadTitle, 'ag_mid');
+      expect(rank.threadUrl, 'home.php?mod=space&uid=1033');
+      expect(rank.threadTitle, 'Craig');
       expect(rank.authorName, '共发531贴');
-      expect(rank.authorUrl, 'home.php?mod=space&uid=33');
+      expect(rank.authorUrl, 'home.php?mod=space&uid=1033');
     });
 
     test('a tab without rows, and a row without a link, are left out (#155); the rank keeps its mark', () {
@@ -289,12 +289,12 @@ void main() {
               ...block,
               'rows': [
                 // A new member who did not report in: a span on the page, no link.
-                {'title': '欢迎ag_t22加入~', 'url': '', 'author': 'ag_t22', 'author_url': '', 'tag': '未报到'},
+                {'title': '欢迎Pal22加入~', 'url': '', 'author': 'Pal22', 'author_url': '', 'tag': '未报到'},
                 // One who did, linked to the member's space (as the production forum lists them).
                 {
-                  'title': '欢迎ag_t23加入~',
+                  'title': '欢迎Pal23加入~',
                   'url': 'home.php?mod=space&uid=99',
-                  'author': 'ag_t23',
+                  'author': 'Pal23',
                   'author_url': 'home.php?mod=space&uid=99',
                   'tag': '',
                 },
@@ -316,7 +316,7 @@ void main() {
       expect(newcomers, hasLength(1));
       expect(newcomers.single.threadUrl, 'home.php?mod=space&uid=99');
       expect(newcomers.single.authorUrl, newcomers.single.threadUrl, reason: 'tapping the row opens the profile');
-      expect(newcomers.single.authorName, 'ag_t23');
+      expect(newcomers.single.authorName, 'Pal23');
       // No block at all: no tabs, as on a forum without the plugin.
       expect(pinnedThreadGroupsFromApi(_member({'blocks': <Object?>[]})), isEmpty);
       expect(pinnedThreadGroupsFromApi(_member({'blocks': null})), isEmpty);
@@ -333,7 +333,7 @@ void main() {
       expect(packet.bless, '今日登入紅包,明天還可以再領');
       expect(packet.unit, '威望');
       // Claimed already: the forum prints no config, the answer null.
-      expect(homepageStateFromApi(_member({'red_packet': null}), 'ag_low2').dailyRedPacket, isNull);
+      expect(homepageStateFromApi(_member({'red_packet': null}), 'Trudy').dailyRedPacket, isNull);
       // A slide without a picture is nothing to show.
       final slides = homepageStateFromApi(
         _member({
@@ -342,7 +342,7 @@ void main() {
             {'id': 2, 'image': 'https://x/2.png', 'url': '', 'label': '2'},
           ],
         }),
-        'ag_low2',
+        'Trudy',
       ).swiperUrlList;
       expect(slides.map((e) => e.coverUrl), ['https://x/2.png']);
     });
@@ -362,7 +362,7 @@ void main() {
       expect(state.unreadNoticeCount, 0);
       expect(state.hasUnreadMessage, isFalse);
       expect(state.dailyRedPacket, isNull);
-      expect(state.formHash, 'f1f2f3f4');
+      expect(state.formHash, 'XXXXXXXX');
       expect(servedUserOf(json), isNull);
       expect(indexAnswerIsGuest(json), isTrue);
       // As with the web page: the account the app has is shown, even on a guest's page.
@@ -377,7 +377,7 @@ void main() {
       expect(
         servedUserOf(
           _member({
-            'user': <String, Object?>{'uid': 35, 'username': ''},
+            'user': <String, Object?>{'uid': 1035, 'username': ''},
           }),
         ),
         isNull,
@@ -399,8 +399,8 @@ void main() {
 
     test('the page as the repository hands it around', () {
       final member = ForumHomeApiPage(_json('index_v5_member.json'));
-      expect(member.servedUid, 35);
-      expect(member.formHash, 'f1f2f3f4');
+      expect(member.servedUid, 1035);
+      expect(member.formHash, 'XXXXXXXX');
       expect(member.dailyRedPacket?.dateFlag, '20261001');
       expect(member.dailyVisitUri, isNull, reason: 'no script in a structured answer');
       final guest = ForumHomeApiPage(_json('index_v5_guest.json'));
@@ -423,7 +423,7 @@ void main() {
       ]);
       expect(groups.where((e) => e.isFavorites), isEmpty);
       // The 分区版主 row (GitHub #22): the names the answer lists (plugin 2.4.0), none for the other groups.
-      expect(groups.first.moderators, ['ag_mid', 'ag_area']);
+      expect(groups.first.moderators, ['Craig', 'Faythe']);
       expect(groups.skip(1).every((e) => e.moderators.isEmpty), isTrue);
       expect(groups.map((e) => e.forumList.length), [3, 2, 3, 3, 3]);
 
@@ -439,7 +439,7 @@ void main() {
         reason: 'the fixture tool pins every todayposts to 0; Forum.fromApi maps non-zero elsewhere',
       );
       expect(checkin.latestThreadUrl, '$baseUrl/forum.php?mod=redirect&tid=9199961&goto=lastpost');
-      expect(checkin.latestThreadUserName, 'ag_t13');
+      expect(checkin.latestThreadUserName, 'Pal13');
       expect(checkin.latestThreadTitle, isNotEmpty);
       expect(checkin.subForumList, isNull);
 
@@ -511,12 +511,12 @@ void main() {
         '',
         7,
         {'name': 'x'},
-        'ag_mod',
+        'Vanna',
       ];
       categories[2]['moderators'] = null;
       final groups = forumGroupsFromApi(json);
       expect(groups[0].moderators, isEmpty);
-      expect(groups[1].moderators, ['ag_mod']);
+      expect(groups[1].moderators, ['Vanna']);
       expect(groups[2].moderators, isEmpty);
     });
 
@@ -600,7 +600,7 @@ void main() {
       final published = repo.pageStream.first;
       final page = _right(await repo.fetchHomePage().run());
       expect(page, isA<ForumHomeApiPage>());
-      expect(page.servedUid, 35);
+      expect(page.servedUid, 1035);
       expect(forum.gets.single.uri.queryParameters, containsPair('tsdmapp', 'json'));
       expect(forum.gets.single.uri.queryParameters, containsPair('nodoc', '1'));
       expect(forum.gets.single.uri.path, '/forum.php');
@@ -631,14 +631,14 @@ void main() {
       final olderPage = _right(await older.fetchHomePage().run());
       expect(olderPage, isA<ForumHomeWebPage>());
       final document = (olderPage as ForumHomeWebPage).document;
-      expect(olderPage.servedUid, 31);
-      expect(olderPage.formHash, 'd0bf9e72');
+      expect(olderPage.servedUid, 1031);
+      expect(olderPage.formHash, 'YYYYYYYY');
       final groups = buildGroupListFromDocument(document);
       expect(groups.map((e) => e.name), ['🏠 論壇大廳', 'BU 黑名單驗收分區', '🌸 動漫番劇區', '🎮 遊戲次元', '🎨 創作交流所']);
-      final state = HomepageBloc.parseStateForTest(document, 'ag_low');
+      final state = HomepageBloc.parseStateForTest(document, 'Carlos');
       expect(state.status, HomepageStatus.success);
-      expect(state.loggedUserInfo?.username, 'ag_low');
-      expect(state.formHash, 'd0bf9e72');
+      expect(state.loggedUserInfo?.username, 'Carlos');
+      expect(state.formHash, 'YYYYYYYY');
       await getIt.unregister<NetClientProvider>();
 
       final (web, _) = repositoryOf(_html(_raw('s3_index.html')));
@@ -673,7 +673,7 @@ void main() {
       final page = ForumHomeApiPage(_json('index_v5_member.json'));
       final claims = <String>[];
       var visits = 0;
-      Future<bool> run({int? uid = 35, bool enabled = true}) => repo.processFields(
+      Future<bool> run({int? uid = 1035, bool enabled = true}) => repo.processFields(
         servedUid: page.servedUid,
         visitUri: page.dailyVisitUri,
         packet: page.dailyRedPacket,
@@ -695,7 +695,7 @@ void main() {
       expect(await run(enabled: false), isFalse);
       expect(claims, isEmpty);
       expect(await run(), isTrue, reason: 'claimed: the page is fetched once more');
-      expect(claims, ['f1f2f3f4']);
+      expect(claims, ['XXXXXXXX']);
       expect(visits, 0);
       expect(await run(), isFalse, reason: 'today is claimed');
       expect(claims, hasLength(1));
@@ -744,7 +744,7 @@ void main() {
       final page = _right(await repo.fetchHomePage().run());
       // The page is answered at once; the visit, the claim and the reload follow in the background (cold start).
       expect(page, isA<ForumHomeApiPage>());
-      expect(page.servedUid, 35);
+      expect(page.servedUid, 1035);
       expect(page.dailyRedPacket, isNotNull, reason: 'the page as fetched, before the claim');
       await repo.dailyRewardsDone;
       expect(forum.requests.map((e) => e.uri.path), ['/forum.php', '/home.php', '/plugin.php', '/forum.php']);
@@ -816,16 +816,16 @@ void main() {
       expect(loaded.forumGroupList.first.forumList.map((e) => e.forumID), [6, 2]);
       expect(forum.gets.where((e) => e.uri.path == '/forum.php'), hasLength(1), reason: 'served to the viewer');
       for (final fid in ['6', '2', '999']) {
-        expect(favorites.isForumFavorited(uid: 35, fid: fid), isTrue, reason: 'seeded from favorite_forums: $fid');
+        expect(favorites.isForumFavorited(uid: 1035, fid: fid), isTrue, reason: 'seeded from favorite_forums: $fid');
       }
-      expect(favorites.isForumFavorited(uid: 35, fid: '7'), isFalse);
+      expect(favorites.isForumFavorited(uid: 1035, fid: '7'), isFalse);
 
       // The homepage refreshed the shared page without the favorites: the panel goes, nothing fetched by the bloc.
       answer = _member({'favorite_forums': <Object?>[]});
       final shrunk = bloc.stream.firstWhere((s) => s.forumGroupList.length == 5);
       await forumHome.fetchHomePage(force: true).run();
       await shrunk;
-      expect(favorites.isForumFavorited(uid: 35, fid: '6'), isFalse);
+      expect(favorites.isForumFavorited(uid: 1035, fid: '6'), isFalse);
       expect(forum.gets.where((e) => e.uri.path == '/forum.php'), hasLength(2));
     });
 
@@ -841,7 +841,7 @@ void main() {
       expect(forum.gets.where((e) => e.uri.path == '/forum.php'), hasLength(2), reason: 'ignored once, then shown');
       expect(loaded.forumGroupList, hasLength(6));
       expect(favorites.isForumFavorited(uid: 36, fid: '6'), isFalse, reason: 'never seeded for the wrong account');
-      expect(favorites.isForumFavorited(uid: 35, fid: '6'), isFalse);
+      expect(favorites.isForumFavorited(uid: 1035, fid: '6'), isFalse);
     });
 
     test('the homepage bloc starts from the cached structured page', () async {
@@ -853,10 +853,10 @@ void main() {
       );
       addTearDown(bloc.close);
       expect(bloc.state.status, HomepageStatus.success);
-      expect(bloc.state.loggedUserInfo?.username, 'ag_low2');
+      expect(bloc.state.loggedUserInfo?.username, 'Trudy');
       expect(bloc.state.pinnedThreadGroupList.map((e) => e.title), _tabs);
       expect(bloc.state.dailyRedPacket?.dateFlag, '20261001');
-      expect(bloc.state.formHash, 'f1f2f3f4');
+      expect(bloc.state.formHash, 'XXXXXXXX');
     });
 
     // The tab left (the bloc closed) while its page was on its way, the page then told to load again for the account
@@ -877,7 +877,7 @@ void main() {
       });
       expect(errors, isEmpty);
       expect(forum.gets.where((e) => e.uri.path == '/forum.php'), hasLength(1), reason: 'not asked again');
-      expect(forumHome.getCache()?.servedUid, 35, reason: 'the page came, after close');
+      expect(forumHome.getCache()?.servedUid, 1035, reason: 'the page came, after close');
     });
 
     test('the homepage closed while a page of an earlier session was on its way: not asked again, no error', () async {
@@ -895,7 +895,7 @@ void main() {
       });
       expect(errors, isEmpty);
       expect(forum.gets.where((e) => e.uri.path == '/forum.php'), hasLength(1), reason: 'not asked again');
-      expect(forumHome.getCache()?.servedUid, 35, reason: 'the page came, after close');
+      expect(forumHome.getCache()?.servedUid, 1035, reason: 'the page came, after close');
     });
   });
 
@@ -947,7 +947,7 @@ void main() {
           _api({
             'ok': 0,
             'error': 'unknown',
-            'formhash': 'f1f2f3f4',
+            'formhash': 'XXXXXXXX',
             'checknewpm': own,
             'document': _raw('s3_index.json').isEmpty ? '' : (_json('s3_index.json')['document'] as String),
           }),
@@ -961,7 +961,7 @@ void main() {
         final page = _right(await repo.fetchHomePage().run());
         expect(page, isA<ForumHomeWebPage>());
         expect(page.dailyVisitUri, Uri.parse('$baseUrl/$own'));
-        expect((page as ForumHomeWebPage).servedUid, 31, reason: 'the document is the page, as before');
+        expect((page as ForumHomeWebPage).servedUid, 1031, reason: 'the document is the page, as before');
       },
     );
 
@@ -986,7 +986,7 @@ void main() {
       expect(groups[1].threadList.first.authorName, 'user16');
       expect(groups.last.isRank, isTrue);
       // The state built from such an answer carries them.
-      final state = homepageStateFromApi(_member({'blocks': <Object?>[], 'blocks_html': table}), 'ag_low2');
+      final state = homepageStateFromApi(_member({'blocks': <Object?>[], 'blocks_html': table}), 'Trudy');
       expect(state.pinnedThreadGroupList.map((e) => e.title), _tabs);
 
       // The structured blocks win when there are any; nothing from nothing.
@@ -1006,7 +1006,7 @@ void main() {
       final category = (member['categories'] as List).cast<Map<String, dynamic>>()[2];
       final group = _member({
         'categories': [category],
-        'stats': {'todayposts': 0, 'yesterdayposts': 0, 'posts': 0, 'members': 5086, 'newest': 'agperf6003'},
+        'stats': {'todayposts': 0, 'yesterdayposts': 0, 'posts': 0, 'members': 5086, 'newest': 'Bulk25'},
       });
       Future<ForumGroup?> fetch(_Answer answer, {String gid = '3'}) async {
         final forum = _Forum.always(answer);

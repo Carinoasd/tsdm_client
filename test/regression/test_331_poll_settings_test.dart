@@ -70,7 +70,7 @@ PollEdits _with(
 Future<Map<String, String>> _submit(Map<String, dynamic> form, PollEdits Function(PollEditFormInfo) poll) async {
   final posts = <Map<String, String>>[];
   final repo = PostEditRepository.withTransport(
-    currentUid: () => 31,
+    currentUid: () => 1031,
     getPage: (url) async => right(_response(form)),
     sendForm: (url, body) async {
       posts.add(body);
@@ -78,8 +78,8 @@ Future<Map<String, String>> _submit(Map<String, dynamic> form, PollEdits Functio
         _response({
           'ok': 1,
           'api': 1,
-          'uid': 31,
-          'formhash': 'f1f2f3f4',
+          'uid': 1031,
+          'formhash': 'XXXXXXXX',
           'type': 'result',
           'schema': 13,
           'kind': 'redirect',

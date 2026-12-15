@@ -21,7 +21,7 @@ import 'package:universal_html/parsing.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 /// A repository answering [api] to the pages of 4.0.0, [web] to the web pages, [write] to the writes of 4.0.0; what
 /// it was asked in [pages], [writes] and [oldWrites].
@@ -61,7 +61,7 @@ Map<String, dynamic> _result(String key, {String message = '', int ok = 1, int l
   'api': 1,
   'time': 1700000000,
   'uid': uid,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': 'message',

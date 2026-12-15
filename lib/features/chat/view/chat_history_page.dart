@@ -214,6 +214,7 @@ final class _ChatHistoryPageState extends State<ChatHistoryPage> {
     unawaited(_reloadRequests.cancel());
     unawaited(_bloc.close());
     _scrollController.dispose();
+    _replyBarController.disposeDraft();
     super.dispose();
   }
 
@@ -340,16 +341,22 @@ final class _ChatHistoryPageState extends State<ChatHistoryPage> {
                 appBar: AppBar(
                   title: Text(tr.title),
                   actions: [
-                    IconButton(
-                      tooltip: context.t.chatPage.refresh,
-                      // Never turned off: a button turned off hands the keyboard focus to the one before it (Back),
-                      // where the next Enter leaves the conversation. A press while the latest page loads does nothing
-                      // (_refresh). The spinner shows that load while the messages stay on screen; without messages
-                      // the body has its own.
-                      icon: state.status == ChatHistoryStatus.loading && state.messages.isNotEmpty
-                          ? sizedCircularProgressIndicator
-                          : const Icon(Icons.refresh),
-                      onPressed: _refresh,
+                    // A context below the page's actions, whose reloads the press marks: the page's own is above them.
+                    Builder(
+                      builder: (context) => IconButton(
+                        tooltip: context.t.chatPage.refresh,
+                        // Never turned off: a button turned off hands the keyboard focus to the one before it
+                        // (Back), where the next Enter leaves the conversation. A press while the latest page loads
+                        // does nothing (_refresh). The spinner shows that load while the messages stay on screen;
+                        // without messages the body has its own.
+                        icon: state.status == ChatHistoryStatus.loading && state.messages.isNotEmpty
+                            ? sizedCircularProgressIndicator
+                            : const Icon(Icons.refresh),
+                        onPressed: () {
+                          KeyboardPageActions.markReload(context);
+                          _refresh();
+                        },
+                      ),
                     ),
                   ],
                   bottom: bottom,

@@ -7,11 +7,12 @@ extension _ThreadPageMenu on _ThreadPageState {
   ///
   /// Made each time the menu opens, from what is true then (the thread favorited or put aside meanwhile, the batch
   /// rating answered): everything is read, nothing watched, and no item needs the page built again to say the right
-  /// thing. [context] is the page's, under its blocs; it outlives the menu.
+  /// thing. [context] is the page's, under its blocs; it outlives the menu. [menuContext] is the menu button's, below
+  /// the page's actions: the refresh marks their reloads with it, as F5 does ([KeyboardPageActions.markReload]).
   ///
   /// The conditions are what they were when the items stood in one list: nothing that needs the network on floors
   /// read back offline, nothing of the account without one.
-  List<MenuCustomItem> _pageMenuItems(BuildContext context, String threadUrl) {
+  List<MenuCustomItem> _pageMenuItems(BuildContext context, String threadUrl, BuildContext menuContext) {
     final bloc = context.read<ThreadBloc>();
     final state = bloc.state;
     final t = context.t;
@@ -70,7 +71,10 @@ extension _ThreadPageMenu on _ThreadPageState {
         id: 'refresh',
         icon: Icons.refresh_outlined,
         description: t.networkList.actionRefresh,
-        onSelected: _refreshInPlace,
+        onSelected: () {
+          KeyboardPageActions.markReload(menuContext);
+          _refreshInPlace();
+        },
       ),
     ];
 

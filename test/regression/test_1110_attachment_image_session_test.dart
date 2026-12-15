@@ -98,7 +98,7 @@ final class _Host implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-const _alice = UserLoginInfo(username: 'Alice', uid: 31);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1031);
 
 void main() {
   late Directory tmp;
@@ -144,15 +144,15 @@ void main() {
 
   group('the account of a download address', () {
     test('is the uid of its token', () {
-      expect(uidOfAttachmentUrl(_attachmentUrl(31)), 31);
-      expect(uidOfAttachmentUrl(_attachmentUrl(31, host: 'https://tsdm39.com')), 31);
-      expect(uidOfAttachmentUrl(_attachmentUrl(31).replaceFirst('https://www.tsdm39.com/', '')), 31);
+      expect(uidOfAttachmentUrl(_attachmentUrl(1031)), 1031);
+      expect(uidOfAttachmentUrl(_attachmentUrl(1031, host: 'https://tsdm39.com')), 1031);
+      expect(uidOfAttachmentUrl(_attachmentUrl(1031).replaceFirst('https://www.tsdm39.com/', '')), 1031);
     });
 
     test('is none for a guest, a bare aid, another host or another page', () {
       expect(uidOfAttachmentUrl(_attachmentUrl(0)), isNull);
       expect(uidOfAttachmentUrl('https://www.tsdm39.com/forum.php?mod=attachment&aid=90098'), isNull);
-      expect(uidOfAttachmentUrl(_attachmentUrl(31, host: 'https://img.example')), isNull);
+      expect(uidOfAttachmentUrl(_attachmentUrl(1031, host: 'https://img.example')), isNull);
       expect(uidOfAttachmentUrl('https://www.tsdm39.com/data/attachment/forum/202611/14/a.png'), isNull);
       expect(uidOfAttachmentUrl('https://www.tsdm39.com/forum.php?mod=viewthread&tid=9203565'), isNull);
     });
@@ -182,12 +182,12 @@ void main() {
     tearDown(() => images.dispose());
 
     test('made for the account in use loads with its session', () async {
-      final url = _attachmentUrl(31);
+      final url = _attachmentUrl(1031);
       final data = await images.getOrMakeCache(ImageCacheGeneralRequest(url));
       expect(data.toNullable(), _png);
       expect(session.requests, hasLength(1));
       expect(anonymous.requests, isEmpty);
-      expect(sessionsAsked, [31]);
+      expect(sessionsAsked, [1031]);
       expect(images.htmlMessageOf(url), isNull);
     });
 
@@ -202,24 +202,24 @@ void main() {
     });
 
     test('made for another account is fetched without a session', () async {
-      final url = _attachmentUrl(77);
+      final url = _attachmentUrl(1077);
       await images.getOrMakeCache(ImageCacheGeneralRequest(url));
-      expect(sessionsAsked, [77]);
+      expect(sessionsAsked, [1077]);
       expect(anonymous.requests, hasLength(1));
       expect(session.requests, isEmpty);
     });
 
     test('never follows the redirect to the page taking the credits of a download', () async {
       // An image uploaded as a file (`isimage` -1) whose download costs credits: loading that page takes them.
-      session.redirectTo = 'forum.php?mod=misc&action=attachcredit&aid=90098&formhash=f1f2f3f4';
-      final data = await images.getOrMakeCache(ImageCacheGeneralRequest(_attachmentUrl(31)));
+      session.redirectTo = 'forum.php?mod=misc&action=attachcredit&aid=90098&formhash=XXXXXXXX';
+      final data = await images.getOrMakeCache(ImageCacheGeneralRequest(_attachmentUrl(1031)));
       expect(data.isNone(), isTrue);
       expect(session.requests, hasLength(1));
       expect(anonymous.requests, isEmpty);
     });
 
     test('asks every client not to follow a redirect of the session, the Kotlin client of Android too', () async {
-      await images.getOrMakeCache(ImageCacheGeneralRequest(_attachmentUrl(31)));
+      await images.getOrMakeCache(ImageCacheGeneralRequest(_attachmentUrl(1031)));
       final sent = session.options.single;
       // The Kotlin client of Android reads it too (test_1267); a read, not a single attempt.
       expect(sent.followRedirects, isFalse);
@@ -228,7 +228,7 @@ void main() {
 
     test('sends the session to the canonical https host only', () async {
       for (final host in ['http://www.tsdm39.com', 'https://tsdm39.com', 'http://tsdm39.com']) {
-        final data = await images.getOrMakeCache(ImageCacheGeneralRequest(_attachmentUrl(31, host: host)));
+        final data = await images.getOrMakeCache(ImageCacheGeneralRequest(_attachmentUrl(1031, host: host)));
         expect(data.toNullable(), _png, reason: host);
       }
       expect(session.requests, hasLength(3));
@@ -240,7 +240,7 @@ void main() {
 
     test('follows any other redirect without the session', () async {
       session.redirectTo = 'https://img.example/storage/a.png';
-      final data = await images.getOrMakeCache(ImageCacheGeneralRequest(_attachmentUrl(31)));
+      final data = await images.getOrMakeCache(ImageCacheGeneralRequest(_attachmentUrl(1031)));
       expect(data.toNullable(), _png);
       expect(session.requests, hasLength(1));
       expect(anonymous.requests, ['https://img.example/storage/a.png']);
@@ -248,7 +248,7 @@ void main() {
 
     test('of another host, or a file of the forum, is fetched without a session', () async {
       for (final url in [
-        _attachmentUrl(31, host: 'https://img.example'),
+        _attachmentUrl(1031, host: 'https://img.example'),
         'https://img.example/a.png',
         'https://www.tsdm39.com/data/attachment/forum/202611/14/a.png',
       ]) {
@@ -262,21 +262,21 @@ void main() {
 
   group('the client of the app for those pictures', () {
     test('is one of the account in use, kept while it is', () {
-      final client = currentAccountImageClient(31);
+      final client = currentAccountImageClient(1031);
       expect(client, isNotNull);
-      expect(currentAccountImageClient(31), same(client));
+      expect(currentAccountImageClient(1031), same(client));
     });
 
     test('is none for another account or a guest', () {
-      expect(currentAccountImageClient(77), isNull);
+      expect(currentAccountImageClient(1077), isNull);
       expect(currentAccountImageClient(0), isNull);
     });
 
     test('is a new one once the cookie of the app is another', () async {
-      final first = currentAccountImageClient(31);
+      final first = currentAccountImageClient(1031);
       await getIt.unregister<CookieProvider>();
       getIt.registerSingleton<CookieProvider>(CookieProvider(_alice, {}));
-      expect(currentAccountImageClient(31), isNot(same(first)));
+      expect(currentAccountImageClient(1031), isNot(same(first)));
     });
   });
 }

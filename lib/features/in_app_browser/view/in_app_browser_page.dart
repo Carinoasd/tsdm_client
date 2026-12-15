@@ -3,9 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
+import 'package:tsdm_client/features/attachment_download/utils/attachment_protocol.dart';
+import 'package:tsdm_client/features/attachment_download/widgets/attachment_download_actions.dart';
 import 'package:tsdm_client/features/in_app_browser/utils/forum_cookies.dart';
 import 'package:tsdm_client/features/in_app_browser/utils/link_routing.dart';
 import 'package:tsdm_client/features/in_app_browser/widgets/browser_host_title.dart';
+import 'package:tsdm_client/features/keyboard/utils/focus_through_reload.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
@@ -49,8 +53,22 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
   bool _canGoBack = false;
   bool _canGoForward = false;
 
+  /// The focus of the app bar's history buttons and of its refresh, for [_keepHistoryFocus]: held here, the focus a
+  /// button turned off hands on goes to a node the page knows.
+  final _backFocus = FocusNode(debugLabel: 'in-app browser back');
+  final _forwardFocus = FocusNode(debugLabel: 'in-app browser forward');
+  final _refreshFocus = FocusNode(debugLabel: 'in-app browser refresh');
+
   /// The page the browser was opened with has not loaded yet: its navigation (and redirects) is not taken to the app.
   bool _initialPending = true;
+
+  @override
+  void dispose() {
+    _backFocus.dispose();
+    _forwardFocus.dispose();
+    _refreshFocus.dispose();
+    super.dispose();
+  }
 
   /// Replace the forum cookies of the web view with the session of the account in use, none for a [InAppBrowserPage.guest]
   /// page.
@@ -140,12 +158,50 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
     if (!mounted) {
       return;
     }
+    _keepHistoryFocus(back: back, forward: forward);
     setState(() {
       if (url != null) {
         _url = url.uriValue;
       }
       _canGoBack = back;
       _canGoForward = forward;
+    });
+  }
+
+  /// Called ahead of a history update, [back] and [forward] as it leaves the web view: Back (at the first page) or
+  /// Forward (at the last) it turns off while that one holds the keyboard focus hands the focus, once the buttons are
+  /// rebuilt, to the other one when that one is on, else to Refresh, so the next Enter goes on through the history, or
+  /// reloads.
+  ///
+  /// Left to Flutter, a button turned off hands its focus to the control focused before it, often Close, where the
+  /// next Enter closes the page. A click or a tap focuses none of the buttons: nothing changes then.
+  void _keepHistoryFocus({required bool back, required bool forward}) {
+    final FocusNode from;
+    if (_canGoBack && !back && _backFocus.hasPrimaryFocus) {
+      from = _backFocus;
+    } else if (_canGoForward && !forward && _forwardFocus.hasPrimaryFocus) {
+      from = _forwardFocus;
+    } else {
+      return;
+    }
+    final page = from.enclosingScope;
+    if (page == null) {
+      return;
+    }
+    final other = from == _backFocus ? _forwardFocus : _backFocus;
+    // The page forgets the controls focused before, so the button turned off hands its focus to the page itself. Found
+    // on the page after the rebuild, the focus is the button's to hand on; found anywhere else, the user moved it
+    // meanwhile (a Tab before the rebuild) and it is left there.
+    forgetEarlierFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // After the rebuild's own focus change, applied in a microtask scheduled during the build, before this one.
+      scheduleMicrotask(() {
+        if (!mounted || !page.hasPrimaryFocus) {
+          return;
+        }
+        // The other one only when it is built and on: a button turned off cannot take the focus.
+        (other.parent != null && other.canRequestFocus ? other : _refreshFocus).requestFocus();
+      });
     });
   }
 
@@ -189,8 +245,14 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
     }
   }
 
+  /// The page in view again, as the app bar's refresh asks; nothing before the web view is created.
+  Future<void> _reload() async => _controller?.reload();
+
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _reload, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) {
     final tr = context.t.inAppBrowserPage;
     final valid = isInAppBrowserUrl(widget.url);
     return PopScope(
@@ -211,17 +273,20 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
               IconButton(
                 icon: const Icon(Icons.arrow_back),
                 tooltip: tr.back,
+                focusNode: _backFocus,
                 onPressed: _canGoBack ? () async => _controller?.goBack() : null,
               ),
               IconButton(
                 icon: const Icon(Icons.arrow_forward),
                 tooltip: tr.forward,
+                focusNode: _forwardFocus,
                 onPressed: _canGoForward ? () async => _controller?.goForward() : null,
               ),
               IconButton(
                 icon: const Icon(Icons.refresh),
                 tooltip: tr.refresh,
-                onPressed: () async => _controller?.reload(),
+                focusNode: _refreshFocus,
+                onPressed: _reload,
               ),
               PopupMenuButton<_MenuAction>(
                 itemBuilder: (_) => [
@@ -241,10 +306,15 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
               ),
             ],
           ],
-          bottom: valid && _progress < 100
+          // The slot of the progress bar is kept while no page loads: an app bar with a bottom and one without are
+          // built as different trees, and the buttons above it, made anew, would lose the keyboard focus (Close and
+          // the menu have no focus node of the page's own). Kept, the page does not shift as loads come and go.
+          bottom: valid
               ? PreferredSize(
                   preferredSize: const Size.fromHeight(2),
-                  child: LinearProgressIndicator(value: _progress == 0 ? null : _progress / 100, minHeight: 2),
+                  child: _progress < 100
+                      ? LinearProgressIndicator(value: _progress == 0 ? null : _progress / 100, minHeight: 2)
+                      : const SizedBox(height: 2),
                 )
               : null,
         ),
@@ -268,8 +338,28 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
                     }
                   },
                   onUpdateVisitedHistory: (controller, url, _) async => _updateHistory(controller, url),
-                  // The web view does not save files: downloads (attachments) go to the external browser.
-                  onDownloadStartRequest: (_, request) async => _openExternal(request.url.uriValue),
+                  // The web view does not save files, except on Windows: there WebView2 keeps its own download (signed
+                  // in by the cookies `_prepareCookies` put in, saved to its default folder), because the Windows
+                  // plugin has no download event and this is never called. Elsewhere an attachment of the forum goes
+                  // to the app's downloads, sent with the account's session as a tap on it in a post is: the external
+                  // browser has none. Any other download, and any of a guest page, goes to the external browser
+                  // ([browserDownloadInApp]). On iOS and macOS the request carries the final URL after redirects, so a
+                  // download the forum redirects to a storage host is not recognised and goes to the external browser,
+                  // as before.
+                  // Named by the answer's header first: before Android 14 the platform's guess
+                  // (`URLUtil.guessFileName`) misreads the forum's `filename="%E6…"; filename*=…` as `forum.bin` or
+                  // `forum.php`, or leaves the name percent-encoded. Its length lets the data saver ask first for a
+                  // large one, as for a tap in a post.
+                  onDownloadStartRequest: (_, request) async =>
+                      browserDownloadInApp('${request.url}', guest: widget.guest)
+                      ? downloadAttachment(
+                          context,
+                          '${request.url}',
+                          filename:
+                              filenameOfContentDisposition(request.contentDisposition) ?? request.suggestedFilename,
+                          size: request.contentLength > 0 ? request.contentLength : null,
+                        )
+                      : _openExternal(request.url.uriValue),
                 ),
         ),
       ),

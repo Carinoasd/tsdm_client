@@ -50,9 +50,9 @@ void main() {
 
   group('PokemonUserProfileMapper', () {
     test('decodes the profile', () {
-      final profile = PokemonUserProfile.fromMap({'uid': 2234424, 'username': '猫猫祟祟', 'money': 260});
-      expect(profile.uid, 2234424);
-      expect(profile.username, '猫猫祟祟');
+      final profile = PokemonUserProfile.fromMap({'uid': 1443, 'username': 'Nym108', 'money': 260});
+      expect(profile.uid, 1443);
+      expect(profile.username, 'Nym108');
       expect(profile.money, 260);
     });
   });

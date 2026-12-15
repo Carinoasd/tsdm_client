@@ -78,7 +78,7 @@ final class _Reports implements ReportSource {
   Future<Either<AppException, ReportAnswer>> load({String scope = '', int page = 1}) async => right(
     ReportReady(
       ReportList(
-        uid: 32,
+        uid: 1032,
         scopes: const [],
         scope: '2',
         scopeLabel: '',
@@ -447,7 +447,7 @@ void main() {
     String file(String name) => File('test/data/task/$name').readAsStringSync();
     var doing = 'list_doing_complete_x5.html';
     final cubit = TaskCenterCubit(
-      currentUid: () => 31,
+      currentUid: () => 1031,
       repository: () => TaskCenterRepository(
         getPage: (url) async => file(switch (Uri.parse(url).queryParameters['item']) {
           'new' => 'list_new_x5.html',

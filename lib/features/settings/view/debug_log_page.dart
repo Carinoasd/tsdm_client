@@ -64,7 +64,8 @@ class DebugHistoricalLogPage extends StatelessWidget with LoggerMixin {
   Future<List<HistoricalLog>> _loadLogFiles() async {
     final logDir = await getLogDir();
     if (!logDir.existsSync()) {
-      error('log directory not found: ${logDir.path}');
+      // Not the path: under the home directory of the user of the device on a computer.
+      error('log directory not found');
       return [];
     }
 
@@ -99,7 +100,7 @@ class DebugHistoricalLogPage extends StatelessWidget with LoggerMixin {
       builder: (context, snapshot) {
         // The error first: a failed future has no data and used to spin forever.
         if (snapshot.hasError) {
-          error('failed to load logs: ${snapshot.error}');
+          error('failed to load logs: ${errorWithoutQuote(snapshot.error!)}');
           return AppStateView(
             icon: Icons.error_outline,
             error: true,
@@ -199,7 +200,8 @@ class _DebugHistoricalLogDetailPageState extends State<DebugHistoricalLogDetailP
       future: _redacted,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          error('failed to load log ${widget.log.time.yyyyMMDD()}: ${snapshot.error}');
+          // A file error names the file of the log, under the home directory: told without it.
+          error('failed to load log ${widget.log.time.yyyyMMDD()}: ${errorWithoutQuote(snapshot.error!)}');
           return AppStateView(
             icon: Icons.error_outline,
             error: true,

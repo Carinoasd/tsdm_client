@@ -1,7 +1,7 @@
 /// Thread management: merge another thread into this one, split floors off as a new thread.
 ///
 /// The fixtures under `test/data/moderate` are the test forum's answers to a moderator of forum 13 (Discuz! X5 with
-/// plugin tsdmapp 3.7.0), scrubbed as the other fixtures there (account 31, thread 1234567, form hash `f1f2f3f4`):
+/// plugin tsdmapp 3.7.0), scrubbed as the other fixtures there (account 31, thread 1234567, form hash `XXXXXXXX`):
 ///
 /// * `window_merge.json` (and `_ajax.xml` without the plugin): the window of `action=merge` (`form#topicadminform`,
 ///   the text field `othertid`); `window_merge_nopermission.json` (and `_ajax.xml`) the answer to a moderator whose
@@ -44,7 +44,7 @@ Translations get t => LocaleSettings.instance.currentTranslations;
 const _dir = 'test/data/moderate';
 const _tid = '1234567';
 const _fid = 13;
-const _uid = 31;
+const _uid = 1031;
 
 Object? _data(String name) {
   final text = File('$_dir/$name').readAsStringSync();
@@ -71,7 +71,7 @@ ThreadPageInfo _threadPage(
   'ok': 1,
   'api': 1,
   'uid': _uid,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   'type': 'thread',
   'schema': 13,
   'thread': {'tid': int.parse(tid), 'fid': _fid, 'subject': subject, 'replies': floors.length - 1},
@@ -85,7 +85,7 @@ ThreadPageInfo _threadPage(
         'pid': pid,
         'position': floor,
         'first': floor <= 1 ? 1 : 0,
-        'authorid': 40 + floor,
+        'authorid': 1040 + floor,
         'author': author,
         'dateline': 1700000000 + floor,
         'message': message,
@@ -178,7 +178,7 @@ void main() {
     test('merge: the window of the thread, with and without the plugin', () {
       final form = _window(_data('window_merge.json'), ModerateOperation.merge);
       expect(form.operation, ModerateOperation.merge);
-      expect(form.fields, {'formhash': 'f1f2f3f4', 'fid': '13', 'tid': _tid, 'handlekey': 'mods'});
+      expect(form.fields, {'formhash': 'XXXXXXXX', 'fid': '13', 'tid': _tid, 'handlekey': 'mods'});
       expect(form.reasons, contains('广告/SPAM'));
       expect(form.canNotify, isTrue);
       expect(form.notifyForced, isFalse);
@@ -194,7 +194,7 @@ void main() {
     test('split: the window of the thread, with and without the plugin', () {
       final form = _window(_data('window_split.json'), ModerateOperation.split);
       expect(form.operation, ModerateOperation.split);
-      expect(form.fields, {'formhash': 'f1f2f3f4', 'fid': '13', 'tid': _tid, 'handlekey': 'mods'});
+      expect(form.fields, {'formhash': 'XXXXXXXX', 'fid': '13', 'tid': _tid, 'handlekey': 'mods'});
       expect(form.canNotify, isTrue);
       expect(form.submitUrl, contains('action=split&modsubmit=yes'));
       expect(_window(_data('window_split_ajax.xml'), ModerateOperation.split).fields, form.fields);
@@ -221,7 +221,7 @@ void main() {
           ModerateOperation.merge,
           tid: _tid,
           fid: _fid,
-          uid: 32,
+          uid: 1032,
         ).getLeft().toNullable(),
         isA<IdentityChangedException>(),
       );
@@ -261,7 +261,7 @@ void main() {
           form,
         ),
         {
-          'formhash': 'f1f2f3f4',
+          'formhash': 'XXXXXXXX',
           'fid': '13',
           'tid': _tid,
           'handlekey': 'mods',
@@ -329,7 +329,7 @@ void main() {
         null,
         currentUid: () => uid,
         pages: (tid, page) async {
-          uid = 32;
+          uid = 1032;
           return right(_threadPage([(1, 101, '甲', '首楼')]));
         },
       );

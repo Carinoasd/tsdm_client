@@ -24,7 +24,7 @@ import 'package:tsdm_client/features/moderate/view/modcp_threads_page.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 
-Map<String, dynamic> _fixture(String name, {int uid = 33}) => {
+Map<String, dynamic> _fixture(String name, {int uid = 1033}) => {
   ...jsonDecode(File('test/data/tsdmapp_390/$name.json').readAsStringSync()) as Map<String, dynamic>,
   'uid': uid,
 };
@@ -42,10 +42,10 @@ ModcpPagesRepository _repo({Object? Function(String url)? answer, List<String>? 
       right((statusCode: 302, data: null));
 
   return ModcpPagesRepository(
-    panel: ModcpRepository(get: get, post: post, currentUid: () => 33),
+    panel: ModcpRepository(get: get, post: post, currentUid: () => 1033),
     get: get,
     post: post,
-    currentUid: () => 33,
+    currentUid: () => 1033,
   );
 }
 
@@ -57,7 +57,7 @@ void main() {
 
   group('answer', () {
     test('without a forum: the forums to choose from, nothing listed nor managed', () {
-      final page = _read(_fixture('modcp_thread_need', uid: 34));
+      final page = _read(_fixture('modcp_thread_need', uid: 1034));
       expect(page.needForum, isTrue);
       expect(page.fid, 0);
       expect(page.forums.map((f) => f.fid), [2, 6, 12, 25]);
@@ -313,8 +313,8 @@ void main() {
               login = false;
               return {
                 ..._fixture('modcp_report_login'),
-                'uid': 33,
-                'head': "<script>var discuz_uid = '33';</script>",
+                'uid': 1033,
+                'head': "<script>var discuz_uid = '1033';</script>",
               };
             }
             return _fixture('modcp_thread_search');

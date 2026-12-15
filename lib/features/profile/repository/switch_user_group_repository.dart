@@ -211,7 +211,11 @@ final class SwitchUserGroupRepository with LoggerMixin {
         // Try find the error message in `<div class="alert_error">`
         final msg = htmlDoc?.querySelector('div.alert_error')?.innerText.trim();
         if (msg == null) {
-          error('failed to parse the error message, original data was: ${htmlDoc?.outerHtml}');
+          // What it is, not what it holds: the answer is a page of the account's own (its groups, its name).
+          error(
+            'failed to parse the error message: '
+            '${htmlDoc == null ? 'no body' : 'a body of ${htmlBodyData.length} chars without div.alert_error'}',
+          );
           return AsyncEither.left(SwitchUserGroupFailed('unknown error'));
         }
         return AsyncEither.left(SwitchUserGroupFailed(msg, reason: msg));

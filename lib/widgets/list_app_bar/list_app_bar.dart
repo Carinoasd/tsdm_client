@@ -11,6 +11,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/jump_page/cubit/jump_page_cubit.dart';
 import 'package:tsdm_client/features/jump_page/widgets/jump_page_dialog.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/local_notice/tap.dart';
 import 'package:tsdm_client/features/multi_user/widgets/current_account_avatar.dart';
 import 'package:tsdm_client/features/root/view/root_page.dart';
@@ -106,6 +107,9 @@ class ListAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String? title;
 
   /// Callback to refresh current page.
+  ///
+  /// The menu's refresh marks the reloads of the page around the bar first, as F5 does
+  /// ([KeyboardPageActions.markReload]): a reload failing at once is told by the page's failure view.
   final FutureOr<void> Function() onRefresh;
 
   /// Callback to copy current page's url.
@@ -404,6 +408,7 @@ class ListAppBar extends StatelessWidget implements PreferredSizeWidget {
             onSelected: (item) async {
               switch (item.action) {
                 case MenuActions.refresh:
+                  KeyboardPageActions.markReload(context);
                   await onRefresh.call();
                 case MenuActions.copyUrl:
                   await onCopyUrl.call();

@@ -4,8 +4,8 @@
   "ok": 1,
   "api": 1,
   "time": 1794490483,
-  "uid": 33,
-  "formhash": "f1f2f3f4",
+  "uid": 1033,
+  "formhash": "XXXXXXXX",
   "checknewpm": "",
   "timeoffset": 8,
   "fid": 0,
@@ -45,7 +45,7 @@
     "url": "forum.php?mod=modcp&action=forumaccess",
     "method": "POST",
     "fields": {
-      "formhash": "f1f2f3f4",
+      "formhash": "XXXXXXXX",
       "op": "",
       "addsubmit": "true"
     },
@@ -68,7 +68,7 @@
     "url": "forum.php?mod=modcp&action=forumaccess",
     "method": "POST",
     "fields": {
-      "formhash": "f1f2f3f4",
+      "formhash": "XXXXXXXX",
       "searchsubmit": "true"
     },
     "fid_field": "fid",

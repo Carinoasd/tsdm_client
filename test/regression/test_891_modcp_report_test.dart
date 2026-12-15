@@ -30,7 +30,7 @@ Map<String, dynamic> _fixture(String name) =>
     jsonDecode(File('test/data/tsdmapp_390/$name.json').readAsStringSync()) as Map<String, dynamic>;
 
 /// The fid 25 page served to [uid] with a second report of two reporters.
-Map<String, dynamic> _twoReports({int uid = 33}) {
+Map<String, dynamic> _twoReports({int uid = 1033}) {
   final json = _fixture('modcp_report_fid25');
   final first = (json['reports'] as List).first as Map<String, dynamic>;
   return {
@@ -45,9 +45,9 @@ Map<String, dynamic> _twoReports({int uid = 33}) {
         'url': 'forum.php?mod=viewthread&tid=9203005',
         'tid': 9203005,
         'pid': 0,
-        'message': 'ag_t01 : 广告\nag_t02 : 灌水',
-        'uid': 37,
-        'username': 'ag_t01',
+        'message': 'Pal01 : 广告\nPal02 : 灌水',
+        'uid': 1037,
+        'username': 'Pal01',
         'num': 2,
       },
     ],
@@ -73,10 +73,10 @@ ModcpReportSource _source({
   }
 
   return ModcpReportSource(
-    panel: ModcpRepository(get: get, post: post, currentUid: uid ?? () => 33),
+    panel: ModcpRepository(get: get, post: post, currentUid: uid ?? () => 1033),
     get: get,
     post: post,
-    currentUid: uid ?? () => 33,
+    currentUid: uid ?? () => 1033,
   );
 }
 
@@ -103,7 +103,7 @@ void main() {
   group('answer', () {
     test('without a forum: the forums to choose from, nothing listed', () {
       final list = _list(_fixture('modcp_report_need_forum'));
-      expect(list.uid, 70);
+      expect(list.uid, 1070);
       expect(list.needScope, isTrue);
       expect(list.scopes, [(key: '2', label: '公告与新手报到'), (key: '9', label: '手游情报站'), (key: '25', label: '周边交易区')]);
       expect(list.items, isEmpty);
@@ -118,21 +118,21 @@ void main() {
       expect((list.fid, list.scope, list.scopeLabel), (25, '25', '周邊交易區'));
       expect((list.page, list.pages, list.count), (1, 1, 1));
       final item = list.items.single;
-      expect((item.id, item.tid, item.pid, item.uid, item.username, item.count), (1, 0, 3138, 35, 'ag_low2', 1));
-      expect(item.lines, ['ag_low2 : notify 檢舉理由（rep_1789171425534）']);
+      expect((item.id, item.tid, item.pid, item.uid, item.username, item.count), (1, 0, 3138, 1035, 'Trudy', 1));
+      expect(item.lines, ['Trudy : notify 檢舉理由（rep_1789171425534）']);
       expect(item.absoluteUrl, '$baseUrl/forum.php?mod=redirect&goto=findpost&ptid=0&pid=3138');
       final reward = list.reward!;
       expect((reward.creditTitle, reward.min, reward.max), ('天使币', -3, 3));
       expect(reward.options, [3, 2, 1, 0, -1, -2, -3]);
       expect(list.form!.url, '$baseUrl/forum.php?mod=modcp&action=report&fid=25');
-      expect(list.form!.fields, {'formhash': 'f1f2f3f4', 'reportsubmit': 'true'});
+      expect(list.form!.fields, {'formhash': 'XXXXXXXX', 'reportsubmit': 'true'});
       expect(list.canResolve, isTrue);
       expect(_list(_fixture('modcp_report_empty')).items, isEmpty);
     });
 
     test('several reporters one a line', () {
       final item = _list(_twoReports()).items.last;
-      expect(item.lines, ['ag_t01 : 广告', 'ag_t02 : 灌水']);
+      expect(item.lines, ['Pal01 : 广告', 'Pal02 : 灌水']);
       expect((item.tid, item.pid, item.count), (9203005, 0, 2));
     });
 
@@ -179,7 +179,7 @@ void main() {
           'reportuids[9]': '1',
         },
       }, fid: 25)!;
-      expect(form.fields, {'formhash': 'f1f2f3f4', 'reportsubmit': 'true'});
+      expect(form.fields, {'formhash': 'XXXXXXXX', 'reportsubmit': 'true'});
     });
 
     test('the body: ids indexed, each reporter as listed, reward and message only when set', () {
@@ -187,22 +187,22 @@ void main() {
       final [a, b] = list.items;
       final decisions = <ReportDecision>[(item: a, credit: 2, message: ' 谢谢 '), (item: b, credit: 0, message: '')];
       expect(list.form!.body(decisions, withReward: true), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'reportsubmit': 'true',
         'reportids[0]': '1',
-        'reportuids[1]': '35',
+        'reportuids[1]': '1035',
         'creditsvalue[1]': '2',
         'msg[1]': '谢谢',
         'reportids[1]': '13',
-        'reportuids[13]': '37',
+        'reportuids[13]': '1037',
       });
       expect(list.form!.body(decisions, withReward: false), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'reportsubmit': 'true',
         'reportids[0]': '1',
-        'reportuids[1]': '35',
+        'reportuids[1]': '1035',
         'reportids[1]': '13',
-        'reportuids[13]': '37',
+        'reportuids[13]': '1037',
       });
     });
   });
@@ -221,15 +221,15 @@ void main() {
 
     test("the panel's login, its refusals, another account", () {
       expect(
-        ModcpReportSource.answerOf(_fixture('modcp_report_login'), uid: 34),
+        ModcpReportSource.answerOf(_fixture('modcp_report_login'), uid: 1034),
         isA<Right<AppException, ReportAnswer>>().having(
           (r) => r.value,
           'value',
-          isA<ReportNeedsLogin>().having((n) => n.token, 'token', 'f1f2f3f4'),
+          isA<ReportNeedsLogin>().having((n) => n.token, 'token', 'XXXXXXXX'),
         ),
       );
       expect(
-        ModcpReportSource.answerOf(_fixture('modcp_report_noaccess'), uid: 31).getRight().toNullable(),
+        ModcpReportSource.answerOf(_fixture('modcp_report_noaccess'), uid: 1031).getRight().toNullable(),
         isA<ReportRefused>().having((r) => r.message, 'message', '抱歉，您没有权限访问管理面板，请重新登录站点，然后重试'),
       );
       expect(
@@ -237,41 +237,41 @@ void main() {
         isA<ReportRefused>().having((r) => r.message, 'message', '您需要先登录才能继续本操作'),
       );
       expect(
-        ModcpReportSource.answerOf(_fixture('modcp_report_fid25'), uid: 70).getLeft().toNullable(),
+        ModcpReportSource.answerOf(_fixture('modcp_report_fid25'), uid: 1070).getLeft().toNullable(),
         isA<IdentityChangedException>(),
       );
       expect(
-        ModcpReportSource.answerOf(_fixture('modcp_report_login'), uid: 33).getLeft().toNullable(),
+        ModcpReportSource.answerOf(_fixture('modcp_report_login'), uid: 1033).getLeft().toNullable(),
         isA<IdentityChangedException>(),
       );
-      expect(ModcpReportSource.answerOf('<html></html>', uid: 33).isLeft(), isTrue);
+      expect(ModcpReportSource.answerOf('<html></html>', uid: 1033).isLeft(), isTrue);
       // The forum's login ended under the same account: its prompt, not "account changed".
       expect(
-        ModcpReportSource.answerOf(_fixture('modcp_report_guest'), uid: 33).getRight().toNullable(),
+        ModcpReportSource.answerOf(_fixture('modcp_report_guest'), uid: 1033).getRight().toNullable(),
         isA<ReportRefused>().having((r) => r.message, 'message', '您需要先登录才能继续本操作'),
       );
     });
 
     test('done only on modcp_report_success; a reward out of range, the session ended', () {
       expect(
-        ModcpReportSource.outcomeOf(_fixture('modcp_report_result_success'), uid: 33).getRight().toNullable(),
+        ModcpReportSource.outcomeOf(_fixture('modcp_report_result_success'), uid: 1033).getRight().toNullable(),
         isA<ReportDone>().having((d) => d.message, 'message', '处理成功，现在返回管理面板'),
       );
       expect(
-        ModcpReportSource.outcomeOf(_fixture('modcp_report_result_range'), uid: 33).getRight().toNullable(),
+        ModcpReportSource.outcomeOf(_fixture('modcp_report_result_range'), uid: 1033).getRight().toNullable(),
         isA<ReportNotDone>().having((d) => d.message, 'message', '您没有权限进行此操作'),
       );
       expect(
-        ModcpReportSource.outcomeOf(_fixture('modcp_report_result_session'), uid: 33).getRight().toNullable(),
+        ModcpReportSource.outcomeOf(_fixture('modcp_report_result_session'), uid: 1033).getRight().toNullable(),
         isA<ReportSessionEnded>(),
       );
       final alike = {..._fixture('modcp_report_result_success'), 'message_key': 'modcp_report_other'};
-      expect(ModcpReportSource.outcomeOf(alike, uid: 33).getRight().toNullable(), isA<ReportNotDone>());
+      expect(ModcpReportSource.outcomeOf(alike, uid: 1033).getRight().toNullable(), isA<ReportNotDone>());
       expect(
-        ModcpReportSource.outcomeOf(_fixture('modcp_report_result_success'), uid: 34).getLeft().toNullable(),
+        ModcpReportSource.outcomeOf(_fixture('modcp_report_result_success'), uid: 1034).getLeft().toNullable(),
         isA<IdentityChangedException>(),
       );
-      expect(ModcpReportSource.outcomeOf('<html></html>', uid: 33).getRight().toNullable(), isA<ReportUnknown>());
+      expect(ModcpReportSource.outcomeOf('<html></html>', uid: 1033).getRight().toNullable(), isA<ReportUnknown>());
       final loggedOut = {
         ..._fixture('modcp_report_result_range'),
         'uid': 0,
@@ -280,7 +280,7 @@ void main() {
         'message_key': 'to_login',
       };
       expect(
-        ModcpReportSource.outcomeOf(loggedOut, uid: 33).getRight().toNullable(),
+        ModcpReportSource.outcomeOf(loggedOut, uid: 1033).getRight().toNullable(),
         isA<ReportNotDone>().having((d) => d.message, 'message', '您需要先登录才能继续本操作'),
       );
     });
@@ -294,7 +294,7 @@ void main() {
       expect(posted.single.$1, list.form!.url);
       expect(posted.single.$2['creditsvalue[1]'], '1');
 
-      final changed = await _source(posted: posted, uid: () => 34).resolve(list, decision);
+      final changed = await _source(posted: posted, uid: () => 1034).resolve(list, decision);
       expect(changed.getLeft().toNullable(), isA<IdentityChangedException>());
       expect(posted.length, 1);
     });
@@ -311,7 +311,7 @@ void main() {
             asked: asked,
             posted: posted,
             answer: (url) =>
-                url.contains('fid=25') ? _twoReports() : {..._fixture('modcp_report_need_forum'), 'uid': 33},
+                url.contains('fid=25') ? _twoReports() : {..._fixture('modcp_report_need_forum'), 'uid': 1033},
           ),
         ),
       );
@@ -341,21 +341,21 @@ void main() {
       final dialog = find.byType(AlertDialog);
       expect(dialog, findsOneWidget);
       // The message sent goes with the reward in the confirmation (since #386).
-      expect(find.descendant(of: dialog, matching: find.text('ag_low2 · 天使币 -2 · 已核实')), findsOneWidget);
-      expect(find.descendant(of: dialog, matching: find.text('ag_t01')), findsOneWidget);
+      expect(find.descendant(of: dialog, matching: find.text('Trudy · 天使币 -2 · 已核实')), findsOneWidget);
+      expect(find.descendant(of: dialog, matching: find.text('Pal01')), findsOneWidget);
       await tester.tap(find.descendant(of: dialog, matching: find.byType(FilledButton)));
       await tester.pumpAndSettle();
 
       expect(posted.single.$1, '$baseUrl/forum.php?mod=modcp&action=report&fid=25');
       expect(posted.single.$2, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'reportsubmit': 'true',
         'reportids[0]': '1',
-        'reportuids[1]': '35',
+        'reportuids[1]': '1035',
         'creditsvalue[1]': '-2',
         'msg[1]': '已核实',
         'reportids[1]': '13',
-        'reportuids[13]': '37',
+        'reportuids[13]': '1037',
       });
       expect(find.text('处理成功，现在返回管理面板'), findsOneWidget);
       // Read again after handling; the choices are cleared.
@@ -381,7 +381,7 @@ void main() {
                 ? noReward
                 : {
                     ..._fixture('modcp_report_need_forum'),
-                    'uid': 33,
+                    'uid': 1033,
                     'forums': [
                       {'fid': 25, 'name': '周边交易区'},
                     ],
@@ -403,7 +403,7 @@ void main() {
       await _pump(
         tester,
         ReportHandlingPage(
-          source: _source(uid: () => 34, answer: (_) => _fixture('modcp_report_login')),
+          source: _source(uid: () => 1034, answer: (_) => _fixture('modcp_report_login')),
         ),
       );
       expect(find.byType(ModeratePanelLoginView), findsOneWidget);
@@ -411,7 +411,7 @@ void main() {
         tester,
         ReportHandlingPage(
           key: UniqueKey(),
-          source: _source(uid: () => 31, answer: (_) => _fixture('modcp_report_noaccess')),
+          source: _source(uid: () => 1031, answer: (_) => _fixture('modcp_report_noaccess')),
         ),
       );
       expect(find.text('抱歉，您没有权限访问管理面板，请重新登录站点，然后重试'), findsOneWidget);
@@ -442,12 +442,12 @@ void main() {
       await tester.pumpWidget(TranslationProvider(child: MaterialApp.router(routerConfig: router)));
       await tester.pumpAndSettle();
       // The test page lists fid 25 straight away (the source answers it for any url).
-      await tester.tap(find.text('ag_low2 : notify 檢舉理由（rep_1789171425534）'));
+      await tester.tap(find.text('Trudy : notify 檢舉理由（rep_1789171425534）'));
       await tester.pumpAndSettle();
       expect(opened.last, {'pid': '3138', 'overrideReverseOrder': 'false'});
       router.pop();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('ag_t02 : 灌水'));
+      await tester.tap(find.text('Pal02 : 灌水'));
       await tester.pumpAndSettle();
       expect(opened.last, {'tid': '9203005'});
     });

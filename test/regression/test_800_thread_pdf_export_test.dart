@@ -35,7 +35,7 @@ List<Post> _fixturePosts() {
   final data = _fixture();
   return [
     for (final p in (data['posts'] as List).cast<Map<String, dynamic>>())
-      Post.fromApi(p, tid: '${data['tid']}', fid: data['fid'] as int, viewerUid: 31, page: 1),
+      Post.fromApi(p, tid: '${data['tid']}', fid: data['fid'] as int, viewerUid: 1031, page: 1),
   ];
 }
 

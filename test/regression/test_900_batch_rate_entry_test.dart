@@ -33,7 +33,7 @@ BatchRateRepository _repo({
   },
   get: (_) async => throw UnimplementedError(),
   post: (_, _) async => throw UnimplementedError(),
-  currentUid: uid ?? () => 31,
+  currentUid: uid ?? () => 1031,
 );
 
 void main() {
@@ -46,8 +46,8 @@ void main() {
   group('answer', () {
     test('a moderator of the forum: the credits, the reasons, the switches, the limits, the forms', () {
       final info = BatchRateInfo.fromJson(_fixture('batchrate_info_can'))!;
-      expect(info.uid, 31);
-      expect(info.formHash, 'f1f2f3f4');
+      expect(info.uid, 1031);
+      expect(info.formHash, 'XXXXXXXX');
       expect((info.usable, info.can, info.why, info.canList), (true, true, '', true));
       expect((info.entryList, info.entryThread), (true, true));
       expect((info.offersList, info.offersThread, info.offersBatches), (true, true, true));
@@ -84,7 +84,13 @@ void main() {
       expect((noList.offersList, noList.offersThread), (false, true));
       final notMod = BatchRateInfo.fromJson({...can, 'can': 0, 'why': 'notmod'})!;
       expect((notMod.offersList, notMod.offersThread), (false, false));
-      final missing = BatchRateInfo.fromJson({'ok': 1, 'uid': 31, 'type': 'batchrate', 'schema': 32, 'installed': 0})!;
+      final missing = BatchRateInfo.fromJson({
+        'ok': 1,
+        'uid': 1031,
+        'type': 'batchrate',
+        'schema': 32,
+        'installed': 0,
+      })!;
       expect((missing.usable, missing.offersList, missing.offersBatches), (false, false, false));
       final old = BatchRateInfo.fromJson({...can, 'supported': 0, 'can': 0})!;
       expect((old.usable, old.offersThread), (false, false));
@@ -156,13 +162,13 @@ void main() {
   });
 
   group('access', () {
-    Map<String, dynamic> status(int on, {int uid = 31}) => {'ok': 1, 'uid': uid, 'version': '3.9.0', 'batchrate': on};
+    Map<String, dynamic> status(int on, {int uid = 1031}) => {'ok': 1, 'uid': uid, 'version': '3.9.0', 'batchrate': on};
 
     test('status off: the forum is never asked', () async {
       final asked = <Map<String, String>>[];
       var statusAsked = 0;
       final info = await BatchRateAccess.check(
-        31,
+        1031,
         fid: 2,
         status: () async {
           statusAsked++;
@@ -173,7 +179,7 @@ void main() {
       expect(info, isNull);
       expect(asked, isEmpty);
       // Kept: asked again, nothing is sent.
-      expect(await BatchRateAccess.check(31, fid: 7, status: () async => throw StateError('asked')), isNull);
+      expect(await BatchRateAccess.check(1031, fid: 7, status: () async => throw StateError('asked')), isNull);
       expect(statusAsked, 1);
     });
 
@@ -186,12 +192,12 @@ void main() {
       }
 
       final repo = _repo(asked: asked);
-      final first = await BatchRateAccess.check(31, fid: 2, status: st, repository: repo);
+      final first = await BatchRateAccess.check(1031, fid: 2, status: st, repository: repo);
       expect(first?.offersList, isTrue);
-      final again = await BatchRateAccess.check(31, fid: 2, status: st, repository: repo);
+      final again = await BatchRateAccess.check(1031, fid: 2, status: st, repository: repo);
       expect(identical(first, again), isTrue);
       final batches = await BatchRateAccess.check(
-        31,
+        1031,
         status: st,
         repository: _repo(asked: asked, answer: (_) => _fixture('batchrate_info_nofid')),
       );
@@ -201,17 +207,20 @@ void main() {
         <String, String>{},
       ]);
       expect(statusAsked, 1);
-      expect(BatchRateAccess.cached(31, fid: 2), same(first));
-      BatchRateAccess.forget(31, fid: 2);
-      expect(BatchRateAccess.cached(31, fid: 2), isNull);
+      expect(BatchRateAccess.cached(1031, fid: 2), same(first));
+      BatchRateAccess.forget(1031, fid: 2);
+      expect(BatchRateAccess.cached(1031, fid: 2), isNull);
     });
 
     test('a status of another account, an account changed meanwhile, nothing kept', () async {
       final repo = _repo();
-      expect(await BatchRateAccess.check(31, fid: 2, status: () async => status(1, uid: 35), repository: repo), isNull);
+      expect(
+        await BatchRateAccess.check(1031, fid: 2, status: () async => status(1, uid: 1035), repository: repo),
+        isNull,
+      );
       expect(
         await BatchRateAccess.check(
-          31,
+          1031,
           fid: 2,
           status: () async => status(1),
           repository: repo,
@@ -219,8 +228,8 @@ void main() {
         ),
         isNull,
       );
-      expect(BatchRateAccess.cached(31, fid: 2), isNull);
-      expect(await BatchRateAccess.check(31, fid: 2, status: () async => null, repository: repo), isNull);
+      expect(BatchRateAccess.cached(1031, fid: 2), isNull);
+      expect(await BatchRateAccess.check(1031, fid: 2, status: () async => null, repository: repo), isNull);
     });
   });
 }

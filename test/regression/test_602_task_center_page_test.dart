@@ -31,13 +31,19 @@ final class _Harness {
   final sent = <String>[];
   String doing = 'list_doing_complete_x5.html';
   Completer<void>? holdAvailable;
+  int availableLoads = 0;
+  int doingLoads = 0;
 
   late final cubit = TaskCenterCubit(
-    currentUid: () => 31,
+    currentUid: () => 1031,
     repository: () => TaskCenterRepository(
       getPage: (url) async {
         final item = Uri.parse(url).queryParameters['item'];
-        if (item == 'new') await holdAvailable?.future;
+        if (item == 'new') {
+          availableLoads++;
+          await holdAvailable?.future;
+        }
+        if (item == 'doing') doingLoads++;
         return _files[switch (item) {
           'new' => 'list_new_x5.html',
           'doing' => doing,
@@ -118,7 +124,11 @@ void main() {
     await tester.pump();
     expect(h.sent, hasLength(1));
     expect(find.byKey(const ValueKey('task-claim-2')), findsNothing, reason: 'a progress indicator in its place');
-    expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.refresh)).onPressed, isNull);
+    // The refresh does nothing meanwhile: no list is loaded under the claim.
+    final loads = h.doingLoads;
+    await tester.tap(find.byTooltip(t.taskCenter.refresh));
+    await tester.pump();
+    expect(h.doingLoads, loads, reason: 'the refresh waits for the claim');
     answer.complete((data: _files['draw_reward.json'], location: null));
     await tester.pumpAndSettle();
     expect(find.text(t.taskCenter.rewarded(name: '回复三次')), findsOneWidget);
@@ -145,14 +155,19 @@ void main() {
     await tester.tap(find.text(t.taskCenter.tabAvailable));
     await tester.pumpAndSettle();
     final hold = h.holdAvailable = Completer<void>();
-    Finder refresh() => find.widgetWithIcon(IconButton, Icons.refresh);
-    await tester.tap(refresh());
+    final refresh = find.byTooltip(t.taskCenter.refresh);
+    Finder spinner() => find.descendant(of: refresh, matching: find.byType(CircularProgressIndicator));
+    await tester.tap(refresh);
     await tester.pump();
-    expect(tester.widget<IconButton>(refresh()).onPressed, isNull, reason: 'this tab is loading');
+    expect(spinner(), findsOneWidget, reason: 'this tab is loading');
+    expect(h.availableLoads, 2);
+    await tester.tap(refresh);
+    await tester.pump();
+    expect(h.availableLoads, 2, reason: 'a press while it loads loads nothing more');
     await tester.tap(find.text(t.taskCenter.tabDoing));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(tester.widget<IconButton>(refresh()).onPressed, isNotNull, reason: 'the in-progress list is loaded');
+    expect(spinner(), findsNothing, reason: 'the in-progress list is loaded');
     hold.complete();
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());

@@ -78,14 +78,14 @@ void main() {
           posted.add((url, data));
           return answers[data['brmode']];
         },
-        currentUid: () => 31,
+        currentUid: () => 1031,
       );
       final info = BatchRateInfo.fromJson(_fixture('batchrate_info_can'))!;
       final list = await repo.confirm(info, const BatchRateSelection.threads(fid: 2, tids: [9202952, 9202810, 1019]));
       final check = await repo.confirm(info, const BatchRateSelection.posts(fid: 2, tid: 1019, pids: [37, 38, 39]));
       final range = await repo.confirm(info, const BatchRateSelection.floors(fid: 2, tid: 1019, floors: '2~4 7 9~'));
       expect(posted.map((e) => e.$1).toSet(), {'$baseUrl/plugin.php?id=batchrate:rate'});
-      expect(posted.map((e) => e.$2['formhash']).toSet(), {'f1f2f3f4'});
+      expect(posted.map((e) => e.$2['formhash']).toSet(), {'XXXXXXXX'});
       expect(posted.any((e) => e.$2.containsKey('recalc') || e.$2.containsKey('ratesubmit')), isFalse);
       final l = (list as BatchRateAnswered<BatchRateConfirm>).value;
       expect((l.mode, l.inThread, l.total, l.apply), (BatchRateMode.list, false, 3, 3));
@@ -102,7 +102,7 @@ void main() {
         ask: (_) async => null,
         get: (_) async => null,
         post: (_, _) async => _fixture('batchrate_message_floors'),
-        currentUid: () => 31,
+        currentUid: () => 1031,
       );
       final info = BatchRateInfo.fromJson(_fixture('batchrate_info_can'))!;
       final reply = await repo.confirm(info, const BatchRateSelection.floors(fid: 2, tid: 1019, floors: 'abc'));
@@ -115,7 +115,7 @@ void main() {
         ask: (_) async => null,
         get: (_) async => null,
         post: (_, _) async => '<!DOCTYPE html><html><body>Discuz! System Error</body></html>',
-        currentUid: () => 31,
+        currentUid: () => 1031,
       );
       expect(
         await failing.confirm(info, const BatchRateSelection.posts(fid: 2, tid: 1019, pids: [37])),

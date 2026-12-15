@@ -23,6 +23,7 @@ import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/editor/bloc/emoji_bloc.dart';
 import 'package:tsdm_client/features/editor/repository/editor_repository.dart';
 import 'package:tsdm_client/features/editor/widgets/emoji_panel.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
@@ -36,6 +37,7 @@ import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver
 import 'package:tsdm_client/shared/providers/providers.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/widgets/failure_view.dart';
 
 /// A 1x1 png.
 final Uint8List _png = base64Decode(
@@ -310,7 +312,13 @@ void main() {
       await tester.pumpWidget(
         TranslationProvider(
           child: MaterialApp(
-            home: Scaffold(body: EmojiPanel(onPicked: (_) {})),
+            // In a page with keys (the reply box of a chat): F5 reloads the page, not the emojis.
+            home: Scaffold(
+              body: KeyboardPageActions(
+                onRefresh: () {},
+                child: EmojiPanel(onPicked: (_) {}),
+              ),
+            ),
           ),
         ),
       );
@@ -321,6 +329,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.byType(FilledButton), findsOneWidget, reason: 'the existing failure state');
+      expect(
+        KeyboardPageActions.reloadsOf(tester.element(find.byType(FailureView))),
+        isNull,
+        reason: "the panel's failure view does not take a reload of the page for its own (test_1549)",
+      );
 
       forum.offline = false;
       await tester.tap(find.byType(FilledButton));

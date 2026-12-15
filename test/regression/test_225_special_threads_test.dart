@@ -209,7 +209,7 @@ void main() {
         expect(first, hasLength(1), reason: name);
         expect(first.single.postID, '${_firstFloor(json)['pid']}', reason: name);
         expect(identical(first.single.special, page.special), isTrue, reason: name);
-        expect(page.special!.formHash, 'f1f2f3f4', reason: name);
+        expect(page.special!.formHash, 'XXXXXXXX', reason: name);
         expect(page.special!.viewerUid, json['uid'] == 0 ? isNull : json['uid'], reason: name);
       }
     });
@@ -239,7 +239,7 @@ void main() {
         <Object?>[],
         null,
       ]) {
-        expect(ThreadSpecial.fromApi(value, formHash: 'f1f2f3f4', viewerUid: 1), isNull, reason: '$value');
+        expect(ThreadSpecial.fromApi(value, formHash: 'XXXXXXXX', viewerUid: 1), isNull, reason: '$value');
         final json = _json('poll_single_before')..['special'] = value;
         final page = threadPageFromApi(json, 1);
         expect(page.special, isNull);
@@ -315,7 +315,7 @@ void main() {
         '${t.specialThread.poll.single}${t.specialThread.poll.separator}'
         '${t.specialThread.poll.voters(count: 1)}',
       );
-      expect(card.formHash, 'f1f2f3f4');
+      expect(card.formHash, 'XXXXXXXX');
       expect(card.accepts({'261'}), isTrue);
       expect(card.accepts({'260', '261'}), isFalse);
     });
@@ -416,7 +416,7 @@ void main() {
       final resolved = _special<RewardSpecial>('reward_resolved');
       expect((resolved.resolved, resolved.canSetBest, resolved.price), (true, false, 5));
       final best = resolved.bestPost!;
-      expect((best.pid, best.authorId, best.author, best.anonymous), (5807, 31, 'ag_low', false));
+      expect((best.pid, best.authorId, best.author, best.anonymous), (5807, 1031, 'Carlos', false));
       expect(best.excerpt, 'BEST_TEXT_222088 最佳答案的內文');
       expect(
         best.url,
@@ -467,7 +467,7 @@ void main() {
       ]);
       expect(member.apply!.inputs.first.choices.map((e) => e.value), ['0', '1']);
       expect(member.applyNeedsWeb, isFalse);
-      expect(member.applyList.single.username, 'ag_mod');
+      expect(member.applyList.single.username, 'Vanna');
       expect(member.applyList.single.payment, 10);
       expect(member.pending.map((e) => (e.message, e.payment)), everyElement(('', -1)), reason: 'not the author');
       expect((member.canManage, member.manageUrl, member.canCancel), (false, null, false));
@@ -500,9 +500,9 @@ void main() {
       final open = _special<DebateSpecial>('debate_open_member');
       expect((open.affirmPoint, open.negaPoint), ('正方觀點 AFF_925316', '反方觀點 NEG_925316'));
       expect((open.affirmVotes, open.negaVotes, open.affirmDebaters, open.negaDebaters), (1, 0, 1, 1));
-      expect(open.affirmAvatars.single.username, 'ag_low');
+      expect(open.affirmAvatars.single.username, 'Carlos');
       expect(open.negaAvatars.single.avatar, 'https://www.tsdm39.com/data/avatar/noavatar.svg');
-      expect((open.ended, open.umpire, open.result, open.voted, open.canVote), (false, 'ag_mod', null, 0, true));
+      expect((open.ended, open.umpire, open.result, open.voted, open.canVote), (false, 'Vanna', null, 0, true));
       expect(open.endTime, isNotNull);
       expect((open.canUmpire, open.umpireUrl), (false, null));
 
@@ -513,7 +513,7 @@ void main() {
         (
           1,
           '正方勝 UMPIRE_925316',
-          'ag_low',
+          'Carlos',
         ),
       );
 
@@ -655,13 +655,13 @@ void main() {
         'https://www.tsdm39.com/forum.php?mod=misc&action=bestanswer&tid=$tid&pid=5801&from=&bestanswersubmit=yes',
       );
       expect(request.fields, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'optgroup': '',
         'operation': '',
         'listextra': 'page%3D1',
         'page': '1',
       });
-      expect(request.viewerUid, 35);
+      expect(request.viewerUid, 1035);
       final reward = page.special! as RewardSpecial;
       expect(reward.bestAnswerRequest(5800), isNull, reason: 'the first floor');
       expect(reward.bestAnswerRequest(9999), isNull, reason: 'not on the page');
@@ -687,7 +687,7 @@ void main() {
         'https://www.tsdm39.com/forum.php?mod=misc&action=activityapplies&fid=2&tid=$tid&pid=5824&inajax=1',
       );
       expect(apply.fields, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'handlekey': 'activityapplies',
         'activitysubmit': 'true',
         'payment': '0',
@@ -702,7 +702,7 @@ void main() {
 
       final cancel = _special<ActivitySpecial>('activity_applied').cancelRequest('有事')!;
       expect(cancel.url, 'https://www.tsdm39.com/forum.php?mod=misc&action=activityapplies&fid=2&tid=$tid&pid=5824');
-      expect(cancel.fields, {'formhash': 'f1f2f3f4', 'activitycancel': 'true', 'message': '有事'});
+      expect(cancel.fields, {'formhash': 'XXXXXXXX', 'activitycancel': 'true', 'message': '有事'});
       expect(activity.cancelRequest('x'), isNull, reason: 'did not apply');
       expect(_special<ActivitySpecial>('activity_applied').applyRequest({}), isNull, reason: 'applied already');
       expect(_special<ActivitySpecial>('activity_open_guest').applyRequest({}), isNull);
@@ -773,13 +773,13 @@ void main() {
         'https://user@www.tsdm39.com/forum.php?mod=misc&action=bestanswer&pid={pid}',
         'forum.php?mod=misc&action=bestanswer&pid=6',
       ]) {
-        final special = ThreadSpecial.fromApi(reward(template), formHash: 'f1f2f3f4', viewerUid: 1)! as RewardSpecial;
+        final special = ThreadSpecial.fromApi(reward(template), formHash: 'XXXXXXXX', viewerUid: 1)! as RewardSpecial;
         expect(special.bestAnswerRequest(5), isNull, reason: template);
       }
       final ok =
           ThreadSpecial.fromApi(
                 reward('http://tsdm39.com/forum.php?mod=misc&action=bestanswer&pid={pid}'),
-                formHash: 'f1f2f3f4',
+                formHash: 'XXXXXXXX',
                 viewerUid: 1,
               )!
               as RewardSpecial;
@@ -825,7 +825,7 @@ void main() {
       final result = await repo.vote(poll, {'261'});
       expect(sent.single.$1, poll.action);
       expect(sent.single.$1, endsWith('&pollsubmit=yes&quickforward=yes&inajax=1'));
-      expect(sent.single.$2, {'formhash': 'f1f2f3f4', 'pollsubmit': 'true', 'pollanswers[0]': '261'});
+      expect(sent.single.$2, {'formhash': 'XXXXXXXX', 'pollsubmit': 'true', 'pollanswers[0]': '261'});
       expect(
         (result?.kind, result?.succeeded, result?.messageKey),
         (TsdmAppWriteKind.redirect, true, 'thread_poll_succeed'),
@@ -840,7 +840,7 @@ void main() {
       final posts = _page('debate_open_member').postList;
       expect(posts.map((e) => e.debateVoteRequest?.url), [null, url(6298), url(6299), null], reason: 'neutral: none');
       final support = posts[1].debateVoteRequest!;
-      expect((support.method, support.viewerUid), (SpecialRequestMethod.get, 35));
+      expect((support.method, support.viewerUid), (SpecialRequestMethod.get, 1035));
       expect(support.doneKeys, {'debate_poll_succeed'});
       expect(support.fields, isEmpty);
       // The block names the same action.
@@ -848,7 +848,7 @@ void main() {
 
       // A guest, one's own floor, an ended debate, a closed thread: none.
       expect(_page('debate_open_guest').postList.every((e) => e.debateVoteRequest == null), isTrue);
-      final own = _json('debate_open_member')..['uid'] = 31;
+      final own = _json('debate_open_member')..['uid'] = 1031;
       expect(threadPageFromApi(own, 1).postList.map((e) => e.debateVoteRequest?.url), [null, null, url(6299), null]);
       expect(_page('debate_ended_result').postList.every((e) => e.debateVoteRequest == null), isTrue);
       final closed = _json('debate_open_member');
@@ -1078,7 +1078,7 @@ void main() {
         var reloads = 0;
         final cubit = PollCubit(
           url: 'poll',
-          currentUid: () => 35,
+          currentUid: () => 1035,
           repository: () => repo(vote: _json('poll_vote_action'), gets: gets),
           onVoted: () => reloads++,
         );
@@ -1109,7 +1109,7 @@ void main() {
         };
         final cubit = PollCubit(
           url: 'poll',
-          currentUid: () => 35,
+          currentUid: () => 1035,
           repository: () => repo(vote: refused, gets: gets),
           onVoted: () => reloads++,
         );
@@ -1128,21 +1128,21 @@ void main() {
       });
 
       test('the poll of a structured answer: the block, or the account changed', () async {
-        final poll = await repo(vote: null).fetch('poll', 35);
+        final poll = await repo(vote: null).fetch('poll', 1035);
         expect(poll.availability, PollAvailability.voted);
         expect(poll.options.first.result, isNotNull);
-        expect(() => repo(vote: null).fetch('poll', 70), throwsFormatException);
+        expect(() => repo(vote: null).fetch('poll', 1070), throwsFormatException);
         // Before 2.8.0 the structured answer has no block: the first floor's form (it had no page to read the poll from:
         // the lean answer carries no document, and the card asked to log in).
         final before = jsonDecode(File('$_dir/thread_v3_poll.json').readAsStringSync()) as Map<String, dynamic>;
         final fromForm = await PollRepository(
           getPage: (_) async => before,
           postForm: (_, _) async => null,
-        ).fetch('p', 35);
+        ).fetch('p', 1035);
         expect(fromForm.availability, PollAvailability.available);
         expect(fromForm.options, hasLength(greaterThanOrEqualTo(2)));
         // Another account's page is not adopted.
-        final cubit = PollCubit(url: 'poll', currentUid: () => 70, repository: () => repo(vote: null));
+        final cubit = PollCubit(url: 'poll', currentUid: () => 1070, repository: () => repo(vote: null));
         addTearDown(cubit.close);
         expect(cubit.adoptSpecial(_special('poll_single_before')), isFalse);
         expect(cubit.adoptSpecial(_special('poll_multi_mod')), isTrue);
@@ -1155,29 +1155,29 @@ void main() {
       final a = _withoutReplyStand('debate_open_member');
       (a['special'] as Map<String, dynamic>)['reply_stand'] = 1;
       final pageA = threadPageFromApi(a, 1);
-      expect((pageA.replyParameters!.debateStand, pageA.replyParameters!.viewerUid), (1, 35));
+      expect((pageA.replyParameters!.debateStand, pageA.replyParameters!.viewerUid), (1, 1035));
 
-      // Account B (uid 31) reloads the same first page: it took no side, and nothing overrides that.
-      final b = _json('debate_open_member')..['uid'] = 31;
+      // Account B (uid 1031) reloads the same first page: it took no side, and nothing overrides that.
+      final b = _json('debate_open_member')..['uid'] = 1031;
       final pageB = threadPageFromApi(b, 1);
       expect(pageB.replyParameters!.debateStand, 0);
       expect(withKnownDebateStand(pageB.replyParameters, pageA.replyParameters)?.debateStand, 0);
 
       // Another page tells nothing (an answer without `reply.stand`): A's side stays A's.
-      final bNext = _withoutReplyStand('debate_no_first_floor')..['uid'] = 31;
+      final bNext = _withoutReplyStand('debate_no_first_floor')..['uid'] = 1031;
       final nextB = threadPageFromApi(bNext, 2).replyParameters!;
-      expect((nextB.debateStand, nextB.viewerUid), (null, 31));
+      expect((nextB.debateStand, nextB.viewerUid), (null, 1031));
       expect(withKnownDebateStand(nextB, pageA.replyParameters)?.debateStand, isNull);
       final nextA = threadPageFromApi(_withoutReplyStand('debate_no_first_floor'), 2).replyParameters!;
       expect(withKnownDebateStand(nextA, pageA.replyParameters)?.debateStand, 1, reason: 'the same account');
       // "None taken" is not carried: the account may have replied on a side since.
-      expect(withKnownDebateStand(nextA, pageB.replyParameters!.copyWith(viewerUid: 35))?.debateStand, isNull);
+      expect(withKnownDebateStand(nextA, pageB.replyParameters!.copyWith(viewerUid: 1035))?.debateStand, isNull);
       // A guest page carries nothing.
       expect(withKnownDebateStand(nextA.copyWith(viewerUid: null), pageA.replyParameters)?.debateStand, isNull);
     });
 
     test('M2: `reply.stand` on every debate page is the side taken, first page or not', () {
-      // Page 2 of a debate (no block): ag_low argued on the affirmative side, ag_low2 never replied.
+      // Page 2 of a debate (no block): Carlos argued on the affirmative side, Trudy never replied.
       final argued = _page('debate_p2_argued');
       expect((argued.currentPage, argued.special), (2, null));
       expect(
@@ -1185,11 +1185,11 @@ void main() {
         (
           true,
           1,
-          31,
+          1031,
         ),
       );
       final fresh = _page('debate_p2_new').replyParameters!;
-      expect((fresh.debateStand, fresh.viewerUid), (0, 35));
+      expect((fresh.debateStand, fresh.viewerUid), (0, 1035));
       // Told on the page: nothing is carried over it, whatever an earlier page of the same account said.
       expect(withKnownDebateStand(fresh, fresh.copyWith(debateStand: 2)), same(fresh));
       // The first page tells it too, and it wins over the block's `reply_stand`.
@@ -1207,7 +1207,7 @@ void main() {
         _page('debate_p2_new').postList.map((e) => e.debateVoteRequest?.url),
         [null, null, 'https://www.tsdm39.com/forum.php?mod=misc&action=debatevote&tid=$tid&pid=6316&inajax=1'],
       );
-      expect(argued.postList.every((e) => e.debateVoteRequest == null), isTrue, reason: "ag_low's own floor");
+      expect(argued.postList.every((e) => e.debateVoteRequest == null), isTrue, reason: "Carlos's own floor");
     });
 
     String firstBody(Map<String, dynamic> json) =>
@@ -1372,7 +1372,7 @@ void main() {
         'https://www.tsdm39.com/forum.php?mod=misc&action=bestanswer&tid=$tid&pid=5802&from=&bestanswersubmit=yes',
       ]);
       expect(posts[1].bestAnswerRequest!.fields, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'optgroup': '',
         'operation': '',
         'listextra': 'page%3D2',
@@ -1386,7 +1386,7 @@ void main() {
       expect(threadPageFromApi(resolved, 2).postList.every((e) => e.bestAnswerRequest == null), isTrue);
       final anonymous = _json('reward_open_author')..['special'] = null;
       ((anonymous['posts'] as List)[1] as Map<String, dynamic>)['anonymous'] = 1;
-      ((anonymous['posts'] as List)[2] as Map<String, dynamic>)['authorid'] = 35;
+      ((anonymous['posts'] as List)[2] as Map<String, dynamic>)['authorid'] = 1035;
       expect(threadPageFromApi(anonymous, 2).postList.every((e) => e.bestAnswerRequest == null), isTrue);
     });
   });
@@ -1497,7 +1497,7 @@ void main() {
       expect(find.text(tr.costValue(cost: 10)), findsOneWidget);
       expect(find.text(tr.appliedValue(count: 3, verified: 1, pending: 2)), findsOneWidget);
       expect(find.text(tr.accepted(count: 1)), findsOneWidget);
-      expect(find.text('ag_mod'), findsOneWidget);
+      expect(find.text('Vanna'), findsOneWidget);
       expect(find.text(tr.waiting(count: 2)), findsOneWidget);
       expect(find.text(tr.manage), findsNothing);
 
@@ -1529,7 +1529,7 @@ void main() {
       await tester.enterText(find.byType(TextField), '有事');
       await tester.tap(find.widgetWithText(FilledButton, tr.cancel));
       await tester.pumpAndSettle();
-      expect(cancelling.sent.single.fields, {'formhash': 'f1f2f3f4', 'activitycancel': 'true', 'message': '有事'});
+      expect(cancelling.sent.single.fields, {'formhash': 'XXXXXXXX', 'activitycancel': 'true', 'message': '有事'});
       expect(reloads, 2);
 
       // The author manages on the web page; closed and not enough credit say so; no action without a thread page.
@@ -1568,7 +1568,7 @@ void main() {
         repository: refusing.repository,
       );
       expect(find.text(tr.votes(count: 1)), findsOneWidget);
-      expect(find.textContaining(tr.umpire(name: 'ag_mod')), findsOneWidget, reason: 'beside the end time');
+      expect(find.textContaining(tr.umpire(name: 'Vanna')), findsOneWidget, reason: 'beside the end time');
       await tester.tap(find.text(tr.voteFor(side: tr.nega)));
       await confirm(tester);
       expect(refusing.sent.single.url, contains('&stand=2&inajax=1'));
@@ -1621,7 +1621,7 @@ void main() {
     testWidgets('poll: the poll card fed by the block, as for a page form', (tester) async {
       final cubit = PollCubit(
         url: 'poll',
-        currentUid: () => 35,
+        currentUid: () => 1035,
         repository: () => PollRepository(
           getPage: (_) async => _json('poll_multi_hidden'),
           postForm: (_, _) async => null,
@@ -1750,7 +1750,7 @@ void main() {
     });
 
     testWidgets('poll: the voters link where the forum gives it, opening the web page', (tester) async {
-      for (final (name, uid, shown) in [('poll_single_author', 32, true), ('poll_single_before', 35, false)]) {
+      for (final (name, uid, shown) in [('poll_single_author', 1032, true), ('poll_single_before', 1035, false)]) {
         final cubit = PollCubit(
           url: 'poll',
           currentUid: () => uid,
@@ -1889,7 +1889,7 @@ void main() {
       // The poll fed by the block: its results, no vote.
       final cubit = PollCubit(
         url: 'poll',
-        currentUid: () => 35,
+        currentUid: () => 1035,
         repository: () =>
             PollRepository(getPage: (_) async => _json('poll_single_before'), postForm: (_, _) async => null),
       );

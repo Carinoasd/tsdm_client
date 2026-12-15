@@ -594,7 +594,7 @@ class NormalThread with NormalThreadMappable {
     }
     if (threadLastReplyAuthorName.isEmpty || threadLastReplyTime == null) {
       talker.warning(
-        'thread $threadID: incomplete last reply info, name="$threadLastReplyAuthorName" '
+        'thread $threadID: incomplete last reply info, hasName=${threadLastReplyAuthorName.isNotEmpty} '
         'time=$threadLastReplyTime, keep the thread',
       );
     }

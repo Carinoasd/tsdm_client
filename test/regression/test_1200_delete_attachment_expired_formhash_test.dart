@@ -35,7 +35,7 @@ FloorOpsRepository _repo(Either<AppException, ModerateResponse> answer, List<Str
 );
 
 Future<Either<AppException, FloorOpOutcome>> _delete(FloorOpsRepository repo) =>
-    repo.deleteAttachment(tid: '1', pid: '2', aid: 90008, formHash: 'f1f2f3f4', formUid: _author).run();
+    repo.deleteAttachment(tid: '1', pid: '2', aid: 90008, formHash: 'XXXXXXXX', formUid: _author).run();
 
 void main() {
   setUpAll(() async {

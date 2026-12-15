@@ -90,7 +90,7 @@ void main() {
     test('an upload through the repository takes the bare aid', () async {
       final sent = <(String, Map<String, String>, MultipartFilePart)>[];
       final repo = PostEditRepository.withTransport(
-        currentUid: () => 31,
+        currentUid: () => 1031,
         getPage: (_) async => right(_response('')),
         sendForm: (_, _) async => right(_response('')),
         sendFile: (url, fields, file) async {
@@ -232,7 +232,7 @@ void main() {
     test('binds the images uploaded while editing', () async {
       final posts = <Map<String, String>>[];
       final repo = PostEditRepository.withTransport(
-        currentUid: () => 31,
+        currentUid: () => 1031,
         getPage: (_) async => right(_response(_json('post_v16_edit_reply'))),
         sendForm: (_, body) async {
           posts.add(body);
@@ -241,8 +241,8 @@ void main() {
               'ok': 1,
               'api': 1,
               'time': 1700000000,
-              'uid': 31,
-              'formhash': 'f1f2f3f4',
+              'uid': 1031,
+              'formhash': 'XXXXXXXX',
               'type': 'result',
               'schema': 13,
               'kind': 'redirect',

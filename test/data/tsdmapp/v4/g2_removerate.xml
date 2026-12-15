@@ -7,7 +7,7 @@
 <span>
 <a href="javascript:;" class="flbc" onclick="hideWindow('rate')" title="关闭">关闭</a></span>
 </h3>
-<input type="hidden" name="formhash" value="f1f2f3f4" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 <input type="hidden" name="tid" value="1125">
 <input type="hidden" name="pid" value="200010">
 <input type="hidden" name="referer" value="https://forum.test/forum.php?mod=viewthread&tid=1125&page=#pid200010" />
@@ -23,7 +23,7 @@
 </tr>
 </thead><tr>
 <td><input type="checkbox" name="logidarray[]" value="70 1 1790810466" /></td>
-<td><a href="home.php?mod=space&amp;uid=70">ag_mod</a></td>
+<td><a href="home.php?mod=space&amp;uid=1070">Vanna</a></td>
 <td>2026-10-1 07:21</td>
 <td>威望 <span class="xw1">+20</span> </td>
 <td>creditlist 驗收</td>

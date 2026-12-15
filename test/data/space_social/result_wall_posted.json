@@ -2,15 +2,15 @@
   "ok": 1,
   "api": 1,
   "time": 1700000000,
-  "uid": 33,
-  "formhash": "f1f2f3f4",
+  "uid": 1033,
+  "formhash": "XXXXXXXX",
   "type": "result",
   "schema": 13,
   "kind": "handle",
   "message": "操作成功",
   "message_key": "do_success",
   "url": "https://forum.test/./",
-  "handlekey": "qcwall_35",
+  "handlekey": "qcwall_1035",
   "values": {
     "cid": "58"
   },

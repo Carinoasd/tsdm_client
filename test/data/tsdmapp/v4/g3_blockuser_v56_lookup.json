@@ -2,8 +2,8 @@
  "ok": 1,
  "api": 1,
  "time": 1794538531,
- "uid": 31,
- "formhash": "f1f2f3f4",
+ "uid": 1031,
+ "formhash": "XXXXXXXX",
  "checknewpm": "",
  "timeoffset": 8,
  "type": "blockuser",
@@ -17,9 +17,9 @@
  "error": null,
  "input": "35",
  "confirm": {
-  "uid": 35,
-  "username": "ag_low2",
-  "avatar": "https://www.tsdm39.com/data/avatar/000/00/00/35_avatar_middle.jpg"
+  "uid": 1035,
+  "username": "Trudy",
+  "avatar": "https://www.tsdm39.com/data/avatar/000/00/10/35_avatar_middle.jpg"
  },
  "page": 1,
  "perpage": 50,
@@ -35,7 +35,7 @@
   "method": "POST",
   "enctype": "application/x-www-form-urlencoded",
   "fields": {
-   "formhash": "f1f2f3f4",
+   "formhash": "XXXXXXXX",
    "blockuseradd": "yes"
   },
   "uid_field": "buid"
@@ -45,7 +45,7 @@
   "method": "POST",
   "enctype": "application/x-www-form-urlencoded",
   "fields": {
-   "formhash": "f1f2f3f4",
+   "formhash": "XXXXXXXX",
    "blockuserdel": "yes"
   },
   "uid_field": "buid",

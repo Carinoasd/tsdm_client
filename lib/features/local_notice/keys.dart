@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:tsdm_client/features/notification/utils/notice_page_tab.dart';
 
 /// All local notification events and types.
 class LocalNoticeKeys {
@@ -6,8 +7,8 @@ class LocalNoticeKeys {
 
   /// Open notification page.
   ///
-  /// Tab in the page is not specified. The payload of every notification while only the account in use is announced
-  /// (and of the test notification of the settings page): the page of the account in use.
+  /// The tab in the page is only named by [withTab]. The payload of every notification while only the account in use
+  /// is announced (and of the test notification of the settings page): the page of the account in use.
   static const openNotification = 'openNotification';
 
   /// Payload of a notification about account [uid] while every logged-in account is announced
@@ -26,8 +27,22 @@ class LocalNoticeKeys {
     return query.isEmpty ? payload : '$payload#$query';
   }
 
-  /// The target of [payload] ([withTarget]), null when it has none or is not a payload of this app.
-  static LocalNoticeTarget? parseTarget(String? payload) {
+  /// [payload] (one of [openNotification], [openNotificationOf]) that opens the notice page on [tab], [payload] itself
+  /// for none: a notification announcing new items of one kind with no single one to open ([withTarget]).
+  ///
+  /// The tab follows a `#` as a query (`openNotification:1000#tab=personalMessage`), as a target does: an older version
+  /// reads the account part as before and no target in it, and opens the page as it always did. Never written with a
+  /// target.
+  static String withTab(String payload, NoticePageTab? tab) =>
+      tab == null ? payload : '$payload#$noticePageTabKey=${tab.name}';
+
+  /// The tab of [payload] ([withTab]), null when it names none (a payload of an older version, one with a target) or is
+  /// not a payload of this app. A tab is no target: [parseTarget] finds none in a payload naming only a tab.
+  static NoticePageTab? parseTab(String? payload) => NoticePageTab.named(_queryOf(payload)?[noticePageTabKey]);
+
+  /// The query after the `#` of [payload] ([withTarget], [withTab]), null when it has none or is not a payload of this
+  /// app.
+  static Map<String, String>? _queryOf(String? payload) {
     if (payload == null || parseOpenNotification(payload) == null) {
       return null;
     }
@@ -35,12 +50,19 @@ class LocalNoticeKeys {
     if (i < 0) {
       return null;
     }
-    final Map<String, String> query;
     try {
-      query = Uri.splitQueryString(payload.substring(i + 1));
+      return Uri.splitQueryString(payload.substring(i + 1));
       // A malformed percent encoding throws an ArgumentError, not only a FormatException: anything that is not a payload
-      // of this app (a crafted intent) is no target.
+      // of this app (a crafted intent) has nothing in it.
     } on Object {
+      return null;
+    }
+  }
+
+  /// The target of [payload] ([withTarget]), null when it has none or is not a payload of this app.
+  static LocalNoticeTarget? parseTarget(String? payload) {
+    final query = _queryOf(payload);
+    if (query == null) {
       return null;
     }
     int? id(String key) {
@@ -93,12 +115,14 @@ class LocalNoticeKeys {
     return (uid: uid);
   }
 
-  /// [payload] for a log line: the text of a reply that was not sent ([LocalNoticeTarget.draft]) left out.
+  /// [payload] for a log line: the text of a reply that was not sent ([LocalNoticeTarget.draft]) left out, and so are
+  /// the other member of a conversation ([LocalNoticeTarget.peerUid]) and the title, that member's name for a
+  /// conversation ([LocalNoticeTarget.title]): logs go into bug reports. The keys stay, telling what the tap opens.
   static String? loggable(String? payload) {
     if (payload == null) {
       return null;
     }
-    return payload.replaceAllMapped(RegExp('((?:^|[#&])draft=)[^&]*'), (m) => '${m[1]}…');
+    return payload.replaceAllMapped(RegExp('((?:^|[#&])(?:draft|peer|tt)=)[^&]*'), (m) => '${m[1]}…');
   }
 }
 

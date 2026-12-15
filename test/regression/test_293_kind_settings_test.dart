@@ -58,7 +58,7 @@ import 'package:tsdm_client/shared/repositories/fragments_repository/fragments_r
 
 import 'poll_fixtures.dart';
 
-const _alice = UserLoginInfo(username: 'Alice', uid: 31);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1031);
 
 /// The title field of the editor (the thread type field comes before it).
 final Finder _titleField = find.byWidgetPredicate(
@@ -106,7 +106,7 @@ Map<String, dynamic> _musicForm({Map<String, String> defaults = const {}}) {
   return {
     ...json,
     'fid': 7,
-    'uid': 31,
+    'uid': 1031,
     'templates': [
       {
         ...template,
@@ -249,7 +249,7 @@ void main() {
       var price = 10;
       final saver = DraftAutosaver(
         read: () => (
-          uid: 31,
+          uid: 1031,
           key: key,
           draft: LocalDraft(key: key, body: '內文', updatedAt: DateTime.now(), threadKind: 'reward', rewardPrice: price),
         ),
@@ -257,11 +257,11 @@ void main() {
       addTearDown(saver.dispose);
       saver.flush();
       await drafts.pendingWrites;
-      expect((await drafts.load(31, key))?.rewardPrice, 10);
+      expect((await drafts.load(1031, key))?.rewardPrice, 10);
       price = 20;
       saver.flush();
       await drafts.pendingWrites;
-      expect((await drafts.load(31, key))?.rewardPrice, 20);
+      expect((await drafts.load(1031, key))?.rewardPrice, 20);
     });
   });
 
@@ -564,7 +564,7 @@ void main() {
                     getPage: (_) async => right(
                       pollResponse(
                         pollForm(
-                          uid: 31,
+                          uid: 1031,
                           fid: '7',
                           action: 'forum.php?mod=post&amp;action=newthread&amp;fid=7&amp;extra=&amp;topicsubmit=yes',
                         ),
@@ -628,7 +628,7 @@ void main() {
         tester,
         kind: 'reward',
         transfer: const ThreadModeTransfer(
-          uid: 31,
+          uid: 1031,
           fid: '7',
           subject: '帶過來的標題',
           body: '帶過來的內文',
@@ -642,7 +642,7 @@ void main() {
       await tester.enterText(_titleField, '改過的標題');
       await tester.pump(const Duration(seconds: 3));
       await _io(tester);
-      final stored = await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7')));
+      final stored = await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7')));
       expect(stored?.subject, '改過的標題');
       expect(stored?.threadKind, 'reward');
       expect(stored?.rewardPrice, 50);
@@ -665,7 +665,7 @@ void main() {
       expect(page(tester).threadKind, ThreadKind.reward);
       expect(find.text('切換前的標題'), findsWidgets);
       expect(find.byKey(const ValueKey('draft-offer-banner')), findsNothing);
-      final stored = await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7')));
+      final stored = await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7')));
       expect(stored?.subject, '切換前的標題');
       expect(stored?.threadKind, 'reward');
       await _unpump(tester);
@@ -678,11 +678,11 @@ void main() {
       await tester.enterText(_titleField, '普通帖標題');
       await tester.pump(const Duration(seconds: 3));
       await _io(tester);
-      expect((await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7'))))?.threadKind, 'normal');
+      expect((await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7'))))?.threadKind, 'normal');
       await _unpump(tester);
 
       drafts.save(
-        31,
+        1031,
         LocalDraft(
           key: LocalDraftKey.newThread('7'),
           body: '舊草稿內文',
@@ -704,7 +704,7 @@ void main() {
         tester,
         kind: 'normal',
         transfer: const ThreadModeTransfer(
-          uid: 31,
+          uid: 1031,
           fid: '7',
           subject: '標題',
           body: '內文',
@@ -745,7 +745,7 @@ void main() {
       expect(find.byKey(const ValueKey('draft-offer-banner')), findsNothing);
       await tester.pump(const Duration(seconds: 3));
       await _io(tester);
-      final stored = await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7')));
+      final stored = await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7')));
       expect(stored?.threadKind, 'reward');
       expect(stored?.body, contains('帶過去的介紹'));
       expect((stored?.formPost?['values'] as Map?)?['title'], '帶過去的標題');
@@ -789,7 +789,7 @@ void main() {
     testWidgets('the form kept in the editor of another kind, that editor emptied: its values still the draft, leaving '
         'asks first', (tester) async {
       await keptThenEmptied(tester);
-      final stored = await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7')));
+      final stored = await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7')));
       expect(stored, isNotNull, reason: 'the values of the form are not in the editor, nor gone with what it held');
       expect(stored!.body, '');
       expect(stored.formPost?['tpl'], 1);
@@ -843,7 +843,7 @@ void main() {
     testWidgets('the form kept in the editor of another kind, that editor emptied, back where the template allows the '
         "forum's editor: the form with its values, not that editor empty", (tester) async {
       await keptThenWritten(tester, '');
-      final stored = await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7')));
+      final stored = await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7')));
       expect(stored?.formPost?['values'], {'title': '留著的標題', 'intro': '留著的介紹'});
       expect(stored?.formPost?['bypass'], isNull, reason: 'nothing written in the editor emptied');
       await switchKind(tester, '普通帖子');
@@ -859,7 +859,7 @@ void main() {
       FormPostRepository.resetAbsence();
       forum.form = editorAllowed();
       drafts.save(
-        31,
+        1031,
         LocalDraft(
           key: LocalDraftKey.newThread('7'),
           subject: '',
@@ -889,7 +889,7 @@ void main() {
     testWidgets('the form kept in the editor of another kind, a post written there, back where the template allows the '
         "forum's editor: in that editor, with what was written", (tester) async {
       await keptThenWritten(tester, '懸賞頁寫的內文');
-      final stored = await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7')));
+      final stored = await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7')));
       expect(stored?.formPost?['bypass'], isTrue);
       await switchKind(tester, '普通帖子');
       expect(page(tester).threadKind, ThreadKind.normal);
@@ -904,7 +904,7 @@ void main() {
       await tester.enterText(_titleField, '懸賞頁寫的標題');
       await tester.pump(const Duration(seconds: 3));
       await _io(tester);
-      final stored = await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7')));
+      final stored = await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7')));
       expect((stored?.subject, stored?.body, stored?.formPost?['bypass']), ('懸賞頁寫的標題', '', true));
       await switchKind(tester, '普通帖子');
       expect(page(tester).threadKind, ThreadKind.normal);
@@ -955,7 +955,7 @@ void main() {
           tester,
           kind: 'reward',
           transfer: ThreadModeTransfer(
-            uid: 31,
+            uid: 1031,
             fid: '7',
             subject: '帶過來的標題',
             body: '帶過來的內文',
@@ -964,13 +964,13 @@ void main() {
         );
         await tester.pump(const Duration(seconds: 3));
         await _io(tester);
-        expect((await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7'))))?.subject, '帶過來的標題');
+        expect((await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7'))))?.subject, '帶過來的標題');
         await tester.enterText(_titleField, '');
         final written = editor(tester);
         written.replaceText(0, written.document.length - 1, '', const TextSelection.collapsed(offset: 0));
         await tester.pump(const Duration(seconds: 3));
         await _io(tester);
-        expect(await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7'))), isNull);
+        expect(await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7'))), isNull);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('leave-edit-discard')), findsNothing);
@@ -987,7 +987,7 @@ void main() {
         tester,
         kind: 'reward',
         transfer: const ThreadModeTransfer(
-          uid: 31,
+          uid: 1031,
           fid: '7',
           subject: '',
           body: '',
@@ -1000,7 +1000,7 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 3));
       await _io(tester);
-      expect((await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7'))))?.formPost?['tags'], ['某书', '']);
+      expect((await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7'))))?.formPost?['tags'], ['某书', '']);
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -1048,7 +1048,7 @@ void main() {
         ..insertTextAtCursor('懸賞頁的內文');
       await tester.pump(const Duration(seconds: 3));
       await _io(tester);
-      expect((await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7'))))?.subject, '懸賞頁的標題');
+      expect((await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7'))))?.subject, '懸賞頁的標題');
       await switchKind(tester, '普通帖子');
       expect(page(tester).threadKind, ThreadKind.normal);
       expect(formText(tester, '介绍'), '懸賞頁的標題\n懸賞頁的內文');
@@ -1056,7 +1056,7 @@ void main() {
       expect(find.byKey(const ValueKey('draft-offer-restore')), findsNothing);
       await tester.pump(const Duration(seconds: 3));
       await _io(tester);
-      final stored = await _wait(tester, drafts.list(31));
+      final stored = await _wait(tester, drafts.list(1031));
       expect(stored.map((e) => e.key), [LocalDraftKey.newThread('7')], reason: 'none kept aside');
       expect(stored.single.formPost?['values'], {'intro': '懸賞頁的標題\n懸賞頁的內文'});
       await _unpump(tester);
@@ -1083,7 +1083,7 @@ void main() {
         FormPostRepository.resetAbsence();
         forum.form = _musicForm();
         drafts.save(
-          31,
+          1031,
           LocalDraft(
             key: LocalDraftKey.newThread('7'),
             subject: stored.subject,
@@ -1097,7 +1097,7 @@ void main() {
         await pump(
           tester,
           kind: 'normal',
-          transfer: const ThreadModeTransfer(uid: 31, fid: '7', subject: '', body: ''),
+          transfer: const ThreadModeTransfer(uid: 1031, fid: '7', subject: '', body: ''),
         );
         expect(find.byKey(const ValueKey('form-post-view')), findsOneWidget);
         expect(find.byKey(const ValueKey('draft-offer-restore')), findsOneWidget);
@@ -1117,7 +1117,7 @@ void main() {
       await tester.enterText(_titleField, '');
       await tester.pump(const Duration(seconds: 3));
       await _io(tester);
-      expect(await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7'))), isNull);
+      expect(await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7'))), isNull);
       await _unpump(tester);
     });
 
@@ -1162,7 +1162,7 @@ void main() {
 
     /// The drafts kept aside (a copy that could not be put into the form): their titles and posts.
     Future<List<(String?, String)>> keptAside(WidgetTester tester) async => [
-      for (final e in await _wait(tester, drafts.list(31)))
+      for (final e in await _wait(tester, drafts.list(1031)))
         if (e.key.isBackup) (e.subject, e.body),
     ];
 
@@ -1435,7 +1435,7 @@ void main() {
       expect(page(tester).threadKind, ThreadKind.reward);
       await tester.pump(const Duration(seconds: 3));
       await _io(tester);
-      expect(await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7'))), isNull, reason: 'nothing written');
+      expect(await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7'))), isNull, reason: 'nothing written');
 
       await tester.tap(find.byType(PopupMenuButton<ThreadKind>));
       await tester.pumpAndSettle();
@@ -1458,7 +1458,7 @@ void main() {
         tester,
         kind: 'normal',
         transfer: const ThreadModeTransfer(
-          uid: 31,
+          uid: 1031,
           fid: '7',
           subject: '',
           body: '标题：帶過來的標題',
@@ -1492,7 +1492,7 @@ void main() {
         tester,
         kind: 'normal',
         transfer: const ThreadModeTransfer(
-          uid: 31,
+          uid: 1031,
           fid: '7',
           subject: '',
           body: '介绍：[attachimg]301[/attachimg]',
@@ -1599,7 +1599,7 @@ void main() {
 
     testWidgets('a draft written as a reward thread is restored in the reward editor, with its price', (tester) async {
       drafts.save(
-        31,
+        1031,
         LocalDraft(
           key: LocalDraftKey.newThread('7'),
           body: '懸賞草稿內文',
@@ -1626,7 +1626,7 @@ void main() {
       expect(find.text('60'), findsOneWidget);
       // The draft is the reward editor's own now: not offered again, kept as written.
       expect(find.byKey(const ValueKey('draft-offer-banner')), findsNothing);
-      final stored = await _wait(tester, drafts.list(31));
+      final stored = await _wait(tester, drafts.list(1031));
       expect(stored, hasLength(1));
       expect(stored.single.threadKind, 'reward');
       expect(stored.single.rewardPrice, 60);
@@ -1634,7 +1634,7 @@ void main() {
       // The thread type and the editor's own document came along.
       expect(find.text('其他'), findsWidgets);
       await _unpump(tester);
-      final kept = await _wait(tester, drafts.load(31, LocalDraftKey.newThread('7')));
+      final kept = await _wait(tester, drafts.load(1031, LocalDraftKey.newThread('7')));
       expect(kept?.body, '從文件來的內文');
       expect(kept?.typeId, '5');
     });
@@ -1652,7 +1652,7 @@ void main() {
         FormPostRepository.resetAbsence();
         forum.form = _musicForm();
         drafts.save(
-          31,
+          1031,
           LocalDraft(
             key: LocalDraftKey.newThread('7'),
             subject: subject,

@@ -6,6 +6,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/homepage/utils/homepage_api.dart';
 import 'package:tsdm_client/features/red_packet/repository/daily_rewards_repository.dart';
 import 'package:tsdm_client/features/red_packet/repository/red_packet_repository.dart';
@@ -375,7 +376,9 @@ final class ForumHomeRepository with LoggerMixin {
       case Right(value: final ForumHomeApiPage value) when value.json['ok'] == 1 && value.servedUid == page.servedUid:
         full = value;
       case Right(:final value):
-        warning('homepage with its document is another page (served to ${value.servedUid}), not taken');
+        warning(
+          'homepage with its document is another page (served to ${"${value.servedUid}".obscured(4)}), not taken',
+        );
         return null;
       case Left(:final value):
         warning('homepage with its document failed: $value');

@@ -126,6 +126,23 @@ class _SecCheckDialogState extends State<SecCheckDialog> with LoggerMixin {
     });
   }
 
+  /// Another captcha image, as the image and the button beside it ask: nothing while the answers are checked, which
+  /// would replace the image being answered.
+  void _refreshImage() {
+    if (_checking) {
+      return;
+    }
+    setState(_loadImage);
+  }
+
+  /// Another question, as the button beside it asks: nothing while the answers are checked.
+  void _refreshQuestion() {
+    if (_checking) {
+      return;
+    }
+    setState(_loadQuestion);
+  }
+
   Future<void> _confirm() async {
     final tr = context.t.secCheck;
     final check = widget.check;
@@ -180,7 +197,8 @@ class _SecCheckDialogState extends State<SecCheckDialog> with LoggerMixin {
                 child: InkWell(
                   key: const ValueKey('sec-check-captcha-image'),
                   borderRadius: BorderRadius.circular(appInnerRadius),
-                  onTap: _checking ? null : () => setState(_loadImage),
+                  // Never turned off, as the button beside it.
+                  onTap: _refreshImage,
                   child: Container(
                     height: 64,
                     alignment: Alignment.center,
@@ -219,7 +237,10 @@ class _SecCheckDialogState extends State<SecCheckDialog> with LoggerMixin {
             IconButton(
               tooltip: tr.refresh,
               icon: const Icon(Icons.refresh_outlined),
-              onPressed: _checking ? null : () => setState(_loadImage),
+              // Never turned off: a button turned off hands the keyboard focus to the control before it, where the next
+              // Enter does something else (in a field, it may check the answers a second time). A press while the
+              // answers are checked does nothing (_refreshImage).
+              onPressed: _refreshImage,
             ),
           ],
         ),
@@ -271,7 +292,8 @@ class _SecCheckDialogState extends State<SecCheckDialog> with LoggerMixin {
             IconButton(
               tooltip: tr.refresh,
               icon: const Icon(Icons.refresh_outlined),
-              onPressed: _checking ? null : () => setState(_loadQuestion),
+              // Never turned off, as the captcha's (_refreshQuestion).
+              onPressed: _refreshQuestion,
             ),
           ],
         ),

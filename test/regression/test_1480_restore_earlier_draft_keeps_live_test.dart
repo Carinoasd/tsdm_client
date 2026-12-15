@@ -463,6 +463,39 @@ void main() {
       expect((await stored()).keys, [_reply.value]);
     });
 
+    test('the same text with another read permission or price: kept, the settings are not lost', () async {
+      final live = LocalDraft(
+        key: _thread,
+        body: '一樣的內文',
+        subject: '一樣的標題',
+        updatedAt: _laterAt,
+        fid: '7',
+        perm: '50',
+        price: 20,
+      );
+      final earlier = _thread.backupAt(_earlierAt.millisecondsSinceEpoch);
+      drafts
+        ..save(_uid, live)
+        ..save(_uid, LocalDraft(key: earlier, body: '一樣的內文', subject: '一樣的標題', updatedAt: _earlierAt, fid: '7'));
+      await restore(_thread, earlier);
+      final all = await stored();
+      final kept = _thread.backupAt(_laterAt.millisecondsSinceEpoch).value;
+      expect(all.keys, unorderedEquals([_thread.value, kept]));
+      expect((all[kept]!.perm, all[kept]!.price), ('50', 20));
+    });
+
+    test('a deleted draft taken back over the same text with other settings: both kept', () async {
+      final live = LocalDraft(key: _thread, body: '一樣的內文', updatedAt: _laterAt, fid: '7', perm: '50');
+      drafts.save(_uid, live);
+      await drafts.pendingWrites;
+      final deleted = LocalDraft(key: _thread, body: '一樣的內文', updatedAt: _earlierAt, fid: '7', price: 20);
+      final back = await drafts.restoreDeleted(_uid, deleted);
+      expect(back?.key.isBackup, isTrue, reason: 'kept aside, the draft in place stays');
+      final all = await stored();
+      expect(all[_thread.value]!.perm, '50');
+      expect(all[back!.key.value]!.price, 20);
+    });
+
     test('the same step again (the version put back aside, the target not written meanwhile): one copy', () async {
       final live = LocalDraft(key: _thread, body: '後來寫的內文', updatedAt: _laterAt);
       final version = LocalDraft(

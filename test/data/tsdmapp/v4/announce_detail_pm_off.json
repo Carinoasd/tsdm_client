@@ -3,6 +3,6 @@
  "error": "message",
  "message": "抱歉，私信功能尚未开启",
  "login": 0,
- "uid": 31,
+ "uid": 1031,
  "message_key": "pm_status_off"
 }

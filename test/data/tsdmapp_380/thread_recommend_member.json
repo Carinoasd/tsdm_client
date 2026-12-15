@@ -2,8 +2,8 @@
  "ok": 1,
  "api": 1,
  "time": 1700000000,
- "uid": 35,
- "formhash": "f1f2f3f4",
+ "uid": 1035,
+ "formhash": "XXXXXXXX",
  "checknewpm": "",
  "type": "thread",
  "schema": 23,
@@ -26,8 +26,8 @@
   "tid": 9202875,
   "fid": 25,
   "subject": "RC測試 主題支持與踩",
-  "authorid": 31,
-  "author": "ag_low",
+  "authorid": 1031,
+  "author": "Carlos",
   "anonymous": 0,
   "dateline": 1794280130,
   "views": 100,
@@ -130,8 +130,8 @@
   "can": 1,
   "why": "",
   "urls": {
-   "add": "forum.php?mod=misc&action=recommend&tid=9202875&hash=f1f2f3f4&do=add",
-   "subtract": "forum.php?mod=misc&action=recommend&tid=9202875&hash=f1f2f3f4&do=subtract"
+   "add": "forum.php?mod=misc&action=recommend&tid=9202875&hash=XXXXXXXX&do=add",
+   "subtract": "forum.php?mod=misc&action=recommend&tid=9202875&hash=XXXXXXXX&do=subtract"
   }
  },
  "posts": [
@@ -140,8 +140,8 @@
    "position": 1,
    "deleted": 0,
    "first": 1,
-   "authorid": 31,
-   "author": "ag_low",
+   "authorid": 1031,
+   "author": "Carlos",
    "anonymous": 0,
    "dateline": 1794280130,
    "invisible": 0,

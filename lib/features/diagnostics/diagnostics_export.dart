@@ -99,7 +99,8 @@ Future<void> _exclusive(BuildContext context, Future<String?> Function() export)
       );
     }
   } on Object catch (e, st) {
-    talker.handle(e, st, 'failed to export diagnostics');
+    // Not handled with its own text: a file error names the file chosen to save to, under the home directory.
+    warnWithoutQuote('failed to export diagnostics', e, st);
     if (context.mounted) {
       showSnackBar(context: context, message: t.diagnostics.failed);
     }

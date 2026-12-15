@@ -59,7 +59,7 @@ const _groupOf = {
 
 /// The panel's first page, its menu linking [links].
 String _menu(List<String> links) =>
-    '<script>var discuz_uid = \'33\';</script><div class="appl"><ul>'
+    '<script>var discuz_uid = \'1033\';</script><div class="appl"><ul>'
     '${links.map((l) => '<li><a href="forum.php?mod=modcp&action=$l">x</a></li>').join()}</ul></div>';
 
 /// The six answers the panel waits for, each given when the test says.
@@ -80,7 +80,7 @@ Future<void> _pump(WidgetTester tester, _Answers answers, {Size size = const Siz
       right((statusCode: 200, data: _menu(await answers.menu.future)));
   Future<Either<AppException, ({int statusCode, Object? data})>> post(String url, Map<String, String> body) async =>
       right((statusCode: 200, data: null));
-  final panel = ModcpRepository(get: get, post: post, currentUid: () => 33);
+  final panel = ModcpRepository(get: get, post: post, currentUid: () => 1033);
   await tester.pumpWidget(
     TranslationProvider(
       child: MaterialApp(
@@ -92,7 +92,7 @@ Future<void> _pump(WidgetTester tester, _Answers answers, {Size size = const Siz
           adminRepository: FakeAdminForum().repository(),
           batchRate: () => answers.batchRate.future,
           modcpPages: () => answers.pages.future,
-          pagesRepository: ModcpPagesRepository(panel: panel, get: get, post: post, currentUid: () => 33),
+          pagesRepository: ModcpPagesRepository(panel: panel, get: get, post: post, currentUid: () => 1033),
         ),
       ),
     ),

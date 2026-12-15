@@ -191,7 +191,8 @@ final class FollowedThreadStore with LoggerMixin {
           if (e != null && seen.add(e.tid)) e,
       ];
     } on FormatException catch (e) {
-      warning('followed threads not readable, starting over: $e');
+      // Not the list it quotes: the threads the user follows.
+      warning('followed threads not readable, starting over: ${errorWithoutQuote(e)}');
       return [];
     }
   }
