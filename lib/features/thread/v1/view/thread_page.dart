@@ -127,6 +127,8 @@ class ThreadPage extends StatefulWidget {
     this.onlyVisibleUid,
     this.lastPost = false,
     this.replyPrefill,
+    this.placePid,
+    this.placePermille,
     super.key,
   }) : assert(threadID != null || findPostID != null, 'MUST provide threadID or findPostID');
 
@@ -152,6 +154,8 @@ class ThreadPage extends StatefulWidget {
       onlyVisibleUid: query['onlyVisibleUid'],
       lastPost: query['lastPost'] == '1',
       replyPrefill: replyPrefill,
+      placePid: query[placePidQuery],
+      placePermille: query[placePermilleQuery]?.parseToInt(),
     );
   }
 
@@ -225,9 +229,25 @@ class ThreadPage extends StatefulWidget {
   /// answers with its last page, scrolled to its last floor; [pageNumber] is not used.
   final bool lastPost;
 
+  /// The floor to show at the top of the list once [pageNumber] loaded, at [placePermille] inside it: where the thread
+  /// was read in the detail pane of a two-pane layout ([TwoPaneLayout]) before the window turned narrow. Not the
+  /// forum's `findpost` ([findPostID]): the page, the order and the author filter stay as asked, only the place on the
+  /// page comes back. A floor not on that page leaves the page shown from its start.
+  final String? placePid;
+
+  /// How far into the floor of [placePid] the top of the list is, in thousandths of its height
+  /// ([ReadingProgress.permille]).
+  final int? placePermille;
+
   @override
   State<ThreadPage> createState() => _ThreadPageState();
 }
+
+/// The query parameter of [ThreadPage.placePid].
+const placePidQuery = 'placePid';
+
+/// The query parameter of [ThreadPage.placePermille].
+const placePermilleQuery = 'placePermille';
 
 /// The page asked for to open a thread on its last floor ([ThreadPage.lastPost]): past the last page of any thread,
 /// the forum answers its last page and says which one it is.
@@ -390,6 +410,9 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
 
   /// How far the top of the list is into the floor of [_topPid], as it told last ([ReadingProgress.permille]).
   int? _topPermille;
+
+  /// Whether the list showed the start of the thread when it told last ([TopFloorCallback]).
+  var _topAtThreadTop = false;
 
   /// Reads the floors aloud; null until the first time it is asked for.
   ThreadTtsController? _tts;
@@ -997,11 +1020,13 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     return progress != null && progress.pastFirstScreen && progress.floor != null ? progress : null;
   }
 
-  /// The thread id when the page opens the thread from a list (no page, floor or author asked), else null.
+  /// The thread id when the page opens the thread from a list (no page, floor, place or author asked), else null. A
+  /// page opened at a place ([ThreadPage.placePid], even on the first page) goes on from there, nothing to offer.
   int? _opensFromList() {
     final tid = int.tryParse(widget.threadID ?? '');
     if (tid == null ||
         widget.findPostID != null ||
+        widget.placePid != null ||
         widget.lastPost ||
         widget.onlyVisibleUid != null ||
         (int.tryParse(widget.pageNumber) ?? 1) != 1) {
@@ -1190,6 +1215,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   void _onTopFloorChanged(Post post, {required bool atThreadTop, int? permille}) {
     _topPid = post.postID;
     _topPermille = permille;
+    _topAtThreadTop = atThreadTop;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _checkReadToEnd();
@@ -2561,6 +2587,14 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     _readingAuth = context.read<AuthenticationRepository>();
     _readingTime.attach();
     _progressCubit = context.readOrNull<ReadingProgressCubit>();
+    // Opened again where it was read (the detail pane turned into a page of its own): the floor read comes back at the
+    // place inside it, as after the reader's own refresh ([_refreshInPlace]).
+    if (widget.placePid case final pid?) {
+      _scrollToPidOnReload = pid;
+      if (widget.placePermille case final permille?) {
+        _placeOnReload = (pid: pid, permille: permille);
+      }
+    }
     if (_savedProgress() case final progress?) {
       _takeSavedProgress(progress, atOpen: true);
     } else if (_opensFromList() != null && _progressLoading()) {
@@ -2610,7 +2644,9 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
       return opened;
     }
     final tid = state.tid ?? widget.threadID;
-    final query = Map.of(opened);
+    final query = Map.of(opened)
+      ..remove(placePidQuery)
+      ..remove(placePermilleQuery);
     if (tid != null) {
       query
         ..['tid'] = tid
@@ -2619,6 +2655,28 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     }
     if (_jumpPageCubit?.state.currentPage case final page? when tid != null) {
       query['pageNumber'] = '$page';
+    }
+    // The floor at the top of the list and the place inside it: the page reopened starts there, not at the top of the
+    // page. Its page is the page reopened, as the reader's own refresh does ([_refreshInPlace]): the page indicator
+    // can be another page for a moment.
+    //
+    // Not at the start of the thread ([_topAtThreadTop]): the first page reopens as opened from the list, from its
+    // very top (the title above the first floor), and where the reading stopped elsewhere is still held and offered
+    // ([_opensFromList]). A place there would hide the title and, as a page opened at a place offers nothing, have the
+    // start of the thread kept over that bookmark.
+    //
+    // Whatever the status: floors kept on screen after a reload that failed are read as well; the floor is looked up
+    // among those of the state, so a place no floor holds is not given.
+    final top = _topPid;
+    if (tid != null && top != null && !_topAtThreadTop) {
+      if (state.postList.firstWhereOrNull((e) => e.postID == top) case final post?) {
+        query
+          ..['pageNumber'] = '${post.page}'
+          ..[placePidQuery] = top;
+        if (_topPermille case final permille?) {
+          query[placePermilleQuery] = '$permille';
+        }
+      }
     }
     if (state.status == ThreadStatus.success) {
       // The author filter as it is now (switched on this page), not as the thread was opened.
