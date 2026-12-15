@@ -4764,6 +4764,7 @@
     "purchase": "Buy",
     "deleteTitle": "Delete download",
     "deleteMessage": "The file \"$name\" is deleted too",
+    "deleteFileFailed": "Removed from the list, but the file \"$name\" could not be deleted",
     "largeTitle": "On mobile data",
     "largeMessage": "\"$name\" is $size. Download it?",
     "saved": "Saved to $path",

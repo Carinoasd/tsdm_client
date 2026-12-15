@@ -46,6 +46,27 @@ final class _NoFetcher implements AttachmentFetcher {
   Future<String> fetchPage(String url, {required int uid}) async => throw const AttachmentFetchException('no page');
 }
 
+/// A file there when checked, gone by the time it is deleted (another program deleting it in between).
+final class _VanishingFile implements File {
+  _VanishingFile(this.path, {required this.there});
+
+  @override
+  final String path;
+
+  /// Whether the check before the delete finds it.
+  final bool there;
+
+  @override
+  bool existsSync() => there;
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) async =>
+      throw PathNotFoundException(path, const OSError('No such file or directory', 2), 'Cannot delete file');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnsupportedError('not used here');
+}
+
 void main() {
   late Directory dir;
   late AttachmentDownloadManager manager;
@@ -213,6 +234,89 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(logged(), contains('failed to open a download: PlatformException(refused)'));
     expect(logged(), isNot(contains(dir.path)), reason: logged());
+  });
+
+  group('deleting a download from the downloads page', () {
+    /// The downloads page with the completed download whose file is [path], deleted from its menu and confirmed.
+    Future<void> delete(WidgetTester tester, String path) async {
+      final store = AttachmentDownloadStore.memory({
+        AttachmentDownloadStore.rowKeyOf(0): jsonEncode([
+          AttachmentDownload(
+            id: 'done',
+            uid: 0,
+            url: 'https://example.com/forum.php?mod=attachment&aid=36',
+            filename: 'Alice notes.zip',
+            createdAt: DateTime(2026, 11, 10, 8),
+            status: AttachmentDownloadStatus.completed,
+            path: path,
+            total: 9,
+            received: 9,
+          ).toJson(),
+        ]),
+      });
+      manager = AttachmentDownloadManager(
+        fetcher: _NoFetcher(),
+        store: store,
+        directory: () async => dir,
+        partDirectory: () async => Directory('${dir.path}/parts'),
+        progressInterval: Duration.zero,
+      );
+      await getIt.reset();
+      getIt.registerSingleton<AttachmentDownloadManager>(manager);
+      await manager.load(0);
+      talker.cleanHistory();
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp(scaffoldMessengerKey: snackbarKey, home: const AttachmentDownloadsPage()),
+        ),
+      );
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('attachment-download-menu-done')));
+      await settle(tester);
+      await tester.tap(find.text(t.attachmentDownload.delete).last);
+      await settle(tester);
+      await tester.tap(find.text(t.general.ok));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+    }
+
+    testWidgets('the file could not be deleted: off the list, told on a bar, logged without the path', (tester) async {
+      // A file even the root user of the test container cannot delete.
+      const path = '/proc/version';
+      await delete(tester, path);
+      expect(manager.itemsOf(0), isEmpty);
+      expect(File(path).existsSync(), isTrue);
+      final told = t.attachmentDownload.deleteFileFailed(name: 'Alice notes.zip');
+      expect(find.widgetWithText(SnackBar, told).hitTestable(), findsOneWidget);
+      expect(logged(), contains('failed to delete downloaded attachment'));
+      expect(logged(), isNot(contains(path)), reason: logged());
+    });
+
+    testWidgets('the file deleted: off the list, nothing told', (tester) async {
+      await delete(tester, saved.path);
+      expect(manager.itemsOf(0), isEmpty);
+      expect(saved.existsSync(), isFalse);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(logged(), isNot(contains('failed to delete')));
+    });
+
+    testWidgets('the file already gone: off the list, nothing told', (tester) async {
+      saved.deleteSync();
+      await delete(tester, saved.path);
+      expect(manager.itemsOf(0), isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(logged(), isNot(contains('failed to delete')));
+    });
+
+    test('the file gone between the check and the delete: deleted as far as the user is concerned', () async {
+      final deleted = await IOOverrides.runZoned(
+        () => manager.remove(0, 'done'),
+        createFile: (path) => _VanishingFile(path, there: path == saved.path),
+      );
+      expect(deleted, isTrue);
+      expect(manager.itemsOf(0), isEmpty);
+      expect(logged(), isNot(contains('failed to delete')));
+    });
   });
 
   group('a program of the system that did not start', () {

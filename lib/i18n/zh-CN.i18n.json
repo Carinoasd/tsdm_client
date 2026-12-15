@@ -4764,6 +4764,7 @@
     "purchase": "购买",
     "deleteTitle": "删除下载",
     "deleteMessage": "同时删除文件「$name」",
+    "deleteFileFailed": "已从列表移除，但无法删除文件「$name」",
     "largeTitle": "正在使用移动网络",
     "largeMessage": "「$name」大小 $size，确定下载？",
     "saved": "已保存到 $path",

@@ -231,10 +231,14 @@ final class AttachmentDownloadManager extends ChangeNotifier with LoggerMixin {
   }
 
   /// Remove the download [id] of account [uid] from the list; its file too with [deleteFile].
-  Future<void> remove(int uid, String id, {bool deleteFile = true}) async {
+  ///
+  /// False when the file was to be deleted and could not be (the system refusing it): the download is still off the
+  /// list, as asked, but the file stays where it was and the user is to be told so.
+  /// True otherwise, also when the file was already gone.
+  Future<bool> remove(int uid, String id, {bool deleteFile = true}) async {
     final item = find(uid, id);
     if (item == null) {
-      return;
+      return true;
     }
     _tokens.remove(id)?.cancel('removed');
     _queuedAt.remove(id);
@@ -249,11 +253,15 @@ final class AttachmentDownloadManager extends ChangeNotifier with LoggerMixin {
         if (file.existsSync()) {
           await file.delete();
         }
+      } on PathNotFoundException {
+        // Gone between the check and the delete: nothing left to delete.
       } on FileSystemException catch (e) {
         // Not the error's own text: it names the file, under the user's download folder.
         warning('failed to delete downloaded attachment: ${errorWithoutQuote(e)}');
+        return false;
       }
     }
+    return true;
   }
 
   /// Account [uid] was removed from this device: its downloads stop and are forgotten (the files stay).

@@ -611,6 +611,10 @@ Future<void> _runAction(
       Navigator.of(context).pop();
       unawaited(router.pushNamed(ScreenPaths.attachmentDownloads));
     case AttachmentDownloadActionKind.delete:
+      // The row of the download on the downloads page goes with it: a failure is told from the navigator above, still
+      // there.
+      final navigator = Navigator.of(context).context;
+      final label = kind.label(context);
       final ok = await showQuestionDialog(
         context: context,
         title: tr.deleteTitle,
@@ -618,7 +622,12 @@ Future<void> _runAction(
         dangerous: true,
       );
       if (ok ?? false) {
-        await manager?.remove(item.uid, item.id);
+        final deleted = await manager?.remove(item.uid, item.id) ?? true;
+        // Off the list all the same, as asked; but the file is still on the device, taking its space, and only the
+        // user can delete it now (in a file manager): logged alone, nobody would know.
+        if (!deleted && navigator.mounted) {
+          await _tell(navigator, label, tr.deleteFileFailed(name: item.shownName));
+        }
       }
   }
 }
