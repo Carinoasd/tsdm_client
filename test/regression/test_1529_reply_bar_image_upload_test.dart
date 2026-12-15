@@ -353,6 +353,7 @@ void main() {
   Future<(ReplyBarController, ReplyBloc, _Auth)> pumpBar(
     WidgetTester tester, {
     ReplyTypes type = ReplyTypes.thread,
+    Widget body = const Center(child: Text('thread page')),
   }) async {
     final controller = ReplyBarController();
     final auth = _Auth();
@@ -378,7 +379,7 @@ void main() {
               scaffoldMessengerKey: snackbarKey,
               home: Scaffold(
                 resizeToAvoidBottomInset: false,
-                body: const Center(child: Text('thread page')),
+                body: body,
                 bottomNavigationBar: ReplyBar(controller: controller, replyType: type),
               ),
             ),
@@ -719,6 +720,116 @@ void main() {
     expect(field.hasPrimaryFocus, isTrue, reason: 'what is typed next goes into the page on top, not into the reply');
     expect(editorFocus.hasFocus, isFalse);
     expect(tester.takeException(), isNull);
+  });
+
+  group('on a desktop the chooser of Linux open while the member goes on on the same page', () {
+    /// Open the gallery from the menu with a click, the editor focused before; the chooser stays open
+    /// ([_Picker.gate]) with a picture to pick. The click on the menu took the focus out of the editor: the page holds
+    /// it. A spinner turns on the image button meanwhile: no pumpAndSettle after.
+    Future<FocusNode> openChooser(WidgetTester tester, {Widget? body}) async {
+      registerForum(_Forum(_page()));
+      final (controller, _, _) = body == null ? await pumpBar(tester) : await pumpBar(tester, body: body);
+      await openEditor(tester, controller);
+      final editorFocus = tester.widget<RichEditor>(find.byType(RichEditor)).editorFocusNode!..requestFocus();
+      await tester.pump();
+      inGallery('shot.png', _png());
+      picker.gate = Completer<void>();
+      await tester.tap(imageButton, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t.imageUpload.gallery).last, kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      await tester.pump();
+      expect(picker.opened, 1);
+      expect(editorFocus.hasFocus, isFalse, reason: 'the click on the menu took the focus out of the editor');
+      return editorFocus;
+    }
+
+    Future<void> answer(WidgetTester tester) async {
+      picker.gate!.complete();
+      await until(tester, () => editorText(tester).contains('[attachimg]1700[/attachimg]'));
+      await tester.pump();
+      expect(editorText(tester), contains('[attachimg]1700[/attachimg]'), reason: 'the picture goes in all the same');
+    }
+
+    testWidgets('a click on the page (the floor list) keeps the focus out of the editor', (tester) async {
+      final editorFocus = await openChooser(tester);
+      // Above the bar: the list of floors.
+      await tester.tapAt(const Offset(20, 20), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      final focus = FocusManager.instance.primaryFocus;
+
+      await answer(tester);
+      expect(editorFocus.hasFocus, isFalse, reason: 'what is typed next is not written into the reply');
+      expect(FocusManager.instance.primaryFocus, same(focus), reason: 'the keys go where the click left them');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a click on a control of the page that takes the focus keeps it there', (tester) async {
+      final field = FocusNode(debugLabel: 'a field of the thread page');
+      addTearDown(field.dispose);
+      final editorFocus = await openChooser(
+        tester,
+        // At the top of the page: the open editor takes the rest.
+        body: Column(
+          children: [
+            SizedBox(
+              width: 200,
+              child: TextField(key: const ValueKey('page-field'), focusNode: field),
+            ),
+            const Text('thread page'),
+          ],
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('page-field')), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(field.hasPrimaryFocus, isTrue);
+
+      await answer(tester);
+      expect(field.hasPrimaryFocus, isTrue, reason: 'what is typed next goes into the field clicked');
+      expect(editorFocus.hasFocus, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('left alone meanwhile, the editor has the focus again once the picture is picked', (tester) async {
+      final editorFocus = await openChooser(tester);
+      // A click on the bar itself (its editor) is the reply's: not a move elsewhere.
+      await tester.tapAt(tester.getCenter(find.byType(RichEditor)), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      editorFocus.unfocus();
+      await tester.pump();
+
+      await answer(tester);
+      expect(editorFocus.hasPrimaryFocus, isTrue, reason: 'writing goes on after the picture');
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final resumed in [false, true]) {
+      testWidgets(
+        'the focus parked on the root while the app was inactive goes to the editor '
+        '(Windows, macOS)${resumed ? ', also with the app active again before' : ''}',
+        (tester) async {
+          final editorFocus = await openChooser(tester);
+          // A dialog holding the window makes the app inactive: the focus manager parks the focus on its root.
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+          await tester.pump();
+          expect(FocusManager.instance.primaryFocus, same(FocusManager.instance.rootScope));
+          if (resumed) {
+            // Active again before the picker answered: the focus manager puts the focus back where it was.
+            tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+            await tester.pump();
+          }
+
+          await answer(tester);
+          expect(editorFocus.hasPrimaryFocus, isTrue, reason: 'writing goes on after the picture');
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+          await tester.pump();
+          expect(editorFocus.hasPrimaryFocus, isTrue, reason: 'still once the app is active again');
+          expect(tester.takeException(), isNull);
+        },
+        // Where the focus manager follows the state of the app: not on a phone, the platform of the tests.
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
   });
 
   testWidgets('on a desktop a picker answered under a page on top: no focus taken later, once the picture is in', (

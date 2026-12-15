@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:chat_bottom_container/chat_bottom_container.dart';
 import 'package:dart_quill_delta/dart_quill_delta.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
@@ -1250,6 +1251,12 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
     }
   }
 
+  /// Whether the global [position] (a click) is on this bar: its editor, its toolbar, its emoji panel.
+  bool _inBar(Offset position) {
+    final box = context.findRenderObject();
+    return box is RenderBox && box.hasSize && box.size.contains(box.globalToLocal(position));
+  }
+
   /// Whether the focus is in this bar: its editor, or a widget under it (the emoji panel, a button of its toolbar).
   bool _focusInBar() {
     final focused = FocusManager.instance.primaryFocus?.context;
@@ -1466,21 +1473,36 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
     // once the picker answered, as after an emoji ([_insertPicked]). Not once the pictures went up, seconds later: the
     // focus may have moved on meanwhile (the list beside the thread, a page opened on top), and it stays there. Nor
     // under a page opened on top while the picker was open: the chooser of Linux leaves the app usable
-    // ([pickUploadImages]). Where the focus was at the click is no guide here, as it is for a custom emoji: a dialog
-    // holding the window (Windows, macOS) makes the app inactive, and the focus manager parks the focus on its root
-    // meanwhile, which may stay there.
+    // ([pickUploadImages]). Nor after a click in the app outside this bar while the picker was open (the floor list):
+    // the member went on there, and a click there mostly moves no focus (the menu's click already took it out of the
+    // editor), so the click itself is what tells. Where the focus was at the click is no guide here, as it is for a
+    // custom emoji: a dialog holding the window (Windows, macOS) makes the app inactive, and the focus manager parks
+    // the focus on its root meanwhile, which may stay there; that dialog takes the clicks of the window, so none of
+    // them is counted there.
     var refocused = false;
+    var clickedElsewhere = false;
     void refocus() {
       if (!refocused && mounted && !isMobile) {
         refocused = true;
-        if (ModalRoute.isCurrentOf(context) ?? true) {
+        if (!clickedElsewhere && (ModalRoute.isCurrentOf(context) ?? true)) {
           focusNode.requestFocus();
         }
       }
     }
 
+    void onPointer(PointerEvent event) {
+      if (event is PointerDownEvent && mounted && !_inBar(event.position)) {
+        clickedElsewhere = true;
+      }
+    }
+
     try {
-      final picked = await pickUploadImages(context, source, ClipboardImageReader.platform());
+      GestureBinding.instance.pointerRouter.addGlobalRoute(onPointer);
+      final picked = await pickUploadImages(
+        context,
+        source,
+        ClipboardImageReader.platform(),
+      ).whenComplete(() => GestureBinding.instance.pointerRouter.removeGlobalRoute(onPointer));
       refocus();
       if (picked == null) {
         return;
