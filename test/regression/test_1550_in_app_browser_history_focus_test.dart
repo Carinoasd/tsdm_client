@@ -10,6 +10,9 @@
 /// bar. Only a button that held the keyboard focus hands it on: a click or a tap focuses none of them, and the focus
 /// stays where it was then, as it does where the member moved it before the buttons were rebuilt.
 ///
+/// Close and the menu, focused from the keyboard, keep the focus too while the progress bar comes and goes: its slot
+/// under the app bar is kept while no page loads, so the bar of buttons above it is not built anew.
+///
 /// The web view is a fake of the platform (as in test_1432): its history is the test's, told to the page as the
 /// platform tells it.
 library;
@@ -229,9 +232,9 @@ Future<void> _tabTo(WidgetTester tester, Finder button) async {
   expect(_focusedIn(button), isTrue, reason: 'Tab reaches the button');
 }
 
-/// The load the web view started, as the platform tells it, a frame apart: the start (the progress bar shows under
-/// the app bar, which builds the bar's buttons anew), the history moved, the end (the bar goes, and the buttons are
-/// built anew again). With [historyAtEnd] the history is told with the end, in the same frame.
+/// The load the web view started, as the platform tells it, a frame apart: the start (the progress bar shows in the
+/// slot kept for it under the app bar), the history moved, the end (the bar goes, its slot stays). With
+/// [historyAtEnd] the history is told with the end, in the same frame.
 Future<void> _load(WidgetTester tester, {bool historyAtEnd = false}) async {
   await tester.pump();
   expect(find.byType(LinearProgressIndicator), findsOneWidget, reason: 'loading');
@@ -424,4 +427,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(_focusedIn(_refresh), isTrue, reason: 'where Tab put it, not moved on to Forward');
   });
+
+  for (final (name, button) in [
+    ('Close', find.byType(CloseButton)),
+    ('the menu', find.byWidgetPredicate((widget) => widget is PopupMenuButton)),
+  ]) {
+    testWidgets('$name focused from the keyboard keeps the focus while the progress bar comes and goes', (
+      tester,
+    ) async {
+      final history = await _open(tester);
+      await _tabTo(tester, button);
+
+      // A load the page started by itself: the progress bar shows under the app bar, then goes.
+      history.view.loadStarted();
+      await tester.pump();
+      expect(find.byType(LinearProgressIndicator), findsOneWidget, reason: 'loading');
+      expect(_focusedIn(button), isTrue, reason: 'the bar showed: the focus stays on $name');
+
+      history.finish();
+      await tester.pumpAndSettle();
+      expect(find.byType(LinearProgressIndicator), findsNothing, reason: 'loaded');
+      expect(_focusedIn(button), isTrue, reason: 'the bar went: the focus stays on $name');
+      expect(find.byType(InAppBrowserPage), findsOneWidget);
+    });
+  }
 }

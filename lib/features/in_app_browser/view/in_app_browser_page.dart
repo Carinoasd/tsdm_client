@@ -53,9 +53,8 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
   bool _canGoBack = false;
   bool _canGoForward = false;
 
-  /// The focus of the app bar's history buttons and of its refresh, for [_keepHistoryFocus]. Held here, a focused one
-  /// keeps the focus when the progress bar of a load comes or goes: the app bar builds its buttons anew then, and the
-  /// focus node a button makes for itself goes with it.
+  /// The focus of the app bar's history buttons and of its refresh, for [_keepHistoryFocus]: held here, the focus a
+  /// button turned off hands on goes to a node the page knows.
   final _backFocus = FocusNode(debugLabel: 'in-app browser back');
   final _forwardFocus = FocusNode(debugLabel: 'in-app browser forward');
   final _refreshFocus = FocusNode(debugLabel: 'in-app browser refresh');
@@ -307,10 +306,15 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
               ),
             ],
           ],
-          bottom: valid && _progress < 100
+          // The slot of the progress bar is kept while no page loads: an app bar with a bottom and one without are
+          // built as different trees, and the buttons above it, made anew, would lose the keyboard focus (Close and
+          // the menu have no focus node of the page's own). Kept, the page does not shift as loads come and go.
+          bottom: valid
               ? PreferredSize(
                   preferredSize: const Size.fromHeight(2),
-                  child: LinearProgressIndicator(value: _progress == 0 ? null : _progress / 100, minHeight: 2),
+                  child: _progress < 100
+                      ? LinearProgressIndicator(value: _progress == 0 ? null : _progress / 100, minHeight: 2)
+                      : const SizedBox(height: 2),
                 )
               : null,
         ),
