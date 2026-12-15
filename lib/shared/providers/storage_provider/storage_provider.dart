@@ -278,7 +278,11 @@ class StorageProvider with LoggerMixin {
 
   /// Settings name of what the notification of the auto sync under [id] was last posted for (`recordLocalNoticePost`):
   /// the account it announces and when. The row of an account's own id ([localNoticeIdOf]) goes with the account.
-  static String localNoticePostedKey(int id) => 'localNoticePosted.$id';
+  static String localNoticePostedKey(int id) => '$localNoticePostedPrefix$id';
+
+  /// The start of the names of [localNoticePostedKey]: records of this device's notifications, which no backup takes
+  /// to another device (`BackupRepository.stripCredentials`).
+  static const localNoticePostedPrefix = 'localNoticePosted.';
 
   /// How many times the cookie of each uid was saved or removed through this provider: a read of its row that one of
   /// them overtook does not put what it read into the cache ([fetchCookieOfUid]).

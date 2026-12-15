@@ -11,6 +11,7 @@ import 'package:tsdm_client/features/update/repository/skipped_update.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/site_check.dart';
+import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// Why a backup file can not be imported.
@@ -480,6 +481,10 @@ final class BackupRepository with LoggerMixin {
       final names = [...loginSettings, ...deviceSettings];
       final marks = List.filled(names.length, '?').join(', ');
       db.execute('DELETE FROM settings WHERE name IN ($marks)', names);
+      // What each notification of the auto sync on this device was posted for: on another device the same id is
+      // another notification, which a record from here would have taken back once its account was read.
+      const prefix = StorageProvider.localNoticePostedPrefix;
+      db.execute('DELETE FROM settings WHERE substr(name, 1, ?) = ?', [prefix.length, prefix]);
     }
   }
 
