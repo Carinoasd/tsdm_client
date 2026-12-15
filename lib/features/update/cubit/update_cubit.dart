@@ -8,6 +8,7 @@ import 'package:tsdm_client/features/update/models/update_channel.dart';
 import 'package:tsdm_client/features/update/repository/cloudreve_mirror.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 part 'update_cubit.mapper.dart';
@@ -44,7 +45,7 @@ final class UpdateCubitState with UpdateCubitStateMappable {
 }
 
 /// Checking cubit.
-final class UpdateCubit extends Cubit<UpdateCubitState> with LoggerMixin {
+final class UpdateCubit extends Cubit<UpdateCubitState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// [mirror] and [githubVersionInfo] replace the network sources in tests. [channel] is the one the user chose

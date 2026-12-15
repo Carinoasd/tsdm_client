@@ -13,8 +13,8 @@ import 'package:tsdm_client/widgets/custom_alert_dialog.dart';
 import 'package:tsdm_client/widgets/section_list_tile.dart';
 import 'package:tsdm_client/widgets/section_switch_list_tile.dart';
 
-/// The 發帖 group of the settings: whether images open the editor before every upload, and the size and quality they
-/// go up with.
+/// The 發帖 group of the settings: whether images open the editor before every upload, the size and quality they go up
+/// with, and whether photos go without their location.
 class UploadImageSettingsGroup extends StatelessWidget {
   /// Constructor.
   const UploadImageSettingsGroup(this.settings, {super.key});
@@ -59,6 +59,14 @@ class UploadImageSettingsGroup extends StatelessWidget {
               ..add(SettingsValueChanged(SettingsKeys.uploadImageMaxSide, chosen.$1))
               ..add(SettingsValueChanged(SettingsKeys.uploadImageQuality, chosen.$2));
           },
+        ),
+        SectionSwitchListTile(
+          key: const ValueKey('settings-remove-image-location'),
+          secondary: const Icon(Icons.location_off_outlined),
+          title: Text(tr.removeLocation),
+          subtitle: Text(tr.removeLocationDetail),
+          value: settings.removeImageLocation,
+          onChanged: (v) => context.read<SettingsBloc>().add(SettingsValueChanged(SettingsKeys.removeImageLocation, v)),
         ),
       ],
     );

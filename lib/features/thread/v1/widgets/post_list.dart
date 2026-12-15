@@ -183,6 +183,9 @@ class PostListState extends State<PostList> with LoggerMixin {
   Timer? _holdTimer;
   int _holdCorrections = 0;
 
+  /// The list is being moved by the hold of [_scrollToTarget] itself: the scroll it starts is not the member's.
+  bool _aligning = false;
+
   int _targetSerial = 0;
 
   /// The user scrolled up at least once: the page before is asked for only then, not right when a page in the middle
@@ -248,6 +251,29 @@ class PostListState extends State<PostList> with LoggerMixin {
     }
     _targetKey = key;
     unawaited(_scrollToTarget());
+  }
+
+  /// Whether the last floor of the list is at the top of the view or above it (read on into it), or the list cannot
+  /// scroll further down: the End key then goes on to the very end of the list.
+  bool get lastFloorReached {
+    if (!_listScrollController.hasClients) {
+      return false;
+    }
+    final position = _listScrollController.position;
+    if (!position.hasContentDimensions) {
+      return false;
+    }
+    if (position.pixels >= position.maxScrollExtent - 1) {
+      return true;
+    }
+    final last = widget.postList.lastOrNull;
+    final key = last == null ? null : _keyOfPid(last.postID);
+    final card = key == null ? null : _cards[key];
+    final box = card != null && card.mounted ? card.findRenderObject() : null;
+    if (box == null || !box.attached) {
+      return false;
+    }
+    return RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset <= position.pixels + 2;
   }
 
   /// Scrolls so that the floor after ([direction] > 0) or before ([direction] < 0) the one at the top of the list
@@ -321,7 +347,8 @@ class PostListState extends State<PostList> with LoggerMixin {
   /// The list's own `animateToItem` also aims at the item's raw offset, which lies past the end for the last post.
   ///
   /// So: jump to the post with the list's offset of it, then for about two seconds re-align its card with the exact,
-  /// range-clamped offset from the viewport every 100 ms. The hold ends as soon as the user touches the list.
+  /// range-clamped offset from the viewport every 100 ms. The hold ends as soon as the member scrolls the list in any
+  /// way (see the `Listener` around it and [_onScroll]).
   Future<void> _scrollToTarget() async {
     final key = _targetKey;
     if (!mounted || key == null || !_listScrollController.hasClients) {
@@ -339,21 +366,26 @@ class PostListState extends State<PostList> with LoggerMixin {
     } else {
       return;
     }
-    // A jump, not the list's `animateToItem`: its animation is nobody's to stop and kept ticking on a list already
-    // gone (the page left right after opening at a floor), throwing on every frame (GitHub #235). The hold below
-    // keeps the floor in place from here.
-    controller.jumpToItem(index: index, scrollController: _listScrollController, alignment: 0);
-    // The offset of the item is its raw one, past the end for the last floors: kept within the scroll range in the
-    // same frame, so nothing past the end (a blank) is ever painted. (`ListController.getOffsetToReveal` would give
-    // it first, but is only for tests.)
-    if (_listScrollController.hasClients) {
-      final position = _listScrollController.position;
-      if (position.hasContentDimensions) {
-        final clamped = position.pixels.clamp(position.minScrollExtent, position.maxScrollExtent);
-        if (clamped != position.pixels) {
-          position.jumpTo(clamped);
+    _aligning = true;
+    try {
+      // A jump, not the list's `animateToItem`: its animation is nobody's to stop and kept ticking on a list already
+      // gone (the page left right after opening at a floor), throwing on every frame (GitHub #235). The hold below
+      // keeps the floor in place from here.
+      controller.jumpToItem(index: index, scrollController: _listScrollController, alignment: 0);
+      // The offset of the item is its raw one, past the end for the last floors: kept within the scroll range in the
+      // same frame, so nothing past the end (a blank) is ever painted. (`ListController.getOffsetToReveal` would give
+      // it first, but is only for tests.)
+      if (_listScrollController.hasClients) {
+        final position = _listScrollController.position;
+        if (position.hasContentDimensions) {
+          final clamped = position.pixels.clamp(position.minScrollExtent, position.maxScrollExtent);
+          if (clamped != position.pixels) {
+            position.jumpTo(clamped);
+          }
         }
       }
+    } finally {
+      _aligning = false;
     }
     _holdCorrections = 0;
     _holdTimer?.cancel();
@@ -382,7 +414,12 @@ class PostListState extends State<PostList> with LoggerMixin {
     ).getOffsetToReveal(renderObject, 0).offset.clamp(position.minScrollExtent, position.maxScrollExtent);
     if ((position.pixels - target).abs() > 2) {
       _holdCorrections++;
-      position.jumpTo(target);
+      _aligning = true;
+      try {
+        position.jumpTo(target);
+      } finally {
+        _aligning = false;
+      }
     }
   }
 
@@ -425,6 +462,16 @@ class PostListState extends State<PostList> with LoggerMixin {
   bool _onScroll(ScrollNotification notification) {
     if (notification.depth != 0) {
       return false;
+    }
+    // A scroll the member started in a way no pointer down tells ends the hold of [_scrollToTarget]: a key (the
+    // framework's scroll keys and J/K animate the list, and so do Home and the reader's other ways to scroll it), a
+    // screen reader's scroll. Not the hold's own jumps, nor the list put back into its range once floors were laid
+    // out (a scroll that starts out of range); the corrections of the extents while floors are laid out start none.
+    if (notification is ScrollStartNotification &&
+        _holdTimer != null &&
+        !_aligning &&
+        !notification.metrics.outOfRange) {
+      _stopHold();
     }
     // The user scrolling towards the start of the floors (a drag, a fling, a mouse wheel), not the list placing itself.
     if (notification is UserScrollNotification && notification.direction == ScrollDirection.forward) {
@@ -688,9 +735,12 @@ class PostListState extends State<PostList> with LoggerMixin {
         child: NotificationListener<ScrollNotification>(
           onNotification: _onScroll,
           child: Listener(
-            // The user taking over ends the settle hold of [_scrollToTarget].
+            // The user taking over ends the settle hold of [_scrollToTarget]: a touch or a click, a mouse wheel (a
+            // pointer signal, no pointer down), two fingers on a trackpad (a pan, no pointer down either).
             behavior: HitTestBehavior.translucent,
             onPointerDown: (_) => _stopHold(),
+            onPointerSignal: (_) => _stopHold(),
+            onPointerPanZoomStart: (_) => _stopHold(),
             child: CustomScrollView(
               controller: _listScrollController,
               center: _belowKey,

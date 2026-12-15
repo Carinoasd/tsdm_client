@@ -6,6 +6,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/profile/models/secondary_title.dart';
 import 'package:tsdm_client/features/profile/repository/my_titles_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 part 'my_titles_cubit.mapper.dart';
@@ -51,7 +52,7 @@ final class MyTitlesState with MyTitlesStateMappable {
 }
 
 /// Cubit of my titles page.
-final class MyTitlesCubit extends Cubit<MyTitlesState> with LoggerMixin {
+final class MyTitlesCubit extends Cubit<MyTitlesState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// [onTitlesChanged] receives the titles every time they are read or the current one changed, so the badge of the

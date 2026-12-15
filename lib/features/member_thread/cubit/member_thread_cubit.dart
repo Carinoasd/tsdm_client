@@ -10,6 +10,7 @@ import 'package:tsdm_client/features/my_thread/utils/my_thread_page_parser.dart'
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:universal_html/html.dart' as uh;
@@ -184,7 +185,7 @@ MemberThreadSession _sessionNow() {
 /// session it was asked with: an answer that comes back after another account (or another session of the account)
 /// came into use is dropped and the list asked again, and an answer served to another account than the one asked
 /// with is a failure. The requests themselves are dropped by the net client once the account changed.
-final class MemberThreadCubit extends Cubit<MemberThreadState> with LoggerMixin {
+final class MemberThreadCubit extends Cubit<MemberThreadState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// The member is [uid] and/or [username], as the link named them ([memberThreadUrl]); [fid] is the forum the lists
@@ -386,11 +387,15 @@ final class MemberThreadCubit extends Cubit<MemberThreadState> with LoggerMixin 
           return;
         }
         final (items, nextPageUrl) = myThreadPageOf(value, url, reply: tab == MemberThreadTab.reply);
+        // A row may show up twice when the list changed between two page loads. A thread is told by its id, a reply
+        // by its link: the reply list has one row per reply, several of them in one thread.
+        String keyOf(MyThread e) => tab == MemberThreadTab.reply ? e.url : e.threadID;
+        final known = {for (final e in current.items) keyOf(e)};
         emit(
           state._with(
             tab,
             current.copyWith(
-              items: [...current.items, ...items],
+              items: [...current.items, ...items.where((e) => !known.contains(keyOf(e)))],
               nextPageUrl: () => nextPageUrl,
               pageNumber: current.pageNumber + 1,
               loadingMore: false,

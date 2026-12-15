@@ -205,6 +205,8 @@ class _OpenInAppPageState extends State<OpenInAppPage> {
                       controller: targetController,
                       autofocus: true,
                       keyboardType: TextInputType.url,
+                      textInputAction: TextInputAction.go,
+                      onFieldSubmitted: (_) => _open(),
                       decoration: appFieldDecoration(
                         label: availableResources[currentResourceIndex].typename(context),
                         icon: isUrl ? Icons.link_outlined : Icons.tag,

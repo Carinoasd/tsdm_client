@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:chat_bottom_container/chat_bottom_container.dart';
-import 'package:dart_bbcode_parser/dart_bbcode_parser.dart';
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +31,7 @@ import 'package:tsdm_client/features/local_draft/repository/local_draft_store.da
 import 'package:tsdm_client/features/local_draft/utils/draft_autosaver.dart';
 import 'package:tsdm_client/features/local_draft/utils/draft_text.dart';
 import 'package:tsdm_client/features/local_draft/widgets/draft_offer_banner.dart';
+import 'package:tsdm_client/features/local_notice/tap.dart' show routerTopLocation;
 import 'package:tsdm_client/features/multi_user/widgets/current_account_avatar.dart';
 import 'package:tsdm_client/features/post/models/post_form.dart';
 import 'package:tsdm_client/features/post/repository/post_edit_repository.dart';
@@ -53,6 +53,7 @@ import 'package:tsdm_client/utils/bbcode/spoiler_normalizer.dart';
 import 'package:tsdm_client/utils/browser_launcher.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/platform.dart';
+import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/heroes.dart';
 import 'package:tsdm_client/widgets/reply_bar/bloc/reply_bloc.dart';
@@ -99,7 +100,7 @@ BBCodeEditorController _editorControllerFor(String body, {String? delta}) {
   final parserEnabled = getIt.get<SettingsRepository>().currentSettings.enableEditorBBCodeParser;
   // FIXME: CAUTION! This initial delta parsing step may cause ui jank.
   return parserEnabled
-      ? buildBBCodeEditorController(initialDelta: parseBBCodeTextToDelta(body))
+      ? (buildBBCodeEditorController()..loadText(body, parse: true))
       : buildBBCodeEditorController(initialText: normalizeBlockMarkerNesting(body));
 }
 
@@ -255,6 +256,12 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
       // Now we already have an editor, not now override with another one.
       return;
     }
+    // Nothing is sent without an account (the box says so): a guest asking to reply (the end card's reply, the reply
+    // key, an exchange's "reply first", a floor's reply) goes to log in, instead of getting an editor that cannot send.
+    if (context.read<AuthenticationRepository>().currentUser == null) {
+      _askLogin();
+      return;
+    }
 
     // Here we actually want to ensure the editor is shown when user set hint
     // text: which means user want to reply to something.
@@ -361,6 +368,23 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
   void _showHint(String hint) {
     _shownHint = hint;
     controller.text = hint;
+  }
+
+  /// Take a guest asking to reply to the login page, as the other actions that need an account do (rating a thread,
+  /// adding to a collection): the thread page loads again for the account once logged in, and the reply goes out as
+  /// it. Outside a router, no page to go to, the guest is only told.
+  void _askLogin() {
+    final router = GoRouter.maybeOf(context);
+    if (router == null) {
+      showSnackBar(context: context, message: context.t.threadPage.needLogin, clearPrevious: true);
+      return;
+    }
+    // Asked twice before the page is up (a double tap): one login page.
+    if (routerTopLocation(router) == ScreenPaths.login) {
+      return;
+    }
+    // Completes only when the login page is closed, nothing to wait for.
+    router.pushNamed(ScreenPaths.login).ignore();
   }
 
   /// Look at the target of the draft after this frame (the page told more, another floor was picked).
@@ -536,7 +560,7 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
         // above the gesture bar. Hosts do not wrap the bar in a horizontal SafeArea, which left a blank strip beside
         // the bar (feedback 110): with one, the insets are already consumed here and this adds nothing.
         final sideInsets = MediaQuery.paddingOf(context);
-        final field = TextField(
+        final textField = TextField(
           key: const ValueKey('reply-bar-field'),
           controller: controller,
           readOnly: true,
@@ -559,6 +583,15 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
           ),
           onTap: onTapCallback,
         );
+        // The box of a guest stays locked, but a tap on it, where a reply starts, leads to what it asks for: a login.
+        final field = hasLogin
+            ? textField
+            : GestureDetector(
+                key: const ValueKey('reply-bar-login'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _askLogin,
+                child: textField,
+              );
         return DecoratedBox(
           key: const ValueKey('reply-bar-background'),
           decoration: BoxDecoration(
@@ -1157,7 +1190,7 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
   /// Insert what the emoji panel gave: an emoji, or a saved image as BBCode. The panel stays open.
   void _insertPicked(String code) {
     if (isCustomImageBBCode(code)) {
-      _replyRichController.insertBBCode(code);
+      _replyRichController.insertBBCodeAtCursor(code);
     } else if (isCustomEmojiBBCode(code)) {
       // An attachment: its code goes in as text, as in the post editor.
       _replyRichController.insertTextAtCursor(code);
@@ -1801,7 +1834,7 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
                     return;
                   }
                   if (pickResult != null) {
-                    _replyRichController.insertBBCode(normalizeBlockMarkerNesting(pickResult.data));
+                    _replyRichController.insertBBCodeAtCursor(normalizeBlockMarkerNesting(pickResult.data));
                   }
                   focusNode.requestFocus();
                 },
@@ -2197,7 +2230,7 @@ final class ReplyBarController with LoggerMixin {
   void insertBBCode(String bbcode) {
     final state = _state;
     if (state != null) {
-      state._replyRichController.insertBBCode(bbcode);
+      state._replyRichController.insertBBCodeAtCursor(bbcode);
       return;
     }
     final outer = _outerTextController;

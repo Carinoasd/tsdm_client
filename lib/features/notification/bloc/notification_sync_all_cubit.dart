@@ -10,6 +10,7 @@ import 'package:tsdm_client/features/notification/repository/notification_info_r
 import 'package:tsdm_client/features/notification/repository/notification_sync_all_repository.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 part 'notification_sync_all_cubit.mapper.dart';
@@ -25,7 +26,7 @@ part 'notification_sync_all_state.dart';
 /// [NotificationInfoRepository.updateInfo] (never the server hint, never another account's counts), and the
 /// notification page is asked to rebuild its lists from storage without fetching again. Other accounts get no local
 /// push notification: the push always opens the current user's notification page.
-final class NotificationSyncAllCubit extends Cubit<NotificationSyncAllState> with LoggerMixin {
+final class NotificationSyncAllCubit extends Cubit<NotificationSyncAllState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// [autoNotificationCubit] and [notificationBloc] are optional so the cubit can run without the UI stack (tests).

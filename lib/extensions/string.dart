@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:html/parser.dart' as h;
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/extensions/uri.dart';
+import 'package:tsdm_client/features/blocking/utils/forum_url.dart' show safeQueryParameters;
 import 'package:tsdm_client/features/member_thread/utils/member_thread_url.dart';
 import 'package:tsdm_client/features/post/models/models.dart';
 import 'package:tsdm_client/instance.dart';
@@ -86,7 +87,8 @@ extension ParseUrl on String {
     if (uri == null || !uri.isForumOrRelative) {
       return null;
     }
-    final queryParameters = uri.tryGetQueryParameters();
+    // Read without an error logged: a query that does not decode is content of a post, not an error of the app.
+    final queryParameters = safeQueryParameters(uri) ?? _queryWithoutHighlight(uri);
     if (queryParameters == null) {
       return null;
     }
@@ -500,7 +502,10 @@ extension ParseUrl on String {
   /// 3. In query parameters, contains key 'uid' or 'username'. (email ignored).
   /// 4. In query parameters, value of 'ac' is neither 'usergroup' nor 'credit'.
   bool get isUserSpaceUrl {
-    final args = tryParseAsUri().tryGetQueryParameters();
+    // Asked of every link of a post as it is built: one that does not parse, or whose query does not decode (`%D6` of
+    // an old GBK link), is none, without an error logged for it at each build.
+    final uri = Uri.tryParse(this);
+    final args = uri == null ? null : safeQueryParameters(uri);
     if (args == null) {
       return false;
     }
@@ -645,4 +650,17 @@ extension ObsecureStringExt on String {
 
     return replaceRange(0, length, List.generate(length, (_) => '*').join());
   }
+}
+
+/// The query of [uri] without its `highlight` pairs, when they are what does not decode; null when the query has none,
+/// or another pair does not decode either.
+///
+/// `highlight` holds the words of the search a link to a thread came from, which the thread page only marks; an old
+/// search wrote them in GBK (`forum.php?mod=viewthread&tid=1&highlight=%D6%D0`), and its links are in old posts. Such a
+/// link still leads to its thread, as on the web page. No other pair is left out: one that says where a link leads
+/// (a member's name, a tag, the words of a search) would then lead elsewhere.
+Map<String, String>? _queryWithoutHighlight(Uri uri) {
+  final pairs = uri.query.split('&');
+  final rest = pairs.where((pair) => pair.split('=').first != 'highlight').toList();
+  return rest.length == pairs.length ? null : safeQueryParameters(uri.replace(query: rest.join('&')));
 }

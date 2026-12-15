@@ -5,6 +5,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/pokemon/models/models.dart';
 import 'package:tsdm_client/features/pokemon/repository/pokemon_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 /// Loading status of the pokemon center.
 enum PokemonStatus {
@@ -174,7 +175,7 @@ final class PokemonState {
 }
 
 /// Cubit of the pokemon center, loading the plugin JSON API and running actions.
-class PokemonCubit extends Cubit<PokemonState> {
+class PokemonCubit extends Cubit<PokemonState> with DropEmitAfterClose {
   /// [repository] is injectable for tests.
   PokemonCubit({PokemonRepository? repository})
     : _repository = repository ?? PokemonRepository(),

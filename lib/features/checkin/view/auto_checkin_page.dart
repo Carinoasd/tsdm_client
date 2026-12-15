@@ -4,6 +4,7 @@ import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/checkin/bloc/auto_checkin_bloc.dart';
 import 'package:tsdm_client/features/checkin/models/models.dart';
+import 'package:tsdm_client/features/checkin/utils/auto_checkin_summary.dart';
 import 'package:tsdm_client/features/checkin/widgets/auto_checkin_user_card.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/shared/models/models.dart';
@@ -41,6 +42,17 @@ class _AutoCheckinPageState extends State<AutoCheckinPage> {
             succeededList = s;
             failedList = f;
         }
+        // "Already checked in" comes in the failed list, yet the account is checked in today: it is counted and listed
+        // with the successes.
+        succeededList = [
+          ...succeededList,
+          for (final (user, result) in failedList)
+            if (!isCheckinFailure(result)) (user, result),
+        ];
+        failedList = [
+          for (final (user, result) in failedList)
+            if (isCheckinFailure(result)) (user, result),
+        ];
         final running = [for (final e in runningList) AutoCheckinUserCard(e, tr.user.running)];
         final waiting = [for (final e in waitingList) AutoCheckinUserCard(e, tr.user.waiting)];
         final succeeded = [
@@ -64,9 +76,7 @@ class _AutoCheckinPageState extends State<AutoCheckinPage> {
               // Ok to use record.
               // ignore: avoid_positional_fields_in_records
               CheckinResult.message(context, e.$2),
-              // Ok to use record.
-              // ignore: avoid_positional_fields_in_records
-              failure: e.$2 is! CheckinResultAlreadyChecked,
+              failure: true,
             ),
         ];
         final total = running.length + waiting.length + succeeded.length + failed.length;

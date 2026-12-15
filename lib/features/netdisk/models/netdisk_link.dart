@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:tsdm_client/features/blocking/utils/forum_url.dart';
 
 /// A kind of online storage service, recognised by the host of a link.
 @immutable
@@ -37,6 +38,10 @@ final class NetdiskLink {
 
   /// The url to open: carries the extract code when [NetdiskProvider.codeParam] allows it, the one shown on the chip
   /// even where the url itself holds another.
+  ///
+  /// A query that cannot be decoded (an escape that is no UTF-8: old Chinese sites write GBK ones) cannot be rebuilt
+  /// from its pairs either: the code is put at its end, in place of any pair of that name, and every other pair stays
+  /// as written.
   String get openUrl {
     final param = provider.codeParam;
     final code = extractCode;
@@ -44,10 +49,22 @@ final class NetdiskLink {
       return url;
     }
     final uri = Uri.tryParse(url);
-    if (uri == null || uri.queryParameters[param] == code) {
+    if (uri == null) {
       return url;
     }
-    return uri.replace(queryParameters: {...uri.queryParameters, param: code}).toString();
+    final query = safeQueryParameters(uri);
+    if (query == null) {
+      final pairs = [
+        for (final pair in uri.query.split('&'))
+          if (pair.split('=').first != param) pair,
+        '$param=${Uri.encodeQueryComponent(code)}',
+      ];
+      return uri.replace(query: pairs.join('&')).toString();
+    }
+    if (query[param] == code) {
+      return url;
+    }
+    return uri.replace(queryParameters: {...query, param: code}).toString();
   }
 
   /// Whether [extractCode] has to be copied by hand before opening: it is not part of [openUrl].

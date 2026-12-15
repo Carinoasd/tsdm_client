@@ -7,6 +7,7 @@ import 'package:tsdm_client/features/checkin/utils/checkin_day.dart';
 import 'package:tsdm_client/features/home_widget/repository/home_widget_channel.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_state_cubit.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// What the home screen widget was last told.
@@ -70,7 +71,7 @@ final class HomeWidgetSnapshot {
 /// initial state while the widget may show what the background service brought, so the first push carries the account
 /// and its check-in (from storage, once read) and leaves the counts as they are. The state is the snapshot pushed
 /// last, for tests.
-final class HomeWidgetSyncCubit extends Cubit<HomeWidgetSnapshot?> with LoggerMixin {
+final class HomeWidgetSyncCubit extends Cubit<HomeWidgetSnapshot?> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// [unread] is the `NotificationStateCubit`'s stream; [accounts] is the storage's `allAccountsStream`; [auth] is the

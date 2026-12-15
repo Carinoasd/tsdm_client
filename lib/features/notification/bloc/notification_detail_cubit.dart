@@ -7,6 +7,7 @@ import 'package:tsdm_client/features/notification/repository/notification_reposi
 import 'package:tsdm_client/features/post_report/utils/report_page_context.dart';
 import 'package:tsdm_client/features/thread/v1/utils/parse_thread_document.dart';
 import 'package:tsdm_client/shared/models/models.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:universal_html/html.dart' as uh;
 
@@ -15,7 +16,7 @@ part 'notification_detail_cubit.mapper.dart';
 part 'notification_detail_state.dart';
 
 /// Cubit of the notification detail page.
-class NotificationDetailCubit extends Cubit<NotificationDetailState> with LoggerMixin {
+class NotificationDetailCubit extends Cubit<NotificationDetailState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   NotificationDetailCubit({required NotificationRepository notificationRepository})
     : _notificationRepository = notificationRepository,

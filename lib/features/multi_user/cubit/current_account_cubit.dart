@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/shared/models/models.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// The account this device acts as, and whether more than one account is saved (GitHub #184).
@@ -45,7 +46,7 @@ final class CurrentAccountState {
 /// Follows the logged in account and the saved accounts, so pages can tell which account they act as (GitHub #184).
 ///
 /// Users with several accounts sometimes replied with the wrong one: only the homepage showed the avatar.
-final class CurrentAccountCubit extends Cubit<CurrentAccountState> with LoggerMixin {
+final class CurrentAccountCubit extends Cubit<CurrentAccountState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// [currentUser] reads the logged in account, re-read on every [authStatus] event. [accounts] streams the saved

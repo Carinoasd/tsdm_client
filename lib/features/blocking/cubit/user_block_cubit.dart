@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/blocking/repository/user_block_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// Holds the local block list of the current account and follows account switches.
@@ -13,7 +14,7 @@ import 'package:tsdm_client/utils/logger.dart';
 /// accounts are ignored. A failed read keeps the last known list of the same account, or stays unknown ("failed"):
 /// then the list is read again after each of [retryDelays], on the next auth event of the same account, and on
 /// [reload].
-final class UserBlockCubit extends Cubit<UserBlockList> with LoggerMixin {
+final class UserBlockCubit extends Cubit<UserBlockList> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// [currentUid] returns the uid of the account this device acts as, it is read again on every [authStatus] event.

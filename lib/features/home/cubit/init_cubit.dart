@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/image_cache_provider/image_cache_provider.dart';
 import 'package:tsdm_client/shared/providers/image_cache_provider/image_cache_trim.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/platform.dart';
 
@@ -17,7 +18,7 @@ part 'init_cubit.mapper.dart';
 part 'init_state.dart';
 
 /// Cubit to do some initializing work during app start.
-final class InitCubit extends Cubit<InitState> with LoggerMixin {
+final class InitCubit extends Cubit<InitState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   InitCubit() : super(const InitState());
 

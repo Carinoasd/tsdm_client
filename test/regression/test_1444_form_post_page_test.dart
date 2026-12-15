@@ -470,11 +470,17 @@ void main() {
       ..addAll([_json('preview_errors'), _json('preview_ok')]);
     await pump(tester);
 
-    // Nothing filled: the app's own checks, nothing sent.
+    // Nothing filled: the app's own checks, nothing sent. What to put right is listed over the form, closed (a tap
+    // beside it) to go on.
+    final titleRequired = context(tester).t.formPost.required(label: '标题');
     await tester.tap(find.byKey(const ValueKey('post-edit-publish')));
     await _settle(tester);
     expect(forum.posts, isEmpty);
-    expect(find.text(context(tester).t.formPost.required(label: '标题')), findsWidgets);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text(titleRequired)), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text(titleRequired), findsOneWidget, reason: 'on its field');
 
     await tester.enterText(_field('标题'), 'AP290 測試');
     await choose(tester, '网盘', '百度网盘');
@@ -487,12 +493,16 @@ void main() {
     await tester.tap(find.widgetWithText(FilterChip, 'LOG'));
     await tester.pumpAndSettle();
 
-    // The forum's preview refuses: its errors on their fields, nothing posted.
+    // The forum's preview refuses: its errors listed and on their fields, nothing posted.
+    const linkError = '「网盘链接」必须是 http:// 或 https:// 开头的网址';
     await tester.tap(find.byKey(const ValueKey('post-edit-publish')));
     await _settle(tester);
     expect(forum.posts, hasLength(1));
     expect(forum.posts.single.$1.queryParameters['id'], 'formpost:preview');
-    expect(find.text('「网盘链接」必须是 http:// 或 https:// 开头的网址'), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text(linkError)), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.text(linkError), findsOneWidget);
 
     // Accepted: confirmed, then posted with the preview's title and post.
     await tester.tap(find.byKey(const ValueKey('post-edit-publish')));

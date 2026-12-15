@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/draft_box/models/draft_data.dart';
 import 'package:tsdm_client/features/draft_box/repository/draft_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 /// Account-scoped draft snapshots.
 final class DraftState {
@@ -38,7 +39,7 @@ final class DraftState {
 }
 
 /// Drops stale refreshes, page loads and edit resolutions across account changes.
-class DraftCubit extends Cubit<DraftState> {
+class DraftCubit extends Cubit<DraftState> with DropEmitAfterClose {
   /// Constructor.
   DraftCubit({required this.currentUid, required this.repository}) : super(const DraftState());
 

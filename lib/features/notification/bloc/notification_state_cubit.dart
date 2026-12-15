@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:bloc/bloc.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:tsdm_client/features/notification/repository/notification_info_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 part 'notification_state_cubit.mapper.dart';
 
@@ -39,7 +40,7 @@ final class NotificationStateInfo with NotificationStateInfoMappable {
 /// app lifetime and may change often. A often changing state is not recommended
 /// to store with other fragment type state as it will trigger unwanted state
 /// update.
-final class NotificationStateCubit extends Cubit<NotificationStateInfo> {
+final class NotificationStateCubit extends Cubit<NotificationStateInfo> with DropEmitAfterClose {
   /// Constructor.
   NotificationStateCubit(NotificationInfoRepository infoRepository)
     : _infoRepository = infoRepository,

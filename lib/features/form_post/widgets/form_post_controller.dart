@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:tsdm_client/features/form_post/models/form_post.dart';
 import 'package:tsdm_client/features/form_post/utils/form_post_rules.dart';
@@ -308,6 +309,15 @@ final class FormPostController extends ChangeNotifier {
     }
   }
 
+  /// Show the group holding the field [key] when it is not shown: a field listed with a problem ([problems]) is gone
+  /// to, which may be before the check that shows the groups with a mark ([showIssues]). Nothing once disposed: the
+  /// list may outlive the form (another account signed in meanwhile drops it).
+  void showMoreOf(String key) {
+    if (_disposed) return;
+    final index = _more?.groups.indexWhere((group) => group.contains(key)) ?? -1;
+    if (index >= 0 && _moreOpen.add(index)) notifyListeners();
+  }
+
   /// Show the first group not shown (the website's add button under the groups); the key of its first field, to put
   /// the cursor in, null when every group is shown.
   String? openMoreGroup() {
@@ -428,6 +438,8 @@ final class FormPostController extends ChangeNotifier {
     _moreOpen.clear();
     _openMoreWithValues();
     _errors.clear();
+    _toldByForum = false;
+    _lastFilled = null;
     srcToken = '';
     metaToken = '';
     coverAids.clear();
@@ -461,6 +473,7 @@ final class FormPostController extends ChangeNotifier {
   /// as when it gives a later link an address), which no widget would show. An error of a field of a group not shown
   /// ([moreHidden]) shows the group. [also]: the app's own, by key ([tagIssues]).
   void showErrors(List<FormPostError> errors, {Map<String, String> also = const {}}) {
+    _toldByForum = true;
     _errors
       ..clear()
       ..addAll(also);
@@ -480,6 +493,7 @@ final class FormPostController extends ChangeNotifier {
   /// Show the app's own [issues] ([formPostIssues], the price and the tags) on their fields, the groups of fields not
   /// shown that have one too ([moreShown]).
   void showIssues(Map<String, String> issues) {
+    _toldByForum = false;
     _errors
       ..clear()
       ..addAll(issues);
@@ -489,21 +503,46 @@ final class FormPostController extends ChangeNotifier {
 
   /// Clear the errors shown.
   void clearErrors() {
+    _toldByForum = false;
     if (_errors.isEmpty) return;
     _errors.clear();
     notifyListeners();
   }
 
-  /// The key of the first field with an error, in the order of the form: the tags, the fields, the price, the form.
-  String? get firstErrorKey {
+  /// The keys an error is shown under, in the order of the form: the tags, the fields, the price, the form.
+  List<String> get _errorOrder {
     final tag = definition.bookTag;
-    final order = [
+    return [
       if (tag != null) ...[tag.name1, tag.name2],
       ...?_template?.fields.map((f) => f.key),
       '_price',
       '',
     ];
-    return order.where(_errors.containsKey).firstOrNull;
+  }
+
+  /// The key of the first field with an error, in the order of the form ([_errorOrder]).
+  String? get firstErrorKey => _errorOrder.where(_errors.containsKey).firstOrNull;
+
+  /// Whether the errors shown are those of the forum's preview ([showErrors]), not the app's own ([showIssues]).
+  bool _toldByForum = false;
+
+  /// What is wrong with the form as it is now, in words by key, in the order of the form ([_errorOrder]): [found], what
+  /// the app's own checks find now ([issues]), then what the forum's preview told last ([showErrors]) of what they
+  /// find nothing wrong with.
+  ///
+  /// The app cannot check again what the forum told: it stays until its field is edited, as its mark does (that of the
+  /// form as a whole until the next check), or until the form hides the field ([hidden]: not sent, nowhere to go to).
+  /// A mark of the app's own check ([showIssues]) is no problem by itself: what it told may have been put right from
+  /// another field (a link pasted chooses the drive marked as missing), and [found] has it for as long as it is true.
+  Map<String, String> problems(Map<String, String> found) {
+    final hiddenNow = _toldByForum ? hidden : const <String>{};
+    final all = {
+      if (_toldByForum)
+        for (final MapEntry(:key, :value) in _errors.entries)
+          if (!hiddenNow.contains(key)) key: value,
+      ...found,
+    };
+    return {for (final key in _errorOrder) key: ?all[key]};
   }
 
   /// The texts the member must fix before anything is sent, by key: the required tags, the fields ([formPostIssues],
@@ -684,6 +723,146 @@ final class FormPostController extends ChangeNotifier {
       if (now.isNotEmpty && now != read && !(f.isMulti && read.isEmpty)) out.add(f.nameIn(en: en));
     }
     return out;
+  }
+
+  Map<int, Map<String, Object>> _lastValues = const {};
+
+  /// The values of the thread the member sent last in this forum with each template, by template id
+  /// (`FormPostLastValuesStore`): what [fillLastValues] fills the empty fields with.
+  Map<int, Map<String, Object>> get lastValues => _lastValues;
+
+  set lastValues(Map<int, Map<String, Object>> values) {
+    _lastValues = values;
+    notifyListeners();
+  }
+
+  /// What [fillLastValues] filled, by key (the value before and the value put), and the groups of [more] the values
+  /// showed; null when there is nothing to take out ([undoLastValues]).
+  ({Map<String, (Object, Object)> values, Set<int> shown})? _lastFilled;
+
+  /// How many fields [fillLastValues] filled that [undoLastValues] would take out, 0 for none.
+  int get lastValuesFilled => _lastFilled?.values.length ?? 0;
+
+  /// [value] as it may go into [field] now, null when it does not fit or is not to be kept: the choices of a checkbox
+  /// it still offers (null for none), a choice of a select or a radio it still offers, a text of one line holding no
+  /// address ([formPostHasLink]: a field may be given a link the template does not expect), trimmed.
+  static Object? _keepable(FormPostField field, Object? value) {
+    if (field.isList) {
+      if (value is! List) return null;
+      final choices = [
+        for (final o in field.options)
+          if (value.contains(o.value)) o.value,
+      ];
+      return choices.isEmpty ? null : choices;
+    }
+    if (value is! String) return null;
+    final text = value.trim();
+    if (text.isEmpty || text.contains(FormPostField.lineBreaks) || formPostHasLink(text)) return null;
+    final choice = field.type == FormPostFieldType.select || field.type == FormPostFieldType.radio;
+    return choice && !field.options.any((o) => o.value == text) ? null : text;
+  }
+
+  /// The values to keep for the next thread of this template in the forum ([lastValues]), by key: those of the fields
+  /// [formPostRememberable] allows that the form shows and sends ([hidden]), as far as they are to be kept
+  /// ([_keepable]). Nothing while the member writes with the forum's editor ([bypass]): the form is not what is sent.
+  Map<String, Object> get valuesToRemember {
+    final t = _template;
+    if (t == null || _bypass) return const {};
+    final hiddenNow = hidden;
+    return {
+      for (final f in t.fields)
+        if (!hiddenNow.contains(f.key) && formPostRememberable(t, f)) f.key: ?_keepable(f, valueOf(f)),
+    };
+  }
+
+  /// The values [fillLastValues] would put now, by field: into each field shown ([hidden] for [hiddenNow]) and empty
+  /// that [formPostRememberable] allows, the value kept for it with the template chosen when it still fits
+  /// ([_keepable]: a choice no longer offered, a value a file changed by hand to hold an address, are left out).
+  Map<FormPostField, Object> _fillable(Set<String> hiddenNow) {
+    final t = _template;
+    final kept = t == null ? null : _lastValues[t.id];
+    if (t == null || kept == null || kept.isEmpty) return const {};
+    return {
+      for (final f in t.fields)
+        if (!hiddenNow.contains(f.key) && formPostRememberable(t, f) && formPostValueStr(valueOf(f)).trim().isEmpty)
+          f: ?_keepable(f, kept[f.key]),
+    };
+  }
+
+  /// Whether [fillLastValues] would fill a field now: not again before [undoLastValues], nor while the forum's editor
+  /// is chosen or a product page is read (its answer fills the form).
+  bool get canFillLastValues {
+    final t = _template;
+    // Nothing kept for the template: [hidden], which takes a while, is not computed.
+    return t != null &&
+        _lastFilled == null &&
+        !_bypass &&
+        !_fetching &&
+        (_lastValues[t.id]?.isNotEmpty ?? false) &&
+        _fillable(hidden).isNotEmpty;
+  }
+
+  /// Fill the empty fields with the values the member sent last in this forum with the template chosen ([lastValues]),
+  /// as far as each still fits; never a field holding something, a blank one counting as empty. A field a value shows
+  /// (a condition) is filled once shown; one the values filled hide in the end is put back as it was, not to come back
+  /// with a value when it shows again. The count of fields filled, which [undoLastValues] takes out.
+  int fillLastValues() {
+    final t = _template;
+    if (t == null || !canFillLastValues) return 0;
+    final shownBefore = {..._moreOpen};
+    final filled = <String, (Object, Object)>{};
+    // Each round fills fields not filled before, or ends: this ends. Not one empty any more alone: a checkbox given
+    // only a choice of blank value still reads as empty.
+    while (true) {
+      final next = [
+        for (final MapEntry(key: f, :value) in _fillable(hidden).entries)
+          if (!filled.containsKey(f.key)) (f, value),
+      ];
+      if (next.isEmpty) break;
+      for (final (f, value) in next) {
+        filled[f.key] = (valueOf(f), value);
+        setValue(f, value);
+      }
+    }
+    final hiddenNow = hidden;
+    for (final key in filled.keys.where(hiddenNow.contains).toList()) {
+      setValue(t.field(key)!, filled.remove(key)!.$1);
+    }
+    _hideEmptyGroups(_moreOpen.difference(shownBefore));
+    _lastFilled = filled.isEmpty ? null : (values: filled, shown: _moreOpen.difference(shownBefore));
+    notifyListeners();
+    return filled.length;
+  }
+
+  /// Take out what [fillLastValues] filled: each field back as it was, unless the member changed it since. A group of
+  /// [more] the values showed goes again when all its fields are empty after; one shown before the values stays, as
+  /// a group the member empties does ([moreShown]).
+  void undoLastValues() {
+    final t = _template;
+    final last = _lastFilled;
+    if (t == null || last == null) return;
+    _lastFilled = null;
+    for (final MapEntry(:key, value: (before, after)) in last.values.entries) {
+      final f = t.field(key);
+      final now = f == null ? null : valueOf(f);
+      final same = now is List && after is List ? listEquals(now, after) : now == after;
+      if (f != null && same) setValue(f, before);
+    }
+    _hideEmptyGroups(last.shown);
+    notifyListeners();
+  }
+
+  /// No longer show the groups [indices] of [more] the values of [fillLastValues] showed whose fields are all empty
+  /// now: a field filled then put back (hidden in the end, or the undo).
+  void _hideEmptyGroups(Set<int> indices) {
+    final t = _template;
+    final groups = _more?.groups ?? const <List<String>>[];
+    for (final i in indices) {
+      if (i < groups.length &&
+          groups[i].every((k) => formPostValueStr(_values[k] ?? t?.field(k)?.initialValue()).trim().isEmpty)) {
+        _moreOpen.remove(i);
+      }
+    }
   }
 
   /// The values as text, a line per field (`label：value`), for the list of local drafts and the forum's editor: as the

@@ -6,6 +6,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// A thread an account put aside to read later.
@@ -63,7 +64,7 @@ final class ReadLaterState {
 /// Follows the account in use as `RepliedThreadCubit` does; empty while no account is in use. Thread lists and the
 /// thread page read it through [isReadLater] and change it through [toggleReadLater]; the thread page takes a thread
 /// off with [remove] once read to its last floor.
-final class ReadLaterCubit extends Cubit<ReadLaterState> with LoggerMixin {
+final class ReadLaterCubit extends Cubit<ReadLaterState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// With [authenticationRepository] the cubit follows the current account; without it the list of [uid] is

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:tsdm_client/features/login_device/login_device_identity.dart';
+import 'package:tsdm_client/features/update/repository/skipped_update.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/site_check.dart';
@@ -280,7 +281,14 @@ final class BackupRepository with LoggerMixin {
   /// knows this device by ([LoginDeviceIdentity]), which another device restoring it would be logged out with, and
   /// what the web view of this device got by passing the browser check of the site in front of the forum
   /// ([SiteCheck]), a credential of this device and its address.
-  static final List<String> deviceSettings = [LoginDeviceIdentity.storageKey, SiteCheck.storageKey];
+  ///
+  /// Also the release the user skipped in the dialog of an available update ([skippedUpdateStorageKey]): the device
+  /// restoring the export was not asked about it.
+  static final List<String> deviceSettings = [
+    LoginDeviceIdentity.storageKey,
+    SiteCheck.storageKey,
+    skippedUpdateStorageKey,
+  ];
 
   /// Make a copy of [databaseFile] for export, without credentials.
   ///

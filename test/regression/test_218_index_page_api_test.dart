@@ -18,6 +18,7 @@
 /// page, parsed from its `document` as it always was.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -91,6 +92,9 @@ final class _Forum implements HttpClientAdapter {
   final _Answer Function(RequestOptions options) answer;
   final requests = <RequestOptions>[];
 
+  /// When set, every answer waits for it: the page is on its way.
+  Completer<void>? hold;
+
   List<RequestOptions> get gets => requests.where((e) => e.method == 'GET').toList();
 
   @override
@@ -100,6 +104,9 @@ final class _Forum implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+    if (hold case final hold?) {
+      await hold.future;
+    }
     final a = answer(options);
     return ResponseBody.fromString(
       a.body,
@@ -121,8 +128,15 @@ final class _FakeAuth extends AuthenticationRepository {
   UserLoginInfo? user;
   final subject = BehaviorSubject<AuthStatus>();
 
+  /// The identity epoch a page is asked under, when set: another than the one its record checks (the repository's
+  /// own) tells that the session changed while the page was on its way.
+  int? askedEpoch;
+
   @override
   UserLoginInfo? get currentUser => user;
+
+  @override
+  int get identityEpoch => askedEpoch ?? super.identityEpoch;
 
   @override
   Stream<AuthStatus> get status => subject.stream;
@@ -135,6 +149,34 @@ final class _FakeAuth extends AuthenticationRepository {
 }
 
 T _right<T>(Either<AppException, T> either) => either.fold((e) => throw e, (v) => v);
+
+/// Run [body] in a zone of its own, as the app runs its pages (`runZonedGuarded` in `main.dart`): the errors nobody
+/// waited for that reached the zone, which the app takes for a crash (test_1486).
+Future<List<Object>> _uncaught(Future<void> Function() body) async {
+  final errors = <Object>[];
+  final ran = Completer<void>();
+  unawaited(
+    runZonedGuarded(() async {
+      try {
+        await body();
+        // An error of a future nobody listens to is told to the zone after the future ended.
+        await pumpEventQueue();
+      } finally {
+        ran.complete();
+      }
+    }, (e, _) => errors.add(e)),
+  );
+  await ran.future;
+  return errors;
+}
+
+/// Wait until [forum] was asked for the homepage.
+Future<void> _asked(_Forum forum) async {
+  for (var i = 0; i < 200 && !forum.gets.any((e) => e.uri.path == '/forum.php'); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+  expect(forum.gets.where((e) => e.uri.path == '/forum.php'), hasLength(1), reason: 'the page on its way');
+}
 
 void main() {
   setUpAll(() {
@@ -815,6 +857,45 @@ void main() {
       expect(bloc.state.pinnedThreadGroupList.map((e) => e.title), _tabs);
       expect(bloc.state.dailyRedPacket?.dateFlag, '20261001');
       expect(bloc.state.formHash, 'f1f2f3f4');
+    });
+
+    // The tab left (the bloc closed) while its page was on its way, the page then told to load again for the account
+    // in use now: a closed bloc takes no event, and the error of adding one reached the zone, which the app takes for
+    // a crash (the next start asked whether to report it).
+    test("the topics tab closed while another account's page was on its way: not asked again, no error", () async {
+      auth.user = const UserLoginInfo(uid: 36, username: 'Other');
+      final gate = forum.hold = Completer<void>();
+      final errors = await _uncaught(() async {
+        final bloc = TopicsBloc(
+          forumHomeRepository: forumHome,
+          authenticationRepository: auth,
+          favoriteRepository: favorites,
+        )..add(TopicsLoadRequested());
+        await _asked(forum);
+        await bloc.close();
+        gate.complete();
+      });
+      expect(errors, isEmpty);
+      expect(forum.gets.where((e) => e.uri.path == '/forum.php'), hasLength(1), reason: 'not asked again');
+      expect(forumHome.getCache()?.servedUid, 35, reason: 'the page came, after close');
+    });
+
+    test('the homepage closed while a page of an earlier session was on its way: not asked again, no error', () async {
+      auth.askedEpoch = 1;
+      final gate = forum.hold = Completer<void>();
+      final errors = await _uncaught(() async {
+        final bloc = HomepageBloc(
+          forumHomeRepository: forumHome,
+          profileRepository: ProfileRepository(),
+          authenticationRepository: auth,
+        )..add(HomepageRefreshRequested());
+        await _asked(forum);
+        await bloc.close();
+        gate.complete();
+      });
+      expect(errors, isEmpty);
+      expect(forum.gets.where((e) => e.uri.path == '/forum.php'), hasLength(1), reason: 'not asked again');
+      expect(forumHome.getCache()?.servedUid, 35, reason: 'the page came, after close');
     });
   });
 

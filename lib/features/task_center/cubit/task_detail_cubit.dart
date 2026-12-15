@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/task_center/models/task_center.dart';
 import 'package:tsdm_client/features/task_center/models/task_detail.dart';
 import 'package:tsdm_client/features/task_center/repository/task_center_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 /// Account-scoped snapshot of one task's page.
 final class TaskDetailState {
@@ -73,7 +74,7 @@ final class TaskDetailState {
 
 /// Loads one task's page and sends at most one apply, claim or give-up per confirmed tap, dropping whatever completes
 /// for another account.
-class TaskDetailCubit extends Cubit<TaskDetailState> {
+class TaskDetailCubit extends Cubit<TaskDetailState> with DropEmitAfterClose {
   /// Constructor.
   TaskDetailCubit({required this.taskId, required this.currentUid, required this.repository})
     : super(const TaskDetailState(loading: true));

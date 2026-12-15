@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/magic/models/magic_log.dart';
 import 'package:tsdm_client/features/magic/models/magic_models.dart';
 import 'package:tsdm_client/features/magic/repository/magic_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 /// One list of the log as last loaded.
 final class MagicLogTabState {
@@ -40,7 +41,7 @@ final class MagicLogState {
 }
 
 /// Loads the lists of the magic item log (GET only), dropping whatever completes for another account.
-class MagicLogCubit extends Cubit<MagicLogState> {
+class MagicLogCubit extends Cubit<MagicLogState> with DropEmitAfterClose {
   /// Constructor.
   MagicLogCubit({required this.currentUid, required this.repository}) : super(const MagicLogState());
 

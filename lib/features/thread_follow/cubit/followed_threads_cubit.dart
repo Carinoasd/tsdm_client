@@ -9,6 +9,7 @@ import 'package:tsdm_client/features/thread_follow/repository/followed_thread_st
 import 'package:tsdm_client/features/thread_follow/utils/followed_thread_check.dart';
 import 'package:tsdm_client/features/thread_follow/utils/followed_thread_fetch.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// The threads the account in use follows.
@@ -43,7 +44,7 @@ final class FollowedThreadsState {
 /// foreground) a heartbeat ([followedThreadHeartbeat]) checks the threads of the account in use when a check is due
 /// ([followedThreadsTick]); the Android background message service runs the same check, the two share the interval
 /// through the settings table. What the service stored is read again on every heartbeat and with [reload].
-final class FollowedThreadsCubit extends Cubit<FollowedThreadsState> with LoggerMixin {
+final class FollowedThreadsCubit extends Cubit<FollowedThreadsState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// [fetchFor] builds the check of one thread for an account (its own client); [announce] posts the notification of

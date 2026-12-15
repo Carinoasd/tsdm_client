@@ -4,6 +4,7 @@ import 'package:bloc/bloc.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:flutter/material.dart';
 import 'package:tsdm_client/features/theme/dark_schedule.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 part 'theme_cubit.mapper.dart';
 
@@ -15,7 +16,7 @@ part 'theme_state.dart';
 /// at the next boundary of the window ([Timer]), at most [maxTimerWait] away so a sleeping device or a changed clock
 /// is caught up with soon, and works the time out again when the app comes back to the foreground
 /// ([observeLifecycle]), as the timer does not run while the app sleeps.
-class ThemeCubit extends Cubit<ThemeState> with WidgetsBindingObserver {
+class ThemeCubit extends Cubit<ThemeState> with WidgetsBindingObserver, DropEmitAfterClose {
   /// Constructor.
   ///
   /// [now] tells the time of day, the clock of the device by default.

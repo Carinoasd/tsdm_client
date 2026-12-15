@@ -103,15 +103,21 @@ void _use(_Forum forum) => getIt.registerFactory<NetClientProvider>(
 
 bool _asksLean(RequestOptions o) => o.uri.queryParameters['tsdmapp'] == 'json' && o.uri.queryParameters['nodoc'] == '1';
 
-/// The test forum's lists of uid 31 as uid 35 sees them, by `type` and `page`.
+/// The test forum's lists of uid 31 as uid 35 sees them, by `type` and `page`. Page 2, the last one, holds three rows
+/// page 1 does not hold (the forum lists a row on one page): three threads of the second page of the fixtures, or
+/// three other replies in the first threads.
 _Answer _member31(RequestOptions o) {
   final reply = o.uri.queryParameters['type'] == 'reply';
   final json = _json(reply ? 'mythread_v9_other_reply.json' : 'mythread_v9_other.json');
   if (o.uri.queryParameters['page'] == '2') {
+    final rows = (reply ? json : _json('mythread_v9_thread_p2.json'))['threads'] as List;
     json
       ..['page'] = 2
       ..['has_next'] = 0
-      ..['threads'] = (json['threads'] as List).take(3).toList();
+      ..['threads'] = [
+        for (final row in rows.take(3).cast<Map<String, dynamic>>())
+          if (reply) {...row, 'pid': (row['pid'] as int) + 100000} else row,
+      ];
   }
   return _api(json);
 }

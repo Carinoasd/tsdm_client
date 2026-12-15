@@ -234,7 +234,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
     final end = [
       const _BehaviorSection(),
       SettingsSelect(
-        select: (m) => (m.uploadImageMaxSide, m.uploadImageQuality, m.editImageBeforeUpload),
+        select: (m) => (m.uploadImageMaxSide, m.uploadImageQuality, m.editImageBeforeUpload, m.removeImageLocation),
         builder: (context, _) => UploadImageSettingsGroup(context.read<SettingsBloc>().state.settingsMap),
       ),
       const _NoticeSyncSection(),

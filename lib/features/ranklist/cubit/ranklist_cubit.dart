@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/ranklist/models/ranklist.dart';
 import 'package:tsdm_client/features/ranklist/repository/ranklist_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 
 /// Status of a ranking tab.
@@ -58,7 +59,7 @@ final class RanklistState {
 }
 
 /// Loads one ranking.
-final class RanklistCubit extends Cubit<RanklistState> {
+final class RanklistCubit extends Cubit<RanklistState> with DropEmitAfterClose {
   /// Constructor.
   RanklistCubit({required this.kind, required RanklistRepository repository})
     : _repository = repository,

@@ -208,10 +208,14 @@ class _NoticeDetailPage extends State<NoticeDetailPage> with LoggerMixin {
                   actions: [
                     const BackToHomeButton(),
                     IconButton(
-                      icon: const Icon(Icons.open_in_new_outlined),
-                      tooltip: context.t.general.openInBrowser,
+                      icon: const Icon(Icons.article_outlined),
+                      tooltip: context.t.noticePage.noticeDetailPage.openThread,
                       onPressed: () async {
                         if (_tid == null || _page == null || _pid == null) {
+                          // The page of the floor is not known: the web page the forum's redirect landed on named
+                          // none, or the notice is loading or failed to load. The notice's findpost link leads the
+                          // thread page to the floor all the same.
+                          await context.dispatchAsUrl(widget.url);
                           return;
                         }
                         info('find post: tid:$_tid, page:$_page, pid:$_pid');

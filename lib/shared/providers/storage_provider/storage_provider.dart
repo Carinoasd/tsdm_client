@@ -16,6 +16,7 @@ import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/attachment_download/repository/attachment_download_manager.dart';
 import 'package:tsdm_client/features/attachment_download/repository/attachment_download_store.dart';
 import 'package:tsdm_client/features/floor_bookmark/repository/floor_bookmark_store.dart';
+import 'package:tsdm_client/features/form_post/repository/form_post_last_values_store.dart';
 import 'package:tsdm_client/features/local_draft/repository/local_draft_store.dart';
 import 'package:tsdm_client/features/sync/models/sync_removals.dart';
 import 'package:tsdm_client/shared/models/models.dart';
@@ -284,12 +285,14 @@ class StorageProvider with LoggerMixin {
   /// Delete the local marks of account [uid] removed from this device: the threads it replied to, its offline thread
   /// pages, the times it was polled for notifications, the threads it follows, the forums and keywords it watches
   /// (`ForumWatchStore`), the pages saved for the next start ([SavedAnswerStore]), the drafts its editors kept
-  /// ([LocalDraftStore]), the time it spent reading and its floor bookmarks ([FloorBookmarkStore]).
+  /// ([LocalDraftStore]), what it sent last with the forms plugin's forms ([FormPostLastValuesStore]), the time it
+  /// spent reading and its floor bookmarks ([FloorBookmarkStore]).
   Future<void> _deleteAccountMarks(int uid) async {
     _wroteCookieOf(uid);
     // The pages saved to show at the next start (the homepage, the guide) were served to the account.
     SavedAnswerStore.app?.forget(uid);
     LocalDraftStore.app?.forget(uid);
+    FormPostLastValuesStore.app?.forget(uid);
     await RepliedThreadDao(_db).deleteByUid(uid);
     await ReadLaterDao(_db).deleteByUid(uid);
     await OfflineThreadDao(_db).deleteByUid(uid);

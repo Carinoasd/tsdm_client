@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tsdm_client/features/account_security/models/account_security.dart';
 import 'package:tsdm_client/features/account_security/repository/account_security_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 /// Where a page of the account is.
 enum AccountPageStatus {
@@ -16,7 +17,7 @@ enum AccountPageStatus {
 }
 
 /// The account center page of account [uid]: its rows.
-final class AccountSecurityCubit extends Cubit<(AccountPageStatus, AccountSecurityOverview?)> {
+final class AccountSecurityCubit extends Cubit<(AccountPageStatus, AccountSecurityOverview?)> with DropEmitAfterClose {
   /// Constructor.
   AccountSecurityCubit({required AccountSecurityRepository repository, required this.uid})
     : _repository = repository,
@@ -91,7 +92,7 @@ final class AccountFormState {
 }
 
 /// The form of [method] in the account center of account [uid], opened with the form hash [formHash].
-final class AccountFormCubit extends Cubit<AccountFormState> {
+final class AccountFormCubit extends Cubit<AccountFormState> with DropEmitAfterClose {
   /// Constructor.
   AccountFormCubit({
     required AccountSecurityRepository repository,
@@ -223,7 +224,7 @@ final class PrivacySettingsState {
 }
 
 /// The privacy page of account [uid]: read every tab, change settings, save the changed tabs at once.
-final class PrivacySettingsCubit extends Cubit<PrivacySettingsState> {
+final class PrivacySettingsCubit extends Cubit<PrivacySettingsState> with DropEmitAfterClose {
   /// Constructor.
   PrivacySettingsCubit({required AccountSecurityRepository repository, required this.uid})
     : _repository = repository,

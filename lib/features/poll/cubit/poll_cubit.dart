@@ -6,6 +6,7 @@ import 'package:tsdm_client/features/poll/repository/poll_repository.dart';
 import 'package:tsdm_client/features/special_thread/repository/special_thread_repository.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/shared/models/models.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:universal_html/parsing.dart';
 
 /// Ephemeral poll UI state; never saved to disk.
@@ -44,7 +45,7 @@ final class PollState {
 }
 
 /// Serializes voting and discards completions from obsolete accounts/pages.
-class PollCubit extends Cubit<PollState> {
+class PollCubit extends Cubit<PollState> with DropEmitAfterClose {
   /// Constructor.
   PollCubit({required this.url, required this.currentUid, required this.repository, this.onVoted})
     : super(const PollState());

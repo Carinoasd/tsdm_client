@@ -7,6 +7,8 @@ import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/authentication/utils/logged_user_parser.dart';
 import 'package:tsdm_client/features/editor/utils/mention.dart';
 import 'package:tsdm_client/features/form_post/utils/form_post_rules.dart';
+import 'package:tsdm_client/features/my_thread/utils/my_thread_page_api.dart';
+import 'package:tsdm_client/features/my_thread/utils/my_thread_page_parser.dart';
 import 'package:tsdm_client/features/post/models/models.dart';
 import 'package:tsdm_client/features/post/models/post_form.dart';
 import 'package:tsdm_client/features/post/models/special_thread_form.dart';
@@ -168,6 +170,108 @@ final class PostEditRepository with LoggerMixin {
       if (parseLoggedUidFromDocument(document) != _ownerUid) return null;
       return isDraftThreadDocument(document);
     });
+  }
+
+  /// The new thread of forum [fid] titled [subject] that this account posted at [since] or later, as the first page of
+  /// its own threads ([myThreadThreadUrl]) lists it. Asked when the thread was sent and the forum's answer did not
+  /// tell whether it took it.
+  ///
+  /// The id of the thread found; `(tid: null)` when the list was read and shows none (not posted, or not listed yet:
+  /// the forum not done with it); null when the list could not be read for this account (the request failed, an error
+  /// status came, another account or a guest was served, the answer could not be parsed).
+  ///
+  /// A row is the thread when it is of forum [fid], titled [subject] (as the forum keeps it: [_sameTitle]) and no
+  /// draft, and was posted no earlier than [since] less [_postedSlack]: a thread of the same title posted before is
+  /// not it, nor a draft of the same title. The structured answer gives when a row was posted (`dateline`); the web
+  /// page only when it was last posted to, which is the posting itself only while nobody replied, so a web row
+  /// counts only without replies (one replied to within the minute the sending waited is missed: told not listed).
+  Future<({String? tid})?> findPostedThread({
+    required String fid,
+    required String subject,
+    required DateTime since,
+  }) async {
+    if (!isCurrent) return null;
+    // Whose list it is the answer tells (its `uid`, the page's `discuz_uid`): one of another account tells nothing.
+    final result = await _get(withTsdmAppJson(myThreadThreadUrl));
+    final Response<dynamic> response;
+    switch (result) {
+      case Left():
+        return null;
+      case Right(:final value):
+        response = value;
+    }
+    if (response.statusCode != HttpStatus.ok || tsdmAppAnswerWithoutPage(response.data)) return null;
+    final from = since.subtract(_postedSlack);
+    try {
+      if (myThreadApiAnswerOf(response.data) case final json?) {
+        if (myThreadApiViewerUid(json) != _ownerUid) return null;
+        for (final row in tsdmAppList(json['threads']).where(tsdmAppIsThreadRow)) {
+          final postedAt = tsdmAppTime(row['dateline']);
+          if ('${tsdmAppInt(row['fid'])}' == fid &&
+              _sameTitle(tsdmAppText(row['subject']), subject) &&
+              // A draft: `displayorder` -4, the page's "草稿箱".
+              tsdmAppInt(row['displayorder']) != -4 &&
+              postedAt != null &&
+              !postedAt.isBefore(from)) {
+            return (tid: '${tsdmAppInt(row['tid'])}');
+          }
+        }
+        return (tid: null);
+      }
+      final document = tsdmAppPageDocument(response.data);
+      if (parseLoggedUidFromDocument(document) != _ownerUid) return null;
+      final (rows, _) = parseMyThreadList(document);
+      for (final row in rows) {
+        final at = _webClockAt(row.latestReplyTime);
+        if (Uri.tryParse(row.forumUrl)?.queryParameters['fid'] == fid &&
+            _sameTitle(row.title, subject) &&
+            !row.stateSet.contains(ThreadStateModel.draft) &&
+            row.replyCount == 0 &&
+            at != null &&
+            !at.isBefore(from)) {
+          return (tid: row.threadID);
+        }
+      }
+      return (tid: null);
+    } on Object catch (e, st) {
+      // A list that could not be parsed tells nothing: the result stays unknown, as when the request failed.
+      handleRaw(e, st);
+      return null;
+    }
+  }
+
+  /// How much older than the time it was sent a thread found by [findPostedThread] may look: the forum's clock and
+  /// the device's may differ a little, and the web page tells the minute only.
+  static const _postedSlack = Duration(minutes: 5);
+
+  /// The instant of a [clock] the web page prints, read in the forum's own zone (UTC+8) as the app reads every page's
+  /// clock. A member who set another zone gets a clock that many hours off: east of it, an older thread of the same
+  /// title and forum may pass as new; west of it, the new one looks too old and is told not listed yet. The page's
+  /// clock was read as a time of the device's zone (`parseToDateTimeUtc8`): one that zone skips (the hour daylight
+  /// saving time begins) came out an hour later, and so does its instant here: such an older row may pass as new.
+  static DateTime? _webClockAt(DateTime? clock) => clock == null
+      ? null
+      : DateTime.utc(
+          clock.year,
+          clock.month,
+          clock.day,
+          clock.hour,
+          clock.minute,
+          clock.second,
+        ).subtract(const Duration(hours: 8));
+
+  /// Whether the title [listed] of a row is [subject] as sent: the forum trims the title and keeps it escaped
+  /// (`&amp;`, `&quot;`, `&lt;`, `&gt;`), which the structured answer gives as kept and the web page as shown; a tab is
+  /// a space to it. White space is folded on both sides.
+  static bool _sameTitle(String listed, String subject) {
+    String fold(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final shown = listed
+        .replaceAll('&quot;', '"')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&amp;', '&');
+    final sent = fold(subject);
+    return fold(listed) == sent || fold(shown) == sent;
   }
 
   static const _postSubmitTarget = '$baseUrl/forum.php?mod=post&action=edit&extra=&editsubmit=yes';

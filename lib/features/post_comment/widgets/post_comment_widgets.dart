@@ -383,9 +383,10 @@ class _PostCommentDialogState extends State<_PostCommentDialog> {
   Widget build(BuildContext context) {
     final tr = context.t.postComment;
     final form = _form;
-    // Not closed while the comment is out: the dialog says what the forum answered.
+    // Not closed while the comment is out: the dialog says what the forum answered. Nor by a tap outside, Esc or back
+    // while text is typed, which lives in this dialog only: Cancel drops it. An empty one closes on any of them.
     return PopScope(
-      canPop: !_sending,
+      canPop: !_sending && _controller.text.trim().isEmpty,
       child: AlertDialog(
         icon: const Icon(Icons.add_comment_outlined),
         title: Text(tr.title),

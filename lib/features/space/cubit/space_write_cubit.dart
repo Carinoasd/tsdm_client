@@ -5,6 +5,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/space/models/space_models.dart';
 import 'package:tsdm_client/features/space/repository/space_write_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 /// Where a form of the space is.
 enum SpaceWriteStatus {
@@ -81,7 +82,7 @@ final class SpaceWriteState<F> {
 }
 
 /// Shared by the new blog and the album upload pages: one form, for one account, sent once per tap.
-abstract base class _SpaceWriteCubit<F> extends Cubit<SpaceWriteState<F>> {
+abstract base class _SpaceWriteCubit<F> extends Cubit<SpaceWriteState<F>> with DropEmitAfterClose {
   _SpaceWriteCubit(this.repository, {Stream<AuthStatus>? authChanges}) : super(SpaceWriteState<F>()) {
     _authSubscription = authChanges?.listen((status) {
       if (status is AuthStatusAuthed && repository.belongsTo(status.userInfo.uid)) return;

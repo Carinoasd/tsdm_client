@@ -159,6 +159,8 @@ class _RegisterBodyState extends State<_RegisterBody> {
         return TextFormField(
           controller: _text(field),
           obscureText: !shown,
+          // The password and its confirmation: a password manager may offer a new strong one.
+          autofillHints: const [AutofillHints.newPassword],
           decoration: appFieldDecoration(
             label: field.label,
             helper: field.hint.isEmpty ? null : field.hint,

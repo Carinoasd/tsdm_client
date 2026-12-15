@@ -10,6 +10,7 @@ import 'package:tsdm_client/features/forum_watch/repository/forum_watch_store.da
 import 'package:tsdm_client/features/forum_watch/utils/forum_watch_check.dart';
 import 'package:tsdm_client/features/forum_watch/utils/forum_watch_fetch.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// What the account in use watches and what its check found.
@@ -57,7 +58,7 @@ enum ForumWatchChange {
 /// Follows the account in use as `FollowedThreadsCubit` does. While the app runs (all platforms; on iOS only in the
 /// foreground) a heartbeat ([forumWatchHeartbeat]) checks when a check is due ([forumWatchTick]); the Android
 /// background message service runs the same check, the two share the interval through the settings table.
-final class ForumWatchCubit extends Cubit<ForumWatchCubitState> with LoggerMixin {
+final class ForumWatchCubit extends Cubit<ForumWatchCubitState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// [fetchFor] builds the reading of the sources for an account (its own client); [announce] posts the notification

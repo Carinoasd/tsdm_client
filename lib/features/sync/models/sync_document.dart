@@ -31,7 +31,8 @@ const syncDraftsMax = 30;
 const syncDraftTombstonesMax = 200;
 
 /// Most bytes one draft item may take; a larger one goes without its editor document (`delta`), and stays on its
-/// device when that is not enough.
+/// device when that is not enough: the other devices never hold it, and it is kept aside there before what one of
+/// them wrote or deleted for its target takes its place (`SyncRepository`).
 const int syncDraftMaxBytes = 8 * 1024;
 
 /// Most bytes the drafts of a document take together, so the reading progress keeps the rest of the room.

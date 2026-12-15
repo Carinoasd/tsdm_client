@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:tsdm_client/features/rate/models/models.dart';
 import 'package:tsdm_client/features/rate/repository/rate_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
@@ -9,7 +10,7 @@ part 'rate_log_cubit.mapper.dart';
 part 'rate_log_state.dart';
 
 /// Cubit of rate log.
-final class RateLogCubit extends Cubit<RateLogState> with LoggerMixin {
+final class RateLogCubit extends Cubit<RateLogState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   RateLogCubit(this._repo) : super(const RateLogState());
 

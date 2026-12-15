@@ -11,6 +11,7 @@ import 'package:tsdm_client/features/notification/repository/notification_reposi
 import 'package:tsdm_client/features/notification/utils/fetch_bound.dart';
 import 'package:tsdm_client/features/notification/utils/poll_slot.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 part 'auto_notification_cubit.mapper.dart';
@@ -38,7 +39,7 @@ part 'auto_notification_state.dart';
 /// * User switching.
 ///
 /// Now we try to solve the chaos by adding mutex and state flag.
-final class AutoNotificationCubit extends Cubit<AutoNoticeState> with LoggerMixin {
+final class AutoNotificationCubit extends Cubit<AutoNoticeState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// [afterPoll] is called after every poll of the account in use, whatever came of it (fetched, skipped because the

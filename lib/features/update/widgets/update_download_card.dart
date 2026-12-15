@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tsdm_client/constants/layout.dart';
+import 'package:tsdm_client/features/attachment_download/utils/download_location.dart';
 import 'package:tsdm_client/features/update/cubit/update_download_cubit.dart';
 import 'package:tsdm_client/features/update/models/latest_version_info.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -94,10 +95,10 @@ class UpdateDownloadCard extends StatelessWidget {
                   sizedBoxW8H8,
                   Text(
                     progress == null
-                        ? tr.received(bytes: tr.bytes(count: state.received.toString()))
+                        ? tr.received(bytes: formatDownloadSize(state.received))
                         : tr.progress(
-                            received: tr.bytes(count: state.received.toString()),
-                            total: tr.bytes(count: state.total.toString()),
+                            received: formatDownloadSize(state.received),
+                            total: formatDownloadSize(state.total),
                             percent: (progress * 100).toStringAsFixed(0),
                           ),
                   ),

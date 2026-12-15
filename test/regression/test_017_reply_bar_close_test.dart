@@ -7,6 +7,7 @@ import 'package:tsdm_client/features/authentication/repository/authentication_re
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/providers.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
@@ -70,7 +71,8 @@ void main() {
   Future<(ReplyBarController, GlobalKey<_HostState>)> pumpPage(WidgetTester tester) async {
     final controller = ReplyBarController();
     final key = GlobalKey<_HostState>();
-    final auth = AuthenticationRepository();
+    // An account: only an account gets the editor, a guest goes to log in (test_1483).
+    final auth = AuthenticationRepository(user: const UserLoginInfo(username: 'Alice', uid: 1000));
     final bloc = ReplyBloc(replyRepository: const ReplyRepository());
     addTearDown(() async {
       await bloc.close();

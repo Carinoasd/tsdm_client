@@ -14,20 +14,23 @@ library;
 import 'dart:convert';
 
 import 'package:tsdm_client/constants/url.dart';
-import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/extensions/uri.dart';
+import 'package:tsdm_client/features/blocking/utils/forum_url.dart' show safeQueryParameters;
 import 'package:universal_html/html.dart' as uh;
 import 'package:universal_html/parsing.dart';
 
 /// Whether [url] is the download address of an attachment of this forum (`forum.php?mod=attachment&aid=…`, relative or
 /// on the forum's host); the attachments of other forums are links as before.
+///
+/// Asked of every link of a post as it is built: an address that does not parse, or whose query does not decode (`%D6`
+/// of an old GBK link), is none, read without an error or a log entry.
 bool isAttachmentDownloadUrl(String url) {
-  final uri = url.trim().tryParseAsUri();
+  final uri = Uri.tryParse(url.trim());
   if (uri == null || (uri.hasScheme && uri.scheme != 'http' && uri.scheme != 'https') || !uri.isForumOrRelative) {
     return false;
   }
-  final query = uri.queryParameters;
-  if (query['mod'] != 'attachment' || (query['aid'] ?? '').isEmpty || query.containsKey('findpost')) {
+  final query = safeQueryParameters(uri);
+  if (query == null || query['mod'] != 'attachment' || (query['aid'] ?? '').isEmpty || query.containsKey('findpost')) {
     return false;
   }
   // The forum's own script only: `forum.php` relative, `/forum.php` on the host, or the host itself.
@@ -60,15 +63,24 @@ bool isCanonicalForumUrl(String url) {
   return uri != null && uri.scheme == base.scheme && uri.host.toLowerCase() == base.host;
 }
 
+/// The query of [url], a link of a post or an address the forum answered with; null when [url] does not parse or its
+/// query does not decode (`%D6` of an old GBK link, a stray `%A0`).
+///
+/// Such a link is content as the member wrote it, not an error of the app: nothing is thrown or logged.
+Map<String, String>? _queryOf(String url) => switch (Uri.tryParse(url)) {
+  null => null,
+  final uri => safeQueryParameters(uri),
+};
+
 /// Whether [url] is the page that takes the credits of a download (`mod=misc&action=attachcredit`).
 bool isAttachCreditUrl(String url) {
-  final query = url.tryParseAsUri()?.queryParameters;
+  final query = _queryOf(url);
   return query != null && query['mod'] == 'misc' && query['action'] == 'attachcredit';
 }
 
 /// Whether [url] is the purchase of an attachment (`mod=misc&action=attachpay`).
 bool isAttachPayUrl(String url) {
-  final query = url.tryParseAsUri()?.queryParameters;
+  final query = _queryOf(url);
   return query != null && query['mod'] == 'misc' && query['action'] == 'attachpay';
 }
 
@@ -76,7 +88,7 @@ bool isAttachPayUrl(String url) {
 /// numeric `aid`, no `aid`, not base64).
 List<String>? _tokenPartsOf(String url) {
   try {
-    final raw = url.tryParseAsUri()?.queryParameters['aid'];
+    final raw = _queryOf(url)?['aid'];
     if (raw == null || raw.isEmpty || int.tryParse(raw) != null) {
       return null;
     }

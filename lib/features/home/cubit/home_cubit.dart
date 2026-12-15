@@ -1,5 +1,6 @@
 import 'package:bloc/bloc.dart';
 import 'package:dart_mappable/dart_mappable.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 part 'home_cubit.mapper.dart';
 
@@ -8,7 +9,7 @@ part 'home_state.dart';
 /// Cubit of the home page of the app.
 ///
 /// Not the home tab nor the homepage of website.
-class HomeCubit extends Cubit<HomeState> {
+class HomeCubit extends Cubit<HomeState> with DropEmitAfterClose {
   /// Constructor.
   HomeCubit() : super(const HomeState());
 

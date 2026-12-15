@@ -14,6 +14,7 @@ import 'package:tsdm_client/features/post/cubit/poll_create_cubit.dart';
 import 'package:tsdm_client/features/post/models/models.dart';
 import 'package:tsdm_client/features/post/models/poll_create.dart';
 import 'package:tsdm_client/features/post/repository/poll_create_repository.dart';
+import 'package:tsdm_client/features/post/widgets/leave_edit_dialog.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
@@ -227,6 +228,29 @@ class _PollCreatePageState extends State<PollCreatePage> {
     threadType: _threadType,
     extraOptions: _extras.values.toList(),
   );
+
+  /// Whether the form holds text that leaving would drop: the title, the post or a choice, spaces aside as in the
+  /// thread editor. The settings alone are not asked about.
+  bool get _hasText =>
+      _subject.text.trim().isNotEmpty || _body.text.trim().isNotEmpty || _options.any((e) => e.text.trim().isNotEmpty);
+
+  /// Back (the arrow of the app bar or the system's) where the page does not leave by itself.
+  ///
+  /// The confirmation returns to the form. The form holding text ([_hasText]) asks first, as the thread editor does:
+  /// the page keeps no draft, so what was typed is gone with it. While the POST is out nothing happens.
+  Future<void> _onBack(BuildContext context) async {
+    final status = _cubit.state.status;
+    if (status == PollCreateStatus.reviewing) {
+      _cubit.cancelReview();
+      return;
+    }
+    // The POST is out. Or the page changed in the frame since it was built (the text emptied, a result arrived):
+    // nothing to ask then, the next back follows what is shown.
+    if (!status.showsInput || !_hasText) return;
+    final choice = await showLeaveEditDialog(context, canSaveDraft: false);
+    // Not `maybePop`, which would only ask again.
+    if (choice == LeaveEditChoice.discard && context.mounted) Navigator.pop(context);
+  }
 
   void _review(BuildContext context) {
     final validation = _cubit.review(_draft());
@@ -477,6 +501,8 @@ class _PollCreatePageState extends State<PollCreatePage> {
               maxLines: 10,
               keyboardType: TextInputType.multiline,
               decoration: InputDecoration(labelText: tr.body, hintText: tr.bodyHint, alignLabelWithHint: true),
+              // Whether back asks first follows the text, the post included ([_hasText]).
+              onChanged: (_) => setState(() {}),
             ),
           ],
         ),
@@ -856,9 +882,19 @@ class _PollCreatePageState extends State<PollCreatePage> {
             PollCreateStatus.denied,
             PollCreateStatus.unsupported,
           }.contains(state.status);
-          // Only the POST blocks leaving; leaving during the fresh form check cancels it before any POST.
+          // The POST blocks leaving, the confirmation goes back to the form and the form holding text asks first
+          // ([_onBack]); leaving during the fresh form check cancels it before any POST. Decided here and not in the
+          // callback alone, so an empty form keeps the back swipe of iOS.
+          final staysOnBack =
+              state.status == PollCreateStatus.submitting ||
+              state.status == PollCreateStatus.reviewing ||
+              (state.status.showsInput && _hasText);
           return PopScope(
-            canPop: state.status != PollCreateStatus.submitting,
+            canPop: !staysOnBack,
+            onPopInvokedWithResult: (didPop, _) async {
+              if (didPop) return;
+              await _onBack(context);
+            },
             child: Scaffold(
               appBar: AppBar(
                 title: Text(context.t.pollCreate.title),

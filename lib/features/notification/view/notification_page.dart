@@ -33,12 +33,14 @@ import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/notification_type.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/retry_button.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/back_to_home_button.dart';
 import 'package:tsdm_client/widgets/card/notice_card_v2.dart';
+import 'package:tsdm_client/widgets/failure_view.dart';
 import 'package:tsdm_client/widgets/indicator.dart';
 import 'package:universal_html/parsing.dart';
 
@@ -169,7 +171,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
       controller: controller,
       scrollController: scrollController,
       header: const MaterialHeader(),
-      onRefresh: () => context.read<NotificationBloc>().add(const NotificationUpdateAllRequested(bypassGate: true)),
+      onRefresh: _refresh,
       childBuilder: (context, physics) => timestamps.isEmpty
           ? AppScrollableStateView(
               physics: physics,
@@ -250,9 +252,10 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
   @override
   void initState() {
     super.initState();
-    _noticeRefreshController = EasyRefreshController(controlFinishLoad: true, controlFinishRefresh: true);
-    _personalMessageRefreshController = EasyRefreshController(controlFinishLoad: true, controlFinishRefresh: true);
-    _broadcastMessageRefreshController = EasyRefreshController(controlFinishLoad: true, controlFinishRefresh: true);
+    // The pull to refresh headers end when [_refresh] is done: the lists stay mounted through a sync.
+    _noticeRefreshController = EasyRefreshController(controlFinishLoad: true);
+    _personalMessageRefreshController = EasyRefreshController(controlFinishLoad: true);
+    _broadcastMessageRefreshController = EasyRefreshController(controlFinishLoad: true);
     // A tab another page asked for (the private messages entry of the "me" tab) before this page was built.
     final requested = noticePageTabRequest.value;
     noticePageTabRequest.value = null;
@@ -325,6 +328,55 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
     _tabController.animateTo(requested.index);
   }
 
+  /// How long [_refresh] waits for the end of the sync it asked for. The bloc skips a request without a new state (no
+  /// account in use for it yet, or the sync it waits for still running after its own 30 seconds), and the pull to
+  /// refresh header must end all the same.
+  static const _refreshTimeout = Duration(seconds: 30);
+
+  /// Ask for a sync the member started: a pull to refresh (the double tap on the tab included), the refresh key, the
+  /// retry of a failed one. Its failure is told, with a retry; a failed automatic sync says nothing.
+  ///
+  /// Done once the sync asked for ended, or after [_refreshTimeout]: the pull to refresh header ends then, the lists
+  /// staying on screen either way.
+  Future<void> _refresh() async {
+    if (!mounted) {
+      return;
+    }
+    final bloc = context.read<NotificationBloc>();
+    bool isLoading(NotificationState s) => s.status == NotificationStatus.loading;
+    // A sync ends when the bloc leaves loading. Asked while another one runs (the automatic one, the refresh after a
+    // message was sent, a kind marked read), the bloc runs this one after it: the end of the running one is not its
+    // own. Listened to before the event is added, so the end cannot be missed; a bloc closed meanwhile ends the stream.
+    var loading = isLoading(bloc.state);
+    var ends = loading ? 2 : 1;
+    final ended = bloc.stream.firstWhere((s) {
+      final left = loading && !isLoading(s);
+      loading = isLoading(s);
+      return left && --ends == 0;
+    }, orElse: () => bloc.state);
+    bloc.add(const NotificationUpdateAllRequested(bypassGate: true));
+    try {
+      _tellRefreshEnd(await ended.timeout(_refreshTimeout));
+    } on TimeoutException catch (_) {
+      // Still loading: the end of that sync answers the member. Otherwise the request was skipped, nothing will.
+      if (isLoading(bloc.state)) {
+        unawaited(bloc.stream.firstWhere((s) => !isLoading(s), orElse: () => bloc.state).then(_tellRefreshEnd));
+      }
+    }
+  }
+
+  /// The end of a sync the member asked for: a failure is told over the lists, with a retry. The page without them
+  /// says it itself.
+  void _tellRefreshEnd(NotificationState state) {
+    if (!mounted || state.status != NotificationStatus.failure) {
+      return;
+    }
+    if (_showsLists(state, watchCurrentAccount(context, listen: false)?.user?.uid)) {
+      // The bloc keeps no reason: the request that failed last tells it.
+      showRefreshFailedSnackBar(context, LoadFailure.lastRequest(), onRetry: () => unawaited(_refresh()));
+    }
+  }
+
   /// A double tap on the notifications tab of the navigation: the list in view goes to top, or is refreshed when it is
   /// there already, like the other tabs (#99).
   void _onScrollToTop(ScrollToTopEvent event) {
@@ -338,7 +390,8 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
     };
     if (scroll.hasClients && scroll.offset > 0) {
       unawaited(scroll.animateTo(0, duration: duration200, curve: Curves.easeInOut));
-    } else if (context.read<NotificationBloc>().state.status == NotificationStatus.success) {
+    } else if (context.read<NotificationBloc>().state.status != NotificationStatus.loading) {
+      // Not while a sync runs: the lists stay on screen then, the refresh would only wait for it.
       unawaited(refresh.callRefresh());
     }
   }
@@ -408,11 +461,23 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
       },
       child: KeyboardPageActions(
         active: TickerMode.valuesOf(context).enabled,
-        onRefresh: () => context.read<NotificationBloc>().add(const NotificationUpdateAllRequested(bypassGate: true)),
+        onRefresh: () => unawaited(_refresh()),
         child: _buildPage(context),
       ),
     );
   }
+
+  /// Whether the page lists [state] while the account [inUse] is in use.
+  ///
+  /// The lists of the account in use stay on screen whatever the status: while a sync runs (the automatic one every
+  /// few minutes among them) and after one failed, as they were stored. A spinner in their place would scroll every
+  /// tab back to top at each sync, and the retry view would hide them offline. Lists of another account (switched,
+  /// the new account's not in yet) are never shown; without lists yet (no owner: the first load, its failure) only a
+  /// success shows the tabs.
+  static bool _showsLists(NotificationState state, int? inUse) => switch (state.ownerUid) {
+    null => state.status == NotificationStatus.success,
+    final owner => inUse == null || owner == inUse,
+  };
 
   Widget _buildPage(BuildContext context) {
     final tr = context.t.noticePage;
@@ -441,6 +506,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
           // shown: the page waits for them.
           final inUse = watchCurrentAccount(context)?.user?.uid;
           final foreign = state.ownerUid != null && inUse != null && state.ownerUid != inUse;
+          final listsShown = _showsLists(state, inUse);
           // Notices of locally blocked users stay stored (and keep their read state) but are not listed.
           final blocked = currentBlockList(context);
           final noticeList = state.noticeList.where((e) => !isBlockedNoticeAuthor(e.authorId, blocked));
@@ -470,9 +536,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
           // Unread counters on the tabs: same rules as the badge above (muted conversations are not counted), and
           // only for the kinds whose unread badge is enabled in settings.
           // Settings are only read once there is something to count, like the cards do.
-          final settings = state.status == NotificationStatus.success
-              ? getIt.get<SettingsRepository>().currentSettings
-              : null;
+          final settings = listsShown ? getIt.get<SettingsRepository>().currentSettings : null;
           final unreadCounts = settings != null
               ? (
                   settings.showUnreadNoticeBadge ? noticeList.where((e) => !e.alreadyRead).length : 0,
@@ -489,8 +553,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
 
           final body = switch (state.status) {
             _ when foreign => const CenteredCircularIndicator(),
-            NotificationStatus.initial || NotificationStatus.loading => const CenteredCircularIndicator(),
-            NotificationStatus.success => TabBarView(
+            _ when listsShown => TabBarView(
               controller: _tabController,
               children: [
                 _buildTab(
@@ -514,7 +577,9 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
                     if (shownPms.isNotEmpty || _query.trim().isNotEmpty || onlyShowUnread) {
                       return text;
                     }
-                    if (!_pmClosedAsked) {
+                    // Asked once, with the lists of a sync that succeeded: asked offline, while the lists of a failed
+                    // sync show, the answer would be lost for good.
+                    if (!_pmClosedAsked && state.status == NotificationStatus.success) {
                       _pmClosedAsked = true;
                       unawaited(Future.microtask(_askPmClosedMessage));
                     }
@@ -539,6 +604,8 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
               context,
               () => context.read<NotificationBloc>().add(const NotificationUpdateAllRequested(bypassGate: true)),
             ),
+            // No lists yet: the first load.
+            _ => const CenteredCircularIndicator(),
           };
           return Scaffold(
             appBar: AppBar(
@@ -546,7 +613,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
               actions: [
                 // The exchange messages of the forum's exchange plugin (plugin 4.3.0): their own pages, with the
                 // number `notify` told.
-                if (state.status == NotificationStatus.success && !foreign && !_searching)
+                if (listsShown && !_searching)
                   ValueListenableBuilder(
                     valueListenable: TsdmAppApi.pluginInfo,
                     builder: (context, _, _) => !TsdmAppApi.knowsExchangeMessages
@@ -569,16 +636,15 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
                             },
                           ),
                   ),
-                if (state.status == NotificationStatus.success && !foreign)
+                if (listsShown)
                   IconButton(
                     key: const ValueKey('notice-search'),
                     icon: Icon(_searching ? Icons.close : Icons.search_outlined),
                     tooltip: _searching ? tr.search.close : tr.search.tooltip,
                     onPressed: _toggleSearch,
                   ),
-                if (state.status == NotificationStatus.success && !foreign && !_searching)
-                  _buildUnreadFilterButton(context),
-                if (state.status == NotificationStatus.success && !foreign && !_searching)
+                if (listsShown && !_searching) _buildUnreadFilterButton(context),
+                if (listsShown && !_searching)
                   IconButton(
                     key: const ValueKey('notice-mark-all-read'),
                     icon: const Icon(Icons.done_all_outlined),
