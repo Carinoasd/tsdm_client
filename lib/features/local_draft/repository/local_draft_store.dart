@@ -510,9 +510,10 @@ final class _DirectoryDraftFiles implements _DraftFiles {
     final file = await _fileOf(uid);
     if (file.existsSync()) {
       // Not over a file set aside before, which a rename would replace: that one holds drafts of its own, kept for
-      // the user to take back by hand.
+      // the user to take back by hand. Anything at that name counts, a folder too: a rename onto one fails.
       final aside = '${file.path}.bad';
-      await file.rename(File(aside).existsSync() ? '$aside-${DateTime.now().millisecondsSinceEpoch}' : aside);
+      final taken = FileSystemEntity.typeSync(aside, followLinks: false) != FileSystemEntityType.notFound;
+      await file.rename(taken ? '$aside-${DateTime.now().millisecondsSinceEpoch}' : aside);
     }
   }
 }

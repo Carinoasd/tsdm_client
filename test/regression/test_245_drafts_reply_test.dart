@@ -1159,6 +1159,22 @@ void main() {
       expect(later.single.readAsBytesSync(), const [0x7b, 0xff]);
       expect(File('${folder.path}/1031.json').existsSync(), isFalse);
     });
+
+    test('L10. a folder at the name a file is set aside to: set aside next to it, the next draft kept', () async {
+      final folder = Directory('${tmp.path}/folder')..createSync(recursive: true);
+      Directory('${folder.path}/1031.json.bad').createSync();
+      File('${folder.path}/1031.json').writeAsBytesSync(const [0x7b, 0xff]);
+      final files = LocalDraftStore(directory: () async => folder);
+      expect(await files.list(1031), isEmpty);
+      expect(files.takeSetAside(1031), isTrue);
+      final later = folder.listSync().whereType<File>().where((e) => e.path.contains('1031.json.bad-')).toList();
+      expect(later, hasLength(1));
+      expect(later.single.readAsBytesSync(), const [0x7b, 0xff]);
+      final key = LocalDraftKey.newThread('7');
+      files.save(1031, LocalDraft(key: key, body: 'x', updatedAt: DateTime(2026)));
+      await files.pendingWrites;
+      expect((await LocalDraftStore(directory: () async => folder).load(1031, key))?.body, 'x');
+    });
   });
 
   group('screenshots', () {
