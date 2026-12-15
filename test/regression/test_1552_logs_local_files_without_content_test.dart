@@ -28,10 +28,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/extensions/bbcode_editor_controller.dart';
+import 'package:tsdm_client/features/app_lock/cubit/app_lock_cubit.dart';
+import 'package:tsdm_client/features/app_lock/models/app_lock_config.dart';
 import 'package:tsdm_client/features/app_lock/repository/app_lock_store.dart';
+import 'package:tsdm_client/features/app_lock/repository/biometric_authenticator.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/custom_emoji/repository/custom_emoji_store.dart';
 import 'package:tsdm_client/features/custom_emoji/utils/custom_emoji_image.dart';
+import 'package:tsdm_client/features/custom_emoji/view/custom_emoji_packs_page.dart';
 import 'package:tsdm_client/features/editor/repository/recent_emoji_store.dart';
 import 'package:tsdm_client/features/editor/widgets/emoji_panel.dart';
 import 'package:tsdm_client/features/editor/widgets/rich_editor.dart';
@@ -57,6 +61,7 @@ import 'package:tsdm_client/shared/providers/storage_provider/models/database/co
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/utils/logger.dart';
+import 'package:tsdm_client/utils/platform.dart';
 import 'package:tsdm_client/utils/redacting_talker.dart';
 import 'package:tsdm_client/widgets/reply_bar/bloc/reply_bloc.dart';
 import 'package:tsdm_client/widgets/reply_bar/models/reply_types.dart';
@@ -189,10 +194,13 @@ void _platformDirectoriesUnder(Directory root) {
 
 /// The file dialogs of the platform: a file to import at [picked], a file to export to at [saveTo].
 final class _Picker extends FilePicker {
-  _Picker({this.picked, this.saveTo});
+  _Picker({this.picked, this.saveTo, this.saveThrows = false});
 
   final String? picked;
   final String? saveTo;
+
+  /// Saving fails as the picker of a computer does when it writes the bytes given itself: naming the file.
+  final bool saveThrows;
 
   @override
   Future<FilePickerResult?> pickFiles({
@@ -211,7 +219,9 @@ final class _Picker extends FilePicker {
   }) async {
     final path = picked;
     if (path == null) return null;
-    return FilePickerResult([PlatformFile(path: path, name: path.split('/').last, size: File(path).lengthSync())]);
+    return FilePickerResult([
+      PlatformFile(path: path, name: path.split('/').last, size: File(path).existsSync() ? File(path).lengthSync() : 0),
+    ]);
   }
 
   @override
@@ -223,10 +233,24 @@ final class _Picker extends FilePicker {
     List<String>? allowedExtensions,
     Uint8List? bytes,
     bool lockParentWindow = false,
-  }) async => saveTo;
+  }) async {
+    if (saveThrows) {
+      throw FileSystemException('Cannot open file', saveTo);
+    }
+    return saveTo;
+  }
 }
 
 /// Every request fails: nothing here reaches a forum.
+/// A device that can not unlock with the system.
+final class _NoBiometrics implements BiometricAuthenticator {
+  @override
+  Future<bool> authenticate(String reason) async => false;
+
+  @override
+  Future<bool> isAvailable() async => false;
+}
+
 final class _NoForum implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) =>
@@ -499,6 +523,57 @@ void main() {
       );
     });
 
+    test('the app lock not saved: the error alone, not the path of its file', () async {
+      final tmp = _tmp('lock_save_');
+      // The folder of its file is a file.
+      File('${tmp.path}/Alice-lock').writeAsStringSync('');
+      final cubit = AppLockCubit(
+        config: const AppLockConfig(),
+        store: AppLockStore(file: () async => File('${tmp.path}/Alice-lock/app_lock.json')),
+        biometrics: _NoBiometrics(),
+      );
+      addTearDown(cubit.close);
+      await cubit.setTiming(AppLockTiming.values.last);
+      await cubit.pendingWrites;
+      _expectTold(['app lock: failed to save: FileSystemException: '], held: [tmp.path, 'Alice-lock']);
+    });
+
+    testWidgets('custom emoji packs imported from a file that does not read, exported where it can not be written: '
+        'told without the paths', (tester) async {
+      final tmp = _tmp('packs_port_');
+      final dir = Directory('${tmp.path}/emoji_packs')..createSync();
+      File('${dir.path}/packs.json').writeAsStringSync('{"v":1,"packs":[{"id":"p1","name":"Pack","emojis":[]}]}');
+      final store = CustomEmojiStore(directory: () async => dir, prepare: (bytes) async => prepared(bytes));
+      getIt.registerSingleton<CustomEmojiStore>(store);
+      addTearDown(getIt.reset);
+      await tester.runAsync(store.load);
+      expect(store.packs.value, hasLength(1));
+      await tester.pumpWidget(TranslationProvider(child: const MaterialApp(home: CustomEmojiPacksPage())));
+      await tester.pumpAndSettle();
+      Future<void> tap(String key) async {
+        await tester.tap(find.byKey(ValueKey(key)));
+        for (var i = 0; i < 4; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await tester.pumpAndSettle(const Duration(seconds: 5));
+      }
+
+      FilePicker.platform = _Picker(picked: '${tmp.path}/Alice-gone/packs.zip');
+      await tap('custom-emoji-import');
+      FilePicker.platform = _Picker(saveTo: '${tmp.path}/Alice-gone/packs.zip', saveThrows: !isDesktop);
+      await tap('custom-emoji-export');
+      expect(tester.takeException(), isNull);
+      _expectTold(
+        [
+          'failed to import custom emoji packs: FileSystemException: ',
+          'failed to export custom emoji packs: FileSystemException: ',
+        ],
+        held: [tmp.path, 'Alice-gone'],
+      );
+      _expectNothingHandled();
+    });
+
     test('the recent emojis: unreadable, then not saved: the error alone, nothing handled with the path', () async {
       final tmp = _tmp('recent_');
       final damaged = File('${tmp.path}/a/recent_emojis.json')
@@ -675,6 +750,19 @@ void main() {
         [
           'editor: the file chosen can not be written: FileSystemException: Cannot open file (OS Error: ',
         ],
+        held: [tmp.path, 'Alice-gone'],
+      );
+    });
+    testWidgets('exported where the picker of a computer writes the file itself and fails: told without its path', (
+      tester,
+    ) async {
+      final tmp = _tmp('export_picker_');
+      FilePicker.platform = _Picker(saveTo: '${tmp.path}/Alice-gone/post.txt', saveThrows: true);
+      await pumpToolbar(tester);
+      await port(tester, _tr.postEditPage.portation.exportBBCode);
+      expect(tester.takeException(), isNull);
+      _expectTold(
+        ['editor: the file chosen can not be written: FileSystemException: Cannot open file'],
         held: [tmp.path, 'Alice-gone'],
       );
     });

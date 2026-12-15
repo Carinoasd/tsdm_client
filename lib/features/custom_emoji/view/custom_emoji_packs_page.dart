@@ -12,6 +12,7 @@ import 'package:tsdm_client/features/custom_emoji/widgets/custom_emoji_image.dar
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/platform.dart';
 import 'package:tsdm_client/utils/show_dialog.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
@@ -63,8 +64,9 @@ Future<void> _export(BuildContext context, {Set<String>? ids, String name = 'emo
     } else {
       await FilePicker.platform.saveFile(dialogTitle: tr.export, fileName: fileName, bytes: data);
     }
-  } on Object catch (e, st) {
-    talker.handle(e, st, 'failed to export custom emoji packs');
+  } on Object catch (e) {
+    // Not handled with its trace: a FileSystemException names the file chosen, under the home directory.
+    talker.warning('failed to export custom emoji packs: ${errorWithoutQuote(e)}');
     if (context.mounted) {
       showSnackBar(context: context, message: tr.exportFailed);
     }
@@ -87,8 +89,8 @@ Future<void> _import(BuildContext context) async {
     if (await file.length() <= customEmojiArchiveMaxBytes) {
       added = await _store.importArchive(await file.readAsBytes());
     }
-  } on Object catch (e, st) {
-    talker.handle(e, st, 'failed to import custom emoji packs');
+  } on Object catch (e) {
+    talker.warning('failed to import custom emoji packs: ${errorWithoutQuote(e)}');
   }
   if (!context.mounted) return;
   showSnackBar(

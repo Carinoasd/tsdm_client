@@ -518,16 +518,17 @@ Future<String?> _importFile(BuildContext context, List<String> exts) async {
 }
 
 Future<void> _exportFile(BuildContext context, String prefix, String ext, String data) async {
-  final result = await FilePicker.platform.saveFile(
-    fileName: '$prefix${DateTime.now().yyyyMMDDHHMMSSPlain()}.$ext',
-    bytes: Uint8List.fromList(utf8.encode(data)),
-  );
-  if (result == null) {
-    return;
-  }
   try {
+    // On a computer the picker writes the bytes itself, and its failure names the file chosen: caught here too.
+    final result = await FilePicker.platform.saveFile(
+      fileName: '$prefix${DateTime.now().yyyyMMDDHHMMSSPlain()}.$ext',
+      bytes: Uint8List.fromList(utf8.encode(data)),
+    );
+    if (result == null) {
+      return;
+    }
     await File(result).writeAsString(data);
-  } on FileSystemException catch (e) {
+  } on Object catch (e) {
     // Not uncaught, whose log names the file chosen to save to.
     talker.warning('editor: the file chosen can not be written: ${errorWithoutQuote(e)}');
   }

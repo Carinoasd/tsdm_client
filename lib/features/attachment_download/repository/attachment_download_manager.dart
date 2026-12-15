@@ -250,7 +250,8 @@ final class AttachmentDownloadManager extends ChangeNotifier with LoggerMixin {
           await file.delete();
         }
       } on FileSystemException catch (e) {
-        warning('failed to delete downloaded attachment: $e');
+        // Not the error's own text: it names the file, under the user's download folder.
+        warning('failed to delete downloaded attachment: ${errorWithoutQuote(e)}');
       }
     }
   }
