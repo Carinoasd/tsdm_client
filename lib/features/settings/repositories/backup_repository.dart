@@ -370,7 +370,8 @@ final class BackupRepository with LoggerMixin {
         db.dispose();
       }
     } on SqliteException catch (e) {
-      talker.warning('backup: can not checkpoint the database before copying it: $e');
+      // Not the error's own text: its statement and message may name the database file, under the home directory.
+      talker.warning('backup: can not checkpoint the database before copying it: ${errorWithoutQuote(e)}');
     }
   }
 
@@ -385,7 +386,8 @@ final class BackupRepository with LoggerMixin {
     try {
       _attachedSnapshot(databaseFile, copy);
     } on SqliteException catch (e) {
-      talker.warning('backup: attached snapshot failed ($e), copying with VACUUM INTO');
+      // Not the error's own text: the parameters of `ATTACH` and the message of sqlite name the database file.
+      talker.warning('backup: attached snapshot failed (${errorWithoutQuote(e)}), copying with VACUUM INTO');
       if (copy.existsSync()) {
         copy.deleteSync();
       }
@@ -715,7 +717,8 @@ final class BackupRepository with LoggerMixin {
         await raf.close();
       }
     } on FileSystemException catch (e) {
-      return BackupValidation.failed(BackupProblem.unreadable, e.message);
+      // The detail goes to the log: the path of the file picked stays out of it.
+      return BackupValidation.failed(BackupProblem.unreadable, errorWithoutQuote(e));
     }
     if (head.length < 16 || String.fromCharCodes(head) != _sqliteMagic) {
       return const BackupValidation.failed(BackupProblem.notSqlite, 'header mismatch');
@@ -797,7 +800,8 @@ final class BackupRepository with LoggerMixin {
       try {
         await source.copy(importCopy.path);
       } on FileSystemException catch (e) {
-        final failed = BackupValidation.failed(BackupProblem.unreadable, e.message);
+        // Its message names the copy it was to make, next to the database (under the home directory).
+        final failed = BackupValidation.failed(BackupProblem.unreadable, errorWithoutQuote(e));
         warning('refuse to import backup: $failed');
         throw BackupInvalidException(failed);
       }
@@ -857,8 +861,9 @@ final class BackupRepository with LoggerMixin {
       if (!replaced) {
         await _deleteQuietly(previous);
       }
-      error('failed to replace database: $e, restored=$restored');
-      throw BackupReplaceException(e.message, restored: restored);
+      final told = errorWithoutQuote(e);
+      error('failed to replace database: $told, restored=$restored');
+      throw BackupReplaceException(told, restored: restored);
     } finally {
       await _deleteQuietly(importCopy);
       await _deleteSidecars(importCopy);
@@ -907,7 +912,7 @@ final class BackupRepository with LoggerMixin {
         }
       }
     } on Object catch (e) {
-      talker.warning('backup: can not delete leftovers: $e');
+      talker.warning('backup: can not delete leftovers: ${errorWithoutQuote(e)}');
     }
   }
 
@@ -917,7 +922,8 @@ final class BackupRepository with LoggerMixin {
         await file.delete();
       }
     } on FileSystemException catch (e) {
-      talker.warning('backup: can not delete ${file.path}: $e');
+      // The name alone: the folder of the database is under the home directory.
+      talker.warning('backup: can not delete ${file.uri.pathSegments.last}: ${errorWithoutQuote(e)}');
     }
   }
 
@@ -935,14 +941,15 @@ final class BackupRepository with LoggerMixin {
       await _deleteQuietly(previous);
       return true;
     } on FileSystemException catch (e) {
-      error('failed to restore previous database: $e');
+      error('failed to restore previous database: ${errorWithoutQuote(e)}');
       try {
         final kept = File('${previous.path}$keptSuffix');
         final name = kept.existsSync() ? '${kept.path}-${DateTime.now().microsecondsSinceEpoch}' : kept.path;
         await previous.rename(name);
-        error('the previous database is kept at $name');
+        // Its name tells where: next to the database, whose folder (under the home directory) is not logged.
+        error('the previous database is kept as ${File(name).uri.pathSegments.last}');
       } on FileSystemException catch (e) {
-        error('failed to keep the previous database apart: $e');
+        error('failed to keep the previous database apart: ${errorWithoutQuote(e)}');
       }
       return false;
     }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:xml/xml.dart';
 
 /// The answer of a WebDAV server to [WebdavClient.check].
@@ -43,6 +44,12 @@ final class WebdavException implements Exception {
   @override
   String toString() => 'WebdavException($method, $statusCode${reason == null ? '' : ', $reason'})';
 }
+
+/// [error] of a WebDAV backup as its log line tells it: a [WebdavException] whole (the method, the status, the kind of
+/// failure; never the address), anything else as [errorWithoutQuote] does. The backup is a copy of the database made
+/// next to it and a download into the temporary folder: their file and sqlite errors name those files, under the
+/// home directory of the user of the device.
+String webdavErrorText(Object error) => error is WebdavException ? '$error' : errorWithoutQuote(error);
 
 /// One member of a WebDAV collection, from a `PROPFIND` (`Depth: 1`) answer.
 final class WebdavEntry {

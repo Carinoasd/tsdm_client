@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/instance.dart';
 
@@ -60,6 +61,23 @@ mixin LoggerMixin {
   }
 }
 
+/// Logs [error], which ended [what], as [errorWithoutQuote] (or [describe]) tells it when it is an [Exception] or any
+/// other failure of the device: a file, a record, the network. An [Error] (a `TypeError`, a `StateError`…) is a fault
+/// of the app, not of what it read: it is handled whole, with [stackTrace], or the report of it would be a type name
+/// alone and of no use to find the fault.
+void warnWithoutQuote(
+  String what,
+  Object error,
+  StackTrace stackTrace, {
+  String Function(Object error) describe = errorWithoutQuote,
+}) {
+  if (error is Error) {
+    talker.handle(error, stackTrace, what);
+    return;
+  }
+  talker.warning('$what: ${describe(error)}');
+}
+
 /// [error] as a log line about a file or a record of this device that could not be read or written tells it, without
 /// what it quotes: a [FormatException] quotes the text that did not parse (drafts and the members they are for,
 /// bookmarks, downloads), a [FileSystemException] the path of its file (named after an account, under the home
@@ -68,8 +86,10 @@ mixin LoggerMixin {
 ///
 /// A [PlatformException] (the system refusing to open or share a file) keeps its code alone: its message and details
 /// may name the file. A [ProcessException] (a program of the system that did not start, the one showing a file in its
-/// folder) keeps its message and the name of the program, not the arguments it was given: the file. Any other error is
-/// named by its type: what read a document or opened a file may quote it.
+/// folder) keeps its message and the name of the program, not the arguments it was given: the file. A
+/// [SqliteException] keeps its code, what sqlite was doing and the text of that code: its message may name the
+/// database attached (`unable to open database: <path>`), its statement and the parameters of it the file copied to
+/// (`VACUUM INTO ?`). Any other error is named by its type: what read a document or opened a file may quote it.
 String errorWithoutQuote(Object error) => switch (error) {
   FormatException(:final message, :final offset) => 'FormatException: $message${offset == null ? '' : ' (at $offset)'}',
   FileSystemException(:final message, :final path, :final osError) =>
@@ -77,6 +97,9 @@ String errorWithoutQuote(Object error) => switch (error) {
   PlatformException(:final code) => 'PlatformException($code)',
   ProcessException(:final executable, :final message, :final errorCode) =>
     'ProcessException: $message (${executable.split(RegExp(r'[/\\]')).last}, error $errorCode)',
+  SqliteException(:final extendedResultCode, :final operation, :final explanation) =>
+    'SqliteException($extendedResultCode)${operation == null ? '' : ' while $operation'}'
+        '${explanation == null ? '' : ': $explanation'}',
   _ => '${error.runtimeType}',
 };
 

@@ -18,6 +18,7 @@ import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/image_cache_provider/image_cache_provider.dart';
 import 'package:tsdm_client/shared/providers/image_cache_provider/models/models.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 
 /// The most memory the images of one PDF may take, as [pdfImageBytes] counts it: the images after are drawn as
@@ -75,8 +76,10 @@ Future<void> exportThreadPdf(
         return;
       }
       rethrow;
-    } on Exception catch (e, st) {
-      talker.handle(e, st, 'failed to obtain the font of the PDF export');
+    } on Exception catch (e) {
+      // Not handled with its own text: a file error names the font kept in the folder of the app, under the home
+      // directory.
+      talker.warning('failed to obtain the font of the PDF export: ${errorWithoutQuote(e)}');
       dialog.close();
       if (context.mounted) {
         showSnackBar(context: context, message: tr.fontFailed);
@@ -129,7 +132,13 @@ Future<void> exportThreadPdf(
       return;
     }
   } on Object catch (e, st) {
-    talker.handle(e, st, 'failed to build the PDF of a thread');
+    // Reading the font is file IO: its error names the font, under the home directory, and is told without it.
+    // Anything else is a fault of the app, handled whole.
+    if (e is FileSystemException) {
+      talker.warning('failed to build the PDF of a thread: ${errorWithoutQuote(e)}');
+    } else {
+      talker.handle(e, st, 'failed to build the PDF of a thread');
+    }
     dialog.close();
     if (context.mounted) {
       showSnackBar(context: context, message: tr.failed);
@@ -174,7 +183,9 @@ Future<PdfImageData?> _imageOf(String url) async {
     // A JPEG is taken as it is: no isolate for it.
     return img.JpegDecoder().isValidFile(data) ? (bytes: data, cost: data.length) : await compute(pdfImageBytes, data);
   } on Object catch (e, st) {
-    talker.handle(e, st, 'failed to load an image of the PDF export');
+    // Not handled with its own text: a file error names the file of the image cache, under the home directory. A fault
+    // of the app decoding the image is handled whole.
+    warnWithoutQuote('failed to load an image of the PDF export', e, st);
     return null;
   }
 }

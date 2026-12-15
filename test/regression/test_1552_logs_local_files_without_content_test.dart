@@ -37,6 +37,7 @@ import 'package:tsdm_client/features/authentication/repository/authentication_re
 import 'package:tsdm_client/features/custom_emoji/repository/custom_emoji_store.dart';
 import 'package:tsdm_client/features/custom_emoji/utils/custom_emoji_image.dart';
 import 'package:tsdm_client/features/custom_emoji/view/custom_emoji_packs_page.dart';
+import 'package:tsdm_client/features/diagnostics/diagnostics_export.dart';
 import 'package:tsdm_client/features/editor/repository/recent_emoji_store.dart';
 import 'package:tsdm_client/features/editor/widgets/emoji_panel.dart';
 import 'package:tsdm_client/features/editor/widgets/rich_editor.dart';
@@ -48,9 +49,14 @@ import 'package:tsdm_client/features/local_notice/direct_reply.dart';
 import 'package:tsdm_client/features/post/models/post_form.dart';
 import 'package:tsdm_client/features/post/utils/flood_control.dart';
 import 'package:tsdm_client/features/post/utils/image_upload.dart';
+import 'package:tsdm_client/features/profile/repository/switch_user_group_repository.dart';
+import 'package:tsdm_client/features/settings/repositories/backup_repository.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
+import 'package:tsdm_client/features/settings/repositories/webdav_backup_repository.dart';
+import 'package:tsdm_client/features/thread/v1/utils/thread_export_action.dart';
 import 'package:tsdm_client/features/thread_follow/repository/followed_thread_store.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
+import 'package:tsdm_client/features/update/repository/windows_update_installer.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
@@ -256,6 +262,29 @@ final class _NoForum implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) =>
       throw StateError('unexpected request: ${options.uri}');
+
+  @override
+  void close({bool force = false}) {}
+}
+
+/// A forum answering every request with [body].
+final class _Answer implements HttpClientAdapter {
+  _Answer(this.body);
+
+  final String body;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody.fromString(
+    body,
+    200,
+    headers: {
+      Headers.contentTypeHeader: ['text/xml; charset=utf-8'],
+    },
+  );
 
   @override
   void close({bool force = false}) {}
@@ -771,6 +800,150 @@ void main() {
     });
   });
 
+  group('backups, exports, the update of Windows and a page of the account', () {
+    /// A database of the app at [path], as the app writes it.
+    Future<File> appDatabase(String path) async {
+      final file = File(path)..parent.createSync(recursive: true);
+      final db = AppDatabase(NativeDatabase(file));
+      await StorageProvider(db, {}, {}).saveString('note', 'kept');
+      await db.close();
+      return file;
+    }
+
+    test('a backup that can not be copied to import: refused, told without the paths', () async {
+      final tmp = _tmp('backup_copy_');
+      await expectLater(
+        const BackupRepository().replaceDatabase(
+          target: File('${tmp.path}/Alice-data/mainV2.db'),
+          source: File('${tmp.path}/Alice-gone/backup.db'),
+          currentSchemaVersion: 1,
+        ),
+        throwsA(
+          isA<BackupInvalidException>().having((e) => e.validation.detail, 'detail', isNot(contains(tmp.path))),
+        ),
+      );
+      _expectTold(
+        ['refuse to import backup: BackupValidation.failed(BackupProblem.unreadable, FileSystemException: '],
+        held: [tmp.path, 'Alice-data', 'Alice-gone'],
+      );
+    });
+
+    test('the database that can not be kept aside to import a backup: left in place, told without the paths', () async {
+      final tmp = _tmp('backup_replace_');
+      final target = await appDatabase('${tmp.path}/Alice-data/mainV2.db');
+      final source = await appDatabase('${tmp.path}/Alice-data/other.db');
+      // The copy of the database kept until the import is verified: a folder stands where it goes.
+      Directory('${target.path}${BackupRepository.backupSuffix}').createSync();
+      final schemaVersion = AppDatabase(NativeDatabase.memory()).schemaVersion;
+      await expectLater(
+        const BackupRepository().replaceDatabase(target: target, source: source, currentSchemaVersion: schemaVersion),
+        throwsA(
+          isA<BackupReplaceException>()
+              .having((e) => e.restored, 'restored', isTrue)
+              .having((e) => e.reason, 'reason', isNot(contains(tmp.path))),
+        ),
+      );
+      _expectTold(['failed to replace database: FileSystemException: '], held: [tmp.path, 'Alice-data']);
+    });
+
+    test('the settings of the WebDAV backup that do not parse: started over, not the address nor the user', () async {
+      final tmp = _tmp('webdav_');
+      final dir = Directory('${tmp.path}/Alice-webdav')..createSync();
+      File(
+        '${dir.path}/config.json',
+      ).writeAsStringSync('{"url":"https://example.com/dav/Alice-1a2b","user":"Alice-1a2b"');
+      await WebdavBackupStore(dir).readConfig();
+      _expectTold(['webdav: can not read config.json: FormatException: '], held: ['Alice-1a2b', tmp.path]);
+    });
+
+    test('the log of the last update of Windows: copied without the folders it names', () async {
+      final tmp = _tmp('update_');
+      final updates = Directory('${tmp.path}/Alice-updates')..createSync();
+      final app = '${tmp.path}/Alice-app';
+      File('${updates.path}/${WindowsUpdateInstaller.startedMarkerName}').writeAsStringSync('nonce');
+      File('${updates.path}/${WindowsUpdateInstaller.logName}').writeAsStringSync(
+        "2026-12-15T10:00:00 install failed: Access to the path '$app/flutter_windows.dll' is denied.\n"
+        '2026-12-15T10:00:01 restore incomplete, the previous files are in ${updates.path}/backup-125-1\n',
+      );
+      await WindowsUpdateInstaller(
+        updateDirectory: updates.path,
+        executable: '$app/tsdm_client.exe',
+      ).reportLastAttempt();
+      _expectTold(
+        [
+          "install failed: Access to the path '<app>/flutter_windows.dll' is denied.",
+          'restore incomplete, the previous files are in <updates>/backup-125-1',
+        ],
+        held: [tmp.path, 'Alice-updates', 'Alice-app'],
+      );
+    });
+
+    testWidgets('an export of a thread or of the log saved where it can not be written: told without the path', (
+      tester,
+    ) async {
+      final tmp = _tmp('export_');
+      late BuildContext context;
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (c) {
+                  context = c;
+                  return const SizedBox();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      // The picker of a computer answers the path; the app writes the file (on a phone the picker writes it).
+      FilePicker.platform = _Picker(saveTo: '${tmp.path}/Alice-gone/export.txt', saveThrows: !isDesktop);
+      await tester.runAsync(
+        () => writeExportFile(
+          context,
+          Uint8List.fromList(utf8.encode('Body-4d5e')),
+          fileName: 'export.txt',
+          mimeType: 'text/plain',
+          share: false,
+        ),
+      );
+      await tester.runAsync(() => exportCurrentLog(context));
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+      _expectTold(
+        [
+          'failed to export a thread: FileSystemException: ',
+          'failed to export diagnostics: FileSystemException: ',
+        ],
+        held: [tmp.path, 'Alice-gone'],
+      );
+      _expectNothingHandled();
+    });
+
+    test("a refusal to switch the group that tells no reason: not the account's page in the log", () async {
+      getIt
+        ..registerSingleton<NetErrorSaver>(NetErrorSaver())
+        ..registerFactory<CookieProvider>(CookieProvider.buildEmpty, instanceName: ServiceKeys.empty)
+        ..registerFactory<NetClientProvider>(
+          () => NetClientProvider.buildNoCookie(
+            dio: Dio(BaseOptions(baseUrl: baseUrl))
+              ..httpClientAdapter = _Answer(
+                '<?xml version="1.0" encoding="utf-8"?>\n'
+                '<root><![CDATA[<div class="info">Group-of-Alice-5e6f, uid 1000</div>]]></root>',
+              ),
+          ),
+        );
+      addTearDown(getIt.reset);
+      TsdmAppApi.reset();
+      final result = await SwitchUserGroupRepository().submitSwitchRequest(3, 'XXXXXXXX').run();
+      expect(result.isLeft(), isTrue);
+      _expectTold(
+        ['failed to parse the error message: a body of '],
+        held: ['Group-of-Alice-5e6f', 'class="info"'],
+      );
+    });
+  });
+
   group('errorWithoutQuote', () {
     test('a PlatformException keeps its code, not its message nor its details', () {
       expect(
@@ -783,6 +956,53 @@ void main() {
         ),
         'PlatformException(Launch Error)',
       );
+    });
+
+    test(
+      'a SqliteException keeps its code, what sqlite did and the text of the code, not its message nor statement',
+      () {
+        final told = errorWithoutQuote(
+          SqliteException(
+            1,
+            'unable to open database: /srv/alice/db/mainV2.db',
+            'SQL logic error (code 1)',
+            'ATTACH DATABASE ? AS src',
+            ['file:///srv/alice/db/mainV2.db?mode=ro'],
+            'executing',
+          ),
+        );
+        expect(told, 'SqliteException(1) while executing: SQL logic error (code 1)');
+      },
+    );
+  });
+
+  group('warnWithoutQuote', () {
+    test('a failure of the device is told without its path', () {
+      warnWithoutQuote(
+        'failed to export diagnostics',
+        const FileSystemException('Cannot open file', '/srv/alice/diagnostics.txt'),
+        StackTrace.current,
+      );
+      _expectTold(['failed to export diagnostics: FileSystemException: Cannot open file'], held: ['/srv/alice']);
+      _expectNothingHandled();
+    });
+
+    test('a fault of the app is handled whole, with its message and stack', () {
+      warnWithoutQuote('import font failed', StateError('no font family chosen'), StackTrace.current);
+      final handled = talker.history.where((e) => e.exception != null || e.error != null).toList();
+      expect(handled, hasLength(1));
+      expect(_written(), contains('no font family chosen'));
+      expect(handled.single.stackTrace, isNotNull);
+    });
+
+    test('the description given is used for what is no fault of the app', () {
+      warnWithoutQuote(
+        'webdav: listing backups failed',
+        Exception('HTTP 503'),
+        StackTrace.current,
+        describe: (e) => 'told',
+      );
+      _expectTold(['webdav: listing backups failed: told'], held: ['HTTP 503']);
     });
   });
 }

@@ -8,7 +8,7 @@ import 'package:tsdm_client/features/settings/repositories/webdav_client.dart';
 import 'package:tsdm_client/features/settings/widgets/backup_secrets_dialogs.dart';
 import 'package:tsdm_client/features/settings/widgets/webdav_backup_dialogs.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
-import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/section_list_tile.dart';
@@ -80,7 +80,8 @@ class _WebdavBackupGroupState extends State<WebdavBackupGroup> {
       await repository.backupNow(secretsPassword: choice.password);
       if (mounted) showSnackBar(context: context, message: tr.backupDone);
     } on Object catch (e, st) {
-      talker.handle(e, st, 'webdav: backup failed');
+      // Not handled with its own text: the copy of the database it uploads is a file next to the database.
+      warnWithoutQuote('webdav: backup failed', e, st, describe: webdavErrorText);
       if (mounted) {
         final unauthorized = e is WebdavException && e.unauthorized;
         showSnackBar(context: context, message: unauthorized ? tr.backupUnauthorized : tr.backupFailed);
@@ -95,7 +96,7 @@ class _WebdavBackupGroupState extends State<WebdavBackupGroup> {
     try {
       backups = await repository.listBackups();
     } on Object catch (e, st) {
-      talker.handle(e, st, 'webdav: listing backups failed');
+      warnWithoutQuote('webdav: listing backups failed', e, st, describe: webdavErrorText);
       if (mounted) showSnackBar(context: context, message: tr.listFailed);
       return;
     }
@@ -110,7 +111,8 @@ class _WebdavBackupGroupState extends State<WebdavBackupGroup> {
     try {
       file = await repository.download(picked.name);
     } on Object catch (e, st) {
-      talker.handle(e, st, 'webdav: download failed');
+      // A file error names the file it was downloaded into, in the temporary folder.
+      warnWithoutQuote('webdav: download failed', e, st, describe: webdavErrorText);
       if (mounted) showSnackBar(context: context, message: tr.downloadFailed);
       return;
     }

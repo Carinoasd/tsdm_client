@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/features/settings/repositories/custom_font_store.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
-import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/custom_alert_dialog.dart';
 
@@ -59,7 +59,8 @@ class _FontFamilyDialogState extends State<FontFamilyDialog> {
         setState(() {});
       }
     } on Object catch (e, st) {
-      talker.handle(e, st, 'load imported fonts failed');
+      // Not handled with its own text: a file error names the font file, under the home directory.
+      warnWithoutQuote('load imported fonts failed', e, st);
     }
   }
 
@@ -93,7 +94,8 @@ class _FontFamilyDialogState extends State<FontFamilyDialog> {
       error = e.error;
     } on Object catch (e, st) {
       ioFailed = true;
-      talker.handle(e, st, 'import font failed');
+      // The file picked, or the copy kept in the folder of the app: named by a file error, told without it.
+      warnWithoutQuote('import font failed', e, st);
     }
     if (!mounted) {
       return;

@@ -537,7 +537,9 @@ void main() {
       await pumpEventQueue();
       // The full path on a Windows machine, the name where it does not exist.
       expect(launched, anyOf('powershell.exe', endsWith(r'\WindowsPowerShell\v1.0\powershell.exe')));
-      expect(logs.any((e) => e.contains('install 125 from $updates')), isTrue);
+      expect(logs.any((e) => e.contains('install 125')), isTrue);
+      // Not the folders: under the home directory of the user of the device.
+      expect(logs.any((e) => e.contains(updates) || e.contains(app.path)), isFalse);
       expect(
         logs.any((e) => e.contains('did not report in') && e.contains('script present, marker missing, log missing')),
         isTrue,

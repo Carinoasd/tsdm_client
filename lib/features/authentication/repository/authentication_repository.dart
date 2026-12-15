@@ -280,7 +280,9 @@ class AuthenticationRepository with LoggerMixin {
       final data = resp.data as String;
       final resultEither = LoginParser.parseLoginResult(data);
       if (resultEither.isLeft()) {
-        error('failed to login: ${resultEither.unwrapErr()}, response: ${data.truncate(300)}');
+        // Not the answer itself: the page of a login may hold the name of the account and the forum's own words
+        // about it; its size tells whether it was a page at all.
+        error('failed to login: ${resultEither.unwrapErr()}, response of ${data.length} chars');
         return left(resultEither.unwrapErr());
       }
       // Here we get complete user info.

@@ -4,7 +4,7 @@ import 'package:tsdm_client/extensions/date_time.dart';
 import 'package:tsdm_client/features/settings/repositories/webdav_backup_repository.dart';
 import 'package:tsdm_client/features/settings/repositories/webdav_client.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
-import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/show_dialog.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
@@ -135,7 +135,8 @@ class _WebdavSettingsDialogState extends State<_WebdavSettingsDialog> {
       await store.writeConfig(_config);
       await store.writePassword(password.text);
     } on Object catch (e, st) {
-      talker.handle(e, st, 'webdav: saving the settings failed');
+      // Not handled with its own text: a file error names the file of the settings, under the home directory.
+      warnWithoutQuote('webdav: saving the settings failed', e, st);
       if (!mounted) return;
       setState(() => saving = false);
       showSnackBar(context: context, message: context.t.settingsPage.advancedSection.webdav.saveFailed);
