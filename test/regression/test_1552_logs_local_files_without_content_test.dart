@@ -7,7 +7,8 @@
 /// a computer, and a text that did not parse is the member's own, or the uids and names of other members.
 ///
 /// The toolbar now also pastes a Quill document without the version the app writes around it (a list of operations,
-/// which it never matched), and tells a list or a map that is no document instead of leaving it uncaught.
+/// which it never matched), and tells a list or a map that is no document by the type of the error alone (not
+/// handled with its own text, which may quote a value).
 ///
 /// Each line is recorded twice: as the code writes it (the talker's history) and as the app's logger writes it to its
 /// file ([buildRedactingTalker]). Temporary folders, an in-memory database and fakes only; no network.
@@ -325,7 +326,8 @@ void main() {
     test('cut short, or no document: the text is parsed again, and what it holds is not logged', () {
       for (final (delta, told) in [
         ('[{"insert":"Secret typed words-9d8c', 'FormatException: '),
-        // Operations of no kind: what reads them throws an error that would quote them, named by its type alone.
+        // Operations of no kind: what reads them throws an ArgumentError, which prints the type of the operation
+        // (`_Map len:1`), not its words; logged by its type alone all the same.
         ('[{"text":"Secret typed words-9d8c"}]', 'ArgumentError'),
       ]) {
         final controller = buildBBCodeEditorController()..loadDraft('[b]Body-0a1b[/b]', parse: true, delta: delta);
@@ -693,15 +695,16 @@ void main() {
       final controller = await pumpToolbar(tester);
       for (final (text, told) in [
         ('Copied words-8f9a {', 'failed to paste quill delta: FormatException: '),
-        // A list of no operations, a map of no document: told, not left uncaught.
-        ('[1, "Copied words-8f9a"]', 'failed to paste quill delta: exception thrown'),
-        ('{"operations": "Copied words-8f9a"}', 'failed to paste quill delta: exception thrown'),
+        // A list of no operations, a map of no document: told by the type of the error alone, the editor as it was.
+        ('[1, "Copied words-8f9a"]', 'failed to paste quill delta: '),
+        ('{"operations": "Copied words-8f9a"}', 'failed to paste quill delta: _ChainedMapperException'),
       ]) {
         clipboard(tester, text);
         await port(tester, _tr.postEditPage.portation.pasteQuillDelta);
         expect(tester.takeException(), isNull, reason: text);
         expect(controller.document.toPlainText(), 'before\n', reason: text);
         _expectTold([told], held: ['Copied words-8f9a']);
+        _expectNothingHandled();
         // The sheet stays open: closed for the next one.
         expect(find.text(_tr.postEditPage.portation.pasteQuillDelta), findsOneWidget, reason: text);
         tester.state<NavigatorState>(find.byType(Navigator)).pop();

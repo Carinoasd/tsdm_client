@@ -326,12 +326,11 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
               // Not the text it quotes: what the clipboard held, anything the user copied.
               error('failed to paste quill delta: ${errorWithoutQuote(e)}');
               return;
-            } on Object catch (e, st) {
+            } on Object catch (e) {
               // A list or a map that is no document: what reads it throws (a TypeError, an ArgumentError, a
-              // MapperException) naming types and fields, not the values. Logged and the sheet left open, rather
-              // than left uncaught.
-              error('failed to paste quill delta: exception thrown');
-              handleRaw(e, st);
+              // MapperException). Named by its type alone: a MapperException may quote a value it could not read.
+              // Logged and the sheet left open, rather than left uncaught.
+              error('failed to paste quill delta: ${errorWithoutQuote(e)}');
               return;
             }
 
@@ -384,12 +383,11 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
               // Not the text it quotes: the start of the file picked.
               error('failed to import quill delta: ${errorWithoutQuote(e)}');
               return;
-            } on Object catch (e, st) {
+            } on Object catch (e) {
               // A list or a map that is no document: what reads it throws (a TypeError, an ArgumentError, a
-              // MapperException) naming types and fields, not the values. Logged and the sheet left open, rather
-              // than left uncaught.
-              error('failed to import quill delta: exception thrown');
-              handleRaw(e, st);
+              // MapperException). Named by its type alone: a MapperException may quote a value it could not read.
+              // Logged and the sheet left open, rather than left uncaught.
+              error('failed to import quill delta: ${errorWithoutQuote(e)}');
               return;
             }
             Navigator.of(context).pop();
