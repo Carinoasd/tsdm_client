@@ -288,7 +288,8 @@ final class LocalDraftStore with LoggerMixin {
   /// Keep the draft of [uid] for [key] aside before something else is written for its target (an earlier version of
   /// it, restored): stamped with its own time ([LocalDraftKey.backupAt]) as the autosaver stamps a copy, so that kept
   /// again it is the same copy; a millisecond later while that key holds another draft, which stays. Nothing when there
-  /// is no such draft or it holds the same as one of [sameAs] (what is written in its place, a copy kept already).
+  /// is no such draft or it holds the same as one of [sameAs] (what is written in its place, a copy kept already), its
+  /// settings included ([LocalDraft.sameDraft]).
   void keepAside(int uid, LocalDraftKey key, {Iterable<LocalDraft> sameAs = const []}) {
     if (!_writable(uid) || key.isBackup) {
       return;
@@ -298,11 +299,11 @@ final class LocalDraftStore with LoggerMixin {
       _run('keep ${_logged(key)} aside', null, () async {
         final drafts = await _draftsOf(uid);
         final live = drafts[key.value];
-        if (live == null || same.any(live.sameContent)) {
+        if (live == null || same.any(live.sameDraft)) {
           return;
         }
         var stamp = live.updatedAt.millisecondsSinceEpoch;
-        while (!(drafts[key.backupAt(stamp).value]?.sameContent(live) ?? true)) {
+        while (!(drafts[key.backupAt(stamp).value]?.sameDraft(live) ?? true)) {
           stamp++;
         }
         final aside = live.withKey(key.backupAt(stamp));
@@ -353,14 +354,14 @@ final class LocalDraftStore with LoggerMixin {
     return _run<LocalDraft?>('restore ${_logged(draft.key)}', null, () async {
       final drafts = await _draftsOf(uid);
       final live = drafts[draft.key.value];
-      if (live != null && live.sameContent(draft)) {
+      if (live != null && live.sameDraft(draft)) {
         return live;
       }
       final now = DateTime.now();
       var key = draft.key;
       if (live != null) {
         var stamp = now.millisecondsSinceEpoch;
-        while (!(drafts[key.target.backupAt(stamp).value]?.sameContent(draft) ?? true)) {
+        while (!(drafts[key.target.backupAt(stamp).value]?.sameDraft(draft) ?? true)) {
           stamp++;
         }
         key = key.target.backupAt(stamp);

@@ -262,6 +262,10 @@ final class LocalDraft {
       other.delta == delta &&
       jsonEncode(other.formPost) == jsonEncode(formPost);
 
+  /// Whether [other] holds the same title and post ([sameContent]) and the same kind and settings of the thread
+  /// ([settings]): a copy of this draft, nothing of it lost if one of them is kept in place of the other.
+  bool sameDraft(LocalDraft? other) => sameContent(other) && other!.settings == settings;
+
   /// The kind and the settings of the thread ([threadKind], [rewardPrice], [hongbao], [perm], [price]) as one
   /// comparable text: a change of them is written.
   String get settings => jsonEncode({
