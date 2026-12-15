@@ -475,7 +475,7 @@ void main() {
         final (store, _, _) = await pumpHeld(tester, outside);
 
         await openPanelAndTap(tester, store);
-        // The keyboard on the tab of the recent emojis, as Tab moves it from the editor.
+        // The focus on the tab of the recent emojis: a node of this bar other than the editor (set here directly).
         final tab = Focus.of(tester.element(find.byKey(const ValueKey('emoji-panel-recent-tab'))))..requestFocus();
         await tester.pump();
         expect(tab.hasPrimaryFocus, isTrue);

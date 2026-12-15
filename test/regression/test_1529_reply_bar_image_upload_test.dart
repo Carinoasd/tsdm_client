@@ -721,6 +721,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('on a desktop a picker answered under a page on top: no focus taken later, once the picture is in', (
+    tester,
+  ) async {
+    registerForum(_Forum(_page())..uploadGate = Completer<void>());
+    final (controller, _, _) = await pumpBar(tester);
+    await openEditor(tester, controller);
+    final editorFocus = tester.widget<RichEditor>(find.byType(RichEditor)).editorFocusNode!;
+    inGallery('shot.png', _png());
+    picker.gate = Completer<void>();
+    await tester.tap(imageButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.imageUpload.gallery).last, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await tester.pump();
+
+    // A page opened over the thread while the chooser is open; the picture is picked meanwhile and goes up.
+    final navigator = Navigator.of(tester.element(find.text('thread page')));
+    unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('page on top')))));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    picker.gate!.complete();
+    await until(tester, () => forum.uploads.isNotEmpty);
+
+    // Back to the thread while it goes up, the keys moved elsewhere (the list beside the thread).
+    navigator.pop();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    editorFocus.unfocus();
+    await tester.pump();
+    expect(editorFocus.hasFocus, isFalse);
+
+    // The picker answered once already, under the page on top: the end of the upload does not hand the focus back.
+    forum.uploadGate!.complete();
+    await until(tester, () => editorText(tester).contains('[attachimg]1700[/attachimg]'));
+    await tester.pump();
+    expect(editorFocus.hasFocus, isFalse, reason: 'what is typed next goes where the focus went, not into the reply');
+    expect(tester.takeException(), isNull);
+  });
+
   group('a picture goes in without asking for the keyboard, which on a phone would take the focus back', () {
     /// What flutter_quill's editor does at each change of the document while the keyboard is down (a phone; in tests
     /// it takes the keyboard as up and asks for nothing): asks for the keyboard (counted), unless the change ignores
