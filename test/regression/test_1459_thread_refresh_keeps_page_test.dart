@@ -20,6 +20,10 @@
 ///   answer of before told as the answer of a reload that has none yet. A reload that fails tells its own failure,
 ///   with the retry, not the answer of before; so it does when a notice answered the next page of floors on screen:
 ///   those floors do not come back. (A thread deleted or under review is answered with HTTP 404: a load that fails.)
+///   The retry of such a reload asks what the reload asked (the page in view), also when pages past the one read had
+///   been loaded (for the search) before the notice.
+/// * New replies asked at the end of the thread and answered with the notice of the forum's app API: the notice alone,
+///   the pages read kept, nothing more to load, and no "no new replies" under it.
 library;
 
 import 'dart:async';
@@ -754,6 +758,37 @@ void main() {
       await leave(tester);
     });
 
+    testWidgets("new replies asked at the end, answered with the app API's notice: the notice, the pages read kept", (
+      tester,
+    ) async {
+      forum.api = (query) => _apiPage(int.tryParse(query['page'] ?? '') ?? 1);
+      await pumpThread(tester, tid: _apiTid);
+      for (var i = 0; i < 20 && forum.asked.length < 2; i++) {
+        await readOn(tester, 1500);
+      }
+      expect(forum.pages, [1, 2]);
+      final bloc = tester.element(find.byType(PostList)).read<ThreadBloc>();
+      expect(bloc.state.canLoadMore, isFalse, reason: 'the end of the thread');
+
+      forum.api = (_) => jsonEncode({'ok': 0, 'schema': 3, 'error': 'message', 'login': 0, 'message': sentence});
+      final button = find.byKey(const ValueKey('thread-end-new-replies'));
+      for (var i = 0; i < 20 && button.evaluate().isEmpty; i++) {
+        await readOn(tester, 1500);
+      }
+      await tester.ensureVisible(button);
+      await tester.pump();
+      await tester.tap(button);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(forum.pages, [1, 2, 2], reason: 'the last page once: nothing more is asked after the notice');
+      expect(find.text(sentence), findsOneWidget);
+      expect(find.byType(PostCard), findsNothing);
+      expect(bloc.state.canLoadMore, isFalse);
+      expect((bloc.state.firstPage, bloc.state.currentPage, bloc.state.totalPages), (1, 2, 2));
+      expect(find.text(t.threadPage.noNewReplies), findsNothing, reason: 'the notice answered, not the floors');
+      await leave(tester);
+    });
+
     group('a later page answered with a notice: the page read before it is still the one refreshed', () {
       /// Read on through a thread of six pages until its third page is asked, then on to the end of the floors, where
       /// the forum answers the fourth page with the notice (too many requests at once, a read permission raised
@@ -814,6 +849,75 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         expect(forum.pages[5], read.page, reason: 'what the reload asked, not the page that answered with the notice');
         expect(floorAtTop(tester).page, read.page);
+        await leave(tester);
+      });
+
+      testWidgets('pages loaded past the one read (the search looks in them): the retry asks the page read too', (
+        tester,
+      ) async {
+        forum.threadPages = 6;
+        await pumpThread(tester);
+        await readOnTo(tester, 2);
+        // The search loads the pages after the floors on screen while the reader stays on the second page: the last
+        // page loaded is not the page read.
+        final bloc = tester.element(find.byType(PostList)).read<ThreadBloc>();
+        bloc.add(ThreadLoadMoreRequested(bloc.state.currentPage + 1));
+        await settle(tester);
+        expect(bloc.state.currentPage, greaterThan(2));
+        expect(pageInView(tester), 2);
+        forum.notice = sentence;
+        bloc.add(ThreadLoadMoreRequested(bloc.state.currentPage + 1));
+        await settle(tester);
+        expect(find.text(sentence), findsOneWidget);
+        expect(tester.element(find.text(sentence)).read<JumpPageCubit>().state.currentPage, 2);
+
+        forum.failing = true;
+        await refreshWithF5(tester);
+        expect(forum.pages.last, 2, reason: 'the page being read');
+        expect(find.byType(FailureView), findsOneWidget);
+
+        forum
+          ..failing = false
+          ..notice = null;
+        final asked = forum.pages.length;
+        await tester.tap(find.text(t.general.retry));
+        await settle(tester);
+        await tester.pump(const Duration(seconds: 1));
+        // What the retry asked first (the floors then read on to the pages after it).
+        expect(forum.pages[asked], 2, reason: 'the request of the reload that failed, not the last page loaded');
+        expect(floorAtTop(tester).page, 2);
+        await leave(tester);
+      });
+
+      testWidgets('the first page read: a reload that fails, then its retry, ask the first page', (tester) async {
+        forum.threadPages = 6;
+        await pumpThread(tester);
+        final bloc = tester.element(find.byType(PostList)).read<ThreadBloc>();
+        for (var i = 0; i < 2; i++) {
+          bloc.add(ThreadLoadMoreRequested(bloc.state.currentPage + 1));
+          await settle(tester);
+        }
+        expect(bloc.state.currentPage, greaterThan(1));
+        expect(pageInView(tester), 1);
+        forum.notice = sentence;
+        bloc.add(ThreadLoadMoreRequested(bloc.state.currentPage + 1));
+        await settle(tester);
+        expect(find.text(sentence), findsOneWidget);
+
+        forum.failing = true;
+        await refreshWithF5(tester);
+        expect(forum.pages.last, 1);
+        expect(find.byType(FailureView), findsOneWidget);
+
+        forum
+          ..failing = false
+          ..notice = null;
+        final asked = forum.pages.length;
+        await tester.tap(find.text(t.general.retry));
+        await settle(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(forum.pages[asked], 1, reason: 'the request of the reload that failed, not the last page loaded');
+        expect(floorAtTop(tester).page, 1);
         await leave(tester);
       });
     });

@@ -124,6 +124,13 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
     );
   }
 
+  /// The state [failed] of a reload of [page] that failed with no floors to put back (the forum had answered with a
+  /// notice, or the floors were of another account): [page] becomes its only page. The retry of the failure view
+  /// (ThreadPage) asks [ThreadState.currentPage], so it asks again what the reload asked (the page in view), not the
+  /// last page of the floors before (pages loaded past the one read: for the search, or ahead of the reading).
+  ThreadState _retriedAt(ThreadState failed, int page) =>
+      failed.postList.isEmpty ? failed.copyWith(firstPage: page, currentPage: page) : failed;
+
   /// Number of the latest load that replaces the floors on screen: refresh, jump, only one author, all authors, order
   /// (the reload for another account is a refresh or a jump, see ThreadPage).
   ///
@@ -335,6 +342,12 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
             return;
           case Right(value: final info):
             final merged = _merged(info, uid: uid, merge: _Merge.append);
+            if (!info.havePermission || info.needLogin) {
+              // A notice or the login prompt answered instead of the floors: shown alone, it is no count of new
+              // replies ("no new replies" under a notice that says the thread can not be read).
+              emit(merged);
+              return;
+            }
             if (merged.canLoadMore && asked < 2) {
               // Pages after the one asked: go on with the next.
               emit(merged.copyWith(nextStatus: ThreadEdgeStatus.loading));
@@ -374,7 +387,7 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
               return;
             }
             handle(e);
-            emit(_failedState(uid, e, previousPosts: previousPosts));
+            emit(_failedState(uid, e, previousPosts: previousPosts, changes: (s) => _retriedAt(s, 1)));
           },
           (v) {
             if (_isCurrent(load)) {
@@ -399,7 +412,16 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
               return;
             }
             handle(e);
-            emit(_failedState(uid, e, previousPosts: previousPosts));
+            // A page past the last one (the last floor, asked with a fallback) is no page to ask again as such: the
+            // pages stay, and the page opening on the last floor asks it again its own way (ThreadPage).
+            emit(
+              _failedState(
+                uid,
+                e,
+                previousPosts: previousPosts,
+                changes: event.pageFallback == null ? (s) => _retriedAt(s, event.pageNumber) : null,
+              ),
+            );
           },
           (v) {
             if (_isCurrent(load)) {
@@ -756,8 +778,9 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
     if (!keep && merge != _Merge.replace && previousPosts.isNotEmpty) {
       // Such an answer at either end names the page asked (it has no pager), not one read: the pages of the floors it
       // took the place of stay the pages read, so the reader's own refresh (F5, Ctrl+R, the menu) asks again the page
-      // being read, not the first one ([ThreadPage._refreshInPlace]), and the retry after a reload that failed asks
-      // the page of the floors on screen, not the one that answered with the notice.
+      // being read, not the first one ([ThreadPage._refreshInPlace]), not the one that answered with the notice. A
+      // reload that fails then leaves the page it asked as the only one ([_retriedAt]): its retry asks that page again
+      // (the page in view), not the last page of the floors before (pages loaded past the one read).
       //
       // Nothing more is loaded from the notice, and the thread keeps the pages it had: the plugin's answer names the
       // page asked as the last one too, which would offer the page after the floors (the notice again) as the next.
