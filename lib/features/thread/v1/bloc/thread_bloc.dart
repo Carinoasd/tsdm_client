@@ -751,13 +751,20 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
     var posts = info.postList;
     var firstPage = info.currentPage;
     var lastPage = info.currentPage;
+    var totalPages = info.totalPages;
+    var canLoadMore = true;
     if (!keep && merge != _Merge.replace && previousPosts.isNotEmpty) {
       // Such an answer at either end names the page asked (it has no pager), not one read: the pages of the floors it
       // took the place of stay the pages read, so the reader's own refresh (F5, Ctrl+R, the menu) asks again the page
       // being read, not the first one ([ThreadPage._refreshInPlace]), and the retry after a reload that failed asks
       // the page of the floors on screen, not the one that answered with the notice.
+      //
+      // Nothing more is loaded from the notice, and the thread keeps the pages it had: the plugin's answer names the
+      // page asked as the last one too, which would offer the page after the floors (the notice again) as the next.
       firstPage = state.firstPage;
       lastPage = state.currentPage;
+      totalPages = state.totalPages;
+      canLoadMore = false;
     }
     if (keep) {
       switch (merge) {
@@ -799,10 +806,10 @@ class ThreadBloc extends Bloc<ThreadEvent, ThreadState> with LoggerMixin {
       title: info.title ?? state.title,
       fid: info.fid,
       forumName: info.forumName,
-      canLoadMore: lastPage < info.totalPages,
+      canLoadMore: canLoadMore && lastPage < totalPages,
       currentPage: lastPage,
       firstPage: firstPage,
-      totalPages: info.totalPages,
+      totalPages: totalPages,
       havePermission: info.havePermission,
       permissionDeniedMessage: info.permissionDeniedMessage,
       needLogin: info.needLogin,

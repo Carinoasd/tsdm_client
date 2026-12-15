@@ -52,6 +52,7 @@ import 'package:tsdm_client/features/reading_progress/models/reading_progress.da
 import 'package:tsdm_client/features/reading_progress/repository/reading_progress_store.dart';
 import 'package:tsdm_client/features/settings/bloc/settings_bloc.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
+import 'package:tsdm_client/features/thread/v1/bloc/thread_bloc.dart';
 import 'package:tsdm_client/features/thread/v1/view/thread_page.dart';
 import 'package:tsdm_client/features/thread/v1/widgets/post_list.dart';
 import 'package:tsdm_client/features/thread_visit_history/bloc/thread_visit_history_bloc.dart';
@@ -731,6 +732,25 @@ void main() {
       expect(find.byType(FailureView), findsOneWidget);
       expect(find.text(t.loadState.failure.noNetwork.title), findsOneWidget);
       expect(find.text(t.general.retry), findsOneWidget);
+      await leave(tester);
+    });
+
+    testWidgets("the next page answered with the app API's notice: nothing more to load, the pages read kept", (
+      tester,
+    ) async {
+      // The structured answer of a notice names the page asked as the last page of the thread: it has no pager.
+      forum.api = (query) => (int.tryParse(query['page'] ?? '') ?? 1) == 1
+          ? _apiPage(1)
+          : jsonEncode({'ok': 0, 'schema': 3, 'error': 'message', 'login': 0, 'message': sentence});
+      await pumpThread(tester, tid: _apiTid);
+      for (var i = 0; i < 20 && forum.asked.length < 2; i++) {
+        await readOn(tester, 1500);
+      }
+      expect(forum.pages, [1, 2]);
+      expect(find.text(sentence), findsOneWidget);
+      final state = tester.element(find.text(sentence)).read<ThreadBloc>().state;
+      expect(state.canLoadMore, isFalse, reason: 'a notice is no page to read on from');
+      expect((state.firstPage, state.currentPage, state.totalPages), (1, 1, 2));
       await leave(tester);
     });
 
