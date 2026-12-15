@@ -17,6 +17,10 @@
 /// fading back in and its title read out again, then kept through later builds. A view outside the page, or in a page
 /// with no reload of its own, is left as it was; a view built before a hardware keyboard came (a tablet) answers the
 /// keys once it came.
+///
+/// The refresh button of the app bar marks the reload the same way ([KeyboardPageActions.markReload]), also on a phone
+/// with no keys; outside a page, or once its context is gone, it marks nothing. The pages: the conversation (test_1506),
+/// the thread's menu (test_1459), the forum's menu (test_244).
 library;
 
 import 'dart:async';
@@ -858,6 +862,88 @@ void main() {
       await pressF5(tester);
       expect(find.text(t.loadState.failure.timeout.title), findsOneWidget);
       expect(opacity(tester), lessThan(1));
+    });
+  });
+
+  group('the refresh of the app bar, marking the reload of the page around it', () {
+    testWidgets('on a phone, no keys: a reload failing before a frame is told, the view fading back in', (
+      tester,
+    ) async {
+      KeyboardShortcutsHost.enabledOverride = false;
+      addTearDown(() => KeyboardShortcutsHost.enabledOverride = null);
+      saver().save('Failed host lookup', failure: _offline());
+      final rebuild = ValueNotifier(0);
+      addTearDown(rebuild.dispose);
+      void load() {
+        final failure = _timeout();
+        saver().save(failure.message, failure: failure);
+        rebuild.value++;
+      }
+
+      await tester.pumpWidget(
+        app(
+          KeyboardPageActions(
+            onRefresh: load,
+            child: Scaffold(
+              appBar: AppBar(
+                actions: [
+                  // Below the page's actions, as the pages build their buttons.
+                  Builder(
+                    builder: (context) => IconButton(
+                      tooltip: 'refresh',
+                      icon: const Icon(Icons.refresh),
+                      onPressed: () {
+                        KeyboardPageActions.markReload(context);
+                        load();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              body: ValueListenableBuilder(
+                valueListenable: rebuild,
+                builder: (context, _, _) => buildRetryButton(context, load),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(keyboardShortcutsEnabled, isFalse);
+      expect(find.text(t.loadState.failure.noNetwork.title), findsOneWidget);
+
+      await tester.tap(find.byTooltip('refresh'));
+      await tester.pump();
+      expect(find.text(t.loadState.failure.timeout.title), findsOneWidget);
+      expect(opacity(tester), lessThan(1));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(opacity(tester), 1);
+    });
+
+    testWidgets('outside a page, or once the context is gone: nothing marked, nothing thrown', (tester) async {
+      saver().save('Failed host lookup', failure: _offline());
+      final rebuild = ValueNotifier(0);
+      addTearDown(rebuild.dispose);
+      late BuildContext outside;
+      await tester.pumpWidget(
+        app(
+          ValueListenableBuilder(
+            valueListenable: rebuild,
+            builder: (context, _, _) {
+              outside = context;
+              return buildRetryButton(context, () {});
+            },
+          ),
+        ),
+      );
+      KeyboardPageActions.markReload(outside);
+      saver().save('raw message of the request', failure: _rejected(403));
+      rebuild.value++;
+      await tester.pump();
+      expect(find.text(t.loadState.failure.noNetwork.title), findsOneWidget, reason: 'no reload: what it says stays');
+
+      await tester.pumpWidget(const SizedBox());
+      KeyboardPageActions.markReload(outside);
+      expect(tester.takeException(), isNull);
     });
   });
 }

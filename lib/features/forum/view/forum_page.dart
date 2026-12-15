@@ -540,7 +540,12 @@ class _ForumPageState extends State<ForumPage> with SingleTickerProviderStateMix
         context.read<JumpPageCubit>().markLoading();
         context.read<ForumBloc>().add(ForumJumpPageRequested(pageNumber));
       },
+      // The tabs pull to refresh, showing the pull. Without them (the failure view, the forum's refusal, its login
+      // page) no pull is there to show: their controllers would refresh nothing, the page is loaded again as F5 does.
       onRefresh: () async => switch (tabController.index) {
+        _ when context.mounted && !_showsTabs(context.read<ForumBloc>().state) => context.read<ForumBloc>().add(
+          ForumRefreshRequested(),
+        ),
         _pinnedTabIndex => await _pinnedRefreshController.callRefresh(),
         _threadTabIndex => await _threadRefreshController.callRefresh(),
         _subredditTabIndex => await _subredditRefreshController.callRefresh(),
@@ -814,6 +819,10 @@ class _ForumPageState extends State<ForumPage> with SingleTickerProviderStateMix
       ),
     );
   }
+
+  /// Whether the body shows the tabs, each with its pull to refresh ([_buildSuccessContent]).
+  static bool _showsTabs(ForumState state) =>
+      state.status == ForumStatus.success && !state.needLogin && state.havePermission;
 
   Widget _buildSuccessContent(BuildContext context, ForumState state) {
     if (state.needLogin) {

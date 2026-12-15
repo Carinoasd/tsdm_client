@@ -17,6 +17,7 @@ import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/chat/view/chat_history_page.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
 import 'package:tsdm_client/features/local_notice/keys.dart';
 import 'package:tsdm_client/features/local_notice/tap.dart';
@@ -34,6 +35,7 @@ import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver
 import 'package:tsdm_client/shared/providers/providers.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/widgets/failure_view.dart';
 
 /// The account in use; the conversation is with Alice (uid 1000), as in the fixture.
 const _bob = UserLoginInfo(username: 'Bob', uid: 1001);
@@ -452,6 +454,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(forum.views, hasLength(3));
       expect(retry, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('failed to open: the refresh button marks the failure view reloaded, as its retry and F5 do', (
+      tester,
+    ) async {
+      forum.failNext = true;
+      await pumpPage(tester);
+      expect(find.byType(FailureView), findsOneWidget, reason: 'the first load failed');
+      // What the view listens to: each reload heard marks it, so a reload failing at once, before a frame showed the
+      // page loading (offline), is told by the view as that reload's, fading back in (test_1549).
+      final reloads = KeyboardPageActions.reloadsOf(tester.element(find.byType(FailureView)))!;
+      var heard = 0;
+      void hear() => heard++;
+      reloads.addListener(hear);
+      addTearDown(() => reloads.removeListener(hear));
+
+      forum.failNext = true;
+      await tester.tap(find.byTooltip(t.chatPage.refresh));
+      expect(heard, 1, reason: 'heard before the reload runs');
+      await tester.pumpAndSettle();
+      expect(forum.views, hasLength(2), reason: 'the latest page was asked again');
+      expect(find.byType(FailureView), findsOneWidget, reason: 'and failed again');
       expect(tester.takeException(), isNull);
     });
 

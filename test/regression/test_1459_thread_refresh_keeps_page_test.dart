@@ -45,6 +45,7 @@ import 'package:tsdm_client/features/blocking/repository/user_block_repository.d
 import 'package:tsdm_client/features/blocking/utils/thread_author_cache.dart';
 import 'package:tsdm_client/features/favorite/repository/favorite_repository.dart';
 import 'package:tsdm_client/features/jump_page/cubit/jump_page_cubit.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
 import 'package:tsdm_client/features/need_login/view/need_login_page.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
@@ -578,6 +579,27 @@ void main() {
     expect(find.text(t.general.failedToLoad), findsOneWidget);
     expect(topOfFloor(tester, before.pid!), closeTo(0, 2));
     expect(await keptWhenStill(tester, progress), before);
+    await leave(tester);
+  });
+
+  testWidgets('failed to open: the refresh of the menu marks the failure view reloaded, as its retry and F5 do', (
+    tester,
+  ) async {
+    forum.failing = true;
+    await pumpThread(tester);
+    expect(find.byType(FailureView), findsOneWidget);
+    // What the view listens to: each reload heard marks it, so a reload failing at once, before a frame showed the
+    // page loading (offline), is told by the view as that reload's, fading back in (test_1549).
+    final reloads = KeyboardPageActions.reloadsOf(tester.element(find.byType(FailureView)))!;
+    var heard = 0;
+    void hear() => heard++;
+    reloads.addListener(hear);
+    addTearDown(() => reloads.removeListener(hear));
+
+    await refreshFromMenu(tester);
+    expect(heard, 1);
+    expect(forum.asked, hasLength(2), reason: 'the thread was asked again');
+    expect(find.byType(FailureView), findsOneWidget, reason: 'and failed again');
     await leave(tester);
   });
 

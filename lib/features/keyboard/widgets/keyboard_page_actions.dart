@@ -93,6 +93,20 @@ class KeyboardPageActions extends StatefulWidget {
   /// take the failure it reads next, the app's last one, for the reload's, and show and announce it again.
   static Widget outsideReloads({required Widget child}) => _PageReloads(reloads: null, child: child);
 
+  /// Tells what listens to the reloads of the page around [context] ([reloadsOf]) of one asked another way than the
+  /// keys: the refresh button of the app bar, the refresh of the page's menu. Call it right before the page's reload,
+  /// as the keys do: a reload failing at once, before a frame showed the page loading (offline), is then told by the
+  /// page's failure view as after F5 or its own retry, rather than leaving it as it was, as if the button did nothing.
+  ///
+  /// [context] is one below the page's actions (the app bar's, a builder's inside the page), not the one of the
+  /// page's state that builds them: nothing is found above. Nothing is done outside a page or once [context] is gone.
+  static void markReload(BuildContext context) {
+    if (!context.mounted) {
+      return;
+    }
+    context.getInheritedWidgetOfExactType<_PageReloads>()?.reloads?.value++;
+  }
+
   @override
   State<KeyboardPageActions> createState() => _KeyboardPageActionsState();
 }
@@ -105,7 +119,7 @@ class _PageReloads extends InheritedWidget {
   const _PageReloads({required this.reloads, required super.child});
 
   /// None below [KeyboardPageActions.outsideReloads].
-  final Listenable? reloads;
+  final ValueNotifier<int>? reloads;
 
   @override
   bool updateShouldNotify(_PageReloads oldWidget) => reloads != oldWidget.reloads;
@@ -116,7 +130,8 @@ class _KeyboardPageActionsState extends State<KeyboardPageActions> {
   /// actions, rather than on the route above them.
   final _scopeNode = FocusScopeNode(debugLabel: 'KeyboardPageActions');
 
-  /// Counts the reloads asked with the keys, each heard by what listens ([KeyboardPageActions.reloadsOf]).
+  /// Counts the reloads asked with the keys or marked by the page ([KeyboardPageActions.markReload]), each heard by
+  /// what listens ([KeyboardPageActions.reloadsOf]).
   final _reloads = ValueNotifier<int>(0);
 
   /// Keeps the state of the page when the actions are put around it.

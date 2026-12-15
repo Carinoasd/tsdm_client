@@ -2965,7 +2965,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                     onBackToTop: () async => _backToTop(context),
                     onReverseOrder: () => context.readOrNull<ThreadBloc>()?.add(const ThreadChangeViewOrderRequested()),
                     // Every item of the page, made when the menu opens (`thread_page_menu.dart`).
-                    pageMenuItems: (_) => _pageMenuItems(context, threadUrl!),
+                    pageMenuItems: (menuContext) => _pageMenuItems(context, threadUrl!, menuContext),
                   );
             _appBarCollapser.barHeight = appBar.preferredSize.height;
             // Read the body's MediaQuery after Scaffold has consumed the app bar's top inset.
