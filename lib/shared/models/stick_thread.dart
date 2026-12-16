@@ -22,6 +22,8 @@ class StickThread extends NormalThread with StickThreadMappable {
     required super.stateSet,
     required super.isRecentThread,
     super.preview,
+    super.bounty,
+    super.bountySolved,
   });
 
   /// Build a [StickThread] from a sticky row [t] (`displayorder` > 0) of a structured forum page answer of the forum's
@@ -34,6 +36,9 @@ class StickThread extends NormalThread with StickThreadMappable {
   }) => StickThread._of(NormalThread.fromApi(t, fid: fid, typePrefix: typePrefix, timeOffset: timeOffset));
 
   /// The normal thread [t] as a sticky one.
+  ///
+  /// Copies every field of [t]: a field left out here is lost on the pinned threads alone, while the other threads of
+  /// the same list still show it, as the reward state (#516) was at first.
   StickThread._of(NormalThread t)
     : this(
         title: t.title,
@@ -53,6 +58,8 @@ class StickThread extends NormalThread with StickThreadMappable {
         stateSet: t.stateSet,
         isRecentThread: t.isRecentThread,
         preview: t.preview,
+        bounty: t.bounty,
+        bountySolved: t.bountySolved,
       );
 
   /// Build a [StickThread] from [threadElement] <tbody id="stickthread_xxx">.
