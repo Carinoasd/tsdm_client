@@ -112,7 +112,14 @@ class _LockedCardState extends State<LockedCard> with LoggerMixin {
             if (!context.mounted) {
               return;
             }
-            context.read<ThreadBloc>().add(ThreadRefreshRequested());
+            // The card is also shown where no thread page is above it (a floor opened from a notice, any munched
+            // html): the content cannot be reloaded there, so the purchase is reset instead of the button staying
+            // disabled for good; the content shows once the page is opened again.
+            if (context.readOrNull<ThreadBloc>() case final thread?) {
+              thread.add(ThreadRefreshRequested());
+            } else {
+              context.read<PurchaseBloc>().add(PurchasePurchasedCanceled());
+            }
           } else if (state.status == PurchaseStatus.failed) {
             // The forum's own words when it gave them (bought already, not enough credits…).
             final reason = state.failedReason;
