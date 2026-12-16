@@ -12,7 +12,7 @@ import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 
-/// Height of [FrequentForumsBar].
+/// Height of [FrequentForumsBar] at the normal text size; it grows with the text scale.
 const frequentForumsBarHeight = 48.0;
 
 /// The store of the settings in use.
@@ -88,7 +88,9 @@ class _FrequentForumsBarState extends State<FrequentForumsBar> {
         }
         final forums = FrequentForumsOfAccount(pinned: _dragged ?? saved.pinned, recent: saved.recent);
         return SizedBox(
-          height: frequentForumsBarHeight,
+          // A horizontal list gives its chips exactly this height: grown with the text, so a large font does not cut
+          // the forum names.
+          height: MediaQuery.textScalerOf(context).scale(frequentForumsBarHeight),
           child: _Bar(forums: forums, onReorder: (oldIndex, newIndex) => _reorder(forums, oldIndex, newIndex)),
         );
       },
