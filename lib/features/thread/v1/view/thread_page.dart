@@ -1110,11 +1110,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
       final tr = context.t.threadTts;
       tts = _tts = ThreadTtsController(
         engine: FlutterTtsEngine(),
-        languageTag: switch (LocaleSettings.currentLocale) {
-          AppLocale.en => 'en-US',
-          AppLocale.zhCn => 'zh-CN',
-          AppLocale.zhTw => 'zh-TW',
-        },
+        languageTag: ttsLanguageTagOf(LocaleSettings.currentLocale),
         // Asked each time: an author blocked while reading is not read from then on.
         skip: (post) => post.hot || (mounted && currentBlockList(context, listen: false).hidesString(post.author.uid)),
         speechOf: (post) {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:tsdm_client/features/thread/v1/tts/thread_tts_text.dart';
 import 'package:tsdm_client/features/thread/v1/tts/tts_engine.dart';
+import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 
 /// Slowest and fastest speed the reader goes at.
@@ -10,6 +11,16 @@ const ttsMinRate = 0.8;
 
 /// See [ttsMinRate].
 const ttsMaxRate = 1.5;
+
+/// The voice a thread is read in with the app in [locale].
+///
+/// The posts of the forum are Chinese whatever language the app is in: an English voice skips or garbles them, leaving
+/// only the floor headings. The Chinese of the app is taken when it is in Chinese, the mainland one otherwise; the
+/// engine keeps its default voice when the system has none of it ([TtsEngine.prepare]).
+String ttsLanguageTagOf(AppLocale locale) => switch (locale) {
+  AppLocale.zhTw => 'zh-TW',
+  AppLocale.zhCn || AppLocale.en => 'zh-CN',
+};
 
 /// What the reader is doing.
 enum TtsStatus {

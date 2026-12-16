@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsdm_client/features/thread/v1/tts/thread_tts_controller.dart';
 import 'package:tsdm_client/features/thread/v1/tts/thread_tts_text.dart';
 import 'package:tsdm_client/features/thread/v1/tts/tts_engine.dart';
+import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 
 Post _post(int i, {bool hot = false}) => Post(
@@ -428,5 +429,12 @@ void main() {
     await _settle();
     expect(c.status, TtsStatus.speaking);
     expect(engine.released, 0);
+  });
+
+  test('the posts are read in a Chinese voice whatever language the app is in', () {
+    // The forum's posts are Chinese: an English voice skips or garbles them.
+    expect(ttsLanguageTagOf(AppLocale.en), 'zh-CN');
+    expect(ttsLanguageTagOf(AppLocale.zhCn), 'zh-CN');
+    expect(ttsLanguageTagOf(AppLocale.zhTw), 'zh-TW');
   });
 }
