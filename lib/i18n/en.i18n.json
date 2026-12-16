@@ -4788,7 +4788,8 @@
     "openFailed": "No app can open this file",
     "otherAccount": "This download belongs to the account you switched from. Switch back to it to retry or buy.",
     "actionFailed": "Could not finish \"$action\"",
-    "threadFallback": "Thread $tid"
+    "threadFallback": "Thread $tid",
+    "restoreDefaultDirectory": "Back to the default folder"
   },
   "adminTools": {
     "credit": "Credit rewards",

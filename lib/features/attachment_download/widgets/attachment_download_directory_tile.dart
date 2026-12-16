@@ -62,6 +62,7 @@ class _AttachmentDownloadDirectoryTileState extends State<AttachmentDownloadDire
           ? null
           : IconButton(
               icon: const Icon(Icons.restart_alt),
+              tooltip: context.t.attachmentDownload.restoreDefaultDirectory,
               onPressed: () => context.read<SettingsBloc>().add(
                 const SettingsValueChanged(SettingsKeys.attachmentDownloadDirectory, ''),
               ),

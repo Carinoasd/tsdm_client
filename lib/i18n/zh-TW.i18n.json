@@ -4788,7 +4788,8 @@
     "openFailed": "沒有可以開啟此檔案的程式",
     "otherAccount": "這個下載屬於切換前的帳號，切回該帳號才能重試或購買。",
     "actionFailed": "無法完成「$action」",
-    "threadFallback": "帖子 $tid"
+    "threadFallback": "帖子 $tid",
+    "restoreDefaultDirectory": "恢復預設資料夾"
   },
   "adminTools": {
     "credit": "積分獎懲",
