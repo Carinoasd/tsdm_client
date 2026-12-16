@@ -1746,6 +1746,7 @@
     "description": "給 $username 在 $floor 樓的貼文評分",
     "descriptionNoFloor": "給 $username 的貼文評分",
     "reason": "理由",
+    "pickReason": "選擇預設理由",
     "success": "評分成功",
     "noticeAuthor": "通知作者",
     "noticeAuthorForced": "論壇設定為一律通知作者",

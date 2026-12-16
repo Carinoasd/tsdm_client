@@ -1746,6 +1746,7 @@
     "description": "Rate $username's post on floor $floor",
     "descriptionNoFloor": "Rate $username's post",
     "reason": "Reason",
+    "pickReason": "Choose a preset reason",
     "success": "Rated",
     "noticeAuthor": "Notify the author",
     "noticeAuthorForced": "The forum always notifies the author",
