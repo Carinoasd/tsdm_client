@@ -8,6 +8,7 @@ import 'package:tsdm_client/features/checkin/models/models.dart';
 import 'package:tsdm_client/features/checkin/repository/checkin_repository.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/shared/models/models.dart';
+import 'package:tsdm_client/utils/logger.dart';
 
 part 'checkin_bloc.mapper.dart';
 
@@ -16,7 +17,7 @@ part 'checkin_event.dart';
 part 'checkin_state.dart';
 
 /// Bloc of checkin.
-final class CheckinBloc extends Bloc<CheckinEvent, CheckinState> {
+final class CheckinBloc extends Bloc<CheckinEvent, CheckinState> with LoggerMixin {
   /// Constructor.
   CheckinBloc({
     required CheckinRepository checkinRepository,
@@ -41,7 +42,10 @@ final class CheckinBloc extends Bloc<CheckinEvent, CheckinState> {
   final SettingsRepository _settingsRepository;
 
   Future<void> _onCheckinRequested(CheckinRequested event, Emitter<CheckinState> emit) async {
-    if (_authenticationRepository.currentUser == null) {
+    // The account is read before anything is awaited: a logout while the settings are read must not turn into a null
+    // error with the button left loading.
+    final uid = _authenticationRepository.currentUser?.uid;
+    if (uid == null) {
       emit(const CheckinStateNeedLogin());
       return;
     }
@@ -49,13 +53,17 @@ final class CheckinBloc extends Bloc<CheckinEvent, CheckinState> {
     // either (CheckinRepository.checkingInAny).
     final result = await CheckinRepository.counted(() async {
       emit(const CheckinStateLoading());
-      final checkinFeeling = await _settingsRepository.getValue<String>(SettingsKeys.checkinFeeling);
-      final checkinMessage = await _settingsRepository.getValue<String>(SettingsKeys.checkinMessage);
-      return _checkinRepository.checkin(
-        _authenticationRepository.currentUser!.uid!,
-        CheckinFeeling.from(checkinFeeling),
-        checkinMessage,
-      );
+      try {
+        final checkinFeeling = await _settingsRepository.getValue<String>(SettingsKeys.checkinFeeling);
+        final checkinMessage = await _settingsRepository.getValue<String>(SettingsKeys.checkinMessage);
+        return await _checkinRepository.checkin(uid, CheckinFeeling.from(checkinFeeling), checkinMessage);
+      } on Object catch (e) {
+        // The settings could not be read (the database busy past its timeout, the disk full): the check-in ends as
+        // failed instead of staying loading, which [_onCheckinStatusRequested] and [_onCheckinAuthChanged] never
+        // leave. The type only: the error may hold details of the device.
+        error('manual checkin failed in the app: ${e.runtimeType}');
+        return const CheckinResultAppError();
+      }
     });
     if (result is CheckinResultSuccess) {
       emit(CheckinStateSuccess(result.message));

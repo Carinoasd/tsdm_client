@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/constants/url.dart';
+import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/checkin/bloc/checkin_bloc.dart';
@@ -66,6 +67,27 @@ final class _Auth extends Fake implements AuthenticationRepository {
   Stream<AuthStatus> get status => _controller.stream;
 
   Future<void> close() => _controller.close();
+}
+
+/// Storage whose record of the check-in time fails, as a database busy past its timeout or a full disk does; its
+/// reads of the settings fail too while [failReads], and run [onRead] first when set.
+final class _FailingRecord extends StorageProvider {
+  _FailingRecord(AppDatabase db) : super(db, {}, {});
+
+  bool failReads = false;
+  void Function()? onRead;
+
+  @override
+  VoidTask updateLastCheckinTime(int uid, DateTime datetime) => VoidTask(() async => throw StateError('disk full'));
+
+  @override
+  Future<String?> getString(String key) async {
+    if (failReads) {
+      throw StateError('database is locked');
+    }
+    onRead?.call();
+    return super.getString(key);
+  }
 }
 
 void main() {
@@ -154,6 +176,73 @@ void main() {
       await storage.updateLastCheckinTime(_alice.uid!, DateTime.now().subtract(const Duration(days: 1))).run();
       bloc.add(const CheckinStatusRequested());
       await bloc.stream.firstWhere((s) => s is CheckinStateInitial);
+    });
+  });
+
+  group('the manual check-in never stays loading', () {
+    late AppDatabase db;
+    late _FailingRecord storage;
+    late SettingsRepository settings;
+
+    setUp(() async {
+      TsdmAppApi.markUnavailable();
+      db = AppDatabase(NativeDatabase.memory());
+      storage = _FailingRecord(db);
+      settings = SettingsRepository(storage);
+      getIt
+        ..registerSingleton<StorageProvider>(storage)
+        ..registerSingleton<SettingsRepository>(settings)
+        ..registerSingleton<NetErrorSaver>(NetErrorSaver())
+        ..registerSingleton<CookieProvider>(CookieProvider.buildEmpty())
+        ..registerFactory<CookieProvider>(CookieProvider.buildEmpty, instanceName: ServiceKeys.empty)
+        ..registerFactory<NetClientProvider>(
+          () => NetClientProvider.build(dio: Dio(BaseOptions(baseUrl: baseUrl))..httpClientAdapter = _Pages()),
+        );
+      await settings.init();
+    });
+
+    tearDown(() async {
+      await getIt.reset();
+      await settings.dispose();
+      await db.close();
+    });
+
+    Future<CheckinState> checkIn({_Auth? auth}) async {
+      final a = auth ?? _Auth(_alice);
+      final bloc = CheckinBloc(
+        checkinRepository: CheckinRepository(storageProvider: storage),
+        authenticationRepository: a,
+        settingsRepository: settings,
+      );
+      addTearDown(() async {
+        await bloc.close();
+        await a.close();
+      });
+      bloc.add(const CheckinRequested());
+      return bloc.stream.firstWhere((s) => s is! CheckinStateLoading).timeout(const Duration(seconds: 10));
+    }
+
+    test('the check-in time cannot be recorded: the answer of the forum shows', () async {
+      final state = await checkIn();
+      expect(state, isA<CheckinStateFailed>());
+      expect((state as CheckinStateFailed).result, isA<CheckinResultAlreadyChecked>());
+      expect(CheckinRepository.checkingInAny, isFalse);
+    });
+
+    test('the settings cannot be read: failed in the app, not loading', () async {
+      storage.failReads = true;
+      final state = await checkIn();
+      expect(state, isA<CheckinStateFailed>());
+      expect((state as CheckinStateFailed).result, isA<CheckinResultAppError>());
+      expect(CheckinRepository.checkingInAny, isFalse);
+    });
+
+    test('logged out while the settings are read: the account asked for is checked in', () async {
+      final auth = _Auth(_alice);
+      storage.onRead = () => auth.currentUser = null;
+      final state = await checkIn(auth: auth);
+      expect(state, isA<CheckinStateFailed>());
+      expect((state as CheckinStateFailed).result, isA<CheckinResultAlreadyChecked>());
     });
   });
 

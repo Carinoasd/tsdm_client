@@ -46,7 +46,13 @@ final class CheckinRepository with LoggerMixin {
     final netClient = getIt.get<NetClientProvider>();
     final checkinResult = await doCheckin(netClient, feeling, message).run();
     if (checkinResult is CheckinResultSuccess || checkinResult is CheckinResultAlreadyChecked) {
-      await _storageProvider.updateLastCheckinTime(uid, DateTime.now()).run();
+      // As the auto check-in records it: an error of the database (busy past its timeout, the disk full) is logged,
+      // its type only, and the forum's answer stays the result. Thrown on, it left the check-in button loading.
+      try {
+        await _storageProvider.updateLastCheckinTime(uid, DateTime.now()).run();
+      } on Object catch (e) {
+        error('checkin could not record the check-in time: ${e.runtimeType}');
+      }
     }
     return checkinResult;
   });
