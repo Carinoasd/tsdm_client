@@ -99,8 +99,10 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
   /// Ask the private message page once when the list is empty: a forum with private messages off answers it with its own
   /// words ("私信功能尚未开启"), which says more than "no private messages yet".
   ///
-  /// Only an extra over the empty list: whatever goes wrong while asking leaves the list as it is.
+  /// Only an extra over the empty list: whatever goes wrong while asking leaves the list as it is. The answer is the
+  /// account's that was in use when asked: one coming back after a switch is dropped ([_onAccountChanged]).
   Future<void> _askPmClosedMessage() async {
+    final uid = _accountUid;
     try {
       final answer = await getIt.get<NetClientProvider>().get(withTsdmAppJson(personalMessageUrl)).run();
       // The forum often answers JSON as text/html, which arrives as a string.
@@ -108,7 +110,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
         {'error': 'message', 'message': final String text} when text.trim().isNotEmpty => text.trim(),
         _ => null,
       };
-      if (message != null && mounted) {
+      if (message != null && mounted && uid == _accountUid) {
         setState(() => _pmClosedMessage = message);
       }
     } on Object catch (e, st) {
@@ -334,9 +336,15 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
     }
   }
 
-  /// Another account is in use: the search and the "unread only" filter were the previous one's.
+  /// Another account is in use: the search, the "unread only" filter and what the forum said about the private
+  /// messages ([_pmClosedMessage]) were the previous one's.
+  ///
+  /// The forum's answer is reset right away, not after the frame: the build that saw the switch shows the empty
+  /// private message tab of the new account already, and asks for its answer.
   void _onAccountChanged(int? uid) {
     _accountUid = uid;
+    _pmClosedMessage = null;
+    _pmClosedAsked = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       setState(() {

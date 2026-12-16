@@ -230,6 +230,29 @@ final class _OfflineAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Answers every request with [body], as the forum answers JSON: as text/html.
+final class _HtmlJsonAdapter implements HttpClientAdapter {
+  _HtmlJsonAdapter(this.body);
+
+  final String body;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody.fromString(
+    body,
+    200,
+    headers: {
+      Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+    },
+  );
+
+  @override
+  void close({bool force = false}) {}
+}
+
 final class _Auth extends Fake implements AuthenticationRepository {
   _Auth(this.currentUser);
 
@@ -995,6 +1018,46 @@ void main() {
       await _pastSeenFor(tester);
       expect(_appPlugin.cancelled.where((e) => e == (localNoticeIdOf(1001), null)), hasLength(1));
       expect(_appPlugin.has(localNoticeIdOf(1001)), isFalse);
+    });
+
+    testWidgets("private messages off: the forum's words belong to the account they were asked for", (tester) async {
+      Future<void> answer(String body) async {
+        await getIt.unregister<NetClientProvider>();
+        getIt.registerSingleton<NetClientProvider>(
+          NetClientProvider.buildNoCookie(dio: Dio()..httpClientAdapter = _HtmlJsonAdapter(body)),
+        );
+      }
+
+      Future<void> showPersonalMessages() async {
+        await tester.tap(find.text('私人消息').first);
+        await _settle(tester);
+      }
+
+      const closed = '{"ok":0,"error":"message","message":"抱歉，私信功能尚未开启","login":0}';
+      const listed = '{"ok":1,"login":1,"list":[]}';
+      await answer(listed);
+      final (_, notifications) = await open(tester);
+      notifications.push(_listsOf(1000));
+      await _settle(tester);
+      await showPersonalMessages();
+      expect(find.text('还没有私人消息'), findsOneWidget);
+
+      // Bob's private messages are off: asked again for him (the old page had asked once, for Alice).
+      await answer(closed);
+      auth.switchTo(_bob);
+      notifications.push(_listsOf(1001));
+      await _settle(tester);
+      await showPersonalMessages();
+      expect(find.text('抱歉，私信功能尚未开启'), findsOneWidget);
+
+      // Back to Alice: Bob's answer goes (the old page kept showing it).
+      await answer(listed);
+      auth.switchTo(_alice);
+      notifications.push(_listsOf(1000));
+      await _settle(tester);
+      await showPersonalMessages();
+      expect(find.text('抱歉，私信功能尚未开启'), findsNothing);
+      expect(find.text('还没有私人消息'), findsOneWidget);
     });
 
     testWidgets('under the app lock: nothing taken back; once unlocked, taken back once', (tester) async {
