@@ -252,6 +252,9 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
   /// The dialog asking for the captcha or the security question is up.
   bool _verifying = false;
 
+  /// Tells the user when the draft could not be written to the device ([tellDraftWriteFailures]).
+  StreamSubscription<void>? _draftWriteFailures;
+
   _ReplyDraftSession get _drafts => widget.controller._drafts;
 
   /// Whether a reply is being written or was written and not sent: some text in the open editor or the box.
@@ -326,6 +329,7 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
       .._onTargetChanged = _scheduleTarget;
     // The box shows a hint instead of a reply while nothing can be sent (need login, thread closed).
     _drafts.attach(outerText: () => _enabled ? controller.text : '');
+    _draftWriteFailures = tellDraftWriteFailures(context, _drafts.saver);
   }
 
   @override
@@ -354,6 +358,7 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
     if (_route != null) {
       RouteDrafts.unregister(_route!, _hasDraft);
     }
+    unawaited(_draftWriteFailures?.cancel());
     // What the bar holds is kept on this device before the box goes.
     _drafts.detach();
     if (identical(widget.controller._onTargetChanged, _scheduleTarget)) {

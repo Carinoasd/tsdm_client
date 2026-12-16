@@ -7,6 +7,7 @@ import 'package:tsdm_client/features/local_draft/models/local_draft.dart';
 import 'package:tsdm_client/features/local_draft/utils/draft_autosaver.dart';
 import 'package:tsdm_client/features/local_draft/utils/draft_text.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/utils/show_dialog.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 
@@ -116,3 +117,29 @@ void discardOfferedDraft(BuildContext context, DraftAutosaver saver) {
     action: SnackBarAction(label: tr.undo, onPressed: () => unawaited(saver.undoDiscard(discarded))),
   );
 }
+
+/// Tell the user each time the drafts of the editor of [saver] could not be written to the device
+/// ([DraftAutosaver.writeFailures]): what the editor holds stays only in memory, lost when the app is closed. Cancel
+/// the subscription with the editor.
+///
+/// The message is lifted above the keyboard, as [discardOfferedDraft]'s. While something covers the editor's page (the
+/// emoji, colour or mention sheet, a dialog) it is told on a dialog over it instead: a bar is drawn in the page under
+/// the sheet and times out unseen, and the editor tells a failure once until a write goes through again.
+StreamSubscription<void> tellDraftWriteFailures(BuildContext context, DraftAutosaver saver) =>
+    saver.writeFailures.listen((_) {
+      if (!context.mounted) {
+        return;
+      }
+      final tr = context.t.localDraft;
+      if (ModalRoute.of(context)?.isCurrent == false) {
+        unawaited(showMessageSingleButtonDialog(context: context, title: tr.title, message: tr.writeFailed));
+        return;
+      }
+      showSnackBar(
+        context: context,
+        message: tr.writeFailed,
+        bottomInset: MediaQuery.viewInsetsOf(context).bottom,
+        showCloseIcon: true,
+        duration: const Duration(seconds: 8),
+      );
+    });

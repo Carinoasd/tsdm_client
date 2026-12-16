@@ -4265,6 +4265,7 @@
     "delete": "Delete",
     "deleted": "Draft deleted",
     "undo": "Undo",
+    "writeFailed": "The draft could not be saved on this device (storage full or not writable): it is lost if the app closes. Copy what you wrote to keep it.",
     "copy": "Copy text",
     "open": "Open",
     "older": "Earlier version",

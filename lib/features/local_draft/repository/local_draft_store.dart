@@ -98,6 +98,15 @@ final class LocalDraftStore with LoggerMixin {
   /// The account whose drafts changed, after every write.
   Stream<int> get changes => _changes.stream;
 
+  final _writeFailures = StreamController<int>.broadcast();
+
+  /// The account whose drafts could not be written to the device (the disk full, no permission, the storage removed):
+  /// the drafts it holds in memory stay listed and offered, but are lost when the app is closed. Told at every failed
+  /// write: each editor decides itself how often to tell the user (`DraftAutosaver.writeFailures`), as one told here
+  /// only once would leave silent every editor opened after a failure nobody was shown (the flush of an editor
+  /// closing, a write from the draft list).
+  Stream<int> get writeFailures => _writeFailures.stream;
+
   final _arrived = StreamController<({int uid, LocalDraftKey key})>.broadcast();
 
   /// A draft kept by no editor arrived ([announceArrived]): an editor open on its target offers it.
@@ -219,17 +228,26 @@ final class LocalDraftStore with LoggerMixin {
 
   /// Write the drafts of [uid] to its file (delete it when there are none) and tell [changes].
   Future<void> _write(int uid, Map<String, LocalDraft> drafts) async {
-    if (drafts.isEmpty) {
-      await _files.delete(uid);
-    } else {
-      await _files.write(
-        uid,
-        jsonEncode({
-          'v': formatVersion,
-          'uid': uid,
-          'drafts': {for (final MapEntry(:key, :value) in drafts.entries) key: value.toJson()},
-        }),
-      );
+    try {
+      if (drafts.isEmpty) {
+        await _files.delete(uid);
+      } else {
+        await _files.write(
+          uid,
+          jsonEncode({
+            'v': formatVersion,
+            'uid': uid,
+            'drafts': {for (final MapEntry(:key, :value) in drafts.entries) key: value.toJson()},
+          }),
+        );
+      }
+    } on FileSystemException {
+      // Kept in memory all the same ([_accounts]): the editor goes on, and the next write may go through. Logged by
+      // [_run].
+      if (!_writeFailures.isClosed) {
+        _writeFailures.add(uid);
+      }
+      rethrow;
     }
     _changes.add(uid);
   }
@@ -449,6 +467,7 @@ final class LocalDraftStore with LoggerMixin {
     await _queue;
     await _changes.close();
     await _arrived.close();
+    await _writeFailures.close();
   }
 }
 

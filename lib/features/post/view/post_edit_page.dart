@@ -405,6 +405,9 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// Writes the local draft.
   late final DraftAutosaver _drafts = DraftAutosaver(read: _draftSnapshot);
 
+  /// Tells the user when the draft could not be written to the device ([tellDraftWriteFailures]).
+  StreamSubscription<void>? _draftWriteFailures;
+
   /// The kind of new thread this editor is switching to ([_switchKind]): the draft it writes last is that editor's.
   ThreadKind? _leavingFor;
 
@@ -3129,6 +3132,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       ..addListener(_drafts.changed)
       ..addListener(_onBodyChanged);
     _drafts.attach();
+    _draftWriteFailures = tellDraftWriteFailures(context, _drafts);
     // What this account sent last here with the form: read now, usually there before the form.
     if (_usesLastSent && _draftUid != null) {
       unawaited(FormPostLastValuesStore.app?.load(_draftUid!, int.tryParse(widget.fid) ?? 0).then(_gotLastSent));
@@ -3258,6 +3262,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     if (!_sharedImagesTaken && widget.sharedImages != null) {
       discardSharedFiles(widget.sharedImages!);
     }
+    unawaited(_draftWriteFailures?.cancel());
     // What is not sent is kept on this device before the editor goes.
     _drafts.dispose();
     _formPost?.dispose();
