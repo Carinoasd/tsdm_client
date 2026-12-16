@@ -2054,7 +2054,9 @@
     "percent": "${value: int}%",
     "failedTapToRetry": "Failed to load, tap to retry",
     "tapToLoad": "Tap to load image",
-    "loadFloorImages": "Load all in this floor"
+    "loadFloorImages": "Load all in this floor",
+    "semanticImage": "Image",
+    "semanticLinkedImage": "Image link"
   },
   "forumCard": {
     "links": "Links",

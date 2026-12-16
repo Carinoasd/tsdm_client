@@ -2054,7 +2054,9 @@
     "percent": "${value: int}%",
     "failedTapToRetry": "載入失敗，點一下重試",
     "tapToLoad": "點一下載入圖片",
-    "loadFloorImages": "載入本樓全部"
+    "loadFloorImages": "載入本樓全部",
+    "semanticImage": "圖片",
+    "semanticLinkedImage": "圖片連結"
   },
   "forumCard": {
     "links": "連結",
