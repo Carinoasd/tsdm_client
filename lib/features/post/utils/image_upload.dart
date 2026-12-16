@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
 import 'package:image_picker/image_picker.dart';
@@ -130,6 +130,20 @@ Future<({UploadImagePrepare prepare, List<String> discard})?> pickUploadImages(
       }
       return (prepare: uploadClipboardImages(images), discard: const <String>[]);
   }
+}
+
+/// Tell the member in a snack bar of [context] that picking images failed with [error] ([pickUploadImages] threw):
+/// without it the image button seems to do nothing. A camera the app may not use says so (the system settings give
+/// the permission back); anything else (a file dialog that could not open) is told as a failure to open the picker.
+void showPickUploadImagesFailed(BuildContext context, Object error) {
+  final tr = context.t.imageUpload;
+  // The code both image_picker_android and image_picker_ios answer a refused camera with.
+  final cameraDenied = error is PlatformException && error.code == 'camera_access_denied';
+  showSnackBar(
+    context: context,
+    message: cameraDenied ? tr.cameraDenied : tr.pickFailed,
+    bottomInset: MediaQuery.viewInsetsOf(context).bottom,
+  );
 }
 
 /// Upload the images [prepare] writes for [upload] (the image upload of the form) as attachments, one after the other,

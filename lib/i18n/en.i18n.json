@@ -2820,6 +2820,8 @@
     "clipboard": "Clipboard",
     "editFirst": "Edit before upload",
     "noClipboardImage": "No image on the clipboard",
+    "pickFailed": "Could not open the picker; try again later",
+    "cameraDenied": "No permission to use the camera: allow it in the system settings",
     "edit": {
       "title": "Edit image",
       "skip": "Skip",

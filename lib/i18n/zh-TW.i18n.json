@@ -2820,6 +2820,8 @@
     "clipboard": "剪貼簿",
     "editFirst": "編輯後上傳",
     "noClipboardImage": "剪貼簿裡沒有圖片",
+    "pickFailed": "無法開啟圖片選擇器，請稍後再試",
+    "cameraDenied": "沒有使用相機的權限，請到系統設定中允許",
     "edit": {
       "title": "編輯圖片",
       "skip": "略過",

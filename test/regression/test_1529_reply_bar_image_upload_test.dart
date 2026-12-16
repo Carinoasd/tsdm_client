@@ -677,6 +677,8 @@ void main() {
     expect(editorFocus.hasPrimaryFocus, isTrue, reason: 'the click on the menu took it, the failure gives it back');
     expect(forum.uploads, isEmpty);
     expect(imageIconButton(tester).onPressed, isNotNull, reason: 'the button waits no more');
+    // Told, not a button that seems to do nothing.
+    expect(find.text(t.imageUpload.pickFailed), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

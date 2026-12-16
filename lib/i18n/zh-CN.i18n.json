@@ -2820,6 +2820,8 @@
     "clipboard": "剪贴板",
     "editFirst": "编辑后上传",
     "noClipboardImage": "剪贴板里没有图片",
+    "pickFailed": "无法打开图片选择器，请稍后再试",
+    "cameraDenied": "没有使用相机的权限，请在系统设置中允许",
     "edit": {
       "title": "编辑图片",
       "skip": "跳过",

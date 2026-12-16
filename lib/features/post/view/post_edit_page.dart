@@ -1302,8 +1302,9 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         _queueImageUpload(picked.prepare, discard: picked.discard, edit: edit, field: field);
       }
     } on Object catch (e, st) {
-      // A picker refused (no camera permission) or failed: nothing picked.
+      // A picker refused (no camera permission) or failed: nothing picked, the member told why.
       handleRaw(e, st);
+      if (mounted) showPickUploadImagesFailed(context, e);
     } finally {
       _picking--;
       if (mounted) setState(() {});
