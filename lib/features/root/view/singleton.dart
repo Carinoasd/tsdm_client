@@ -149,7 +149,9 @@ class _RootSingletonState extends State<RootSingleton> with LoggerMixin {
   void _onPointsChanges(String event) {
     final value = PointsChangesValue.fromCreditNotice(event);
     if (value == null) {
-      info('ignore invalid points changes event: "$event"');
+      // The last segment of a creditnotice value is the uid, and the `D`-separated shape is not something the log
+      // redaction recognizes: only the shape goes to the log, enough to tell that the forum changed the format.
+      info('ignore invalid points changes event: ${event.split('D').length} parts, ${event.length} chars');
       return;
     }
     context.read<PointsChangesCubit>().recordsChanges(value);
