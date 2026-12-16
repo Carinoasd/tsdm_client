@@ -4789,7 +4789,8 @@
     "otherAccount": "This download belongs to the account you switched from. Switch back to it to retry or buy.",
     "actionFailed": "Could not finish \"$action\"",
     "threadFallback": "Thread $tid",
-    "restoreDefaultDirectory": "Back to the default folder"
+    "restoreDefaultDirectory": "Back to the default folder",
+    "pickDirectoryFailed": "Could not open the folder picker on this system"
   },
   "adminTools": {
     "credit": "Credit rewards",

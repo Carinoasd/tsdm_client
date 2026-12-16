@@ -4789,7 +4789,8 @@
     "otherAccount": "这个下载属于切换前的账号，切回该账号才能重试或购买。",
     "actionFailed": "无法完成「$action」",
     "threadFallback": "帖子 $tid",
-    "restoreDefaultDirectory": "恢复默认文件夹"
+    "restoreDefaultDirectory": "恢复默认文件夹",
+    "pickDirectoryFailed": "无法在此系统上打开文件夹选择器"
   },
   "adminTools": {
     "credit": "积分奖惩",
