@@ -24,6 +24,19 @@ import 'package:tsdm_client/widgets/tips.dart';
 /// with 1 to 4 digits a side, and shows the code of one with more as text.
 const _maxImageSide = 9999;
 
+/// What is wrong with the side [value] typed in the dialog, null when the forum takes it: a positive number, of at most
+/// [_maxImageSide] (the forum shows the code of a larger side as text, not the image).
+String? _sideError(TranslationsBbcodeEditorImageEn tr, String value) {
+  final side = double.tryParse(value);
+  if (side == null || side <= 0) {
+    return tr.errorInvalidNumber;
+  }
+  if (side > _maxImageSide) {
+    return tr.errorTooLarge(max: _maxImageSide);
+  }
+  return null;
+}
+
 /// Show a picture dialog to add picture into editor.
 Future<BBCodeImageInfo?> showImagePicker(BuildContext context, {String? url, int? width, int? height}) async =>
     showDialog<BBCodeImageInfo>(
@@ -317,11 +330,7 @@ class _ImageDialogState extends State<_ImageDialog> with LoggerMixin, SingleTick
                             if (v == null || v.trim().isEmpty) {
                               return _noSize ? null : tr.errorEmpty;
                             }
-                            final vv = double.tryParse(v);
-                            if (vv == null || vv <= 0) {
-                              return tr.errorInvalidNumber;
-                            }
-                            return null;
+                            return _sideError(tr, v);
                           },
                         ),
                       ),
@@ -357,11 +366,7 @@ class _ImageDialogState extends State<_ImageDialog> with LoggerMixin, SingleTick
                             if (v == null || v.trim().isEmpty) {
                               return _noSize ? null : tr.errorEmpty;
                             }
-                            final vv = double.tryParse(v);
-                            if (vv == null || vv <= 0) {
-                              return tr.errorInvalidNumber;
-                            }
-                            return null;
+                            return _sideError(tr, v);
                           },
                         ),
                       ),

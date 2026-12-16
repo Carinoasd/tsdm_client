@@ -2624,6 +2624,7 @@
       "width": "宽度",
       "height": "高度",
       "errorInvalidNumber": "无效的数字",
+      "errorTooLarge": "不能超过 $max：论坛会把更大的尺寸显示成代码，而不是图片",
       "autoFillSize": "自动填写大小",
       "autoFillSizeDetail": "填写图片的实际大小",
       "auto": "自动",

@@ -2624,6 +2624,7 @@
       "width": "Width",
       "height": "Height",
       "errorInvalidNumber": "Invalid number",
+      "errorTooLarge": "At most $max: the forum shows a larger size as code, not the image",
       "autoFillSize": "Auto fill size",
       "autoFillSizeDetail": "Fill in the image's actual size",
       "auto": "Auto",
