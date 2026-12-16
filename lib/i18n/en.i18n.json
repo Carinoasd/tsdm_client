@@ -1589,7 +1589,10 @@
     "savedCount": "Saved",
     "skippedCount": "Skipped",
     "overLimitCount": "Over the limit",
-    "failedCount": "Failed"
+    "failedCount": "Failed",
+    "removeTitle": "Delete offline copy",
+    "removeMessage": "All saved pages of \"$title\" are deleted; without network they cannot be loaded again",
+    "removeFailed": "Could not delete the offline copy of \"$title\""
   },
   "friendPage": {
     "title": "Friends",

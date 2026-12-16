@@ -1589,7 +1589,10 @@
     "savedCount": "已保存",
     "skippedCount": "已略过",
     "overLimitCount": "超出保存上限",
-    "failedCount": "失败"
+    "failedCount": "失败",
+    "removeTitle": "删除离线副本",
+    "removeMessage": "「$title」保存的所有页面都会删除，没有网络时无法再载入",
+    "removeFailed": "无法删除「$title」的离线副本"
   },
   "friendPage": {
     "title": "好友",
