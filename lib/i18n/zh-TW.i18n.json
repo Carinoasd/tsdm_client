@@ -2292,6 +2292,7 @@
     "cancel": "取消",
     "progress": "正在讀取第 ${page: int} / ${total: int} 頁",
     "failed": "匯出失敗",
+    "needLogin": "匯出中止：請重新登入後再試",
     "saved": "已儲存至 ${filePath: String}",
     "labelFold": "[折疊]",
     "labelHidden": "[隱藏]",

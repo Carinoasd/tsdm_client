@@ -2292,6 +2292,7 @@
     "cancel": "Cancel",
     "progress": "Loading page ${page: int} / ${total: int}",
     "failed": "Export failed",
+    "needLogin": "Export stopped: please log in again and retry",
     "saved": "Saved to ${filePath: String}",
     "labelFold": "[Folded]",
     "labelHidden": "[Hidden]",

@@ -244,10 +244,13 @@ Future<List<Post>?> loadAllThreadPages(
       return null;
     }
     final info = answer.match((_) => null, (v) => v);
-    if (info == null || !info.havePermission) {
+    // A page asking to log in (the login ran out, or the account was logged out elsewhere) still says it may be seen
+    // and that the thread ends on it, with no floor: taken as a page, it would end the loop and save what was loaded
+    // so far as the whole thread.
+    if (info == null || !info.havePermission || info.needLogin) {
       progress.close();
       if (context.mounted) {
-        showSnackBar(context: context, message: tr.failed);
+        showSnackBar(context: context, message: info?.needLogin ?? false ? tr.needLogin : tr.failed);
       }
       return null;
     }

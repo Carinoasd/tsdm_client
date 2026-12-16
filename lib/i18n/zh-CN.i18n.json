@@ -2292,6 +2292,7 @@
     "cancel": "取消",
     "progress": "正在读取第 ${page: int} / ${total: int} 页",
     "failed": "导出失败",
+    "needLogin": "导出中止：请重新登录后再试",
     "saved": "已保存至 ${filePath: String}",
     "labelFold": "[折叠]",
     "labelHidden": "[隐藏]",
