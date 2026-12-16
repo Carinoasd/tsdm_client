@@ -86,13 +86,19 @@ Uint8List jpegForDecoding(Uint8List jpeg) {
 /// image package makes room for all of them as soon as it reads that header); null when the segments before its image
 /// data cannot be read or hold no frame header.
 int? jpegPixels(Uint8List jpeg) {
+  final size = jpegSize(jpeg);
+  return size == null ? null : size.width * size.height;
+}
+
+/// The size the frame header of [jpeg] declares, read as [jpegPixels] is; null as it is.
+({int width, int height})? jpegSize(Uint8List jpeg) {
   try {
     for (final (marker, start, end) in _segments(jpeg)) {
       // SOF0 to SOF15 but DHT, JPG and DAC: the precision, then the height and the width.
       if (marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC) {
         return end - start < 5
             ? null
-            : (jpeg[start + 1] << 8 | jpeg[start + 2]) * (jpeg[start + 3] << 8 | jpeg[start + 4]);
+            : (width: jpeg[start + 3] << 8 | jpeg[start + 4], height: jpeg[start + 1] << 8 | jpeg[start + 2]);
       }
     }
   } on FormatException {

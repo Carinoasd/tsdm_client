@@ -2833,7 +2833,8 @@
       "free": "自由",
       "original": "原圖",
       "quality": "品質",
-      "failed": "無法讀取這張圖片"
+      "failed": "無法讀取這張圖片",
+      "tooLarge": "這張圖片太大，無法編輯。點「略過」會照原圖上傳"
     },
     "settings": {
       "title": "發帖",

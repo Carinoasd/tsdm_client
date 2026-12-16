@@ -4,7 +4,8 @@
 /// longest side (1280, 1920, the original) and the JPEG quality; 略過 uploads the image as it is. The settings decide
 /// whether every image opens it first (off by default) and the size and quality images go up with otherwise.
 /// Processing ([applyImageEdits]) bakes the EXIF orientation, keeps PNG when there is transparency, writes JPEG
-/// otherwise, and leaves a GIF and an image with nothing to change as they are. The images here are made in the test.
+/// otherwise, and leaves a GIF and an image with nothing to change as they are. A picture declaring more pixels than
+/// the app ever decodes is neither edited nor previewed: it goes up as it is. The images here are made in the test.
 library;
 
 import 'dart:io';
@@ -24,6 +25,7 @@ import 'package:tsdm_client/features/settings/widgets/upload_image_settings.dart
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
+import 'package:tsdm_client/shared/providers/image_cache_provider/image_limits.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 
@@ -45,6 +47,10 @@ img.Image _picture(int width, int height, {bool alpha = false}) {
 Uint8List _png(int width, int height, {bool alpha = false}) => img.encodePng(_picture(width, height, alpha: alpha));
 
 img.Image _decode(EditedImage edited) => img.decodeImage(edited.bytes)!;
+
+/// A PNG of 8200 by 8200 pixels (67,240,000, just over [maxDecodedImagePixels]), one bit each: small to make and to
+/// keep, but decoded whole it is what a photo of that size would be.
+final Uint8List _hugePng = img.encodePng(img.Image(width: 8200, height: 8200, format: img.Format.uint1));
 
 void main() {
   setUpAll(() async {
@@ -231,6 +237,70 @@ void main() {
         await writeEditedImage(own, const ImageEdits(quarterTurns: 1), dir: tmp, stem: 's', accepts: (_) => false),
         own,
       );
+    });
+  });
+
+  // A picture declaring more pixels than the app ever decodes is not decoded (each step of an edit copies them all, and
+  // running out of memory takes the whole app down): it goes up as it is, and the editor says it cannot edit it.
+  group('too large to decode', () {
+    test('told by its header, without decoding it', () {
+      expect(declaredImageSize(_hugePng), (width: 8200, height: 8200));
+      expect(withinDecodeLimit(_hugePng), isFalse);
+      expect(withinDecodeLimit(_png(40, 20)), isTrue);
+      expect(withinDecodeLimit(img.encodeJpg(_picture(16, 8))), isTrue);
+      expect(declaredImageSize(img.encodeJpg(_picture(16, 8))), (width: 16, height: 8));
+      // A header that does not tell: nothing says what decoding it would take.
+      expect(withinDecodeLimit(Uint8List.fromList([0x89, 0x50, 0x4E, 0x47])), isFalse);
+      // A JPEG frame header declaring a height of 0 (left to a DNL segment, or a corrupt file) tells no size either.
+      final heightZero = Uint8List.fromList([
+        ...[0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x00, 0x00, 0x64, 0x01, 0x01, 0x11, 0x00],
+        ...[0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0xFF, 0xD9],
+      ]);
+      expect(declaredImageSize(heightZero), isNull);
+      expect(withinDecodeLimit(heightZero), isFalse);
+    });
+
+    test('scaled down for the upload: the file goes up as it is', () async {
+      final tmp = Directory.systemTemp.createTempSync('tsdm_edit_');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final own = UploadImageFile((File('${tmp.path}/huge.png')..writeAsBytesSync(_hugePng)).path, temporary: false);
+      final out = await writeEditedImage(
+        own,
+        const ImageEdits(maxSide: 1280),
+        dir: Directory('${tmp.path}/up'),
+        stem: 's',
+        accepts: (_) => true,
+      );
+      expect(out, own);
+      expect(Directory('${tmp.path}/up').existsSync(), isFalse, reason: 'nothing written');
+      expect(applyImageEdits(_hugePng, const ImageEdits(quarterTurns: 1)), isNull);
+    });
+
+    test('no preview made of it', () {
+      expect(previewBase(_hugePng, maxSide: 1600), isNull);
+    });
+
+    testWidgets('the editor says it cannot edit it; 略過 uploads it as it is', (tester) async {
+      late Future<ImageEdits?> result;
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => result = ImageUploadEditPage.show(context, _hugePng, maxSide: 1920, quality: 80),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text(tr.imageUpload.edit.tooLarge), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.tap(find.text(tr.imageUpload.edit.skip));
+      await tester.pumpAndSettle();
+      expect(await result, const ImageEdits(maxSide: 1920, quality: 80));
     });
   });
 

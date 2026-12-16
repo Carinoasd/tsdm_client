@@ -2833,7 +2833,8 @@
       "free": "自由",
       "original": "原图",
       "quality": "质量",
-      "failed": "无法读取这张图片"
+      "failed": "无法读取这张图片",
+      "tooLarge": "这张图片太大，无法编辑。点“跳过”会按原图上传"
     },
     "settings": {
       "title": "发帖",

@@ -2833,7 +2833,8 @@
       "free": "Free",
       "original": "Original",
       "quality": "Quality",
-      "failed": "This image cannot be read"
+      "failed": "This image cannot be read",
+      "tooLarge": "This image is too large to edit. \"Skip\" uploads it as it is"
     },
     "settings": {
       "title": "Posting",

@@ -113,12 +113,16 @@ final class EditedImage {
 int mosaicCellSize(int shorterSide) => math.max(4, (shorterSide / 40).round());
 
 /// The image [source] with [edits] done, in the orientation its EXIF tells; null when nothing changes (no edit, not
-/// larger than [ImageEdits.maxSide]: the file goes up as it is) or [source] is no image. With [always] it is written
+/// larger than [ImageEdits.maxSide]: the file goes up as it is), [source] is no image or it is too large to decode
+/// ([withinDecodeLimit]). With [always] it is written
 /// even when nothing changes: from its pixels, without any of its metadata.
 ///
 /// Synchronous and slow on a large photo: run it in another isolate.
 EditedImage? applyImageEdits(Uint8List source, ImageEdits edits, {bool always = false}) {
   if (!always && !edits.changesPicture && edits.maxSide <= 0) return null;
+  // Decoding makes room for every pixel at once, and each step copies them: a photo of 200 million pixels would take
+  // the memory of the whole app down with it, which no caller could catch.
+  if (!withinDecodeLimit(source)) return null;
   img.Image? decoded;
   try {
     decoded = img.decodeImage(source);
@@ -183,8 +187,10 @@ EditedImage? previewImageEdits(Uint8List source, ImageEdits edits, {required int
 
 /// The picture the editor previews on, decoded once: [source] in its EXIF orientation, scaled to [maxSide] at most.
 /// Scaled before the strokes: the cells are a share of the picture, so they look the same as on the upload. Null when
-/// [source] is no image.
+/// [source] is no image or too large to decode ([withinDecodeLimit]).
 img.Image? previewBase(Uint8List source, {required int maxSide}) {
+  // As in [applyImageEdits]: the editor tells the member before it gets here ([withinDecodeLimit]).
+  if (!withinDecodeLimit(source)) return null;
   img.Image? decoded;
   try {
     decoded = img.decodeImage(source);
@@ -213,13 +219,35 @@ img.Image _scaledDown(img.Image image, int maxSide) {
 
 /// Whether the image [bytes] has a side longer than [maxSide], told by its header; true when the header does not tell.
 bool _largerThan(Uint8List bytes, int maxSide) {
+  final size = declaredImageSize(bytes);
+  return size == null || math.max(size.width, size.height) > maxSide;
+}
+
+/// The size the header of the image [bytes] declares, read without decoding its pixels; null when it does not tell.
+/// A JPEG is read by its segments ([jpegSize]): the image package's own reader of its header already makes room for
+/// every block of the picture.
+({int width, int height})? declaredImageSize(Uint8List bytes) {
+  if (sniffImageExtension(bytes) == 'jpg') {
+    // A frame header may declare a height of 0 (it comes later, in a DNL segment) and a corrupt file any 0: no size.
+    final size = jpegSize(bytes);
+    return size == null || size.width <= 0 || size.height <= 0 ? null : size;
+  }
   try {
     final info = img.findDecoderForData(bytes)?.startDecode(bytes);
-    if (info == null || info.width <= 0 || info.height <= 0) return true;
-    return math.max(info.width, info.height) > maxSide;
+    if (info == null || info.width <= 0 || info.height <= 0) return null;
+    return (width: info.width, height: info.height);
   } on Object {
-    return true;
+    return null;
   }
+}
+
+/// Whether the image [bytes] may be decoded whole: its header declares a size of at most [maxDecodedImagePixels], the
+/// most a picture is ever decoded at in the app. False when the header does not tell: nothing says how much decoding
+/// it would take. Such an image goes up as it is, unedited.
+bool withinDecodeLimit(Uint8List bytes) {
+  final size = declaredImageSize(bytes);
+  // Compared without multiplying: two sizes read from a file can overflow their product.
+  return size != null && size.width <= maxDecodedImagePixels ~/ size.height;
 }
 
 /// Whether any pixel of [image] is not fully opaque.
@@ -307,7 +335,8 @@ bool isEditableImage(List<int> bytes) {
 
 /// [file] with [edits] done ([applyImageEdits], in another isolate), written into [dir] as `<stem>.<ext>`: a
 /// temporary file, [file] is left as it is. [file] itself when nothing changes, when it is no image the editor takes
-/// ([isEditableImage]: a GIF goes up as it is) or when the forum does not take what it became ([accepts]). [bytes]
+/// ([isEditableImage]: a GIF goes up as it is), when it is too large to decode ([withinDecodeLimit]: it goes up as it
+/// is, not scaled down) or when the forum does not take what it became ([accepts]). [bytes]
 /// are the file's when they were read already.
 Future<UploadImageFile> writeEditedImage(
   UploadImageFile file,
@@ -322,6 +351,7 @@ Future<UploadImageFile> writeEditedImage(
   final data = bytes ?? await File(file.path).readAsBytes();
   if (!isEditableImage(data)) return file;
   if (!edits.changesPicture && !_largerThan(data, edits.maxSide)) return file;
+  if (!withinDecodeLimit(data)) return file;
   final edited = await Isolate.run(() => applyImageEdits(data, edits));
   if (edited == null) return file;
   final name = '$stem.${edited.extension}';
