@@ -21,6 +21,7 @@ import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/themes/app_themes.dart';
 import 'package:tsdm_client/utils/browser_launcher.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/indicator.dart';
@@ -474,7 +475,8 @@ class _PollCreatePageState extends State<PollCreatePage> {
                     isExpanded: true,
                     items: [
                       DropdownMenuItem(child: Text(tr.threadTypeNone)),
-                      for (final type in types) DropdownMenuItem(value: type.typeID, child: Text(type.name)),
+                      for (final type in types)
+                        DropdownMenuItem(value: type.typeID, child: Text(context.displayText(type.name))),
                     ],
                     onChanged: (id) => setState(() => _threadType = types.where((e) => e.typeID == id).firstOrNull),
                   ),
@@ -663,7 +665,7 @@ class _PollCreatePageState extends State<PollCreatePage> {
               for (final option in shownExtras)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(option.readableName),
+                  title: Text(context.displayText(option.readableName)),
                   subtitle: offeredExtras.contains(option.name)
                       ? null
                       : Text(tr.issues.extraOptionUnavailable, style: TextStyle(color: theme.colorScheme.error)),
@@ -735,7 +737,7 @@ class _PollCreatePageState extends State<PollCreatePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               row(tr.forum, Text(form.forumName ?? '#${form.fid}')),
-              if (poll.threadType != null) row(tr.threadType, Text(poll.threadType!.name)),
+              if (poll.threadType != null) row(tr.threadType, Text(context.displayText(poll.threadType!.name))),
               row(tr.subject, SelectableText(poll.subject)),
               row(
                 tr.body,
@@ -759,7 +761,10 @@ class _PollCreatePageState extends State<PollCreatePage> {
               if (form.visibility != null) row(tr.visibleAfterVote, Text(poll.visibleAfterVote ? tr.yes : tr.no)),
               if (form.overt != null) row(tr.publicVoters, Text(poll.publicVoters ? tr.yes : tr.no)),
               if (poll.extraOptions.isNotEmpty)
-                row(tr.additionalOptions, Text(poll.extraOptions.map((e) => e.readableName).join(', '))),
+                row(
+                  tr.additionalOptions,
+                  Text(poll.extraOptions.map((e) => context.displayText(e.readableName)).join(', ')),
+                ),
             ],
           ),
         ),

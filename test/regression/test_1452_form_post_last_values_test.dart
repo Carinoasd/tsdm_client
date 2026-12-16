@@ -52,6 +52,9 @@ import 'package:tsdm_client/shared/providers/providers.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/shared/repositories/fragments_repository/fragments_repository.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
+import 'package:tsdm_client/widgets/selectable_list_tile.dart';
 
 const _bob = UserLoginInfo(username: 'Bob', uid: 1001);
 
@@ -714,7 +717,7 @@ void main() {
       await db.close();
     });
 
-    Future<void> pump(WidgetTester tester) async {
+    Future<void> pump(WidgetTester tester, {ChineseDisplayMode display = ChineseDisplayMode.off}) async {
       tester.view
         ..physicalSize = const Size(1000, 4000)
         ..devicePixelRatio = 1;
@@ -751,7 +754,12 @@ void main() {
             value: auth,
             child: BlocProvider<SettingsBloc>.value(
               value: settingsBloc,
-              child: MaterialApp.router(routerConfig: router, scaffoldMessengerKey: snackbarKey),
+              child: MaterialApp.router(
+                routerConfig: router,
+                scaffoldMessengerKey: snackbarKey,
+                // Where the app puts it: above every page.
+                builder: (_, child) => ChineseDisplayHost(mode: display, child: child!),
+              ),
             ),
           ),
         ),
@@ -956,6 +964,37 @@ void main() {
       expect(_textOf(tester, '作品名称'), 'OP');
       await _unpump(tester);
     });
+
+    testWidgets(
+      "the thread types in the script the member reads the forum in; the forum's own name compared",
+      (
+        tester,
+      ) async {
+        ChineseDisplay.instance.useConverters(
+          s2t: ChineseConverter.parse(File('assets/text/opencc/s2t.txt').readAsStringSync()),
+        );
+        addTearDown(ChineseDisplay.instance.useConverters);
+        // The type 3 named in Simplified Chinese, in the list and in the choices of its input.
+        forum.postForm = {
+          ...forum.postForm,
+          'types': jsonDecode(jsonEncode(_types()).replaceAll('年度分享', '动画分享')) as Map<String, dynamic>,
+        };
+        last.remember(1001, 11, template: 2, typeId: '3', values: const {});
+        await pump(tester, display: ChineseDisplayMode.traditional);
+        expect(_threadType(tester), '動畫分享');
+
+        await tester.tap(find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == '貼文分類'));
+        await tester.pumpAndSettle();
+        final tile = find.widgetWithText(SelectableListTile, '動畫分享');
+        expect(tile, findsOneWidget);
+        expect(find.text('动画分享'), findsNothing);
+        expect(tester.widget<SelectableListTile>(tile).selected, isTrue, reason: "compared by the forum's own name");
+        await tester.tap(find.widgetWithText(SelectableListTile, '其他'));
+        await tester.pumpAndSettle();
+        expect(_threadType(tester), '其他');
+        await _unpump(tester);
+      },
+    );
 
     testWidgets("another account's values: nothing chosen, nothing offered", (tester) async {
       last.remember(1000, 11, template: 2, typeId: '5', values: {'tiein': 'OP'});
