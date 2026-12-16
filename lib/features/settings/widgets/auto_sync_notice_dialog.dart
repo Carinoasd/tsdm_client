@@ -10,7 +10,7 @@ import 'package:tsdm_client/widgets/custom_alert_dialog.dart';
 class SettingsDurationSliderBody extends StatelessWidget {
   /// Constructor.
   const SettingsDurationSliderBody({
-    required this.valueText,
+    required this.textOf,
     required this.firstText,
     required this.lastText,
     required this.index,
@@ -23,8 +23,9 @@ class SettingsDurationSliderBody extends StatelessWidget {
   /// Optional explanation above the value.
   final String? description;
 
-  /// Text of the chosen value.
-  final String valueText;
+  /// Text of the choice at an index: shown for the chosen one and read by screen readers on the slider, which would
+  /// otherwise read a percentage ("44%") instead of "10 minutes" or "Never", also for the values it steps to.
+  final String Function(int index) textOf;
 
   /// Text of the first choice, under the start of the slider.
   final String firstText;
@@ -64,7 +65,7 @@ class SettingsDurationSliderBody extends StatelessWidget {
               sizedBoxW8H8,
               Flexible(
                 child: Text(
-                  valueText,
+                  textOf(index.round()),
                   style: textTheme.titleMedium?.copyWith(color: colorScheme.primary, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -81,6 +82,7 @@ class SettingsDurationSliderBody extends StatelessWidget {
           value: index,
           divisions: count - 1,
           onChanged: onChanged,
+          semanticFormatterCallback: (value) => textOf(value.round()),
         ),
         Row(
           children: [
@@ -163,13 +165,11 @@ class _AutoSyncNoticeDialogState extends State<AutoSyncNoticeDialog> {
   Widget build(BuildContext context) {
     final tr = context.t.settingsPage.behaviorSection.autoSyncNotice;
 
-    final time = allTimes[_choiceIndex.toInt()];
-
     return CustomAlertDialog.sync(
       title: AppDialogTitle(icon: Icons.sync_outlined, title: tr.title),
       content: SettingsDurationSliderBody(
         description: tr.detail,
-        valueText: _timeText(context, time),
+        textOf: (i) => _timeText(context, allTimes[i]),
         firstText: _timeText(context, allTimes.first),
         lastText: _timeText(context, allTimes.last),
         index: _choiceIndex,

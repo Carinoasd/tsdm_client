@@ -66,13 +66,11 @@ class _AutoClearImageCacheDurationDialogState extends State<AutoClearImageCacheD
   Widget build(BuildContext context) {
     final tr = context.t.settingsPage.storageSection.scheduledCleaning;
 
-    final time = allTimes[_choiceIndex.toInt()];
-
     return CustomAlertDialog.sync(
       title: AppDialogTitle(icon: Icons.auto_delete_outlined, title: tr.duration.title),
       content: SettingsDurationSliderBody(
         description: tr.duration.detail,
-        valueText: _timeText(context, time),
+        textOf: (i) => _timeText(context, allTimes[i]),
         firstText: _timeText(context, allTimes.first),
         lastText: _timeText(context, allTimes.last),
         index: _choiceIndex,
