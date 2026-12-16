@@ -2649,6 +2649,7 @@
       "friendsUnavailable": "无法读取好友列表：${message}",
       "friendsNeedLogin": "登录后才能读取好友列表",
       "friendsLoadFailed": "好友列表读取失败",
+      "suggestionsShown": "${count} 个提及建议",
       "recent": "最近 @ 过",
       "siteSearch": "全站搜索",
       "noSearchResult": "全站没有找到「${name}」"

@@ -16,6 +16,9 @@ import 'package:tsdm_client/features/editor/utils/mention_suggestions.dart';
 ///
 /// [pick] replaces the `@` and what was typed by the mention chip of the name, followed by a space, the same chip the
 /// mention picker inserts (sent as the forum's `@` mention).
+///
+/// For the keyboard one row is [highlighted]: [moveHighlight] moves it, [pickHighlighted] picks it. It starts at the
+/// first row whenever the rows change.
 final class MentionSuggester extends ChangeNotifier {
   /// Constructor.
   MentionSuggester({required this.controller, required this.focusNode});
@@ -29,6 +32,7 @@ final class MentionSuggester extends ChangeNotifier {
   List<MentionSuggestion> _suggestions = const [];
   ({int atOffset, String query})? _fragment;
   List<MentionSuggestion> _visible = const [];
+  int _highlighted = 0;
   int _lastLength = 0;
   bool _attached = false;
 
@@ -60,6 +64,28 @@ final class MentionSuggester extends ChangeNotifier {
 
   /// Whether the bar is showing.
   bool get isOpen => _visible.isNotEmpty;
+
+  /// Index in [visible] of the row the keyboard would pick.
+  int get highlighted => _highlighted;
+
+  /// Move the highlighted row by [step] rows, wrapping around at either end; nothing while closed.
+  void moveHighlight(int step) {
+    final count = _visible.length;
+    if (count == 0) {
+      return;
+    }
+    _highlighted = (_highlighted + step) % count;
+    notifyListeners();
+  }
+
+  /// Pick the highlighted row, see [pick]; false (nothing done) while the bar is closed.
+  bool pickHighlighted() {
+    if (!isOpen) {
+      return false;
+    }
+    pick(_visible[_highlighted]);
+    return true;
+  }
 
   /// Start watching the controller and the focus.
   void attach() {
@@ -189,6 +215,7 @@ final class MentionSuggester extends ChangeNotifier {
       return;
     }
     _visible = visible;
+    _highlighted = 0;
     notifyListeners();
   }
 }

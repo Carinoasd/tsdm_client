@@ -2649,6 +2649,7 @@
       "friendsUnavailable": "Friends list unavailable: ${message}",
       "friendsNeedLogin": "Log in to see your friends list",
       "friendsLoadFailed": "Could not load the friends list",
+      "suggestionsShown": "${count} mention suggestions",
       "recent": "Recently mentioned",
       "siteSearch": "Search the site",
       "noSearchResult": "No user named \"${name}\" on the site"

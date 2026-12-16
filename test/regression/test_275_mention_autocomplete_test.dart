@@ -16,11 +16,11 @@
 library;
 
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
 // The editor package's own dependency: the selection is set with its change source.
 // ignore: depend_on_referenced_packages
@@ -457,6 +457,83 @@ void main() {
         await tester.pump();
       }
       expect(opened, hasLength(2));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the keyboard: Down and Up move the highlight, Enter and Tab pick, Escape closes', (tester) async {
+      final announced = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility, (
+        message,
+      ) async {
+        final map = message! as Map;
+        if (map['type'] == 'announce') {
+          announced.add((map['data'] as Map)['message'] as String);
+        }
+        return null;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility,
+          null,
+        ),
+      );
+      final controller = await pumpEditor(tester, suggestions: _three);
+      bool highlighted(String name) =>
+          isSemantics(isSelected: true).matches(tester.getSemantics(row(name)), <Object?, Object?>{});
+
+      controller.insertPlainText('@');
+      await tester.pump();
+      expect(row('Alice'), findsOneWidget);
+      expect(announced, hasLength(1), reason: 'the bar is told with its count');
+      expect(announced.single, contains('3'));
+      expect(highlighted('Alice'), isTrue, reason: 'the first row to start with');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(highlighted('Bob'), isTrue);
+      expect(highlighted('Alice'), isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(highlighted('carol_x'), isTrue, reason: 'Up from the first row wraps to the last');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(highlighted('Bob'), isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(find.byType(MentionSuggestionBar), findsNothing);
+      expect(controller.toForumBBCode(), '[@]Bob[/@] ', reason: 'the chip, no new line');
+      expect(node.hasFocus, isTrue);
+
+      controller.insertPlainText('@');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(_chips(controller), ['{"username":"Bob"}', '{"username":"Alice"}']);
+
+      controller
+        ..insertPlainText('@')
+        ..insertPlainText('c');
+      await tester.pump();
+      expect(row('carol_x'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(find.byType(MentionSuggestionBar), findsNothing);
+      expect(controller.toForumBBCode(), '[@]Bob[/@] [@]Alice[/@] @c', reason: 'the text stays as typed');
+      expect(node.hasFocus, isTrue, reason: 'Escape closed the bar, not the page or the editor');
+
+      // With the bar closed, Enter is not taken: it goes on to the editor's text input, a new line.
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
+      // While the bar shows, the key is taken before the editor's own keys.
+      controller
+        ..insertPlainText(' ')
+        ..insertPlainText('@');
+      await tester.pump();
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isTrue);
+      expect(_chips(controller), hasLength(3));
+
       await tester.pumpWidget(const SizedBox());
     });
 
