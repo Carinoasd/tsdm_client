@@ -48,11 +48,16 @@ class DraftOfferBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  draft.maybeSent
-                      ? tr.offerMaybeSent(time: draft.updatedAt.yyyyMMDDHHMM())
-                      : tr.offer(time: draft.updatedAt.yyyyMMDDHHMM()),
-                  style: textTheme.labelLarge?.copyWith(color: foreground, fontWeight: FontWeight.bold),
+                // The banner comes once the store was read, after the editor took the focus: a screen reader
+                // would not tell that a draft can be restored. The title is a live region, read out as it appears.
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    draft.maybeSent
+                        ? tr.offerMaybeSent(time: draft.updatedAt.yyyyMMDDHHMM())
+                        : tr.offer(time: draft.updatedAt.yyyyMMDDHHMM()),
+                    style: textTheme.labelLarge?.copyWith(color: foreground, fontWeight: FontWeight.bold),
+                  ),
                 ),
                 if (hint != null && hint.isNotEmpty)
                   Text(
