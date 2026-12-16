@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tsdm_client/i18n/strings.g.dart';
 
 /// ListTile support "obscure" state works like [TextField]
 ///
@@ -68,6 +69,8 @@ class _ObscureListTile extends State<ObscureListTile> {
     } else {
       trailingWidget = IconButton(
         icon: Icon(_visible ? Icons.visibility : Icons.visibility_off),
+        // What a tap does (show or hide), which also tells a screen reader whether the content is shown now.
+        tooltip: _visible ? context.t.obscureListTile.hide : context.t.obscureListTile.show,
         onPressed: () {
           setState(() {
             _visible = !_visible;

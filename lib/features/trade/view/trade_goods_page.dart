@@ -713,6 +713,8 @@ class _PayDialogState extends State<_PayDialog> {
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(appInnerRadius)),
               suffixIcon: IconButton(
                 onPressed: () => setState(() => _obscure = !_obscure),
+                // Says what a tap does, as the login form does: a screen reader read only "button".
+                tooltip: _obscure ? context.t.loginPage.showPassword : context.t.loginPage.hidePassword,
                 icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
               ),
             ),

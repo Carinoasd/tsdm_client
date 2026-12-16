@@ -173,6 +173,10 @@
     "withNote": "$text（$note）",
     "quotedSeparator": ""
   },
+  "obscureListTile": {
+    "show": "顯示內容",
+    "hide": "隱藏內容"
+  },
   "loadState": {
     "loading": "正在載入…",
     "failure": {

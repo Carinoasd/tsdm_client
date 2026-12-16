@@ -473,6 +473,10 @@ void main() {
       expect(find.text(tr.credit(credit: 831, unit: '天使币')), findsOneWidget);
       expect(find.text(tr.credit(credit: 811, unit: '天使币')), findsOneWidget);
       expect(forum.posts, isEmpty);
+      // The eye beside the password says what it does, and so whether the password is shown.
+      await tester.tap(find.byTooltip(t.loginPage.showPassword));
+      await tester.pump();
+      expect(find.byTooltip(t.loginPage.hidePassword), findsOneWidget);
       await enterPassword(tester, 'secret');
       expect(forum.posts, hasLength(2));
       expect(forum.posts.first.$2['number'], '2');
