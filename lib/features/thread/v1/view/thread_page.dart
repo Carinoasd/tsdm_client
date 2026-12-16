@@ -2136,9 +2136,12 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     final breadFrags = <Widget>[
       for (final (index, e) in state.breadcrumbs.indexed) ...[
         if (index > 0) Icon(Symbols.chevron_right_rounded, size: 16, color: colorScheme.onSurfaceVariant),
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
+        // A link to the forum or its group: reached with Tab and opened with Enter, told as a link by a screen reader,
+        // as the pills of the same row are.
+        Semantics(
+          link: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(appInnerRadius),
             onTap: () async {
               final gid = e.link.tryGetQueryParameters()?['gid'];
               if (gid != null) {
