@@ -11,12 +11,29 @@ import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
+/// Why the own friends list could not be read ([MentionCandidates.friendsUnavailable]).
+///
+/// The interface words each reason through its own translated text; only the forum's notice is shown as the forum
+/// wrote it ([MentionCandidates.friendsMessage]).
+enum FriendsUnavailable {
+  /// The page showed the forum's own notice instead of the list (privacy setting, login), in
+  /// [MentionCandidates.friendsMessage].
+  notice,
+
+  /// The page asked to log in without a notice text.
+  needLogin,
+
+  /// The request failed (network, server error).
+  requestFailed,
+}
+
 /// Who the mention picker can offer.
 final class MentionCandidates {
   /// Constructor.
   const MentionCandidates({
     required this.friends,
     required this.others,
+    this.friendsUnavailable,
     this.friendsMessage,
     this.recent = const [],
     this.siteSearch = false,
@@ -40,9 +57,13 @@ final class MentionCandidates {
   /// Empty when the `atplus` plugin answered ([siteSearch]): its search replaces that list.
   final List<String> others;
 
-  /// Why the friends list could not be read: the privacy or login notice of the page, or the error of the request.
+  /// Why the friends list could not be read.
   ///
   /// Null when the list was read (possibly empty) or was not asked for because nobody is logged in.
+  final FriendsUnavailable? friendsUnavailable;
+
+  /// The forum's own notice shown instead of the friends list (privacy setting, login), with
+  /// [FriendsUnavailable.notice]; null otherwise.
   final String? friendsMessage;
 }
 
@@ -86,36 +107,42 @@ final class MentionRepository with LoggerMixin {
 
   /// Load the own friends list of [selfUid], following the next page links up to [maxFriendPages] pages.
   ///
-  /// Friends are unique by uid. A privacy or login notice on the first page becomes [MentionCandidates.friendsMessage]
-  /// with no friends; a later page failing keeps what was read before it.
-  AsyncEither<({List<Friend> friends, String? message})> loadOwnFriends({required String selfUid}) =>
-      AsyncEither(() async {
-        final friends = <Friend>[];
-        final seen = <String>{};
-        String? url = FriendRepository.listUrl(uid: selfUid);
-        for (var page = 0; page < maxFriendPages && url != null; page++) {
-          switch (await _friendRepository.fetchPage(url).run()) {
-            case Left(:final value):
-              if (page == 0) {
-                return Left(value);
-              }
-              handle(value);
-              warning('mention: friends page ${page + 1} failed, keep ${friends.length} friends');
-              return Right((friends: friends, message: null));
-            case Right(:final value):
-              if (page == 0 && (value.message != null || value.needLogin)) {
-                return Right((friends: const <Friend>[], message: value.message ?? 'need login'));
-              }
-              for (final friend in value.items) {
-                if (seen.add(friend.uid)) {
-                  friends.add(friend);
-                }
-              }
-              url = value.nextPageUrl;
+  /// Friends are unique by uid. A privacy or login notice on the first page gives no friends and the reason
+  /// ([FriendsUnavailable.notice] with the forum's text as message, or [FriendsUnavailable.needLogin] when the page
+  /// only asks to log in); a later page failing keeps what was read before it.
+  AsyncEither<({List<Friend> friends, FriendsUnavailable? unavailable, String? message})> loadOwnFriends({
+    required String selfUid,
+  }) => AsyncEither(() async {
+    final friends = <Friend>[];
+    final seen = <String>{};
+    String? url = FriendRepository.listUrl(uid: selfUid);
+    for (var page = 0; page < maxFriendPages && url != null; page++) {
+      switch (await _friendRepository.fetchPage(url).run()) {
+        case Left(:final value):
+          if (page == 0) {
+            return Left(value);
           }
-        }
-        return Right((friends: friends, message: null));
-      });
+          handle(value);
+          warning('mention: friends page ${page + 1} failed, keep ${friends.length} friends');
+          return Right((friends: friends, unavailable: null, message: null));
+        case Right(:final value):
+          if (page == 0 && (value.message != null || value.needLogin)) {
+            return Right((
+              friends: const <Friend>[],
+              unavailable: value.message != null ? FriendsUnavailable.notice : FriendsUnavailable.needLogin,
+              message: value.message,
+            ));
+          }
+          for (final friend in value.items) {
+            if (seen.add(friend.uid)) {
+              friends.add(friend);
+            }
+          }
+          url = value.nextPageUrl;
+      }
+    }
+    return Right((friends: friends, unavailable: null, message: null));
+  });
 
   /// Url of the `atplus` plugin's user api.
   static const atplusUrl = '$baseUrl/plugin.php?id=atplus:search';
@@ -182,6 +209,7 @@ final class MentionRepository with LoggerMixin {
         final atResult = await atFuture;
 
         var friends = const <Friend>[];
+        FriendsUnavailable? friendsUnavailable;
         String? friendsMessage;
         var friendsFailed = false;
         if (friendsResult != null) {
@@ -189,9 +217,11 @@ final class MentionRepository with LoggerMixin {
             case Left(:final value):
               handle(value);
               friendsFailed = true;
-              friendsMessage = '$value';
+              // The exception is for the log; the interface tells the failure in its own words.
+              friendsUnavailable = FriendsUnavailable.requestFailed;
             case Right(:final value):
               friends = value.friends;
+              friendsUnavailable = value.unavailable;
               friendsMessage = value.message;
           }
         }
@@ -212,7 +242,12 @@ final class MentionRepository with LoggerMixin {
         if (atError != null && (friendsFailed || selfUid == null)) {
           return Left(atError);
         }
-        final candidates = MentionCandidates(friends: friends, others: others, friendsMessage: friendsMessage);
+        final candidates = MentionCandidates(
+          friends: friends,
+          others: others,
+          friendsUnavailable: friendsUnavailable,
+          friendsMessage: friendsMessage,
+        );
         if (atError == null && !friendsFailed) {
           _cache = candidates;
           _cachedUid = selfUid;

@@ -2647,6 +2647,8 @@
       "others": "其他 @ 名單",
       "useTyped": "提及「${name}」",
       "friendsUnavailable": "無法讀取好友名單：${message}",
+      "friendsNeedLogin": "登入後才能讀取好友名單",
+      "friendsLoadFailed": "好友名單讀取失敗",
       "recent": "最近 @ 過",
       "siteSearch": "全站搜尋",
       "noSearchResult": "全站沒有找到「${name}」"
