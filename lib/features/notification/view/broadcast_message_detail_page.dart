@@ -90,9 +90,11 @@ final class BroadcastMessageDetailPage extends StatelessWidget {
             BroadcastMessageDetailStatus.initial ||
             BroadcastMessageDetailStatus.loading => const CenteredCircularIndicator(),
             BroadcastMessageDetailStatus.success => _buildBody(context, state),
-            BroadcastMessageDetailStatus.failed => buildRetryButton(context, () async {
-              await context.read<BroadcastMessageDetailCubit>().fetchDetail(pmid);
-            }),
+            BroadcastMessageDetailStatus.failed => buildRetryButton(
+              context,
+              () async => context.read<BroadcastMessageDetailCubit>().fetchDetail(pmid),
+              message: state.failureReason,
+            ),
           };
 
           return Scaffold(

@@ -25,9 +25,10 @@ final class BroadcastMessageDetailCubit extends Cubit<BroadcastMessageDetailStat
   /// [NotificationRepository.fetchAnnounceDetail]): the message as the forum stored it (`message_html`, shown by the
   /// same renderer as before) and its time. Opening it marks it read, as the web page does: it is only asked when the
   /// user opens it. Any other answer reads the web page as before; the forum's message (private messages switched
-  /// off, the login prompt) or a message that is not the account's (`announce: null`) is a failure.
+  /// off, the login prompt) or a message that is not the account's (`announce: null`) is a failure. The forum's
+  /// message, from the app API or the web page, is kept as [BroadcastMessageDetailState.failureReason] for the page.
   Future<void> fetchDetail(String pmid) async {
-    emit(state.copyWith(status: BroadcastMessageDetailStatus.loading));
+    emit(state.copyWith(status: BroadcastMessageDetailStatus.loading, failureReason: null));
     switch (await _notificationRepository.fetchAnnounceDetail(pmid).run()) {
       case Left(:final value):
         handle(value);
@@ -43,9 +44,16 @@ final class BroadcastMessageDetailCubit extends Cubit<BroadcastMessageDetailStat
           ),
         );
         return;
-      case Right(value: AnnounceDetailRefused(:final reason)):
+      case Right(value: AnnounceDetailRefused(:final reason, :final message)):
         error('broadcast message detail refused by the forum: $reason');
-        emit(state.copyWith(status: BroadcastMessageDetailStatus.failed));
+        // Told on the page: a retry ends the same way while the forum keeps refusing (private messages off, the
+        // message gone), and "failed to load" alone says nothing of why.
+        emit(
+          state.copyWith(
+            status: BroadcastMessageDetailStatus.failed,
+            failureReason: message.trim().isEmpty ? null : message.trim(),
+          ),
+        );
         return;
       case Right(value: null):
         break;
@@ -80,11 +88,25 @@ final class BroadcastMessageDetailCubit extends Cubit<BroadcastMessageDetailStat
                 infoNode?.querySelector('p.pm_smry') ??
                 infoNode?.querySelector('dd.ptm');
             if (datetime == null || messageNode == null) {
+              // The forum's message page instead of the message (private messages switched off, the login prompt):
+              // told on the page as the app API's refusal is, for a member without the plugin too. A retry ends the
+              // same way while the forum keeps refusing.
+              final forumMessage = infoNode == null
+                  ? (document.querySelector('div#messagetext > p') ?? document.querySelector('div#messagetext'))
+                        ?.innerText
+                        .trim()
+                  : null;
               error(
                 'failed to build broadcast detail message page: '
-                'datetime=$datetime, hasMessageNode=${messageNode != null}',
+                'datetime=$datetime, hasMessageNode=${messageNode != null}, '
+                'forumMessage=${forumMessage?.isNotEmpty ?? false}',
               );
-              emit(state.copyWith(status: BroadcastMessageDetailStatus.failed));
+              emit(
+                state.copyWith(
+                  status: BroadcastMessageDetailStatus.failed,
+                  failureReason: (forumMessage?.isEmpty ?? true) ? null : forumMessage,
+                ),
+              );
               return;
             }
             emit(

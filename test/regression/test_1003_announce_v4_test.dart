@@ -15,12 +15,17 @@
 /// plugin's shape.
 library;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsdm_client/constants/url.dart';
+import 'package:tsdm_client/features/notification/bloc/broadcast_message_detail_cubit.dart';
 import 'package:tsdm_client/features/notification/models/models.dart';
 import 'package:tsdm_client/features/notification/repository/notification_repository.dart';
+import 'package:tsdm_client/features/notification/view/broadcast_message_detail_page.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/features/tsdmapp/v4.dart';
+import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/widgets/card/error_card.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
@@ -231,6 +236,65 @@ void main() {
 
       final other = await NotificationRepository().fetchAnnounceDetail('3', uid: 1035).run();
       expect(other.isLeft(), isTrue);
+    });
+
+    // The account asking is the one of the settings, none (0) in these tests.
+    Map<String, dynamic> pmOff() => {...v4Json('announce_detail_pm_off.json'), 'uid': 0};
+
+    test("the forum's refusal is told on the page with the retry, not only logged", () async {
+      knowV4Status();
+      useV4Forum(V4Forum((o) => V4Reply(pmOff())));
+      final cubit = BroadcastMessageDetailCubit(NotificationRepository());
+      addTearDown(cubit.close);
+      await cubit.fetchDetail('3');
+      expect(cubit.state.status, BroadcastMessageDetailStatus.failed);
+      expect(cubit.state.failureReason, '抱歉，私信功能尚未开启');
+
+      // No message of the forum's (not in the account's inbox): the usual failure, nothing left from before.
+      useV4Forum(V4Forum((o) => V4Reply(detail(null, uid: 0))));
+      await cubit.fetchDetail('3');
+      expect(cubit.state.status, BroadcastMessageDetailStatus.failed);
+      expect(cubit.state.failureReason, isNull);
+    });
+
+    test("the web page's refusal is told the same way, for a member without the plugin", () async {
+      // No `status` flag: the detail is read from the web page, which is the forum's message page here.
+      useV4Forum(
+        V4Forum(
+          (o) => const V4Reply(
+            '<html><body><div id="messagetext" class="alert_error"><p>抱歉，私信功能尚未开启</p> '
+            '<p class="alert_btnleft"><a href="javascript:history.back()">[ 点击这里返回上一页 ]</a></p> '
+            '</div></body></html>',
+          ),
+        ),
+      );
+      final cubit = BroadcastMessageDetailCubit(NotificationRepository());
+      addTearDown(cubit.close);
+      await cubit.fetchDetail('3');
+      expect(cubit.state.status, BroadcastMessageDetailStatus.failed);
+      expect(cubit.state.failureReason, '抱歉，私信功能尚未开启');
+
+      // A page with neither the message nor the forum's message: the usual failure, nothing left from before.
+      useV4Forum(V4Forum((o) => const V4Reply('<html><body><div id="um"></div></body></html>')));
+      await cubit.fetchDetail('3');
+      expect(cubit.state.status, BroadcastMessageDetailStatus.failed);
+      expect(cubit.state.failureReason, isNull);
+    });
+
+    testWidgets("the page shows the forum's reason with the retry", (tester) async {
+      knowV4Status();
+      useV4Forum(V4Forum((o) => V4Reply(pmOff())));
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: const MaterialApp(home: BroadcastMessageDetailPage(pmid: '3')),
+        ),
+      );
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(find.text('抱歉，私信功能尚未开启'), findsOneWidget);
+      expect(find.byType(ErrorCard), findsOneWidget);
     });
 
     test('an older plugin answering the page: null, the page is read as before', () async {

@@ -90,9 +90,9 @@ sealed class AnnounceDetailAnswer {
         }
         return AnnounceDetail(dateTime: dateTime, messageNode: node);
       case TsdmAppV4Message(:final reason):
-        return AnnounceDetailRefused(reason);
-      case TsdmAppV4Refused(:final error):
-        return AnnounceDetailRefused(error);
+        return AnnounceDetailRefused(reason, message: reason);
+      case TsdmAppV4Refused(:final error, :final message):
+        return AnnounceDetailRefused(error, message: message);
     }
   }
 }
@@ -112,10 +112,14 @@ final class AnnounceDetail extends AnnounceDetailAnswer {
 /// No message to show: the forum's [reason] (empty when it gave none).
 final class AnnounceDetailRefused extends AnnounceDetailAnswer {
   /// Constructor.
-  const AnnounceDetailRefused(this.reason);
+  const AnnounceDetailRefused(this.reason, {this.message = ''});
 
   /// The forum's message, or the plugin's code.
   final String reason;
+
+  /// What to tell the user: the forum's message (private messages switched off, the login prompt) or the plugin's
+  /// own; empty when neither gave one (a message not in the account's inbox, the plugin's bare code).
+  final String message;
 }
 
 /// Repository of notification.
