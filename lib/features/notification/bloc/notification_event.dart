@@ -55,13 +55,17 @@ final class NotificationMarkReadRequested extends NotificationEvent with Notific
 @MappableClass()
 final class NotificationMarkTypeReadRequested extends NotificationEvent with NotificationMarkTypeReadRequestedMappable {
   /// Constructor.
-  const NotificationMarkTypeReadRequested({required this.markType, required this.markAsRead});
+  const NotificationMarkTypeReadRequested({required this.markType, required this.markAsRead, this.done});
 
   /// Purpose of this event.
   final NotificationType markType;
 
   /// Flag indicating mark as read or unread.
   final bool markAsRead;
+
+  /// Completed once the marks are written (true), or with false when nothing was written (no account) or the write
+  /// failed: the page says "done" or "failed" only then.
+  final Completer<bool>? done;
 }
 
 /// Mark every notice, personal message and broadcast message of the current user as read at once: the "mark all as

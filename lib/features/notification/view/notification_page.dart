@@ -315,6 +315,25 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
     });
   }
 
+  /// Send the mark as read made by [request] and tell how it went, for "mark all read" and the menu's "mark all ... as
+  /// read" alike: said once the marks are written, not before, and a write that failed says so. Once written, the
+  /// notifications of the auto sync posted before are taken back, as the page being seen takes them back: what was
+  /// posted until now announces what the marks cover; what comes later stays.
+  Future<void> _markRead(BuildContext context, NotificationEvent Function(Completer<bool> done) request) async {
+    final tr = context.t.noticePage;
+    final readAt = DateTime.now();
+    final uid = _accountUid;
+    final done = Completer<bool>();
+    context.read<NotificationBloc>().add(request(done));
+    final written = await done.future;
+    if (written && uid != null && uid == _accountUid) {
+      unawaited(takeBackSyncNotificationsInApp(uid, readAt: readAt));
+    }
+    if (context.mounted) {
+      showSnackBar(context: context, message: written ? tr.markAllReadDone : tr.markAllReadFailed);
+    }
+  }
+
   /// Another account is in use: the search and the "unread only" filter were the previous one's.
   void _onAccountChanged(int? uid) {
     _accountUid = uid;
@@ -676,21 +695,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
                     key: const ValueKey('notice-mark-all-read'),
                     icon: const Icon(Icons.done_all_outlined),
                     tooltip: tr.markAllRead,
-                    onPressed: () async {
-                      // What was posted until now announces what the marks cover; what comes later stays.
-                      final readAt = DateTime.now();
-                      final uid = _accountUid;
-                      final done = Completer<bool>();
-                      context.read<NotificationBloc>().add(NotificationMarkAllReadRequested(done: done));
-                      // Said once the marks are written, not before; a write that failed says so.
-                      final written = await done.future;
-                      if (written && uid != null && uid == _accountUid) {
-                        unawaited(takeBackSyncNotificationsInApp(uid, readAt: readAt));
-                      }
-                      if (context.mounted) {
-                        showSnackBar(context: context, message: written ? tr.markAllReadDone : tr.markAllReadFailed);
-                      }
-                    },
+                    onPressed: () async => _markRead(context, (done) => NotificationMarkAllReadRequested(done: done)),
                   ),
                 // The tab has the navigation under it: the homepage is one tap away there.
                 if (!_searching && !widget.asTab) const BackToHomeButton(),
@@ -758,8 +763,9 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
                       _Actions.syncAllAccounts => throw StateError('unreachable'),
                     };
 
-                    context.read<NotificationBloc>().add(
-                      NotificationMarkTypeReadRequested(markType: noticeType, markAsRead: true),
+                    await _markRead(
+                      context,
+                      (done) => NotificationMarkTypeReadRequested(markType: noticeType, markAsRead: true, done: done),
                     );
                   },
                 ),

@@ -67,6 +67,7 @@ import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/models.dart';
+import 'package:tsdm_client/shared/models/notification_type.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/image_cache_provider/image_cache_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
@@ -839,7 +840,8 @@ void main() {
                 BlocProvider<AutoNotificationCubit>.value(value: auto),
                 BlocProvider<CurrentAccountCubit>.value(value: accounts),
               ],
-              child: MaterialApp.router(routerConfig: router, builder: builder),
+              // The app's messenger: the page tells through it.
+              child: MaterialApp.router(routerConfig: router, builder: builder, scaffoldMessengerKey: snackbarKey),
             ),
           ),
         ),
@@ -1116,6 +1118,46 @@ void main() {
       await _settle(tester);
       expect(takenBack(), 1, reason: 'posted after the button was pressed');
       expect(_appPlugin.has(localNoticeId), isTrue);
+    });
+
+    testWidgets("the menu's mark all of a kind read: told once written or failed, taken back once written", (
+      tester,
+    ) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final (_, notifications) = await open(tester);
+      notifications.push(_listsOf(1000));
+      await _pastSeenFor(tester);
+      await postNow(tester);
+
+      Future<Completer<bool>> markPersonalMessagesRead() async {
+        notifications.events.clear();
+        // The menu of the app bar, not one of a card's.
+        await tester.tap(
+          find.descendant(of: find.byType(AppBar), matching: find.byWidgetPredicate((w) => w is PopupMenuButton)),
+        );
+        await _settle(tester);
+        await tester.tap(find.text('标记所有私人消息为已读'));
+        await _settle(tester, rounds: 2);
+        final event = notifications.events.whereType<NotificationMarkTypeReadRequested>().single;
+        expect(event.markType, NotificationType.personalMessage);
+        // The old menu sent no completer: nothing was told, nothing taken back.
+        return event.done!;
+      }
+
+      final failed = await markPersonalMessagesRead();
+      failed.complete(false);
+      await _settle(tester);
+      expect(takenBack(), 0, reason: 'nothing was written');
+      expect(find.text('标记已读失败，请稍后再试'), findsOneWidget);
+      snackbarKey.currentState!.removeCurrentSnackBar();
+      await _settle(tester);
+
+      final written = await markPersonalMessagesRead();
+      expect(takenBack(), 0, reason: 'not before the marks are written');
+      written.complete(true);
+      await _settle(tester);
+      expect(takenBack(), 1);
+      expect(find.text('已全部标为已读'), findsOneWidget);
     });
   });
 }
