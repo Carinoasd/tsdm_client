@@ -3,6 +3,8 @@
 // * The import copy cannot be prepared (a sqlite error, as on a full disk while it is vacuumed): the flow stopped
 //   without a word, the storage already closed, and the app stayed open with every database screen failing. The
 //   user is now told the data was not replaced, then the app ends as after any import.
+// * The account logins of the backup cannot be read (a salt stored as text by another tool): the flow stopped
+//   without a word after the password. It is now told as unreadable and the import goes on without the accounts.
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -207,5 +209,23 @@ void main() {
     await _settle(tester);
     expect(exits, 1, reason: 'the storage is closed: the app ends as after any import');
     expect(File('${tmp.path}/support/db/mainV2.db').existsSync(), isFalse, reason: 'nothing installed');
+  });
+
+  testWidgets('account logins that cannot be read are told, and the import goes on without them', (tester) async {
+    final file = await tester.runAsync(
+      () => backup(password: 'correct horse', tamper: (db) => db.execute("UPDATE backup_secrets SET salt = 'text'")),
+    );
+    await startImport(tester, file!);
+
+    expect(find.text(tr.unlock.title), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'correct horse');
+    await tester.tap(find.text(tr.unlock.restore));
+    await _settle(tester, rounds: 10);
+
+    expect(find.text(tr.unlock.unsupported), findsOneWidget, reason: 'told, not silent');
+    expect(find.text(tr.tip), findsOneWidget, reason: 'the import goes on, without the accounts');
+    await tester.tap(find.text(t.general.cancel).last);
+    await _settle(tester);
+    expect(exits, 0, reason: 'cancelled before anything was touched');
   });
 }

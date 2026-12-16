@@ -156,6 +156,13 @@ Future<BackupSecretsPayload?> _unlockSecrets(BuildContext context, BackupReposit
         return null;
       }
       wrongPassword = true;
+    } on Object catch (e, st) {
+      // The secrets table was changed by another tool or half written (a salt stored as text, a payload that is not
+      // JSON…): no password can help. Told as an unreadable form, and the import goes on without the accounts
+      // instead of stopping without a word.
+      warnWithoutQuote('could not read the account logins of the backup', e, st);
+      if (context.mounted) showSnackBar(context: context, message: tr.unsupported);
+      return null;
     }
   }
 }
