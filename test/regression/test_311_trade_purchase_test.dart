@@ -483,6 +483,27 @@ void main() {
       expect(find.text(tr.bought), findsOneWidget);
     });
 
+    testWidgets('the quantity buttons are named and the quantity is told as it changes', (tester) async {
+      final tr = t.specialThread.trade;
+      final semantics = tester.ensureSemantics();
+      final forum = _Forum(pages: pages('goods_credit', 'buyform_virtual'));
+      await pump(tester, forum, pid: 11179, goods: _listed(pid: 11179, subject: '测试徽章', credit: 10));
+      await tester.tap(find.widgetWithText(FilledButton, tr.buy));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(tr.quantityLess), findsOneWidget);
+      expect(find.byTooltip(tr.quantityMore), findsOneWidget);
+      // One node with the name and the number, a live region: read again when the number changes. The visible name
+      // is not read a second time on its own.
+      final quantity = find.bySemanticsLabel(RegExp('^${tr.quantity}\n1\$'));
+      expect(quantity, findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^${tr.quantity}\$')), findsNothing);
+      expect(tester.getSemantics(quantity).flagsCollection.isLiveRegion, isTrue);
+      await tester.tap(find.byTooltip(tr.quantityMore));
+      await tester.pump();
+      expect(find.bySemanticsLabel(RegExp('^${tr.quantity}\n2\$')), findsOneWidget);
+      semantics.dispose();
+    });
+
     testWidgets('the wrong password: the order is kept, only the payment is sent again', (tester) async {
       final tr = t.specialThread.trade;
       final forum = _Forum(

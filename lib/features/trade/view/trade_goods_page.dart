@@ -569,14 +569,27 @@ class _OrderDialogState extends State<_OrderDialog> {
         children: [
           Row(
             children: [
-              Expanded(child: Text(tr.quantity, style: textTheme.bodyLarge)),
+              // Not read on its own: the live region beside the buttons says the name with the number, and a second
+              // "quantity" in the reading order told nothing new.
+              Expanded(
+                child: ExcludeSemantics(child: Text(tr.quantity, style: textTheme.bodyLarge)),
+              ),
               IconButton(
                 onPressed: _number > 1 ? () => setState(() => _number--) : null,
+                tooltip: tr.quantityLess,
                 icon: const Icon(Icons.remove_circle_outline),
               ),
-              Text('$_number', style: textTheme.titleMedium),
+              // A live region: a screen reader says the new quantity after each tap of the buttons beside it, so a
+              // member who cannot see it does not buy more (and pay more) than meant.
+              Semantics(
+                container: true,
+                liveRegion: true,
+                label: tr.quantity,
+                child: Text('$_number', style: textTheme.titleMedium),
+              ),
               IconButton(
                 onPressed: _max == null || _number < _max! ? () => setState(() => _number++) : null,
+                tooltip: tr.quantityMore,
                 icon: const Icon(Icons.add_circle_outline),
               ),
             ],
