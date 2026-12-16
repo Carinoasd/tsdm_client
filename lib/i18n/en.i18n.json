@@ -848,6 +848,7 @@
         "successWithAccounts": "Imported, account logins restored. The app will close; reopen it to continue.",
         "restored": "Import failed, the previous data has been restored. The app will close.",
         "replaceFailed": "Import failed and the previous data could not be restored; reopen the app and import a backup again if needed.",
+        "notReplaced": "Import failed before your data was replaced: it is unchanged. The app will close.",
         "problem": {
           "unreadable": "the file cannot be read",
           "notSqlite": "not a SQLite database file",

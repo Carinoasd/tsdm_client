@@ -848,6 +848,7 @@
         "successWithAccounts": "导入完成，账号登录数据已恢复。应用将关闭，重新打开即生效。",
         "restored": "导入失败，已还原原有数据。应用将关闭。",
         "replaceFailed": "导入失败，且无法还原原有数据；请重新打开应用，必要时重新导入备份。",
+        "notReplaced": "导入失败，原有数据尚未被替换，仍保持原样。应用将关闭。",
         "problem": {
           "unreadable": "文件无法读取",
           "notSqlite": "不是 SQLite 数据库文件",

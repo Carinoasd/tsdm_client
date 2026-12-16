@@ -72,6 +72,11 @@ class _BackupSection extends StatelessWidget {
   }
 }
 
+/// How the app ends once an import is done or failed: the storage is closed by then. Replaced in tests, where `exit`
+/// would end the test runner.
+@visibleForTesting
+Future<void> Function() exitAfterImport = exitApp;
+
 Future<void> _importBackup(BuildContext context, File source) async {
   final tr = context.t.settingsPage.advancedSection.importData;
   const repository = BackupRepository();
@@ -96,6 +101,7 @@ Future<void> _importBackup(BuildContext context, File source) async {
   if (ok != true || !context.mounted) return;
   BackupValidation? invalid;
   BackupReplaceException? replaceFailure;
+  var failedBeforeReplacing = false;
   try {
     // No automatic WebDAV backup may copy the database while it is replaced.
     if (getIt.isRegistered<WebdavBackupRepository>()) {
@@ -112,10 +118,18 @@ Future<void> _importBackup(BuildContext context, File source) async {
     invalid = e.validation;
   } on BackupReplaceException catch (e) {
     replaceFailure = e;
+  } on Object catch (e, st) {
+    // Anything else (a sqlite error on the import copy, a full disk while it is vacuumed…) is thrown before the
+    // database is replaced: only file errors are left once it is moved into place, and those are a
+    // [BackupReplaceException]. The storage is closed already, so the app still ends below, the user told first.
+    warnWithoutQuote('failed to import the backup', e, st);
+    failedBeforeReplacing = true;
   }
   if (context.mounted) {
     final String message;
-    if (invalid != null) {
+    if (failedBeforeReplacing) {
+      message = tr.notReplaced;
+    } else if (invalid != null) {
       message = tr.invalidDetail(reason: _backupProblemText(context, invalid));
     } else if (replaceFailure != null) {
       message = replaceFailure.restored ? tr.restored : tr.replaceFailed;
@@ -124,7 +138,7 @@ Future<void> _importBackup(BuildContext context, File source) async {
     }
     await showMessageSingleButtonDialog(context: context, title: tr.title, message: message);
   }
-  await exitApp();
+  await exitAfterImport();
 }
 
 Future<BackupSecretsPayload?> _unlockSecrets(BuildContext context, BackupRepository repository, File source) async {

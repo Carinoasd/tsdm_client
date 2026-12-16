@@ -848,6 +848,7 @@
         "successWithAccounts": "匯入完成，帳號登入資料已還原。應用程式將關閉，重新開啟即生效。",
         "restored": "匯入失敗，已還原原有資料。應用程式將關閉。",
         "replaceFailed": "匯入失敗，且無法還原原有資料；請重新開啟應用程式，必要時重新匯入備份。",
+        "notReplaced": "匯入失敗，原有資料尚未被取代，仍保持原樣。應用程式將關閉。",
         "problem": {
           "unreadable": "檔案無法讀取",
           "notSqlite": "不是 SQLite 資料庫檔",
