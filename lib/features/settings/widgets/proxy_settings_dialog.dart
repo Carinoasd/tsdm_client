@@ -24,6 +24,15 @@ class ProxySettingsDialog extends StatefulWidget {
   /// Initial port value if any.
   final String? port;
 
+  /// Makes the client of the connection test, replaced in tests.
+  @visibleForTesting
+  static Dio Function(BaseOptions options) clientOf = Dio.new;
+
+  /// How long the connection test waits to connect, then for the answer: a host that never answers (a mistyped
+  /// address in the local network) otherwise kept the test running until the system gave up, minutes on Android.
+  @visibleForTesting
+  static const testTimeout = Duration(seconds: 5);
+
   @override
   State<ProxySettingsDialog> createState() => _ProxySettingsDialogState();
 }
@@ -61,13 +70,10 @@ class _ProxySettingsDialogState extends State<ProxySettingsDialog> {
       connStatus = _TestConnStatus.testing;
     });
     try {
-      final _ = await Dio().getUri<dynamic>(
-        Uri.http(
-          '${hostController.text.trim()}'
-          ':${portController.text.trim()}',
-        ),
-        options: Options(sendTimeout: const Duration(seconds: 3)),
-      );
+      // A GET sends no body: a send timeout would not bound anything.
+      final _ = await ProxySettingsDialog.clientOf(
+        BaseOptions(connectTimeout: ProxySettingsDialog.testTimeout, receiveTimeout: ProxySettingsDialog.testTimeout),
+      ).getUri<dynamic>(Uri.http('${hostController.text.trim()}:${portController.text.trim()}'));
       // The dialog may have been closed while waiting.
       if (!mounted) return;
       setState(() {
@@ -145,7 +151,8 @@ class _ProxySettingsDialogState extends State<ProxySettingsDialog> {
                   return tr.invalidPort;
                 }
                 final p = int.tryParse(v);
-                if (p == null || !(0 < p && p < 65535)) {
+                // 65535 is a port too.
+                if (p == null || !(0 < p && p <= 65535)) {
                   return tr.invalidPort;
                 }
                 return null;
