@@ -90,37 +90,62 @@ final class _FailingRecord extends StorageProvider {
   }
 }
 
+/// The instant at which the forum's clock (UTC+8) reads the given date and time, whatever the zone of the machine
+/// running the tests.
+DateTime _forum(int year, int month, int day, [int hour = 0, int minute = 0, int second = 0]) =>
+    DateTime.utc(year, month, day, hour, minute, second).subtract(const Duration(hours: 8));
+
 void main() {
   setUpAll(() {
     talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false));
   });
 
-  group('day boundaries', () {
+  group("day boundaries (the forum's day, UTC+8)", () {
     test('before 1:00 the next boundary is check-in opening', () {
-      expect(nextCheckinDayBoundary(DateTime(2026, 10, 10, 0, 30)), DateTime(2026, 10, 10, 1, 0, 30));
+      expect(nextCheckinDayBoundary(_forum(2026, 10, 10, 0, 30)), _forum(2026, 10, 10, 1, 0, 30));
     });
     test('right after midnight the next boundary is still the opening', () {
-      expect(nextCheckinDayBoundary(DateTime(2026, 10, 10, 0, 0, 10)), DateTime(2026, 10, 10, 1, 0, 30));
+      expect(nextCheckinDayBoundary(_forum(2026, 10, 10, 0, 0, 10)), _forum(2026, 10, 10, 1, 0, 30));
     });
     test('during the day the next boundary is the next midnight', () {
-      expect(nextCheckinDayBoundary(DateTime(2026, 10, 9, 22)), DateTime(2026, 10, 10, 0, 0, 5));
+      expect(nextCheckinDayBoundary(_forum(2026, 10, 9, 22)), _forum(2026, 10, 10, 0, 0, 5));
     });
     test('month end', () {
-      expect(nextCheckinDayBoundary(DateTime(2026, 10, 31, 23, 59)), DateTime(2026, 11, 1, 0, 0, 5));
+      expect(nextCheckinDayBoundary(_forum(2026, 10, 31, 23, 59)), _forum(2026, 11, 1, 0, 0, 5));
+    });
+    test("a device in UTC+1: the forum's midnight is 17:00 there, not the local midnight", () {
+      // 2026-10-10 10:00 in UTC+1 (09:00 UTC): 17:00 on the forum, the next boundary its midnight, 16:00 UTC.
+      expect(nextCheckinDayBoundary(DateTime.utc(2026, 10, 10, 9)), DateTime.utc(2026, 10, 10, 16, 0, 5));
+    });
+    test('the moment is given in the zone of now', () {
+      final local = nextCheckinDayBoundary(_forum(2026, 10, 9, 22).toLocal());
+      expect(local.isUtc, isFalse);
+      expect(local.isAtSameMomentAs(_forum(2026, 10, 10, 0, 0, 5)), isTrue);
     });
   });
 
   group('auto check-in of a running app', () {
-    final morning = DateTime(2026, 10, 10, 1, 0, 30);
-    test('not before check-in opens', () => expect(autoCheckinDue(null, DateTime(2026, 10, 10, 0, 40)), isFalse));
-    test('ran yesterday: due at opening', () => expect(autoCheckinDue(DateTime(2026, 10, 9, 10, 17), morning), isTrue));
+    final morning = _forum(2026, 10, 10, 1, 0, 30);
+    test('not before check-in opens', () => expect(autoCheckinDue(null, _forum(2026, 10, 10, 0, 40)), isFalse));
+    test('ran yesterday: due at opening', () => expect(autoCheckinDue(_forum(2026, 10, 9, 10, 17), morning), isTrue));
     test('ran today after opening: not again', () {
-      expect(autoCheckinDue(DateTime(2026, 10, 10, 1, 0, 31), DateTime(2026, 10, 10, 9)), isFalse);
+      expect(autoCheckinDue(_forum(2026, 10, 10, 1, 0, 31), _forum(2026, 10, 10, 9)), isFalse);
     });
     test('ran today before opening (got "not open yet"): due', () {
-      expect(autoCheckinDue(DateTime(2026, 10, 10, 0, 20), morning), isTrue);
+      expect(autoCheckinDue(_forum(2026, 10, 10, 0, 20), morning), isTrue);
     });
     test('not started in this run: due', () => expect(autoCheckinDue(null, morning), isTrue));
+    test("a device in UTC-5: open at its 0:30, the forum's 13:30", () {
+      // 2026-10-10 0:30 in UTC-5 is 05:30 UTC, 13:30 on the forum: check-in has been open for hours.
+      expect(autoCheckinDue(null, DateTime.utc(2026, 10, 10, 5, 30)), isTrue);
+    });
+    test('a device in UTC+1: the run of its morning is of yesterday by its evening', () {
+      // Ran at 10:00 in UTC+1 (17:00 on the forum); at 17:30 there (00:30 next day on the forum) check-in is not open
+      // yet, at 18:30 (01:30) it is due again.
+      final ran = DateTime.utc(2026, 10, 10, 9);
+      expect(autoCheckinDue(ran, DateTime.utc(2026, 10, 10, 16, 30)), isFalse);
+      expect(autoCheckinDue(ran, DateTime.utc(2026, 10, 10, 17, 30)), isTrue);
+    });
   });
 
   group('check-in button state at a new day', () {

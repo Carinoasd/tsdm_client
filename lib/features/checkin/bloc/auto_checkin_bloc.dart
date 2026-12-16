@@ -90,7 +90,7 @@ final class AutoCheckinBloc extends Bloc<AutoCheckinEvent, AutoCheckinState> wit
         // Drop invalid ones.
         continue;
       }
-      // Only check in the accounts that did not check in today (device-local day, see [isCheckedInToday]).
+      // Only check in the accounts that did not check in today (the forum's day, UTC+8, see [isCheckedInToday]).
       if (isCheckedInToday(lastCheckinTime, now: now)) {
         skippedList.add(user);
       } else {
