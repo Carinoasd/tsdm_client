@@ -10,7 +10,6 @@ import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/utils/logger.dart';
-import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/indicator.dart';
 
@@ -96,11 +95,7 @@ class _FastReplyTemplatePageState extends State<FastReplyTemplatePage> with Logg
                 return;
               }
 
-              await getIt.get<StorageProvider>().saveFastReplyTemplate(editResult).run();
-              if (!context.mounted) {
-                return;
-              }
-              showSnackBar(context: context, message: tr.editPageTemplateAdded);
+              await saveNewFastReplyTemplate(editResult);
             },
           ),
         ],

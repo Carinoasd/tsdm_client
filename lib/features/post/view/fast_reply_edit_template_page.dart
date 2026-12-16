@@ -18,7 +18,6 @@ import 'package:tsdm_client/themes/app_surfaces.dart';
 import 'package:tsdm_client/utils/bbcode/spoiler_normalizer.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/platform.dart';
-import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/indicator.dart';
 
@@ -227,12 +226,15 @@ class _FastReplyTemplateEditPageState extends State<FastReplyTemplateEditPage> w
                           return tr.editPageNameNotEmpty;
                         }
 
-                        // Duplicate check.
-                        if (widget.editType == FastReplyTemplateEditType.create && !allowOverride) {
-                          // Uid equality is ignored here.
-                          if (allTemplates.any((e) => e.name == v)) {
-                            return tr.editPageAlreadyExists;
-                          }
+                        // Duplicate check. The name is the key of a template: saving under the name of another one
+                        // replaces it, so a renamed template may not take the name of another (keeping its own is
+                        // fine), and a new one only with the override switched on.
+                        final ownName = widget.editType == FastReplyTemplateEditType.edit
+                            ? widget.initialValue?.name
+                            : null;
+                        final mayReplace = widget.editType == FastReplyTemplateEditType.create && allowOverride;
+                        if (!mayReplace && v != ownName && allTemplates.any((e) => e.name == v)) {
+                          return tr.editPageAlreadyExists;
                         }
 
                         return null;
@@ -302,8 +304,8 @@ class _FastReplyTemplateEditPageState extends State<FastReplyTemplateEditPage> w
                 return;
               }
 
+              // Told saved (or not) by the page that writes it, once the write is done.
               context.pop(FastReplyTemplateModel(name: nameController.text, data: dataController.toForumBBCode()));
-              showSnackBar(context: context, message: tr.editPageTemplateAdded);
             },
           ),
         ],

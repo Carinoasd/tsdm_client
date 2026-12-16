@@ -3155,7 +3155,8 @@
     "editPageOverride": "覆蓋同名的回覆範本",
     "editPageTemplateAdded": "回覆範本已儲存",
     "editPageNameNotEmpty": "名稱不能為空白",
-    "editPageSaveTemplate": "儲存範本"
+    "editPageSaveTemplate": "儲存範本",
+    "editPageSaveFailed": "回覆範本儲存失敗，請稍後再試"
   },
   "copyDialog": {
     "copyTitle": "複製內容",

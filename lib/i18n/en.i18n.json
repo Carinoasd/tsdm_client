@@ -3155,7 +3155,8 @@
     "editPageOverride": "Overwrite the template with the same name",
     "editPageTemplateAdded": "Reply template saved",
     "editPageNameNotEmpty": "Name cannot be empty",
-    "editPageSaveTemplate": "Save template"
+    "editPageSaveTemplate": "Save template",
+    "editPageSaveFailed": "Could not save the reply template; try again later"
   },
   "copyDialog": {
     "copyTitle": "Copy",
