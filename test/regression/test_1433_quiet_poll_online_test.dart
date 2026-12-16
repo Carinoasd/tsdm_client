@@ -309,8 +309,13 @@ void main() {
       expect(TsdmAppApi.knownQuietMissing, isTrue);
       expect(TsdmAppApi.knownUnavailable, isFalse);
       forum.names.clear();
+      // The notify answer made the plugin known with `status` not asked yet: the next poll asks it once, the usual
+      // way too.
       expect((await _poll(forum)).isRight(), isTrue);
-      expect(forum.names, ['usual notify'], reason: 'not tried again for a while');
+      expect(forum.names, ['usual status', 'usual notify'], reason: 'not tried again for a while');
+      forum.names.clear();
+      expect((await _poll(forum)).isRight(), isTrue);
+      expect(forum.names, ['usual notify'], reason: 'not tried again for a while, status asked once');
     });
 
     test('an answer of the entry that is not JSON is taken as no entry', () async {
