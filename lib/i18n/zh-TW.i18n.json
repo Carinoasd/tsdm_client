@@ -4793,7 +4793,8 @@
     "actionFailed": "無法完成「$action」",
     "threadFallback": "帖子 $tid",
     "restoreDefaultDirectory": "恢復預設資料夾",
-    "pickDirectoryFailed": "無法在這個系統上開啟資料夾選擇器"
+    "pickDirectoryFailed": "無法在這個系統上開啟資料夾選擇器",
+    "saveAsTooLarge": "「$name」大小 $size，太大無法在這裡另存新檔，請用「分享」交給其他 App 儲存"
   },
   "adminTools": {
     "credit": "積分獎懲",

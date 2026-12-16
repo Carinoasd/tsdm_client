@@ -4793,7 +4793,8 @@
     "actionFailed": "无法完成「$action」",
     "threadFallback": "帖子 $tid",
     "restoreDefaultDirectory": "恢复默认文件夹",
-    "pickDirectoryFailed": "无法在此系统上打开文件夹选择器"
+    "pickDirectoryFailed": "无法在此系统上打开文件夹选择器",
+    "saveAsTooLarge": "「$name」大小 $size，太大无法在这里另存，请用「分享」交给其他应用保存"
   },
   "adminTools": {
     "credit": "积分奖惩",

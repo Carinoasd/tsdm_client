@@ -6,9 +6,11 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -147,6 +149,25 @@ Future<void> _until(AttachmentDownloadManager manager, bool Function() test, {_F
   } finally {
     manager.removeListener(look);
     fetcher?.removeListener(look);
+  }
+}
+
+/// The picker of a phone: saves the bytes it is handed, records how many.
+final class _SavePicker extends FilePicker {
+  final saved = <int>[];
+
+  @override
+  Future<String?> saveFile({
+    String? dialogTitle,
+    String? fileName,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Uint8List? bytes,
+    bool lockParentWindow = false,
+  }) async {
+    saved.add(bytes?.length ?? -1);
+    return 'content://downloads/$fileName';
   }
 }
 
@@ -749,6 +770,38 @@ void main() {
       await _until(manager, () => manager.find(1031, next.id)?.status == AttachmentDownloadStatus.completed);
       expect(manager.find(1031, item.id), isNull);
       expect(dir.listSync().map((e) => e.uri.pathSegments.last), ['next.zip']);
+    });
+  });
+
+  group('save as on a phone', () {
+    late Directory dir;
+    late _SavePicker picker;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('tsdm_844_save_as');
+      picker = _SavePicker();
+      FilePicker.platform = picker;
+    });
+
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('a file up to the limit is handed to the picker', () async {
+      final file = File('${dir.path}/acc_note.zip')..writeAsStringSync('zip bytes');
+      expect(await saveDownloadedFileAs(file.path, 'acc_note.zip', desktop: false), 'content://downloads/acc_note.zip');
+      expect(picker.saved, [9]);
+    });
+
+    test('a larger one is refused before it is read whole into memory', () async {
+      // Sparse: no disk taken for its length.
+      final file = File('${dir.path}/large.zip');
+      file.openSync(mode: FileMode.write)
+        ..truncateSync(maxSaveAsBytesOnMobile + 1)
+        ..closeSync();
+      await expectLater(
+        saveDownloadedFileAs(file.path, 'large.zip', desktop: false),
+        throwsA(isA<DownloadedFileTooLargeToSaveAs>().having((e) => e.size, 'size', maxSaveAsBytesOnMobile + 1)),
+      );
+      expect(picker.saved, isEmpty);
     });
   });
 

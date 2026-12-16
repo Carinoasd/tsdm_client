@@ -261,11 +261,34 @@ Future<bool> shareDownloadedFile(String path, {Rect? origin}) async {
   return result.status != ShareResultStatus.unavailable;
 }
 
+/// The largest file saved by [saveDownloadedFileAs] on Android and iOS.
+///
+/// There the file picker takes the file's bytes, not its path: the whole file is read into memory, copied once more
+/// through the platform channel and lands in the Java heap on Android, whose limit for an app (`heapgrowthlimit`) is
+/// 128 to 256 MB on low-end phones. 64 MB keeps the two copies within that; a larger file goes through the share sheet,
+/// which hands the system the path and lets another app (a file manager, a cloud drive) copy it without the app
+/// holding it.
+const int maxSaveAsBytesOnMobile = 64 * 1024 * 1024;
+
+/// [saveDownloadedFileAs] refused a file larger than [maxSaveAsBytesOnMobile] ([size] bytes) on a phone.
+final class DownloadedFileTooLargeToSaveAs implements Exception {
+  /// Constructor.
+  const DownloadedFileTooLargeToSaveAs(this.size);
+
+  /// The size of the file in bytes.
+  final int size;
+
+  @override
+  String toString() => 'DownloadedFileTooLargeToSaveAs($size bytes)';
+}
+
 /// Save a copy of the downloaded file at [path] where the user picks (the downloads folder, a cloud drive) as [name].
-/// Returns where it went, null when the user picked nothing.
-Future<String?> saveDownloadedFileAs(String path, String name) async {
+/// Returns where it went, null when the user picked nothing. On Android and iOS a file larger than
+/// [maxSaveAsBytesOnMobile] throws [DownloadedFileTooLargeToSaveAs] before anything is read or asked. [desktop] stands
+/// for the platform (tests).
+Future<String?> saveDownloadedFileAs(String path, String name, {@visibleForTesting bool? desktop}) async {
   final file = File(path);
-  if (isDesktop) {
+  if (desktop ?? isDesktop) {
     final target = await FilePicker.platform.saveFile(fileName: name);
     if (target == null) {
       return null;
@@ -275,5 +298,9 @@ Future<String?> saveDownloadedFileAs(String path, String name) async {
     return target;
   }
   // Android and iOS write the bytes themselves (the storage access framework, the files app).
+  final size = await file.length();
+  if (size > maxSaveAsBytesOnMobile) {
+    throw DownloadedFileTooLargeToSaveAs(size);
+  }
   return FilePicker.platform.saveFile(fileName: name, bytes: await file.readAsBytes());
 }

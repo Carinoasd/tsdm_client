@@ -4793,7 +4793,8 @@
     "actionFailed": "Could not finish \"$action\"",
     "threadFallback": "Thread $tid",
     "restoreDefaultDirectory": "Back to the default folder",
-    "pickDirectoryFailed": "Could not open the folder picker on this system"
+    "pickDirectoryFailed": "Could not open the folder picker on this system",
+    "saveAsTooLarge": "\"$name\" is $size, too large to save from here. Use Share to save it with another app"
   },
   "adminTools": {
     "credit": "Credit rewards",
