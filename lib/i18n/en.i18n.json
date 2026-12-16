@@ -1301,7 +1301,8 @@
       "pickTitle": "Pick a friend",
       "message": "Sharing a thread: ${title}\n${url}",
       "sent": "Sent to ${name}",
-      "failed": "Failed to send: ${err}"
+      "failed": "Failed to send: ${err}",
+      "failedNoReason": "Failed to send"
     },
     "pageDivider": "Page ${page: int}",
     "loadingPage": "Loading page ${page: int}…",

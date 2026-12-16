@@ -1301,7 +1301,8 @@
       "pickTitle": "选择好友",
       "message": "分享帖子：${title}\n${url}",
       "sent": "已发送给 ${name}",
-      "failed": "发送失败：${err}"
+      "failed": "发送失败：${err}",
+      "failedNoReason": "发送失败"
     },
     "pageDivider": "第 ${page: int} 页",
     "loadingPage": "正在加载第 ${page: int} 页…",
