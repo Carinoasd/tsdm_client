@@ -69,6 +69,8 @@ class _ExportBackupDialogState extends State<_ExportBackupDialog> {
     final tr = context.t.settingsPage.advancedSection.exportBackup;
     final toggle = IconButton(
       icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+      // Without it a screen reader says "button" alone: the user cannot tell it would show the password.
+      tooltip: obscure ? context.t.loginPage.showPassword : context.t.loginPage.hidePassword,
       onPressed: () => setState(() => obscure = !obscure),
     );
     return PopScope(
@@ -181,6 +183,8 @@ class _UnlockBackupDialogState extends State<_UnlockBackupDialog> {
                 icon: Icons.lock_outline,
                 suffix: IconButton(
                   icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                  // Without it a screen reader says "button" alone: the user cannot tell it would show the password.
+                  tooltip: obscure ? context.t.loginPage.showPassword : context.t.loginPage.hidePassword,
                   onPressed: () => setState(() => obscure = !obscure),
                 ),
               ).copyWith(errorText: widget.wrongPassword ? tr.wrongPassword : null),

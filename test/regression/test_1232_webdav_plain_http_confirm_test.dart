@@ -140,5 +140,17 @@ void main() {
       expect(find.text(question()), findsNothing);
       expect(saving(tester), isTrue);
     });
+
+    // The eye button next to the password said "button" alone to a screen reader, and nothing under the mouse.
+    testWidgets('the show password button tells what it does', (tester) async {
+      await open(tester);
+      final semantics = tester.ensureSemantics();
+      final show = find.byTooltip(t.loginPage.showPassword);
+      expect(tester.getSemantics(show).getSemanticsData().tooltip, t.loginPage.showPassword);
+      semantics.dispose();
+      await tester.tap(show);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(t.loginPage.hidePassword), findsOneWidget);
+    });
   });
 }
