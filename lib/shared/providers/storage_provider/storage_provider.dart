@@ -234,6 +234,16 @@ class StorageProvider with LoggerMixin {
     return deleted;
   }
 
+  /// Settings name of the drafts account [uid] held after its last cross-device sync of them
+  /// (`SyncLocalStore.draftsSeen`): a draft named there and missing on this device is taken as deleted here.
+  static String syncDraftsSeenKey(int uid) => 'sync.draftsSeen.$uid';
+
+  /// Settings name of the cross-device sync document the forum held for account [uid] (`SyncLocalStore.lastSynced`).
+  static String syncLastDocumentKey(int uid) => 'sync.lastDocument.$uid';
+
+  /// Settings name of the `updated` of the document of [syncLastDocumentKey].
+  static String syncLastUpdatedKey(int uid) => 'sync.lastUpdated.$uid';
+
   /// Settings name of the time account [uid] was last polled for notifications (`NotificationPollSlot`).
   static String notificationPolledAtKey(int uid) => 'notificationPolledAt.$uid';
 
@@ -296,7 +306,8 @@ class StorageProvider with LoggerMixin {
   /// pages, the times it was polled for notifications, the threads it follows, the forums and keywords it watches
   /// (`ForumWatchStore`), the pages saved for the next start ([SavedAnswerStore]), the drafts its editors kept
   /// ([LocalDraftStore]), what it sent last with the forms plugin's forms ([FormPostLastValuesStore]), the time it
-  /// spent reading, the places inside long floors where it stopped reading ([readingPlacesKey]), its floor bookmarks
+  /// spent reading, the places inside long floors where it stopped reading ([readingPlacesKey]), what the cross-device
+  /// sync knew of it ([syncDraftsSeenKey], [syncLastDocumentKey], [syncLastUpdatedKey]), its floor bookmarks
   /// ([FloorBookmarkStore]), what its own notification of the auto sync was last posted for
   /// ([localNoticePostedKey]), the threads it visited and its stored notices, personal and broadcast messages.
   ///
@@ -347,6 +358,12 @@ class StorageProvider with LoggerMixin {
     await settings.deleteByName(forumWatchStateKey(uid));
     await settings.deleteByName(forumWatchCheckedAtKey(uid));
     await settings.deleteByName(readingPlacesKey(uid));
+    // What the cross-device sync knew of the account: its drafts are gone with it (LocalDraftStore.forget above), and
+    // drafts it saw that this device no longer holds are sent as deleted. Kept, the account logged in again would
+    // delete every draft of its other devices at its first sync.
+    await settings.deleteByName(syncDraftsSeenKey(uid));
+    await settings.deleteByName(syncLastDocumentKey(uid));
+    await settings.deleteByName(syncLastUpdatedKey(uid));
     // The row of the shared id stays: it names whichever account was announced last, and reading it before a delete
     // would race with the background message service writing it.
     await settings.deleteByName(localNoticePostedKey(localNoticeIdOf(uid)));
