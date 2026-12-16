@@ -185,6 +185,7 @@ class _PollSettingsDialogState extends State<_PollSettingsDialog> {
                   ? null
                   : IconButton(
                       icon: const Icon(Icons.undo),
+                      tooltip: tr.expiryRestore,
                       onPressed: () => setState(() => expiration.text = info.expiration),
                     ),
               errorMaxLines: 3,

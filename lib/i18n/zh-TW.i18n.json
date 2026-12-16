@@ -42,6 +42,7 @@
     "maxChoices": "最多可選",
     "maxChoicesHelper": "1 為單選；多選時最多可設為選項數量",
     "expiry": "期限（天）",
+    "expiryRestore": "還原論壇原本的期限",
     "expiryHelper": "留空或填 0 表示不限期；天數由論壇伺服器從送出時起算",
     "visibleAfterVote": "投票後才能查看結果",
     "publicVoters": "公開投票參與人",

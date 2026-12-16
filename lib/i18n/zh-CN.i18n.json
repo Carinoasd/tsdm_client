@@ -42,6 +42,7 @@
     "maxChoices": "最多可选",
     "maxChoicesHelper": "1 为单选；多选时最多可设为选项数量",
     "expiry": "期限（天）",
+    "expiryRestore": "恢复论坛原本的期限",
     "expiryHelper": "留空或填 0 表示不限期；天数由论坛服务器从发送时起算",
     "visibleAfterVote": "投票后才能查看结果",
     "publicVoters": "公开投票参与人",

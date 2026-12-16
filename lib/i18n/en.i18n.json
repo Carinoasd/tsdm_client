@@ -42,6 +42,7 @@
     "maxChoices": "Max selections",
     "maxChoicesHelper": "1 means single choice; up to the number of choices for multiple choice",
     "expiry": "Duration (days)",
+    "expiryRestore": "Back to the duration the forum gave",
     "expiryHelper": "Leave empty or enter 0 for no end date; days count from when the forum server receives it",
     "visibleAfterVote": "Results visible only after voting",
     "publicVoters": "Show who voted",
