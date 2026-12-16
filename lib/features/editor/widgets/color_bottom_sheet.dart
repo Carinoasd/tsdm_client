@@ -246,13 +246,17 @@ class _ColorBottomSheetState extends State<_ColorBottomSheet> with SingleTickerP
               runSpacing: 8,
               children: _recentCustomColors
                   .map(
-                    (e) => _ColorSwatch(
-                      color: e,
-                      onTap: () => setState(() {
-                        final value = e.hex.toLowerCase();
-                        _updateCustomColorPreview(value);
-                        _customColorValueController.text = value;
-                      }),
+                    // The color code names the swatch for a screen reader and on hover, like the preset colors.
+                    (e) => Tooltip(
+                      message: '#${e.hex}',
+                      child: _ColorSwatch(
+                        color: e,
+                        onTap: () => setState(() {
+                          final value = e.hex.toLowerCase();
+                          _updateCustomColorPreview(value);
+                          _customColorValueController.text = value;
+                        }),
+                      ),
                     ),
                   )
                   .toList(),
