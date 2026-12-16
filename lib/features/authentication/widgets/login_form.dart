@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -137,8 +139,10 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
           : SecurityQuestion(questionId: '$_question', answer: answerController.text),
     );
 
+    // App wide: it outlives this page.
+    final sync = context.read<AutoNotificationCubit>();
     var times = 10;
-    while (context.read<AutoNotificationCubit>().pause('login')) {
+    while (sync.pause(_pauseReason)) {
       info('login is waiting for auto sync lock... $times');
       times -= 1;
       await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -147,14 +151,45 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
         return;
       }
     }
-    context.read<AutoNotificationCubit>().pause('login');
+    sync.pause(_pauseReason);
     final bloc = context.read<AuthenticationBloc>();
     // The bloc acts on a login only while it holds a form: of two logins that waited for the auto sync together, the
     // one sent second is dropped, and must not replace what the password manager may be offered.
     if (bloc.state.status == AuthenticationStatus.gotHash) {
       _sent = credential;
     }
+    // Listened to before the login is added, so its end cannot be missed.
+    final ended = bloc.stream
+        .firstWhere(
+          (s) => s.status == AuthenticationStatus.success || s.status == AuthenticationStatus.failure,
+          orElse: () => bloc.state,
+        )
+        .then<bool>((_) => true);
     bloc.add(AuthenticationLoginRequested(credential));
+    unawaited(_resumeSyncAfter(sync, bloc, ended));
+  }
+
+  /// The reason the login holds the in-app notification sync paused with.
+  static const _pauseReason = 'login';
+
+  /// Completed when this page goes away.
+  final _disposed = Completer<bool>();
+
+  /// Resume the in-app notification sync once the login [ended] or, when the page went away first, once the login
+  /// the bloc was running ended: however it ended.
+  ///
+  /// It used to be resumed by the listener of this page only: leaving the page while the login was on its way closed
+  /// the bloc before the forum answered, and the sync stayed paused until the app restarted. Closing the bloc does not
+  /// stop the login (the forum's answer still logs the account in), so the sync waits for that, not for the bloc. A
+  /// login that waited beside another one and was dropped by the bloc ends with the other one.
+  Future<void> _resumeSyncAfter(AutoNotificationCubit sync, AuthenticationBloc bloc, Future<bool> ended) async {
+    try {
+      if (!await Future.any([ended, _disposed.future])) {
+        await bloc.loggingIn;
+      }
+    } finally {
+      sync.resume(_pauseReason);
+    }
   }
 
   /// Leave the login page now that an account is logged in: back, or on to the page the login was asked for.
@@ -470,6 +505,7 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
 
   @override
   void dispose() {
+    _disposed.complete(false);
     usernameController.dispose();
     passwordController.dispose();
     answerController.dispose();
@@ -497,15 +533,13 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
                   sent.password == passwordController.text,
             );
           }
+          // The auto sync the login paused resumes by itself (_resumeSyncAfter).
           _leaveLoggedIn(context);
-          // Same reason as the pause above: the auto sync resumes only when the holder that paused it resumes.
-          context.read<AutoNotificationCubit>().resume('login');
           // Now that there is an account to notify for: the card explaining the notification permission, once.
           askNotificationPermissionAfterLogin();
         } else if (state.status == AuthenticationStatus.failure) {
           // The bloc owns form refresh; listeners must not start duplicate sessions.
           verifyCodeController.clear();
-          context.read<AutoNotificationCubit>().resume('login');
         }
       },
       child: BlocBuilder<AuthenticationBloc, AuthenticationState>(builder: _buildForm),
