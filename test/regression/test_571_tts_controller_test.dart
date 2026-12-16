@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsdm_client/features/thread/v1/tts/thread_tts_controller.dart';
 import 'package:tsdm_client/features/thread/v1/tts/thread_tts_text.dart';
@@ -436,5 +437,28 @@ void main() {
     expect(ttsLanguageTagOf(AppLocale.en), 'zh-CN');
     expect(ttsLanguageTagOf(AppLocale.zhCn), 'zh-CN');
     expect(ttsLanguageTagOf(AppLocale.zhTw), 'zh-TW');
+  });
+
+  testWidgets('the platform engine never taking the text: the floor fails instead of reading forever', (tester) async {
+    // flutter_tts on Android keeps a text its engine refused queued, unanswered, and calls no handler: the reader
+    // showed "speaking" with no sound until the user pressed stop.
+    const channel = MethodChannel('flutter_tts');
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) {
+      calls.add(call.method);
+      if (call.method == 'speak') {
+        return Completer<Object?>().future;
+      }
+      return Future<Object?>.value(1);
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    final real = FlutterTtsEngine();
+    TtsOutcome? outcome;
+    unawaited(real.speak('Hello Bob').then((e) => outcome = e));
+    await tester.pump(const Duration(seconds: 5));
+    expect(outcome, isNull, reason: 'a slow engine is waited for a while');
+    await tester.pump(FlutterTtsEngine.speakAcknowledgeTimeout);
+    expect(outcome, TtsOutcome.failed);
+    expect(calls.last, 'stop');
   });
 }
