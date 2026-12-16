@@ -763,6 +763,8 @@
       "log": "日志",
       "selectOneCache": "需要至少选择一项缓存",
       "clearSuccess": "清除成功",
+      "clearFailed": "部分选中的缓存没能清除，请再试一次",
+      "calculateFailed": "无法计算缓存大小",
       "offlineThreadsCache": "离线帖子",
       "scheduledCleaning": {
         "title": "自动清理图片",

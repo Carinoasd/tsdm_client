@@ -763,6 +763,8 @@
       "log": "日誌",
       "selectOneCache": "需要至少選擇一項快取",
       "clearSuccess": "清除成功",
+      "clearFailed": "部分選取的快取沒能清除，請再試一次",
+      "calculateFailed": "無法計算快取大小",
       "offlineThreadsCache": "離線帖子",
       "scheduledCleaning": {
         "title": "自動清理圖片",

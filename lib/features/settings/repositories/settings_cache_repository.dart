@@ -28,15 +28,20 @@ class SettingsCacheRepository {
     final imageCacheProvider = getIt.get<ImageCacheProvider>();
     await imageCacheProvider.clearCache(clearInfo);
     await closeLogSink();
-    if (clearInfo.clearLog) {
-      final logDir = await getLogDir();
-      if (logDir.existsSync()) {
-        for (final entity in logDir.listSync()) {
-          await entity.delete(recursive: true);
+    try {
+      if (clearInfo.clearLog) {
+        final logDir = await getLogDir();
+        if (logDir.existsSync()) {
+          for (final entity in logDir.listSync()) {
+            await entity.delete(recursive: true);
+          }
         }
       }
+    } finally {
+      // Reopened even when a log file could not be deleted (locked by an antivirus or another program on Windows):
+      // left closed, nothing else of this run would reach the log file the user may later send with a report.
+      await openLogSink();
     }
-    await openLogSink();
     await getIt.get<StorageProvider>().clearUserAvatarInfo();
   }
 

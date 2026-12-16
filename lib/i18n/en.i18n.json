@@ -763,6 +763,8 @@
       "log": "Log",
       "selectOneCache": "Select at least one kind of cache",
       "clearSuccess": "Cleared successfully",
+      "clearFailed": "Some of the chosen cache could not be cleared. Try again",
+      "calculateFailed": "Could not calculate the cache size",
       "offlineThreadsCache": "Offline threads",
       "scheduledCleaning": {
         "title": "Auto clear images",
