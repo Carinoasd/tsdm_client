@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
-import 'package:tsdm_client/extensions/fp.dart';
 import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/extensions/universal_html.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
@@ -290,7 +289,10 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
     // the same account too, which reloads nothing by itself).
     var identityChanged = false;
     AppException? failed;
-    final respList = (await Future.wait([
+    // The avatar is asked from the profile page together with the page. Only the page decides whether the homepage
+    // loads: a failed avatar request (timeout, rate limit, no avatar on the profile page) shows the page with the
+    // avatar it names itself (the plugin answer's `user.avatar`, the web page's header) instead of failing it.
+    final (pageResult, avatarResult) = await (
       _forumHomeRepository.fetchHomePage().mapLeft((e) {
         if (e case HttpHandshakeFailedException(:final statusCode)) {
           if (statusCode == 200) {
@@ -312,11 +314,10 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
           case IdentityChangedException():
             identityChanged = true;
           default:
-            failed ??= e;
             handle(e);
         }
       }).run(),
-    ])).where((e) => e.isRight()).map((e) => e.unwrap()).toList();
+    ).wait;
     if (generation != _pageGeneration) {
       // A newer load (an account change) took over: it shows the page.
       return;
@@ -326,7 +327,8 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
       _refreshAgain();
       return;
     }
-    if (respList.length != 2) {
+    final page = pageResult.toNullable();
+    if (page == null) {
       if (_authenticationRepository.currentUser == null && needLogin) {
         if (state.status != HomepageStatus.needLogin) {
           emit(const HomepageState(status: HomepageStatus.needLogin));
@@ -337,8 +339,8 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
         return;
       }
     }
-    final page = respList[0] as ForumHomePage;
-    final avatarUrl = respList[1] as String;
+    // Null when the avatar request failed: the page's own avatar shows.
+    final avatarUrl = avatarResult.toNullable();
     if (!await _recordAccountOf(page, asked: asked, generation: generation)) {
       return;
     }
@@ -365,7 +367,11 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
       emit(const HomepageState(status: HomepageStatus.loading));
     }
 
-    final fetched = await _forumHomeRepository.fetchHomePage(force: true).run();
+    // The profile (for the avatar) is asked together with the page, not after it: one wait instead of two.
+    final (fetched, d2) = await (
+      _forumHomeRepository.fetchHomePage(force: true).run(),
+      _profileRepository.fetchProfile(force: true).run(),
+    ).wait;
     if (generation != _pageGeneration) {
       // A newer load (an account change) took over: it shows the page.
       return;
@@ -387,21 +393,19 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
           emit(const HomepageState(status: HomepageStatus.needLogin));
           return;
         }
-        final d2 = await _profileRepository.fetchProfile(force: true).run();
-        if (generation != _pageGeneration) {
-          return;
-        }
         if (d2 case Left(value: IdentityChangedException())) {
           // The session changed while the profile was fetched: load the page for the one in use now.
           _refreshAgain();
           return;
         }
-        if (d2.isLeft()) {
-          handle(d2.unwrapErr());
-          emit(_failedOver(state.copyWith(status: HomepageStatus.failure, failure: LoadFailure.of(d2.unwrapErr()))));
-          return;
-        }
-        final avatarUrl = d2.unwrap().avatarUrl;
+        // A failed profile request does not fail the page fetched: the page's own avatar shows (null here).
+        final avatarUrl = switch (d2) {
+          Left(:final value) => () {
+            handle(value);
+            return null;
+          }(),
+          Right(:final value) => value.avatarUrl,
+        };
         // Parse data and change state; the page the daily rewards replaced meanwhile, if they finished first.
         final shown = _latestOf(value);
         _shownPage = shown;
