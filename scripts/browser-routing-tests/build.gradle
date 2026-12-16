@@ -3,10 +3,12 @@ plugins {
     id 'org.jetbrains.kotlin.android' version '2.2.21'
 }
 
-// Compile the actual app sources without building Flutter, Rust or the release APK.
+// Compile the actual app sources without building Flutter, Rust or the release APK: the classes that need only Android,
+// AndroidX core, coroutines and OkHttp. The tests of classes using Flutter's embedding, a Flutter plugin or the app's
+// resources run in the app's own project (the app-unit-tests job of .github/workflows/browser_routing_test.yml).
 tasks.register('prepareBrowserSources', Copy) {
-    from('../../android/app/src/main/kotlin') { include '**/Browser*.kt', '**/HttpClient.kt', '**/Update*.kt', '**/InteractiveHtml*.kt'; into 'main' }
-    from('../../android/app/src/test/kotlin') { include '**/Browser*Test.kt', '**/HttpClientTest.kt', '**/Update*Test.kt', '**/InteractiveHtml*Test.kt'; into 'test' }
+    from('../../android/app/src/main/kotlin') { include '**/Browser*.kt', '**/HttpClient.kt', '**/Update*.kt', '**/InteractiveHtml*.kt', '**/HardwareKeyboards.kt', '**/ShareIntents.kt'; into 'main' }
+    from('../../android/app/src/test/kotlin') { include '**/Browser*Test.kt', '**/HttpClientTest.kt', '**/Update*Test.kt', '**/InteractiveHtml*Test.kt', '**/HardwareKeyboardsTest.kt', '**/ShareIntentsTest.kt'; into 'test' }
     into layout.buildDirectory.dir('browser-sources')
 }
 android {

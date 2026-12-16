@@ -5,6 +5,9 @@
 // the runner: whatever that branch held next ran with both. The archives are made with the runner's own tar and
 // 7-Zip now, and the test build packs them on pull requests too, so a change to the packing is tried before a
 // release needs it.
+//
+// Six of the Kotlin test classes ran only in test_build's Build Android, which pull requests never run: every class
+// runs on pull requests now, in scripts/browser-routing-tests or, when it needs Flutter, in the app's own project.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -63,5 +66,54 @@ void main() {
         expect(condition, contains("github.event_name == 'pull_request'"), reason: name);
       }
     }
+  });
+
+  group('every Kotlin test runs on pull requests', () {
+    final workflow = _read('.github/workflows/browser_routing_test.yml');
+    final gradle = _read('scripts/browser-routing-tests/build.gradle');
+
+    test('each test class is copied into the browser routing project or run by the app unit tests job', () {
+      final testLine = gradle.split('\n').firstWhere((l) => l.contains("from('../../android/app/src/test/kotlin')"));
+      final copied = RegExp(
+        r"'\*\*/([^']+)'",
+      ).allMatches(testLine).map((m) => RegExp('^${RegExp.escape(m.group(1)!).replaceAll(r'\*', '.*')}\$')).toList();
+      final step = _step(workflow, 'Test background sync guard, shortcuts, pinned shortcuts and app icon');
+      final inApp = RegExp(r'--tests kzs\.th000\.tsdm_client\.(\w+)').allMatches(step).map((m) => m.group(1)).toSet();
+      expect(step, contains('gradle :app:testDebugUnitTest'));
+
+      final classes = Directory(
+        'android/app/src/test/kotlin/kzs/th000/tsdm_client',
+      ).listSync().whereType<File>().map((f) => f.uri.pathSegments.last).where((name) => name.endsWith('Test.kt'));
+      expect(classes, isNotEmpty);
+      for (final file in classes) {
+        final name = file.substring(0, file.length - '.kt'.length);
+        expect(
+          copied.any((p) => p.hasMatch(file)) || inApp.contains(name),
+          isTrue,
+          reason: '$name runs on no pull request',
+        );
+      }
+      for (final name in inApp) {
+        expect(classes, contains('$name.kt'), reason: 'the app unit tests job names $name, which is not a test class');
+      }
+    });
+
+    test('runs for every Kotlin source and test, on pull requests and on master', () {
+      final pull = workflow.substring(workflow.indexOf('  pull_request:'), workflow.indexOf('  push:'));
+      final push = workflow.substring(workflow.indexOf('  push:'), workflow.indexOf('  workflow_dispatch:'));
+      for (final paths in [pull, push]) {
+        expect(paths, contains("- 'android/app/src/main/kotlin/**'"));
+        expect(paths, contains("- 'android/app/src/test/kotlin/**'"));
+        expect(paths, contains("- '.github/workflows/browser_routing_test.yml'"));
+        // The app job builds the plugins' Android projects: a change of the submodule's pointer, or of a dependency.
+        expect(paths, contains("- 'pubspec.yaml'"));
+        expect(paths, contains("- 'packages/flutter_avif'"));
+      }
+    });
+
+    test('builds with the Flutter of the other workflows', () {
+      String version(String workflow) => RegExp('CI_FLUTTER_VERSION: "([^"]+)"').firstMatch(workflow)!.group(1)!;
+      expect(version(workflow), version(_read('.github/workflows/test.yml')));
+    });
   });
 }
