@@ -1049,6 +1049,7 @@
     "usernameEmpty": "用户名不能为空",
     "password": "密码",
     "passwordEmpty": "密码不能为空",
+    "syncBusy": "正在同步通知，请稍后再试",
     "showPassword": "显示密码",
     "hidePassword": "隐藏密码",
     "answer": "安全问题的答案",

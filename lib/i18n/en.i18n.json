@@ -1049,6 +1049,7 @@
     "usernameEmpty": "Username cannot be empty",
     "password": "Password",
     "passwordEmpty": "Password cannot be empty",
+    "syncBusy": "Notifications are syncing, try again in a moment",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "answer": "Answer",

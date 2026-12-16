@@ -1049,6 +1049,7 @@
     "usernameEmpty": "使用者名稱不能為空",
     "password": "密碼",
     "passwordEmpty": "密碼不能為空",
+    "syncBusy": "正在同步通知，請稍後再試",
     "showPassword": "顯示密碼",
     "hidePassword": "隱藏密碼",
     "answer": "安全提問的答案",

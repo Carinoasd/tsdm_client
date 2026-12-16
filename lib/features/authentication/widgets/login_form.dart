@@ -148,6 +148,10 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       if (times <= 0 || !context.mounted) {
         info('auto sync lock timeout or canceled, do not login');
+        if (context.mounted) {
+          // As the account switch: a login refused without a word looked like a button that did nothing.
+          showSnackBar(context: context, message: context.t.loginPage.syncBusy, clearPrevious: true);
+        }
         return;
       }
     }

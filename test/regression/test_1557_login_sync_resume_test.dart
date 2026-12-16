@@ -4,6 +4,10 @@
 // leaving the page while the login was on its way closed the page's bloc before the forum answered, nobody resumed
 // the sync, and no notification was fetched until the app restarted. It now resumes once the login ended, whether
 // the page is still there or not, and not before: the login still runs after the page went away.
+//
+// A login waits about 3 seconds for a fetch of the sync in flight. When it is still fetching, nothing is sent, and
+// the page now says so (as the account switch does): it used to give up without a word, like a button that did
+// nothing.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -76,6 +80,7 @@ void main() {
           value: sync,
           child: TranslationProvider(
             child: MaterialApp(
+              scaffoldMessengerKey: snackbarKey,
               home: Builder(
                 builder: (context) => Scaffold(
                   body: TextButton(
@@ -151,4 +156,21 @@ void main() {
       sync.stop();
     });
   }
+
+  testWidgets('the sync still fetching after the wait: nothing is sent, and the page says so', (tester) async {
+    final forum = _Forum();
+    final sync = await pumpLogin(tester, forum);
+    sync.emit(AutoNoticeStatePending(DateTime.now()));
+    await login(tester);
+    await tester.pump(const Duration(seconds: 4));
+    // The snack bar slides in.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(forum.pending, 0, reason: 'not sent');
+    expect(find.text(t.loginPage.syncBusy).hitTestable(), findsOneWidget);
+    expect(find.byType(LoginForm), findsOneWidget, reason: 'the form stays for another try');
+    expect(sync.state, isA<AutoNoticeStatePending>(), reason: 'the fetch is left alone');
+    // The snack bar goes by itself.
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+  });
 }
