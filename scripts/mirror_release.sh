@@ -11,6 +11,10 @@
 #   <platform>/<asset>  one shared folder per build holding only the newest release's file, for people who download
 #                    by hand; refreshed along with version.json
 # Only the newest KEEP release folders are kept.
+#
+# A tag `assets-<name>` (e.g. assets-fonts-1) is a release of files the app downloads when it needs them, not an app
+# version: its assets go to `assets-<name>/` and nothing else is touched (no version.json, no platform folder, no
+# pruning; the pruning never looks at these folders either). The app knows such a file's size and SHA-256 itself.
 set -euo pipefail
 
 tag=${1:?usage: mirror_release.sh <tag>}
@@ -18,6 +22,10 @@ keep=${KEEP:-5}
 repo=${GITHUB_REPOSITORY:-Carinoasd/tsdm_client}
 : "${WEBDAV_URL:?}" "${WEBDAV_USER:?}" "${WEBDAV_PASS:?}"
 base=${WEBDAV_URL%/}
+case $tag in
+  assets-*) [[ $tag =~ ^assets-[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "$tag: not an assets tag" >&2; exit 1; }; kind=assets ;;
+  *) kind=release ;;
+esac
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -39,7 +47,7 @@ newer_or_same() { python3 -c 'import sys; a,b=(tuple(map(int,x[1:].split("."))) 
 listing=$(folders)
 mapfile -t existing <<< "$listing"
 [[ -n "$listing" ]] || existing=()
-if (( ${#existing[@]} >= keep )) && ! newer_or_same "$tag" "${existing[-keep]}"; then
+if [[ $kind == release ]] && (( ${#existing[@]} >= keep )) && ! newer_or_same "$tag" "${existing[-keep]}"; then
   echo "$tag is older than the $keep newest mirrored releases; nothing to do"
   exit 0
 fi
@@ -47,11 +55,12 @@ fi
 gh api "repos/$repo/releases/tags/$tag" > "$work/release.json"
 mkdir "$work/assets"
 gh release download "$tag" -R "$repo" -D "$work/assets"
-git show "$tag:version.json" > "$work/repo-version.json"
+# An assets tag has no version of its own: an empty object stands in for its version.json, which is never uploaded.
+if [[ $kind == release ]]; then git show "$tag:version.json" > "$work/repo-version.json"; else echo '{}' > "$work/repo-version.json"; fi
 # A run by hand on a branch whose version.json still names the tag's build takes that file: the release notes may have
 # been corrected after the tag. The Release build runs on the tag itself, where both are the same file.
 here=$(git rev-parse --show-toplevel)/version.json
-if [[ -f "$here" ]] && python3 -c '
+if [[ $kind == release && -f "$here" ]] && python3 -c '
 import json, sys
 tagged, checked_out = (json.load(open(p)) for p in sys.argv[1:3])
 same = all(tagged.get(k) == checked_out.get(k) for k in ("version", "versionCode"))
@@ -61,13 +70,18 @@ sys.exit(0 if same and isinstance(checked_out.get("changelog"), str) else 1)
 fi
 
 # The mirror's version.json; every file must match GitHub's published size and digest.
-python3 - "$tag" "$work" <<'EOF'
+python3 - "$tag" "$work" "$kind" <<'EOF'
 import hashlib, json, os, sys
-tag, work = sys.argv[1], sys.argv[2]
+tag, work, kind = sys.argv[1], sys.argv[2], sys.argv[3]
 release = json.load(open(f"{work}/release.json"))
 info = json.load(open(f"{work}/repo-version.json"))
-if release["tag_name"] != tag or release["draft"] or release["prerelease"] or info["version"] != tag[1:]:
+if release["tag_name"] != tag or release["draft"]:
+    sys.exit(f"{tag}: not a published release")
+# An assets release may be marked a pre-release, to keep it from being GitHub's latest.
+if kind == "release" and (release["prerelease"] or info["version"] != tag[1:]):
     sys.exit(f"{tag}: not a published release of version.json's version")
+if not release["assets"]:
+    sys.exit(f"{tag}: no assets")
 assets = {}
 for asset in release["assets"]:
     name = asset["name"]
@@ -139,6 +153,7 @@ for href in re.findall(r"<[^>]*href>([^<]+)</", sys.stdin.read()):
 for file in "$work"/assets/*; do
   copy_checked "$file" "$tag/$(basename "$file")"
 done
+[[ $kind == release ]] || exit 0
 
 # Only a missing version.json counts as build 0; any other failure stops here rather than risk going back.
 status=$(curl -sS --retry 3 -u "$WEBDAV_USER:$WEBDAV_PASS" -o "$work/current.json" -w '%{http_code}' "$base/version.json")
