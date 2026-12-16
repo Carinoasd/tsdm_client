@@ -204,6 +204,17 @@ Future<PersistedNotification> _persistFetchedNotification({
   int? since,
   int? window,
 }) async {
+  // The account was removed from this device while this fetch of it was on the way (the manage accounts page, every
+  // account removed after a forgotten PIN): the rows went with it and must not come back. Asked inside the lock, as
+  // the removal deletes them in a transaction too.
+  if (await storage.wasAccountRemoved(uid)) {
+    talker.debug('account ${"$uid".obscured(4)} was removed, fetched notification dropped');
+    return (
+      fresh: NotificationV2.empty,
+      reconciled: received,
+      unread: await countUnreadNotification(storage: storage, uid: uid),
+    );
+  }
   final stored = await storage.fetchNotificationSince(uid: uid, timestamp: 0).run();
   final fetched = await dropDeletedConversations(
     storage: storage,
