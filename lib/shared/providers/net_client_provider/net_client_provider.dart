@@ -991,6 +991,14 @@ class _ErrorHandler extends Interceptor with LoggerMixin {
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
+    // A request cancelled by its caller, or dropped on purpose for a previous account or session (`_IdentityGuard`),
+    // failed nothing: it is not logged as an error and does not replace the failure the pages tell. Dio runs every
+    // error interceptor for a cancel even when the one before rejected it without asking for the following ones.
+    if (err.type == DioExceptionType.cancel) {
+      debug('${err.requestOptions.uri.path} cancelled: ${err.error.runtimeType}');
+      handler.next(err);
+      return;
+    }
     if (SiteCheck.isChallenge(err.response)) {
       unawaited(_afterSiteCheck(err, handler));
       return;

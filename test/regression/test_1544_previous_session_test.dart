@@ -395,6 +395,33 @@ void main() {
       expect(cachedToken(1001), 'bob', reason: 'nobody else touched');
     });
 
+    test('a dropped answer is no failure: the failure kept for the pages stays, nothing logged as an error', () async {
+      final forum = _Forum()..hold = Completer<void>();
+      appClientsAsk(forum);
+      final auth = authWith();
+      final pending = getIt.get<NetClientProvider>().get('$baseUrl/forum.php').run();
+      await _until(() => forum.requests.isNotEmpty, reason: 'asked with the previous session');
+      await loginWithPassword(auth, _alice);
+      // A page of the new session fails for real afterwards: that is the failure a page without its own tells.
+      final failed = await getIt.get<NetClientProvider>().get('$baseUrl/misc.php').run();
+      expect(failed.isLeft(), isTrue);
+      final kept = getIt.get<NetErrorSaver>().failure();
+      expect(kept, isNotNull);
+      expect(kept, isNot(isA<IdentityChangedException>()));
+      talker
+        ..cleanHistory()
+        ..enable();
+      addTearDown(talker.disable);
+      forum.hold!.complete();
+      expect((await pending).getLeft().toNullable(), isA<IdentityChangedException>(), reason: 'dropped');
+      expect(identical(getIt.get<NetErrorSaver>().failure(), kept), isTrue, reason: 'the real failure kept');
+      expect(
+        talker.history.where((e) => e.logLevel == LogLevel.error || e.logLevel == LogLevel.critical),
+        isEmpty,
+        reason: talker.history.map((e) => e.generateTextMessage()).join('\n'),
+      );
+    });
+
     test('a client built before the new login and first used after it sends the new session', () async {
       final forum = _Forum();
       appClientsAsk(forum);
