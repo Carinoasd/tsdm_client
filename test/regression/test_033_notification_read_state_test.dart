@@ -318,6 +318,28 @@ void main() {
       expect(stored.noticeList.every((e) => e.alreadyRead ?? false), isTrue, reason: 'written for Alice');
     });
 
+    test('two broadcast messages of the same minute: both kept, each marked read on its own', () async {
+      // The time only tells the minute: under the key {uid, timestamp} the second overwrote the first, and a mark by
+      // time marked both.
+      await storage
+          .saveNotification(
+            uid: _uid,
+            notificationGroup: NotificationGroup(
+              noticeList: const [],
+              personalMessageList: const [],
+              broadcastMessageList: [_bmStored(10, 300), _bmStored(11, 300)],
+            ),
+          )
+          .run();
+      bloc.add(const NotificationMarkReadRequested(RecordMarkBroadcastMessage(uid: _uid, pmid: 11, alreadyRead: true)));
+      await counts();
+      final stored = await storage.fetchNotificationSince(uid: _uid, timestamp: 0).run();
+      final sameMinute = {for (final e in stored.broadcastMessageList.where((e) => e.timestamp == 300)) e.pmid: e};
+      expect(sameMinute.keys, unorderedEquals([10, 11]));
+      expect(sameMinute[11]!.alreadyRead, isTrue);
+      expect(sameMinute[10]!.alreadyRead, isNot(isTrue));
+    });
+
     test('a sync reconciles read state with the stored copies and publishes the counts', () async {
       final fetched = NotificationV2(
         status: 0,

@@ -862,15 +862,15 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> with L
           emit(state.copyWith(personalMessageList: list));
         }
         task = _storageProvider.markPersonalMessageAsRead(uid: uid, peerUid: peerUid, read: read);
-      case RecordMarkBroadcastMessage(uid: final u, :final timestamp, alreadyRead: final read):
+      case RecordMarkBroadcastMessage(uid: final u, :final pmid, alreadyRead: final read):
         uid = u;
         final list = state.broadcastMessageList.toList();
-        final targetIndex = list.indexWhere((e) => e.timestamp == timestamp);
+        final targetIndex = list.indexWhere((e) => e.pmid == pmid);
         if (targetIndex >= 0) {
           list[targetIndex] = list[targetIndex].copyWith(alreadyRead: read);
           emit(state.copyWith(broadcastMessageList: list));
         }
-        task = _storageProvider.markBroadcastMessageAsRead(uid: uid, timestamp: timestamp, read: read);
+        task = _storageProvider.markBroadcastMessageAsRead(uid: uid, pmid: pmid, read: read);
     }
     await task.run();
     await _publishUnreadCounts(uid);

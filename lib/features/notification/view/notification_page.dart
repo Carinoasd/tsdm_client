@@ -650,7 +650,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
                   emptyIcon: Icons.campaign_outlined,
                   empty: emptyOf(emptyTr.broadcastMessage, emptyTr.unreadBroadcastMessage),
                   itemBuilder: (_, idx) =>
-                      BroadcastMessageCardV2(key: ValueKey('BM_${shownBms[idx].timestamp}'), shownBms[idx]),
+                      BroadcastMessageCardV2(key: ValueKey('BM_${shownBms[idx].pmid}'), shownBms[idx]),
                 ),
               ],
             ),

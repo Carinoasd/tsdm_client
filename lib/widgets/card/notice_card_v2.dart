@@ -545,7 +545,7 @@ class _BroadcastMessageCardV2State extends State<BroadcastMessageCardV2> {
     if (uid != null) {
       context.read<NotificationBloc>().add(
         NotificationMarkReadRequested(
-          RecordMarkBroadcastMessage(uid: uid, timestamp: widget.data.timestamp, alreadyRead: markAsRead),
+          RecordMarkBroadcastMessage(uid: uid, pmid: widget.data.pmid, alreadyRead: markAsRead),
         ),
       );
     }

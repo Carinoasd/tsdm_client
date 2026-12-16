@@ -43,13 +43,13 @@ final class RecordMarkPersonalMessage extends RecordMark with RecordMarkPersonal
 @MappableClass()
 final class RecordMarkBroadcastMessage extends RecordMark with RecordMarkBroadcastMessageMappable {
   /// Constructor.
-  const RecordMarkBroadcastMessage({required this.uid, required this.timestamp, required this.alreadyRead});
+  const RecordMarkBroadcastMessage({required this.uid, required this.pmid, required this.alreadyRead});
 
   /// Uid of the notice.
   final int uid;
 
-  /// Timestamp of the message, in second.
-  final int timestamp;
+  /// Id of the message (`pmid`): its time only tells the minute, two messages of the same minute share it.
+  final int pmid;
 
   /// Mark as read if true, or unread if false.
   final bool alreadyRead;

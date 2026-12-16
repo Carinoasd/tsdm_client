@@ -1591,9 +1591,9 @@ class StorageProvider with LoggerMixin {
       });
 
   /// Mark a broadcast message as [read].
-  AsyncVoidEither markBroadcastMessageAsRead({required int uid, required int timestamp, required bool read}) =>
+  AsyncVoidEither markBroadcastMessageAsRead({required int uid, required int pmid, required bool read}) =>
       AsyncVoidEither(() async {
-        await NotificationDao(_db).markBroadcastMessageAsRead(uid: uid, timestamp: timestamp, read: read);
+        await NotificationDao(_db).markBroadcastMessageAsRead(uid: uid, pmid: pmid, read: read);
         return rightVoid();
       });
 
