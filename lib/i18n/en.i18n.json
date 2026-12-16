@@ -1077,6 +1077,7 @@
     "loginFailed": "Login failed",
     "failedToGetLoginHash": "Failed to get login value: $err",
     "failedToGetCaptcha": "Failed to get verification code: $err",
+    "refreshCaptcha": "Another captcha",
     "failedToGetFormHash": "Failed to get form hash",
     "hashValueNotFound": "Hash not found",
     "preparingLogin": "Preparing login",

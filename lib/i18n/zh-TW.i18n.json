@@ -1077,6 +1077,7 @@
     "loginFailed": "登入失敗",
     "failedToGetLoginHash": "取得登入值失敗：$err",
     "failedToGetCaptcha": "取得驗證碼失敗：$err",
+    "refreshCaptcha": "換一張驗證碼",
     "failedToGetFormHash": "取得表單雜湊失敗",
     "hashValueNotFound": "找不到雜湊值",
     "preparingLogin": "準備登入",

@@ -1077,6 +1077,7 @@
     "loginFailed": "登录失败",
     "failedToGetLoginHash": "获取登录值失败: $err",
     "failedToGetCaptcha": "获取验证码失败: $err",
+    "refreshCaptcha": "换一张验证码",
     "failedToGetFormHash": "获取表格哈希失败",
     "hashValueNotFound": "找不到hash",
     "preparingLogin": "准备登录",
