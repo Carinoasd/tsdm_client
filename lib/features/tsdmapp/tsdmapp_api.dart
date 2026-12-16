@@ -357,14 +357,21 @@ abstract final class TsdmAppApi {
   /// no `status` told it yet.
   static TsdmAppBackgroundShop? get backgroundShop => pluginInfo.value?.backgroundShop;
 
+  /// What the last answer told about the plugin ([pluginInfo]) while the plugin is used at all: null while it is
+  /// taken for missing ([knownUnavailable]: an answer `off` or not JSON) or too old ([knownTooOld]), as
+  /// `TsdmAppV4.flags` does. [pluginInfo] keeps what an earlier `status` said through that time (the settings page
+  /// shows it), but every action is refused meanwhile: a page choosing its plugin path by it would fail for an hour
+  /// instead of reading the forum's web page.
+  static TsdmAppPluginInfo? get _usedInfo => knownUnavailable || _tooOld ? null : pluginInfo.value;
+
   /// Whether the last `status` said the plugin answers the online lists (`online: 1`, plugin 4.2.0). False until a
-  /// `status` told it ([ensureStatus]).
-  static bool get knowsOnline => pluginInfo.value?.online ?? false;
+  /// `status` told it ([ensureStatus]), and while the plugin is not used ([_usedInfo]).
+  static bool get knowsOnline => _usedInfo?.online ?? false;
 
   /// Whether the last `status` said the plugin answers the exchange messages of the forum's exchange plugin (`hhmsg:
   /// 1`, plugin 4.3.0): their list and detail, the exchange block of the thread page, their unread counts in
-  /// `notify`. False until a `status` told it ([ensureStatus]).
-  static bool get knowsExchangeMessages => pluginInfo.value?.exchangeMessages ?? false;
+  /// `notify`. False until a `status` told it ([ensureStatus]), and while the plugin is not used ([_usedInfo]).
+  static bool get knowsExchangeMessages => _usedInfo?.exchangeMessages ?? false;
 
   /// Whether the last `status` said the plugin also answers the mirrors of the exchange messages (`hhmsg_mirrors: 1`,
   /// plugin 4.4.0): the forms of a message (a mirror submitted or updated, a dead link reported), the mirrors an author
