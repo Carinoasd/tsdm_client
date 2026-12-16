@@ -25,7 +25,7 @@ import 'package:tsdm_client/i18n/strings.g.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 bool _v4(Uri u) => u.queryParameters['tsdmv'] == '4';
 
@@ -85,7 +85,7 @@ void main() {
       knowV4Status();
       final guest = await fetch(V4Forum((o) => V4Reply(v4Json('g3_credit_base_guest.json'))));
       expect(guest.getLeft().toNullable(), isNotEmpty);
-      useV4Forum(V4Forum((o) => V4Reply({...v4Json('g3_credit_base_v52.json'), 'uid': 35})));
+      useV4Forum(V4Forum((o) => V4Reply({...v4Json('g3_credit_base_v52.json'), 'uid': 1035})));
       final other = await PointsRepository(currentUid: () => _uid).fetchStatistics().run();
       expect(other.getLeft().toNullable(), isA<IdentityChangedException>());
     });
@@ -155,7 +155,7 @@ void main() {
 
     test("another account's answer is refused; the forum's message is the failure", () async {
       knowV4Status();
-      useV4Forum(forum(api: true, uid: 35));
+      useV4Forum(forum(api: true, uid: 1035));
       final other = await UserGroupProgressRepository(currentUid: () => _uid).fetchProgress().run();
       expect(other.getLeft().toNullable(), isA<IdentityChangedException>());
       useV4Forum(

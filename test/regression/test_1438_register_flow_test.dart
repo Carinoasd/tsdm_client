@@ -195,6 +195,13 @@ void main() {
             expect(find.text(label), findsOneWidget);
           }
           expect(find.byType(CaptchaImage), findsOneWidget);
+          // The password and its confirmation tell the platform they take a new password: a password manager may
+          // offer a strong one.
+          for (final label in ['密码', '确认密码']) {
+            await tester.showKeyboard(find.widgetWithText(TextFormField, label));
+            final autofill = tester.testTextInput.setClientArgs?['autofill'] as Map<String, Object?>?;
+            expect(autofill?['hints'], [AutofillHints.newPassword], reason: label);
+          }
           expect(find.widgetWithText(FilledButton, tr.submit), findsOneWidget);
           // Nothing is sent while a required field is empty.
           await tester.tap(find.widgetWithText(FilledButton, tr.submit));

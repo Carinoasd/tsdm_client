@@ -40,7 +40,11 @@ Future<String?> sendCustomEmojiAttachment(
   final tr = context.t.shareReceive;
   final file = store?.fileOf(emoji);
   if (store == null || upload == null || !upload.image || uid == null || file == null) {
-    showSnackBar(context: context, message: tr.uploadUnavailable);
+    showSnackBar(
+      context: context,
+      message: tr.uploadUnavailable,
+      bottomInset: MediaQuery.viewInsetsOf(context).bottom,
+    );
     return null;
   }
   final decision = decideCustomEmojiAttachment(
@@ -68,6 +72,8 @@ Future<String?> sendCustomEmojiAttachment(
       if (context.mounted) {
         showSnackBar(
           context: context,
+          // The editors' pages do not resize for the keyboard, which stays up: the bar goes above it.
+          bottomInset: MediaQuery.viewInsetsOf(context).bottom,
           message: switch (e) {
             AttachmentUploadFailedException(reason: AttachmentUploadRefusal.type) => tr.uploadRefusedType(
               name: emoji.fileName,

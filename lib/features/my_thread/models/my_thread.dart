@@ -184,8 +184,8 @@ failed to parse MyThread node: {
   forumUrl=$forumUrl,
   replyCount=$replyCount;
   viewCount=$viewCount;
-  latestReplyAuthorName=$latestReplyAuthorName,
-  latestReplyAuthorUrl=$latestReplyAuthorUrl,
+  hasLatestReplyAuthorName=${latestReplyAuthorName != null},
+  hasLatestReplyAuthorUrl=${latestReplyAuthorUrl != null},
   latestReplyTime=$latestReplyTime,
 }
 ''');

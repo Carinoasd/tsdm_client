@@ -14,8 +14,32 @@ Widget buildRetryButton(BuildContext context, VoidCallback onPressed, {String? m
   if (message == null) {
     return FailureView(onRetry: onPressed);
   }
-  return ErrorCard(
-    message: message,
-    child: FilledButton(onPressed: onPressed, child: Text(context.t.general.retry)),
+  return ErrorCard(message: message, child: _RetryButton(onPressed));
+}
+
+/// The retry button of a card with a message, handing the keyboard focus on as it retries ([runRetry]).
+class _RetryButton extends StatefulWidget {
+  const _RetryButton(this.onPressed);
+
+  final VoidCallback onPressed;
+
+  @override
+  State<_RetryButton> createState() => _RetryButtonState();
+}
+
+class _RetryButtonState extends State<_RetryButton> {
+  final _focus = FocusNode(debugLabel: 'retry');
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    focusNode: _focus,
+    onPressed: () => runRetry(context, _focus, widget.onPressed),
+    child: Text(context.t.general.retry),
   );
 }

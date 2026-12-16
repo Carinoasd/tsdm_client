@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:tsdm_client/features/update/repository/release_update_repository.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/widgets/shutdown.dart';
 
 /// Starts a process that outlives the app, without anything on screen.
@@ -70,12 +71,29 @@ class WindowsUpdateInstaller implements UpdateInstaller {
       final marker = File(p.join(updates, startedMarkerName));
       if (!marker.existsSync()) return;
       final log = File(p.join(updates, logName));
-      final text = log.existsSync() ? (await log.readAsString()).trim() : '';
+      final text = log.existsSync() ? _withoutFolders((await log.readAsString()).trim(), updates) : '';
       talker.info('last update attempt, script log:\n${text.isEmpty ? '(empty)' : text}');
       await marker.delete();
     } on Exception catch (e) {
-      talker.warning('failed to read the last update attempt: $e');
+      talker.warning('failed to read the last update attempt: ${errorWithoutQuote(e)}');
     }
+  }
+
+  /// [text] written by the script (its log, a marker) without the folders it names: the errors of PowerShell quote
+  /// the files they failed on, and a rollback that did not finish names the folder of the backup. Those are under the
+  /// folder of the updates, the folder of the app or the home directory of the user of the device (named after
+  /// them): each becomes a placeholder, the rest of the path stays.
+  String _withoutFolders(String text, String updates) {
+    final home = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
+    var out = text;
+    // The home directory last: the other two are usually under it, and would no longer match once it is replaced.
+    for (final (folder, placeholder) in [(updates, '<updates>'), (_executableFile.parent.path, '<app>'), (home, '~')]) {
+      // A root (`/`, `C:\`) is in every path: replacing it would leave nothing to read.
+      if (folder == null || folder.isEmpty || p.rootPrefix(folder) == folder) continue;
+      // Windows compares paths without case, and PowerShell may print them as the file system holds them.
+      out = out.replaceAll(RegExp(RegExp.escape(folder), caseSensitive: !Platform.isWindows), placeholder);
+    }
+    return out;
   }
 
   /// Windows PowerShell by its full path: a PATH without System32 must not stop the update.
@@ -143,7 +161,8 @@ class WindowsUpdateInstaller implements UpdateInstaller {
     final script = File(p.join(updates, scriptName));
     final log = File(p.join(updates, logName));
     final powershell = powershellPath;
-    talker.info('windows update: install ${update.versionCode} from $updates into ${installDir.path}');
+    // Not the folders: under the home directory of the user of the device, named after them.
+    talker.info('windows update: install ${update.versionCode}');
     try {
       if (staging.existsSync()) await staging.delete(recursive: true);
       await extractRelease(File(update.path), staging);
@@ -176,10 +195,10 @@ class WindowsUpdateInstaller implements UpdateInstaller {
         nonce,
       ]);
     } on FileSystemException catch (e) {
-      talker.error('windows update: file error before the script started: $e');
+      talker.error('windows update: file error before the script started: ${errorWithoutQuote(e)}');
       throw const UpdateDownloadException(UpdateDownloadFailure.storage);
     } on ProcessException catch (e) {
-      talker.error('windows update: PowerShell could not be started: $e');
+      talker.error('windows update: PowerShell could not be started: ${errorWithoutQuote(e)}');
       throw const UpdateDownloadException(UpdateDownloadFailure.install);
     }
     // Started is not running: the app stays open unless the script reports in.
@@ -188,15 +207,15 @@ class WindowsUpdateInstaller implements UpdateInstaller {
       try {
         await File(p.join(updates, cancelledMarkerName(nonce))).writeAsString(nonce, flush: true);
       } on FileSystemException catch (e) {
-        talker.warning('windows update: could not write the cancel marker: $e');
+        talker.warning('windows update: could not write the cancel marker: ${errorWithoutQuote(e)}');
       }
       // What is left tells why (GitHub #172): an antivirus removes the script, a policy stops PowerShell before the
       // first line, a slow start writes the marker later.
       String read(File f) {
         try {
-          return f.existsSync() ? '"${f.readAsStringSync().trim()}"' : 'missing';
+          return f.existsSync() ? '"${_withoutFolders(f.readAsStringSync().trim(), updates)}"' : 'missing';
         } on FileSystemException catch (e) {
-          return 'unreadable ($e)';
+          return 'unreadable (${errorWithoutQuote(e)})';
         }
       }
 

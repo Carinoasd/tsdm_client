@@ -1,6 +1,6 @@
 // The advanced search (forums, time range, order, titles only) and the search history.
 //
-// The fixtures are answers of the test forum (Discuz X5, plugin tsdmapp) to a search by ag_low2 for "測試" in forums 2
+// The fixtures are answers of the test forum (Discuz X5, plugin tsdmapp) to a search by Trudy for "測試" in forums 2
 // and 6 ordered by the replies, ascending (`srchfid=2_6&orderby=replies&ascdesc=asc&srchtype=title`): the structured
 // answer (`tsdmapp/search_v6_filtered.json`, cut to 5 rows) and the web page of the same search
 // (`search_filtered_x5.html`, its result list cut to 5 rows); and the forum's refusal of a second search within its
@@ -43,7 +43,7 @@ import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.d
 import 'package:tsdm_client/shared/repositories/fragments_repository/fragments_repository.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 
-const _alice = UserLoginInfo(username: 'Alice', uid: 31);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1031);
 
 /// An answer of the fake forum.
 typedef _Answer = ({String body, bool json});
@@ -155,7 +155,7 @@ void main() {
         keyword: '',
         fid: '2_6',
         uid: '0',
-        authorName: 'ag_low2',
+        authorName: 'Trudy',
         pageNumber: 1,
         filter: const SearchFilter(
           timeRange: SearchTimeRange.week,
@@ -166,7 +166,7 @@ void main() {
       expect(q, {
         'mod': 'forum',
         'srchtxt': '',
-        'srchuname': 'ag_low2',
+        'srchuname': 'Trudy',
         'srchfid': '2_6',
         'srchfrom': '604800',
         'srchtype': 'fulltext',

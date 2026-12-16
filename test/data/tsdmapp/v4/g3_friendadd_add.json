@@ -2,26 +2,26 @@
  "ok": 1,
  "api": 1,
  "time": 1794538546,
- "uid": 31,
- "formhash": "f1f2f3f4",
+ "uid": 1031,
+ "formhash": "XXXXXXXX",
  "type": "form",
  "schema": 17,
  "form": "friendadd",
  "float": 1,
  "ajax": 1,
  "mode": "add",
- "touid": 35,
- "username": "ag_low2",
- "avatar": "https://www.tsdm39.com/data/avatar/000/00/00/35_avatar_small.jpg",
+ "touid": 1035,
+ "username": "Trudy",
+ "avatar": "https://www.tsdm39.com/data/avatar/000/00/10/35_avatar_small.jpg",
  "submit": {
-  "url": "home.php?mod=spacecp&ac=friend&op=add&uid=35",
+  "url": "home.php?mod=spacecp&ac=friend&op=add&uid=1035",
   "method": "POST",
   "enctype": "application/x-www-form-urlencoded",
   "fields": {
    "referer": "https://www.tsdm39.com/./",
    "addsubmit": "true",
-   "handlekey": "addfriendhk_35",
-   "formhash": "f1f2f3f4"
+   "handlekey": "addfriendhk_1035",
+   "formhash": "XXXXXXXX"
   }
  },
  "note": {

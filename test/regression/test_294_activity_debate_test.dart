@@ -46,8 +46,8 @@ Map<String, dynamic> _redirectTo(int tid) => {
   'ok': 1,
   'api': 1,
   'time': 1792705300,
-  'uid': 31,
-  'formhash': 'f1f2f3f4',
+  'uid': 1031,
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': 'redirect',
@@ -88,7 +88,7 @@ Future<(PostEditState, Map<String, String>?)> _post(
 }) async {
   Map<String, String>? sent;
   final repo = PostEditRepository.withTransport(
-    currentUid: () => 31,
+    currentUid: () => 1031,
     getPage: (url) async => right(_response(_json('post_v16_newthread_$kind'))),
     sendForm: (url, body) async {
       sent = body;

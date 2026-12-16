@@ -13,7 +13,7 @@ import 'package:tsdm_client/instance.dart';
 
 String _data(String name) => File('test/data/task/$name').readAsStringSync();
 
-/// A forum serving the fixtures of uid 31: the pages by `item`, the writes from [writes] in order.
+/// A forum serving the fixtures of uid 1031: the pages by `item`, the writes from [writes] in order.
 final class _Forum {
   _Forum({this.writes = const []});
 
@@ -21,7 +21,7 @@ final class _Forum {
   final pages = <String>[];
   final sent = <String>[];
   String doing = 'list_doing_x5.html';
-  int? Function() uid = () => 31;
+  int? Function() uid = () => 1031;
 
   late final cubit = TaskCenterCubit(
     currentUid: () => uid(),
@@ -51,14 +51,14 @@ void main() {
   test('a tab loads its list for the account', () async {
     final forum = _Forum();
     await forum.cubit.load(TaskCenterTab.available);
-    expect(forum.cubit.state.uid, 31);
+    expect(forum.cubit.state.uid, 1031);
     expect(forum.cubit.state.tab(TaskCenterTab.available).list?.tasks, hasLength(4));
     expect(forum.cubit.state.tab(TaskCenterTab.doing).list, isNull, reason: 'other tabs load when opened');
     await forum.cubit.close();
   });
 
   test('a page of another account or a guest is never shown', () async {
-    final other = _Forum()..uid = () => 32;
+    final other = _Forum()..uid = () => 1032;
     await other.cubit.load(TaskCenterTab.available);
     expect(other.cubit.state.tab(TaskCenterTab.available).failed, isTrue);
     expect(other.cubit.state.tab(TaskCenterTab.available).list, isNull);
@@ -113,7 +113,7 @@ void main() {
 
   test('a result served to another account is not taken as this one', () async {
     final forum = _Forum(
-      writes: [() => (data: _data('apply_applied.json').replaceAll('"uid":31', '"uid":32'), location: null)],
+      writes: [() => (data: _data('apply_applied.json').replaceAll('"uid":1031', '"uid":1032'), location: null)],
     );
     await forum.cubit.load(TaskCenterTab.available);
     await forum.cubit.act(TaskCenterTab.available, forum.cubit.state.tab(TaskCenterTab.available).list!.tasks[1]);
@@ -138,7 +138,7 @@ void main() {
       TaskCenterTab.available,
       forum.cubit.state.tab(TaskCenterTab.available).list!.tasks[1],
     );
-    forum.uid = () => 32;
+    forum.uid = () => 1032;
     answer.complete(_answer('apply_applied.json'));
     await pending;
     expect(forum.cubit.state.busyTaskId, isNull);
@@ -154,7 +154,7 @@ void main() {
       TaskCenterTab.available,
       forum.cubit.state.tab(TaskCenterTab.available).list!.tasks[1],
     );
-    forum.uid = () => 32;
+    forum.uid = () => 1032;
     forum.cubit.invalidate();
     answer.complete(_answer('apply_applied.json'));
     await pending;

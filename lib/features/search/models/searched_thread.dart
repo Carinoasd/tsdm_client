@@ -13,6 +13,8 @@ class SearchedThread with SearchedThreadMappable {
     required this.forumName,
     required this.forumUrl,
     this.preview,
+    this.replyCount,
+    this.viewCount,
   });
 
   /// Build a [SearchedThread] from a thread row [t] of a structured search answer of the forum's app API (plugin
@@ -25,7 +27,9 @@ class SearchedThread with SearchedThreadMappable {
   /// and no link, as the page prints none), the forum from `fid` and `forum`. The publish time, shown as a date, is
   /// the forum's wall clock with [timeOffset] (the answer's `timeoffset`), as the page prints it; null when the row
   /// names none (the web path drops such a row). The row's `preview` (plugin 3.1.0) is the [preview]; the forum's own
-  /// excerpt of the search (`summary`, which the web page prints under the title) is not read.
+  /// excerpt of the search (`summary`, which the web page prints under the title) is not read. The counts are read as
+  /// the forum lists read them ([NormalThread.fromApi]: the replies are `replies` and `comments`, 0 for a moved thread;
+  /// the views `views`), null when the row names none (an older plugin), where [NormalThread.fromApi] would read 0.
   factory SearchedThread.fromApi(Map<String, dynamic> t, {num timeOffset = 8}) {
     final fid = tsdmAppInt(t['fid']);
     final thread = NormalThread.fromApi(t, fid: fid, typePrefix: 0, timeOffset: timeOffset);
@@ -38,12 +42,18 @@ class SearchedThread with SearchedThreadMappable {
       forumName: tsdmAppText(t['forum']),
       forumUrl: '$baseUrl/forum.php?mod=forumdisplay&fid=$fid',
       preview: thread.preview,
+      replyCount: t.containsKey('replies') ? thread.replyCount : null,
+      viewCount: t.containsKey('views') ? thread.viewCount : null,
     );
   }
 
   static final _tidRe = RegExp(r'tid=(?<tid>\d+)');
 
+  static final _countRe = RegExp(r'(?<count>\d+)');
+
   /// Build a [SearchedThread] from [element] `<li class="pbw" id="TID">` in Discuz built-in search result page.
+  ///
+  /// The counts come from the row `p.xg1` (the replies, then the views), null when the row has none.
   ///
   /// ```html
   /// <li class="pbw" id="1264475">
@@ -80,6 +90,10 @@ class SearchedThread with SearchedThreadMappable {
 
     final tid = url == null ? null : _tidRe.firstMatch(url)?.namedGroup('tid')?.parseToInt();
 
+    final counts = _countRe.allMatches(element.querySelector('p.xg1')?.innerText ?? '').toList();
+    final replyCount = counts.elementAtOrNull(0)?.namedGroup('count')?.parseToInt();
+    final viewCount = counts.elementAtOrNull(1)?.namedGroup('count')?.parseToInt();
+
     if (title == null ||
         url == null ||
         tid == null ||
@@ -89,7 +103,7 @@ class SearchedThread with SearchedThreadMappable {
         forumName == null ||
         forumUrl == null) {
       talker.error(
-        'invalid searched thread: $title, $url, $tid, $username, $userUrl, '
+        'invalid searched thread: $title, $url, $tid, hasUsername=${username != null}, hasUserUrl=${userUrl != null}, '
         '$publishTime, $forumName, $forumUrl',
       );
       return null;
@@ -103,6 +117,8 @@ class SearchedThread with SearchedThreadMappable {
       publishTime: publishTime,
       forumName: forumName,
       forumUrl: forumUrl,
+      replyCount: replyCount,
+      viewCount: viewCount,
     );
   }
 
@@ -140,7 +156,7 @@ class SearchedThread with SearchedThreadMappable {
         forumName == null ||
         forumUrl == null) {
       talker.error(
-        'invalid searched thread: $title, $url, $username, $userUrl, '
+        'invalid searched thread: $title, $url, hasUsername=${username != null}, hasUserUrl=${userUrl != null}, '
         '$publishTime, $forumName, $forumUrl',
       );
       return null;
@@ -186,4 +202,10 @@ class SearchedThread with SearchedThreadMappable {
   /// The excerpt and the images of the first floor the forum's app API gave for the row (plugin 3.1.0), null when it
   /// gave none.
   final ThreadPreview? preview;
+
+  /// Replies of the thread, null when the result names none (an older plugin, the old plugin layout of the page).
+  final int? replyCount;
+
+  /// Views of the thread, null when the result names none (as [replyCount]).
+  final int? viewCount;
 }

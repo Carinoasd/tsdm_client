@@ -2,8 +2,8 @@
  "ok": 1,
  "api": 1,
  "time": 1794534197,
- "uid": 31,
- "formhash": "f1f2f3f4",
+ "uid": 1031,
+ "formhash": "XXXXXXXX",
  "checknewpm": "",
  "timeoffset": 8,
  "type": "ratings",
@@ -14,8 +14,8 @@
  "count": 5,
  "logs": [
   {
-   "uid": 32,
-   "username": "ag_admin",
+   "uid": 1032,
+   "username": "Chuck",
    "credit": {
     "id": 5,
     "title": "天然",
@@ -27,8 +27,8 @@
    "digest": 0
   },
   {
-   "uid": 32,
-   "username": "ag_admin",
+   "uid": 1032,
+   "username": "Chuck",
    "credit": {
     "id": 4,
     "title": "腹黑",
@@ -40,8 +40,8 @@
    "digest": 0
   },
   {
-   "uid": 32,
-   "username": "ag_admin",
+   "uid": 1032,
+   "username": "Chuck",
    "credit": {
     "id": 3,
     "title": "宣传",
@@ -53,8 +53,8 @@
    "digest": 0
   },
   {
-   "uid": 32,
-   "username": "ag_admin",
+   "uid": 1032,
+   "username": "Chuck",
    "credit": {
     "id": 2,
     "title": "天使币",
@@ -66,8 +66,8 @@
    "digest": 0
   },
   {
-   "uid": 32,
-   "username": "ag_admin",
+   "uid": 1032,
+   "username": "Chuck",
    "credit": {
     "id": 1,
     "title": "威望",

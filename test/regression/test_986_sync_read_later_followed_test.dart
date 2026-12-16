@@ -35,7 +35,7 @@ import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 /// The device clock of the tests (milliseconds, whole seconds).
 const _t = 1700000000000;
@@ -65,7 +65,7 @@ final class _Api implements SyncApi {
   @override
   Future<SyncPullAnswer> pull(int uid) async {
     pulls++;
-    final answer = SyncPulled(updated: forum.updated, data: forum.data, formhash: 'f1f2f3f4', uid: _uid);
+    final answer = SyncPulled(updated: forum.updated, data: forum.data, formhash: 'XXXXXXXX', uid: _uid);
     final hook = afterPull;
     afterPull = null;
     await hook?.call();

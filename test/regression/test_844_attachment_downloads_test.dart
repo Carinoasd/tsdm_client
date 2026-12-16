@@ -38,7 +38,7 @@ String _fixture(String name) => File('test/data/attachment_download/$name').read
 
 /// The download address of attachment [aid] of thread 1000 as the post links to it.
 String _urlOf(int aid) =>
-    '$_base/forum.php?mod=attachment&aid=${base64.encode(utf8.encode('$aid|f1f2f3f4|1700000000|31|1000'))}';
+    '$_base/forum.php?mod=attachment&aid=${base64.encode(utf8.encode('$aid|XXXXXXXX|1700000000|1031|1000'))}';
 
 /// One answer of the fake forum: the body written into the file, and the headers.
 typedef _Answer = ({int status, String body, String? location, String? disposition});
@@ -140,7 +140,7 @@ Future<void> _until(AttachmentDownloadManager manager, bool Function() test, {_F
       const Duration(seconds: 20),
       onTimeout: () => fail(
         'never came: the downloads are ${[
-          for (final uid in const [0, 31, 35]) ...manager.itemsOf(uid).map((e) => '${e.filename} ${e.status.name}'),
+          for (final uid in const [0, 1031, 1035]) ...manager.itemsOf(uid).map((e) => '${e.filename} ${e.status.name}'),
         ]}, asked ${fetcher?.requests.length ?? '?'} times',
       ),
     );
@@ -165,7 +165,7 @@ void main() {
       expect(isAttachmentDownloadUrl('forum.php?mod=viewthread&tid=1000'), isFalse);
       expect(isAttachmentDownloadUrl('plugin.php?mod=attachment&aid=1'), isFalse);
       expect(isAttachPayUrl('$_base/forum.php?mod=misc&action=attachpay&aid=37&tid=1000'), isTrue);
-      expect(isAttachCreditUrl('forum.php?mod=misc&action=attachcredit&aid=36&formhash=f1f2f3f4'), isTrue);
+      expect(isAttachCreditUrl('forum.php?mod=misc&action=attachcredit&aid=36&formhash=XXXXXXXX'), isTrue);
       expect(tidOfAttachmentUrl(_urlOf(36)), '1000');
       expect(tidOfAttachmentUrl('forum.php?mod=attachment&aid=36'), isNull);
       // Another forum's attachment stays a link.
@@ -294,11 +294,11 @@ void main() {
         url: [_file('zip bytes', name: '测试 歌曲.mp3')],
       });
       final manager = managerOf(fetcher);
-      final item = await manager.start(uid: 31, url: url, filename: 'song.mp3', size: 9);
+      final item = await manager.start(uid: 1031, url: url, filename: 'song.mp3', size: 9);
       expect(item.status, AttachmentDownloadStatus.queued);
       expect(item.tid, '1000');
-      await _until(manager, () => manager.find(31, item.id)?.status == AttachmentDownloadStatus.completed);
-      final done = manager.find(31, item.id)!;
+      await _until(manager, () => manager.find(1031, item.id)?.status == AttachmentDownloadStatus.completed);
+      final done = manager.find(1031, item.id)!;
       expect(done.filename, '测试 歌曲.mp3');
       expect(done.path, '${dir.path}/测试 歌曲.mp3');
       expect(File(done.path!).readAsStringSync(), 'zip bytes');
@@ -307,8 +307,8 @@ void main() {
       // No part file left, nor its empty folder.
       expect(dir.listSync().map((e) => e.path.split('/').last), ['测试 歌曲.mp3']);
       expect(parts.existsSync(), isFalse);
-      expect(rowOf(31).single['status'], 'completed');
-      expect(rows.containsKey(AttachmentDownloadStore.rowKeyOf(35)), isFalse);
+      expect(rowOf(1031).single['status'], 'completed');
+      expect(rows.containsKey(AttachmentDownloadStore.rowKeyOf(1035)), isFalse);
     });
 
     test('a refusal fails the download with the forum words, the price with its purchase', () async {
@@ -319,15 +319,15 @@ void main() {
         unpaid: [_page(_fixture('refused_price_unpaid.html'))],
       });
       final manager = managerOf(fetcher);
-      final a = await manager.start(uid: 31, url: refused, filename: 'perm_note.zip');
-      final b = await manager.start(uid: 31, url: unpaid, filename: 'paid_note.zip');
-      await _until(manager, () => manager.itemsOf(31).every((e) => !e.status.active));
-      final first = manager.find(31, a.id)!;
+      final a = await manager.start(uid: 1031, url: refused, filename: 'perm_note.zip');
+      final b = await manager.start(uid: 1031, url: unpaid, filename: 'paid_note.zip');
+      await _until(manager, () => manager.itemsOf(1031).every((e) => !e.status.active));
+      final first = manager.find(1031, a.id)!;
       expect(first.status, AttachmentDownloadStatus.failed);
       expect(first.message, '抱歉，只有特定用户可以下载本站附件');
       expect(first.purchaseUrl, isNull);
       expect(first.path, isNull);
-      final second = manager.find(31, b.id)!;
+      final second = manager.find(1031, b.id)!;
       expect(second.message, '附件需要付费，请您付费后下载');
       expect(second.purchaseUrl, '$_base/forum.php?mod=misc&action=attachpay&aid=37&tid=1000');
       expect(attachmentDownloadActionsOf(second).map((e) => e.kind), [
@@ -347,28 +347,28 @@ void main() {
         url: [_redirect('forum.php?mod=misc&action=attachpay&aid=37&tid=1000')],
       });
       final manager = managerOf(fetcher);
-      final item = await manager.start(uid: 31, url: url, filename: 'paid_note.zip');
-      await _until(manager, () => manager.find(31, item.id)?.status == AttachmentDownloadStatus.failed);
-      expect(manager.find(31, item.id)!.purchaseUrl, '$_base/forum.php?mod=misc&action=attachpay&aid=37&tid=1000');
+      final item = await manager.start(uid: 1031, url: url, filename: 'paid_note.zip');
+      await _until(manager, () => manager.find(1031, item.id)?.status == AttachmentDownloadStatus.failed);
+      expect(manager.find(1031, item.id)!.purchaseUrl, '$_base/forum.php?mod=misc&action=attachpay&aid=37&tid=1000');
     });
 
     test('a download costing credits takes them once: a retry within the hour reuses the paid address', () async {
       final url = _urlOf(36);
-      const credit = '$_base/forum.php?mod=misc&action=attachcredit&aid=36&formhash=f1f2f3f4';
+      const credit = '$_base/forum.php?mod=misc&action=attachcredit&aid=36&formhash=XXXXXXXX';
       final paid = '${_urlOf(36)}&ck=c1c2c3c4';
       var now = DateTime(2026, 11, 10, 12);
       final fetcher = _FakeFetcher(
         {
-          url: [_redirect('forum.php?mod=misc&action=attachcredit&aid=36&formhash=f1f2f3f4')],
+          url: [_redirect('forum.php?mod=misc&action=attachcredit&aid=36&formhash=XXXXXXXX')],
           // The paid address answers a page that is none of the forum's the first time, then hands the file out.
           paid: [_page('<html><body>oops</body></html>'), _file('zip bytes')],
         },
         pages: {credit: _fixture('credit_taken.html')},
       );
       final manager = managerOf(fetcher, now: () => now);
-      final item = await manager.start(uid: 31, url: url, filename: 'acc_note.zip');
-      await _until(manager, () => manager.find(31, item.id)?.status == AttachmentDownloadStatus.failed);
-      var current = manager.find(31, item.id)!;
+      final item = await manager.start(uid: 1031, url: url, filename: 'acc_note.zip');
+      await _until(manager, () => manager.find(1031, item.id)?.status == AttachmentDownloadStatus.failed);
+      var current = manager.find(1031, item.id)!;
       expect(fetcher.pageRequests, [credit]);
       expect(current.notice, '您的 天使币 -1 ，现在将开始下载“acc_note.zip”');
       expect(current.resolvedUrl, paid);
@@ -376,9 +376,9 @@ void main() {
       expect(current.message, isNull);
 
       now = now.add(const Duration(minutes: 10));
-      await manager.retry(31, item.id);
-      await _until(manager, () => manager.find(31, item.id)?.status == AttachmentDownloadStatus.completed);
-      current = manager.find(31, item.id)!;
+      await manager.retry(1031, item.id);
+      await _until(manager, () => manager.find(1031, item.id)?.status == AttachmentDownloadStatus.completed);
+      current = manager.find(1031, item.id)!;
       expect(fetcher.pageRequests, [credit], reason: 'the credits are not taken again');
       expect(fetcher.requests, [url, paid, paid]);
       expect(File(current.path!).readAsStringSync(), 'zip bytes');
@@ -393,27 +393,27 @@ void main() {
         final url = _urlOf(36);
         // The post opened again: another token of the same attachment.
         final later =
-            '$_base/forum.php?mod=attachment&aid=${base64.encode(utf8.encode('36|a1a2a3a4|1700000100|31|1000'))}';
-        const credit = '$_base/forum.php?mod=misc&action=attachcredit&aid=36&formhash=f1f2f3f4';
+            '$_base/forum.php?mod=attachment&aid=${base64.encode(utf8.encode('36|a1a2a3a4|1700000100|1031|1000'))}';
+        const credit = '$_base/forum.php?mod=misc&action=attachcredit&aid=36&formhash=XXXXXXXX';
         final paid = '${_urlOf(36)}&ck=c1c2c3c4';
         final fetcher = _FakeFetcher(
           {
-            url: [_redirect('forum.php?mod=misc&action=attachcredit&aid=36&formhash=f1f2f3f4')],
-            later: [_redirect('forum.php?mod=misc&action=attachcredit&aid=36&formhash=f1f2f3f4')],
+            url: [_redirect('forum.php?mod=misc&action=attachcredit&aid=36&formhash=XXXXXXXX')],
+            later: [_redirect('forum.php?mod=misc&action=attachcredit&aid=36&formhash=XXXXXXXX')],
             paid: [_page('<html><body>oops</body></html>'), _file('zip bytes')],
           },
           pages: {credit: _fixture('credit_taken.html')},
         );
         final manager = managerOf(fetcher);
-        final item = await manager.start(uid: 31, url: url, filename: 'acc_note.zip');
-        await _until(manager, () => manager.find(31, item.id)?.status == AttachmentDownloadStatus.failed);
-        final again = await manager.start(uid: 31, url: later, filename: 'acc_note.zip');
+        final item = await manager.start(uid: 1031, url: url, filename: 'acc_note.zip');
+        await _until(manager, () => manager.find(1031, item.id)?.status == AttachmentDownloadStatus.failed);
+        final again = await manager.start(uid: 1031, url: later, filename: 'acc_note.zip');
         expect(again.id, item.id);
         expect(again.url, later);
-        await _until(manager, () => manager.find(31, item.id)?.status == AttachmentDownloadStatus.completed);
+        await _until(manager, () => manager.find(1031, item.id)?.status == AttachmentDownloadStatus.completed);
         expect(fetcher.pageRequests, [credit]);
         expect(fetcher.requests, [url, paid, paid]);
-        expect(manager.itemsOf(31), hasLength(1));
+        expect(manager.itemsOf(1031), hasLength(1));
       },
     );
 
@@ -423,21 +423,21 @@ void main() {
         url: [_file('zip bytes')],
       })..gate = Completer<void>();
       final manager = managerOf(fetcher);
-      final item = await manager.start(uid: 31, url: url, filename: 'acc_note.zip');
-      await _until(manager, () => manager.find(31, item.id)?.status == AttachmentDownloadStatus.running);
-      final again = await manager.start(uid: 31, url: url, filename: 'acc_note.zip');
+      final item = await manager.start(uid: 1031, url: url, filename: 'acc_note.zip');
+      await _until(manager, () => manager.find(1031, item.id)?.status == AttachmentDownloadStatus.running);
+      final again = await manager.start(uid: 1031, url: url, filename: 'acc_note.zip');
       expect(again.id, item.id);
-      expect(manager.itemsOf(31), hasLength(1));
-      await manager.cancel(31, item.id);
-      await _until(manager, () => manager.find(31, item.id)?.status == AttachmentDownloadStatus.cancelled);
+      expect(manager.itemsOf(1031), hasLength(1));
+      await manager.cancel(1031, item.id);
+      await _until(manager, () => manager.find(1031, item.id)?.status == AttachmentDownloadStatus.cancelled);
       expect(dir.listSync(), isEmpty);
       expect(parts.existsSync(), isFalse);
-      expect(attachmentDownloadActionsOf(manager.find(31, item.id)!).first.kind, AttachmentDownloadActionKind.retry);
+      expect(attachmentDownloadActionsOf(manager.find(1031, item.id)!).first.kind, AttachmentDownloadActionKind.retry);
 
       fetcher.gate = null;
-      await manager.retry(31, item.id);
-      await _until(manager, () => manager.find(31, item.id)?.status == AttachmentDownloadStatus.completed);
-      expect(manager.find(31, item.id)!.message, isNull);
+      await manager.retry(1031, item.id);
+      await _until(manager, () => manager.find(1031, item.id)?.status == AttachmentDownloadStatus.completed);
+      expect(manager.find(1031, item.id)!.message, isNull);
     });
 
     test('at most two run at once, the others wait their turn in the order asked', () async {
@@ -460,8 +460,8 @@ void main() {
           return parts;
         },
       );
-      final items = [for (final url in urls) await manager.start(uid: 31, url: url, filename: url)];
-      AttachmentDownloadStatus statusOf(int i) => manager.find(31, items[i].id)!.status;
+      final items = [for (final url in urls) await manager.start(uid: 1031, url: url, filename: url)];
+      AttachmentDownloadStatus statusOf(int i) => manager.find(1031, items[i].id)!.status;
       await _until(manager, () => fetcher.requests.isNotEmpty, fetcher: fetcher);
       expect(fetcher.requests, [urls[1]]);
       slow.complete();
@@ -491,9 +491,9 @@ void main() {
       fetcher
         ..release(urls[2])
         ..release(urls[3]);
-      await _until(manager, () => manager.itemsOf(31).every((e) => e.status == AttachmentDownloadStatus.completed));
+      await _until(manager, () => manager.itemsOf(1031).every((e) => e.status == AttachmentDownloadStatus.completed));
       // The newest first.
-      expect(manager.itemsOf(31).map((e) => e.filename), ['f3.zip', 'f2.zip', 'f1.zip', 'f0.zip']);
+      expect(manager.itemsOf(1031).map((e) => e.filename), ['f3.zip', 'f2.zip', 'f1.zip', 'f0.zip']);
       expect(parts.existsSync(), isFalse);
     });
 
@@ -505,21 +505,21 @@ void main() {
         for (final (i, url) in urls.indexed) url: [_file('file $i', name: 'f$i.zip')],
       })..hold(urls);
       final manager = managerOf(fetcher);
-      final items = [for (final url in urls) await manager.start(uid: 31, url: url, filename: url)];
+      final items = [for (final url in urls) await manager.start(uid: 1031, url: url, filename: url)];
       await _until(manager, () => fetcher.requests.length == 2, fetcher: fetcher);
       // The first done, the third starts: it made sure its part folder is there and waits for the forum.
       fetcher.release(urls[0]);
       await _until(manager, () => fetcher.requests.length == 3, fetcher: fetcher);
       // The second done meanwhile: nothing is in the part folder at that moment, and the third still needs it.
       fetcher.release(urls[1]);
-      await _until(manager, () => manager.find(31, items[1].id)!.status == AttachmentDownloadStatus.completed);
+      await _until(manager, () => manager.find(1031, items[1].id)!.status == AttachmentDownloadStatus.completed);
       expect(parts.existsSync(), isTrue);
       expect(parts.listSync(), isEmpty);
       // The forum answers the third: its part file is written where it was told.
       fetcher.release(urls[2]);
-      await _until(manager, () => !manager.find(31, items[2].id)!.status.active);
-      expect(manager.find(31, items[2].id)!.status, AttachmentDownloadStatus.completed);
-      expect(File(manager.find(31, items[2].id)!.path!).readAsStringSync(), 'file 2');
+      await _until(manager, () => !manager.find(1031, items[2].id)!.status.active);
+      expect(manager.find(1031, items[2].id)!.status, AttachmentDownloadStatus.completed);
+      expect(File(manager.find(1031, items[2].id)!.path!).readAsStringSync(), 'file 2');
       // The last one out removes the folder.
       expect(parts.existsSync(), isFalse);
     });
@@ -530,16 +530,16 @@ void main() {
         url: [_file('zip bytes')],
       })..gate = Completer<void>();
       final first = managerOf(fetcher);
-      final running = await first.start(uid: 31, url: url, filename: 'acc_note.zip');
-      await _until(first, () => first.find(31, running.id)?.status == AttachmentDownloadStatus.running);
-      expect(rowOf(31).single['status'], 'running');
+      final running = await first.start(uid: 1031, url: url, filename: 'acc_note.zip');
+      await _until(first, () => first.find(1031, running.id)?.status == AttachmentDownloadStatus.running);
+      expect(rowOf(1031).single['status'], 'running');
       File('${parts.path}/${running.id}.part').writeAsStringSync('half');
 
       // The app went away; another account has its own list.
-      rows[AttachmentDownloadStore.rowKeyOf(35)] = jsonEncode([
+      rows[AttachmentDownloadStore.rowKeyOf(1035)] = jsonEncode([
         AttachmentDownload(
           id: 'b',
-          uid: 35,
+          uid: 1035,
           url: _urlOf(9),
           filename: 'other.zip',
           createdAt: DateTime(2026),
@@ -547,18 +547,18 @@ void main() {
         ).toJson(),
       ]);
       final second = managerOf(_FakeFetcher({}));
-      final mine = await second.load(31);
+      final mine = await second.load(1031);
       expect(mine.single.status, AttachmentDownloadStatus.failed);
       expect(mine.single.message, isNull);
       expect(File('${parts.path}/${running.id}.part').existsSync(), isFalse);
-      expect(rowOf(31).single['status'], 'failed');
-      expect((await second.load(35)).map((e) => e.filename), ['other.zip']);
-      expect(second.itemsOf(31).map((e) => e.filename), ['acc_note.zip']);
+      expect(rowOf(1031).single['status'], 'failed');
+      expect((await second.load(1035)).map((e) => e.filename), ['other.zip']);
+      expect(second.itemsOf(1031).map((e) => e.filename), ['acc_note.zip']);
 
-      second.forget(35);
-      expect(second.itemsOf(35), isEmpty);
+      second.forget(1035);
+      expect(second.itemsOf(1035), isEmpty);
       // A row of another account is never read as this one's.
-      rows[AttachmentDownloadStore.rowKeyOf(36)] = rows[AttachmentDownloadStore.rowKeyOf(35)]!;
+      rows[AttachmentDownloadStore.rowKeyOf(36)] = rows[AttachmentDownloadStore.rowKeyOf(1035)]!;
       expect(await AttachmentDownloadStore.memory(rows).load(36), isEmpty);
     });
 
@@ -567,22 +567,22 @@ void main() {
       () async {
         final first = _urlOf(36);
         final later =
-            '$_base/forum.php?mod=attachment&aid=${base64.encode(utf8.encode('36|a1a2a3a4|1700000100|31|1000'))}';
+            '$_base/forum.php?mod=attachment&aid=${base64.encode(utf8.encode('36|a1a2a3a4|1700000100|1031|1000'))}';
         final fetcher = _FakeFetcher({
           first: [_file('zip bytes')],
           later: [_file('zip bytes')],
         });
         final manager = managerOf(fetcher);
-        final item = await manager.start(uid: 31, url: first, filename: 'acc_note.zip');
-        await _until(manager, () => manager.find(31, item.id)?.status == AttachmentDownloadStatus.completed);
-        final again = await manager.start(uid: 31, url: later, filename: 'acc_note.zip');
+        final item = await manager.start(uid: 1031, url: first, filename: 'acc_note.zip');
+        await _until(manager, () => manager.find(1031, item.id)?.status == AttachmentDownloadStatus.completed);
+        final again = await manager.start(uid: 1031, url: later, filename: 'acc_note.zip');
         expect(again.id, item.id);
         expect(fetcher.requests, [first]);
         // Its file deleted outside the app: downloaded again, in the same entry.
-        File(manager.find(31, item.id)!.path!).deleteSync();
-        final fresh = await manager.start(uid: 31, url: later, filename: 'acc_note.zip');
+        File(manager.find(1031, item.id)!.path!).deleteSync();
+        final fresh = await manager.start(uid: 1031, url: later, filename: 'acc_note.zip');
         expect(fresh.id, item.id);
-        await _until(manager, () => manager.find(31, fresh.id)?.status == AttachmentDownloadStatus.completed);
+        await _until(manager, () => manager.find(1031, fresh.id)?.status == AttachmentDownloadStatus.completed);
         expect(fetcher.requests, [first, later]);
       },
     );
@@ -596,13 +596,13 @@ void main() {
         for (final (i, url) in urls.indexed.skip(1)) url: [_file('file $i', name: 'f$i.zip')],
       });
       final manager = managerOf(fetcher);
-      final failed = await manager.start(uid: 31, url: urls[0], filename: 'f0.zip');
-      await _until(manager, () => manager.find(31, failed.id)?.status == AttachmentDownloadStatus.failed);
+      final failed = await manager.start(uid: 1031, url: urls[0], filename: 'f0.zip');
+      await _until(manager, () => manager.find(1031, failed.id)?.status == AttachmentDownloadStatus.failed);
       fetcher.hold(urls);
       for (final url in urls.skip(1)) {
-        await manager.start(uid: 31, url: url, filename: url);
+        await manager.start(uid: 1031, url: url, filename: url);
       }
-      await manager.retry(31, failed.id);
+      await manager.retry(1031, failed.id);
       // Two run (whichever asks the forum first), the third asked and the retried one wait.
       await _until(manager, () => fetcher.requests.length == 3, fetcher: fetcher);
       expect(fetcher.requests.first, urls[0]);
@@ -617,7 +617,7 @@ void main() {
       fetcher
         ..release(urls[3])
         ..release(urls[0]);
-      await _until(manager, () => manager.itemsOf(31).every((e) => e.status == AttachmentDownloadStatus.completed));
+      await _until(manager, () => manager.itemsOf(1031).every((e) => e.status == AttachmentDownloadStatus.completed));
       expect(fetcher.requests, hasLength(5));
     });
 
@@ -629,37 +629,37 @@ void main() {
         b: [_file('second', name: '1.zip')],
       })..gate = Completer<void>();
       final manager = managerOf(fetcher);
-      final first = await manager.start(uid: 31, url: a, filename: '1.zip');
-      final second = await manager.start(uid: 31, url: b, filename: '1.zip');
+      final first = await manager.start(uid: 1031, url: a, filename: '1.zip');
+      final second = await manager.start(uid: 1031, url: b, filename: '1.zip');
       await _until(manager, () => fetcher.requests.length == 2, fetcher: fetcher);
       fetcher.gate!.complete();
-      await _until(manager, () => manager.itemsOf(31).every((e) => e.status == AttachmentDownloadStatus.completed));
-      final paths = {manager.find(31, first.id)!.path, manager.find(31, second.id)!.path};
+      await _until(manager, () => manager.itemsOf(1031).every((e) => e.status == AttachmentDownloadStatus.completed));
+      final paths = {manager.find(1031, first.id)!.path, manager.find(1031, second.id)!.path};
       expect(paths, hasLength(2));
       expect(paths.map((e) => File(e!).readAsStringSync()).toSet(), {'first', 'second'});
     });
 
     test('a saved attachment whose file is gone is downloaded again in the same entry, paid address kept', () async {
       final url = _urlOf(36);
-      const credit = '$_base/forum.php?mod=misc&action=attachcredit&aid=36&formhash=f1f2f3f4';
+      const credit = '$_base/forum.php?mod=misc&action=attachcredit&aid=36&formhash=XXXXXXXX';
       final paid = '${_urlOf(36)}&ck=c1c2c3c4';
       final fetcher = _FakeFetcher(
         {
-          url: [_redirect('forum.php?mod=misc&action=attachcredit&aid=36&formhash=f1f2f3f4')],
+          url: [_redirect('forum.php?mod=misc&action=attachcredit&aid=36&formhash=XXXXXXXX')],
           paid: [_file('zip bytes')],
         },
         pages: {credit: _fixture('credit_taken.html')},
       );
       final manager = managerOf(fetcher);
-      final item = await manager.start(uid: 31, url: url, filename: 'acc_note.zip');
-      await _until(manager, () => manager.find(31, item.id)?.status == AttachmentDownloadStatus.completed);
-      File(manager.find(31, item.id)!.path!).deleteSync();
-      final again = await manager.start(uid: 31, url: url, filename: 'acc_note.zip');
+      final item = await manager.start(uid: 1031, url: url, filename: 'acc_note.zip');
+      await _until(manager, () => manager.find(1031, item.id)?.status == AttachmentDownloadStatus.completed);
+      File(manager.find(1031, item.id)!.path!).deleteSync();
+      final again = await manager.start(uid: 1031, url: url, filename: 'acc_note.zip');
       expect(again.id, item.id);
-      await _until(manager, () => manager.find(31, item.id)?.status == AttachmentDownloadStatus.completed);
+      await _until(manager, () => manager.find(1031, item.id)?.status == AttachmentDownloadStatus.completed);
       expect(fetcher.pageRequests, [credit]);
-      expect(manager.itemsOf(31), hasLength(1));
-      expect(File(manager.find(31, item.id)!.path!).existsSync(), isTrue);
+      expect(manager.itemsOf(1031), hasLength(1));
+      expect(File(manager.find(1031, item.id)!.path!).existsSync(), isTrue);
     });
 
     test('removing a download deletes its file', () async {
@@ -669,14 +669,14 @@ void main() {
           url: [_file('zip bytes')],
         }),
       );
-      final item = await manager.start(uid: 31, url: url, filename: 'acc_note.zip');
-      await _until(manager, () => manager.find(31, item.id)?.status == AttachmentDownloadStatus.completed);
-      final path = manager.find(31, item.id)!.path!;
+      final item = await manager.start(uid: 1031, url: url, filename: 'acc_note.zip');
+      await _until(manager, () => manager.find(1031, item.id)?.status == AttachmentDownloadStatus.completed);
+      final path = manager.find(1031, item.id)!.path!;
       expect(File(path).existsSync(), isTrue);
-      await manager.remove(31, item.id);
-      expect(manager.itemsOf(31), isEmpty);
+      await manager.remove(1031, item.id);
+      expect(manager.itemsOf(1031), isEmpty);
       expect(File(path).existsSync(), isFalse);
-      expect(rows.containsKey(AttachmentDownloadStore.rowKeyOf(31)), isFalse);
+      expect(rows.containsKey(AttachmentDownloadStore.rowKeyOf(1031)), isFalse);
     });
   });
 
@@ -715,6 +715,53 @@ void main() {
       NetworkUsage.reset();
       NetworkUsage.check = () async => true;
       expect(await attachmentDownloadNeedsConfirm(large), isFalse);
+    });
+
+    testWidgets('a size known in bytes (the length a web page sent with its download) asks first as well', (
+      tester,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('tsdm_844_saver');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final fetcher = _FakeFetcher({
+        _urlOf(36): [_file('zip bytes')],
+      });
+      final manager = AttachmentDownloadManager(
+        fetcher: fetcher,
+        store: AttachmentDownloadStore.memory(),
+        directory: () async => dir,
+        partDirectory: () async => Directory('${dir.path}/parts'),
+      );
+      getIt.registerSingleton<AttachmentDownloadManager>(manager);
+      NetworkUsage.check = () async => false;
+      await tester.runAsync(() => settings.setValue(SettingsKeys.dataSaverMode, DataSaverMode.meteredOnly.index));
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async => downloadAttachment(
+                  context,
+                  _urlOf(36),
+                  filename: 'acc_note.zip',
+                  size: attachmentLargeDownloadBytes,
+                ),
+                child: const Text('download'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('download'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(t.attachmentDownload.largeTitle), findsOneWidget);
+
+      await tester.tap(find.text(t.general.cancel));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(t.attachmentDownload.largeTitle), findsNothing);
+      expect(manager.itemsOf(0), isEmpty);
+      expect(fetcher.requests, isEmpty);
     });
   });
 
@@ -757,10 +804,10 @@ void main() {
             tid: '1000',
           ).toJson(),
         ]),
-        AttachmentDownloadStore.rowKeyOf(35): jsonEncode([
+        AttachmentDownloadStore.rowKeyOf(1035): jsonEncode([
           AttachmentDownload(
             id: 'other',
-            uid: 35,
+            uid: 1035,
             url: _urlOf(9),
             filename: 'someone_else.zip',
             createdAt: DateTime(2026),

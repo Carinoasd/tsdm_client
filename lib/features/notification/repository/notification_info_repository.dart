@@ -47,6 +47,10 @@ final class NotificationInfoRepository with LoggerMixin {
   /// Stream of received notification info.
   Stream<NotificationStateInfo> get status => _controller.asBroadcastStream();
 
+  /// Whether counts were published in this run ([updateInfo], [applyServerHint]): until then the counters of the app
+  /// hold none, whatever is stored.
+  bool get countsPublished => _controller.hasValue;
+
   /// Stream of incoming new notification to display as local notification.
   Stream<NotificationAutoSyncInfo> get autoSyncStatus => _autoSyncController.asBroadcastStream();
 

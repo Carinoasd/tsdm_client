@@ -28,7 +28,7 @@ import 'tsdmapp_v4_fake.dart';
 const _mod = 33;
 
 /// The plugin's "no permission" served to [uid].
-Map<String, dynamic> _noperm(int uid) => {'ok': 0, 'error': 'modcp_noperm', 'uid': uid, 'formhash': 'f1f2f3f4'};
+Map<String, dynamic> _noperm(int uid) => {'ok': 0, 'error': 'modcp_noperm', 'uid': uid, 'formhash': 'XXXXXXXX'};
 
 ModerateGet _getter(Object? data) =>
     (_) async => data == null ? left(HttpRequestFailedException(null)) : right((statusCode: 200, data: data));

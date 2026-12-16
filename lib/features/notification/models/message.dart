@@ -181,7 +181,7 @@ final class PersonalMessage with PersonalMessageMappable {
     final message = summary is String ? summaryOfHtml(summary) : null;
     if (peerUid <= 0 || peerUsername.isEmpty || time <= 0 || message == null) {
       talker.error(
-        'failed to build personal message v2 from the app api: plid=${row['plid']}, peerUid=$peerUid, '
+        'failed to build personal message v2 from the app api: plid=${row['plid']}, hasPeerUid=${peerUid > 0}, '
         'hasPeerUsername=${peerUsername.isNotEmpty}, time=$time, hasSummary=${message != null}',
       );
       return null;
@@ -235,7 +235,7 @@ final class PersonalMessage with PersonalMessageMappable {
     if (avatarUrl == null || spaceUrl == null) {
       talker.error(
         'failed to parse private message: '
-        'avatarUrl=$avatarUrl, spaceUrl=$spaceUrl',
+        'hasAvatarUrl=${avatarUrl != null}, hasSpaceUrl=${spaceUrl != null}',
       );
       return null;
     }

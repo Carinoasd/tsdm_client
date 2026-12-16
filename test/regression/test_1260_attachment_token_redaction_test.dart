@@ -9,8 +9,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsdm_client/utils/log_redaction.dart';
 
-/// A token of attachment 36 of thread 1000 for uid 31, as the forum writes it in a link.
-final String _token = Uri.encodeQueryComponent(base64.encode(utf8.encode('36|f1f2f3f4|1700000000|31|1000')));
+/// A token of attachment 36 of thread 1000 for uid 1031, as the forum writes it in a link.
+final String _token = Uri.encodeQueryComponent(base64.encode(utf8.encode('36|XXXXXXXX|1700000000|31|1000')));
 
 void main() {
   final link = 'https://www.tsdm39.com/forum.php?mod=attachment&aid=$_token';

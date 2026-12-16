@@ -44,8 +44,8 @@ Map<String, dynamic> _edited(int tid, int pid) => {
   'ok': 1,
   'api': 1,
   'time': 1792705300,
-  'uid': 31,
-  'formhash': 'f1f2f3f4',
+  'uid': 1031,
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': 'redirect',
@@ -66,7 +66,7 @@ final class _Harness {
   final posts = <(String, Map<String, String>)>[];
 
   late final repo = PostEditRepository.withTransport(
-    currentUid: () => 31,
+    currentUid: () => 1031,
     getPage: (url) async => right(_response(form)),
     sendForm: (url, body) async {
       posts.add((url, body));

@@ -104,7 +104,7 @@ String _name(Size size) => '${size.width.toInt()}x${size.height.toInt()}';
 Map<String, dynamic> _json(String path) =>
     jsonDecode(File('test/data/$path').readAsStringSync()) as Map<String, dynamic>;
 
-Map<String, dynamic> _api(String name, {int uid = 33}) => {..._json('tsdmapp_390/$name.json'), 'uid': uid};
+Map<String, dynamic> _api(String name, {int uid = 1033}) => {..._json('tsdmapp_390/$name.json'), 'uid': uid};
 
 String _text(String path) => File('test/data/$path').readAsStringSync();
 
@@ -172,10 +172,10 @@ ModcpPagesRepository _pages(Object? Function(String url) answer) {
   Future<_Answer> get(String url) async => right((statusCode: 200, data: answer(url)));
   Future<_Answer> post(String url, Map<String, String> body) async => right((statusCode: 302, data: null));
   return ModcpPagesRepository(
-    panel: ModcpRepository(get: get, post: post, currentUid: () => 33),
+    panel: ModcpRepository(get: get, post: post, currentUid: () => 1033),
     get: get,
     post: post,
-    currentUid: () => 33,
+    currentUid: () => 1033,
   );
 }
 
@@ -191,15 +191,15 @@ ModcpRepository _panel(Map<String, String> pages) => ModcpRepository(
     return left(HttpRequestFailedException(404));
   },
   post: (url, body) async => left(HttpRequestFailedException(404)),
-  currentUid: () => 31,
+  currentUid: () => 1031,
 );
 
 BatchRateRepository _batchRate({Object? Function(String url)? get, Future<Object?> Function()? post}) =>
     BatchRateRepository(
       ask: (_) async => null,
-      get: (url) async => get?.call(url) ?? _api('batchrate_detail', uid: 31),
-      post: (url, data) async => post == null ? _api('batchrate_confirm_range', uid: 31) : post(),
-      currentUid: () => 31,
+      get: (url) async => get?.call(url) ?? _api('batchrate_detail', uid: 1031),
+      post: (url, data) async => post == null ? _api('batchrate_confirm_range', uid: 1031) : post(),
+      currentUid: () => 1031,
     );
 
 /// One page of the audit: what it is called, how it is built, what to do once it is shown.
@@ -225,7 +225,7 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-final _auth = AuthenticationRepository(user: const UserLoginInfo(username: 'alice', uid: 31));
+final _auth = AuthenticationRepository(user: const UserLoginInfo(username: 'alice', uid: 1031));
 
 /// [child] as a page of the app, its theme included, in a window of [size].
 Future<void> _pump(WidgetTester tester, Size size, Widget child) async {
@@ -318,10 +318,10 @@ void main() {
         AttachmentDownloadManager(
           fetcher: const _NoFetcher(),
           store: AttachmentDownloadStore.memory({
-            AttachmentDownloadStore.rowKeyOf(31): jsonEncode([
+            AttachmentDownloadStore.rowKeyOf(1031): jsonEncode([
               AttachmentDownload(
                 id: 'failed',
-                uid: 31,
+                uid: 1031,
                 url: '$baseUrl/forum.php?mod=attachment&aid=1',
                 filename: '很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长的附件名称.zip',
                 createdAt: DateTime(2026, 11, 10, 9),
@@ -332,7 +332,7 @@ void main() {
               ).toJson(),
               AttachmentDownload(
                 id: 'done',
-                uid: 31,
+                uid: 1031,
                 url: '$baseUrl/forum.php?mod=attachment&aid=2',
                 filename: 'done.zip',
                 createdAt: DateTime(2026, 11, 10, 8),
@@ -372,20 +372,20 @@ void main() {
                   ..._api('modcp_home'),
                   'counts': {'moderate': 4, 'notes': 2, 'forums': 20},
                 }
-              : '<script>var discuz_uid = \'33\';</script><div class="appl"><ul>\n'
+              : '<script>var discuz_uid = \'1033\';</script><div class="appl"><ul>\n'
                     '<li><a href="forum.php?mod=modcp&action=home">x</a></li>\n'
                     '<li><a href="forum.php?mod=modcp&action=forumaccess">x</a></li></ul></div>',
         ));
         Future<_Answer> post(String url, Map<String, String> body) async => right((statusCode: 200, data: null));
-        final panel = ModcpRepository(get: get, post: post, currentUid: () => 33);
+        final panel = ModcpRepository(get: get, post: post, currentUid: () => 1033);
         return ModeratorPanelPage(
           repository: panel,
           staffTools: () async => (grant: true, issue: true),
           panelTools: () async => (background: true, modcpReport: true),
           adminAccess: () async => AdminAccess.fromJson(adminFixture('admin_founder')),
-          batchRate: () async => BatchRateInfo.fromJson(_api('batchrate_info_can', uid: 31)),
+          batchRate: () async => BatchRateInfo.fromJson(_api('batchrate_info_can', uid: 1031)),
           modcpPages: () async => {'home', 'thread', 'forumaccess'},
-          pagesRepository: ModcpPagesRepository(panel: panel, get: get, post: post, currentUid: () => 33),
+          pagesRepository: ModcpPagesRepository(panel: panel, get: get, post: post, currentUid: () => 1033),
         );
       },
     ),
@@ -400,7 +400,7 @@ void main() {
             data: _text(url.contains('op=replies') ? 'moderate/queue_replies.html' : 'moderate/queue_threads.html'),
           )),
           post: (_, _) async => left(HttpRequestFailedException(404)),
-          currentUid: () => 31,
+          currentUid: () => 1031,
         ),
       ),
     ),
@@ -429,7 +429,7 @@ void main() {
               for (final id in [1, 2])
                 {
                   'id': id,
-                  'admin': 'ag_mid',
+                  'admin': 'Craig',
                   'adminid': 2,
                   'dateline': 1700000000,
                   'expiration': 1702592000,
@@ -463,7 +463,7 @@ void main() {
           (_) => {
             ..._api('modcp_access_fid2'),
             'list': [
-              for (final (uid, name) in [(35, 'ag_low2'), (36, '很长很长很长很长很长很长的用户名')])
+              for (final (uid, name) in [(1035, 'Trudy'), (36, '很长很长很长很长很长很长的用户名')])
                 {
                   'uid': uid,
                   'username': name,
@@ -476,8 +476,8 @@ void main() {
                   'getimage': 0,
                   'postattach': 0,
                   'postimage': 0,
-                  'adminuid': 33,
-                  'admin': 'ag_mid',
+                  'adminuid': 1033,
+                  'admin': 'Craig',
                   'dateline': 1700000000,
                 },
             ],
@@ -494,10 +494,10 @@ void main() {
             right((statusCode: 200, data: _api('modcp_report_result_success')));
         return ReportHandlingPage(
           source: ModcpReportSource(
-            panel: ModcpRepository(get: get, post: post, currentUid: () => 33),
+            panel: ModcpRepository(get: get, post: post, currentUid: () => 1033),
             get: get,
             post: post,
-            currentUid: () => 33,
+            currentUid: () => 1033,
           ),
         );
       },
@@ -566,9 +566,9 @@ void main() {
       'background grant',
       () => BackgroundGrantPage(
         repository: BackgroundGrantRepository(
-          ask: (_) async => _api('bggrant_can', uid: 31),
-          post: (_, _) async => _api('bggrant_result_success', uid: 31),
-          currentUid: () => 31,
+          ask: (_) async => _api('bggrant_can', uid: 1031),
+          post: (_, _) async => _api('bggrant_result_success', uid: 1031),
+          currentUid: () => 1031,
         ),
       ),
       maxWidth: appFormMaxWidth,
@@ -576,7 +576,7 @@ void main() {
     _page(
       'batch rate confirm',
       () => BatchRateConfirmPage(
-        info: BatchRateInfo.fromJson(_api('batchrate_info_can', uid: 31))!,
+        info: BatchRateInfo.fromJson(_api('batchrate_info_can', uid: 1031))!,
         selection: const BatchRateSelection.floors(fid: 2, tid: 1019, floors: '2~4 7 9~'),
         repository: _batchRate(),
       ),
@@ -585,7 +585,7 @@ void main() {
     _page(
       'batch rate run',
       () => BatchRateRunPage(
-        start: BatchRateBatchPage.fromJson(_api('batchrate_batch_made', uid: 31))!,
+        start: BatchRateBatchPage.fromJson(_api('batchrate_batch_made', uid: 1031))!,
         repository: _batchRate(post: () => Completer<Object?>().future),
       ),
       maxWidth: appFormMaxWidth,
@@ -602,7 +602,7 @@ void main() {
       'batch rate records',
       () => BatchRateListPage(
         listUrl: '$baseUrl/plugin.php?id=batchrate:list',
-        repository: _batchRate(get: (_) => _api('batchrate_list', uid: 31)),
+        repository: _batchRate(get: (_) => _api('batchrate_list', uid: 1031)),
       ),
       maxWidth: appFormMaxWidth,
     ),
@@ -648,7 +648,7 @@ void main() {
                         : _text('collection/list_related.html'),
                   ),
                   post: (url, body) async => left(HttpRequestFailedException(404)),
-                  currentUid: () => 31,
+                  currentUid: () => 1031,
                 ),
               ),
               child: const Text('open'),
@@ -692,7 +692,7 @@ void main() {
         repository: CollectionRepository(
           get: (url, {write = false}) async => right(_text('collection/list_recommended.html')),
           post: (url, body) async => left(HttpRequestFailedException(404)),
-          currentUid: () => 31,
+          currentUid: () => 1031,
         ),
       ),
     ),
@@ -703,11 +703,11 @@ void main() {
         repository: CollectionRepository(
           get: (url, {write = false}) async => right(_text('collection/view_other.html')),
           post: (url, body) async => left(HttpRequestFailedException(404)),
-          currentUid: () => 31,
+          currentUid: () => 1031,
         ),
       ),
     ),
-    _page('wall', () => const SpacePage(uid: 35, username: 'ag_low2', initialTab: SpaceTab.wall)),
+    _page('wall', () => const SpacePage(uid: 1035, username: 'Trudy', initialTab: SpaceTab.wall)),
     _page('greetings', () => const SpacePokePage()),
     _page('broadcasts', () => const FollowFeedPage()),
     _page('following', () => const FollowMembersPage()),

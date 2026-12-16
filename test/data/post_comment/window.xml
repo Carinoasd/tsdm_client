@@ -7,7 +7,7 @@
 <span>
 <a href="javascript:;" class="flbc" onclick="hideWindow('comment')" title="关闭">关闭</a></span>
 </h3>
-<input type="hidden" name="formhash" id="formhash" value="f1f2f3f4" />
+<input type="hidden" name="formhash" id="formhash" value="XXXXXXXX" />
 <input type="hidden" name="handlekey" value="comment" />
 <div class="c">
 <div class="tedt">

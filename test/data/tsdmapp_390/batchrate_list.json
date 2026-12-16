@@ -2,8 +2,8 @@
   "ok": 1,
   "api": 1,
   "time": 1700000000,
-  "uid": 31,
-  "formhash": "f1f2f3f4",
+  "uid": 1031,
+  "formhash": "XXXXXXXX",
   "type": "batchrate_list",
   "schema": 35,
   "page": 1,
@@ -13,8 +13,8 @@
   "batches": [
     {
       "batchid": 51,
-      "uid": 32,
-      "username": "ag_admin",
+      "uid": 1032,
+      "username": "Chuck",
       "fid": 2,
       "forum": "测试版块",
       "tid": 1019,
@@ -52,8 +52,8 @@
     },
     {
       "batchid": 50,
-      "uid": 33,
-      "username": "ag_mid",
+      "uid": 1033,
+      "username": "Craig",
       "fid": 2,
       "forum": "测试版块",
       "tid": 1019,
@@ -89,8 +89,8 @@
     },
     {
       "batchid": 49,
-      "uid": 33,
-      "username": "ag_mid",
+      "uid": 1033,
+      "username": "Craig",
       "fid": 2,
       "forum": "测试版块",
       "tid": 1019,
@@ -200,7 +200,7 @@
       "url": "plugin.php?id=batchrate:rate",
       "method": "POST",
       "fields": {
-        "formhash": "f1f2f3f4"
+        "formhash": "XXXXXXXX"
       },
       "mode_field": "brmode",
       "modes": {
@@ -228,7 +228,7 @@
       "url": "plugin.php?id=batchrate:run",
       "method": "POST",
       "fields": {
-        "formhash": "f1f2f3f4"
+        "formhash": "XXXXXXXX"
       },
       "batch_field": "batchid"
     },
@@ -239,7 +239,7 @@
       "url": "plugin.php?id=batchrate:list&bract=undo_item",
       "method": "POST",
       "fields": {
-        "formhash": "f1f2f3f4"
+        "formhash": "XXXXXXXX"
       },
       "item_field": "itemid"
     },
@@ -247,7 +247,7 @@
       "url": "plugin.php?id=batchrate:list&bract=undo_batch",
       "method": "POST",
       "fields": {
-        "formhash": "f1f2f3f4"
+        "formhash": "XXXXXXXX"
       },
       "batch_field": "batchid"
     }

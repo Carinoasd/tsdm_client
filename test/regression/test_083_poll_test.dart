@@ -26,7 +26,7 @@ final String _challengedJson = jsonEncode({
   'ok': 0,
   'error': 'unknown',
   'head': '',
-  'document': '<input type="hidden" name="formhash" value="abcd1234" />\n',
+  'document': '<input type="hidden" name="formhash" value="XXXXXXXX" />\n',
 });
 
 ForumPoll _parse(String html, {bool loggedIn = true}) => parseForumPoll(parseHtmlDocument(html), loggedIn: loggedIn);

@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/pokemon/cubit/pokemon_cubit.dart';
 import 'package:tsdm_client/features/pokemon/models/models.dart';
 import 'package:tsdm_client/features/pokemon/utils/action_feedback.dart';
@@ -77,8 +79,21 @@ class _PokemonPageState extends State<PokemonPage> with WidgetsBindingObserver, 
     if (state == AppLifecycleState.resumed) unawaited(_cubit.reconcileStatusBar());
   }
 
+  /// The refresh the app bar's button or F5 started, until it is done: F5 held down repeats, and every refresh asks
+  /// the forum for all the lists again.
+  Future<void>? _refreshing;
+
+  /// Everything again, in place, as the app bar's refresh asks: nothing while the whole page loads or a refresh runs.
+  void _refresh() {
+    if (_cubit.state.status == PokemonStatus.loading || _refreshing != null) return;
+    _refreshing = _cubit.refreshAll().whenComplete(() => _refreshing = null);
+  }
+
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) => BlocProvider.value(
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) => BlocProvider.value(
     value: _cubit,
     child: BlocBuilder<PokemonCubit, PokemonState>(
       builder: (context, state) {
@@ -113,7 +128,7 @@ class _PokemonPageState extends State<PokemonPage> with WidgetsBindingObserver, 
                 IconButton(
                   icon: const Icon(Icons.refresh),
                   tooltip: tr.refresh,
-                  onPressed: state.status == PokemonStatus.loading ? null : () => unawaited(_cubit.refreshAll()),
+                  onPressed: state.status == PokemonStatus.loading ? null : _refresh,
                 ),
                 IconButton(
                   icon: const Icon(Icons.open_in_browser_outlined),
@@ -176,7 +191,7 @@ class _PokemonPageState extends State<PokemonPage> with WidgetsBindingObserver, 
               PokemonStatus.needLogin => Center(
                 child: TextButton(
                   onPressed: () async {
-                    await context.pushNamed(ScreenPaths.login);
+                    await pushLoginAgain(context);
                     if (mounted) await _cubit.load();
                   },
                   child: Text(tr.loginRequired),

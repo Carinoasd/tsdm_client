@@ -16,7 +16,8 @@
     "accountChanged": "账号已变更，本次编辑已停止。请回到草稿箱重新打开。",
     "unsupported": "这份内容包含 App 尚未支持的特殊主题或编辑格式，请使用网页续编，以免丢失数据。",
     "openBrowser": "在浏览器中续编",
-    "submitUnconfirmed": "无法确认发送结果。请先查看草稿箱或我的帖子，确认内容是否已保存，避免重复发送。"
+    "submitUnconfirmed": "无法确认发送结果。请先查看草稿箱或我的帖子，确认内容是否已保存，避免重复发送。",
+    "submitNotListed": "无法确认论坛是否收下这一帖，我的帖子里也还没看到它：可能没有发出，或论坛还没处理完。请稍后查看我的帖子，确认后再决定是否重新发送，避免重复发帖。"
   },
   "pollCreate": {
     "title": "发起投票",
@@ -223,7 +224,8 @@
       },
       "unknown": {
         "title": "加载失败",
-        "hint": "请再试一次；一直失败的话，可以展开下方的详细信息反馈。"
+        "hint": "请再试一次；一直失败的话，可以展开下方的详细信息反馈。",
+        "hintNoDetails": "请再试一次。"
       }
     },
     "details": "详细信息",
@@ -962,6 +964,7 @@
         "settings-auto-sync-notice": "通知 刷新 间隔 轮询 拉取",
         "settings-background-message-service": "后台 保活 常驻 通知",
         "settings-post-image-auto-load": "图片 流量 省流 无图",
+        "settings-remove-image-location": "gps exif 定位 位置 隐私 照片",
         "settings-data-saver-mode": "省流 流量 节省",
         "settings-clear-cache": "缓存 清理 空间 存储",
         "settings-proxy": "代理 梯子 网络",
@@ -1117,7 +1120,7 @@
       "success": "签到成功：$msg",
       "failedNotAuthorized": "登录已过期，请重新登录后再签到",
       "failedRequest": "网络请求错误：状态码=$err",
-      "failedRateLimited": "论坛限制了请求频率（429），下次打开应用时再试",
+      "failedRateLimited": "论坛限制了请求频率（429），请稍后再试",
       "failedFormHashNotFound": "未找到form hash",
       "failedAlreadyCheckedIn": "今天已经签过到了",
       "failedEarlyInTime": "还没到签到时间",
@@ -1328,6 +1331,7 @@
     },
     "resume": {
       "message": "上次看到第 ${floor: int} 楼",
+      "messageInFloor": "上次看到第 ${floor: int} 楼约 ${percent: int}% 处",
       "action": "继续",
       "close": "关闭"
     },
@@ -1373,6 +1377,7 @@
       "titleReply": "回复",
       "titleRate": "评分详情",
       "titleMention": "回复提及",
+      "openThread": "在主题中查看",
       "postNotFound": "找不到内容"
     },
     "cardMenu": {
@@ -1845,7 +1850,8 @@
       },
       "afterPostDialog": {
         "title": "发布成功",
-        "message": "想跳转到新帖子吗？"
+        "message": "想跳转到新帖子吗？",
+        "foundInOwnThreads": "无法确认论坛的回应，但我的帖子里已经有这一帖。想跳转到新帖子吗？"
       }
     },
     "permDialog": {
@@ -2027,6 +2033,8 @@
   },
   "imageGallery": {
     "counter": "${index: int} / ${total: int}",
+    "previous": "上一张图片",
+    "next": "下一张图片",
     "percent": "${value: int}%",
     "failedTapToRetry": "加载失败，点击重试",
     "tapToLoad": "点击加载图片",
@@ -2045,6 +2053,7 @@
     "actionCopyUrl": "复制链接",
     "actionOpenInBrowser": "在浏览器中打开",
     "actionBackToTop": "回到顶部",
+    "actionToBottom": "到底部",
     "actionForwardOrder": "正序浏览",
     "actionReverseOrder": "倒序浏览"
   },
@@ -2774,6 +2783,7 @@
     "openInBrowser": "在浏览器中打开",
     "browserHint": "应用内无法打开的链接，仍可在浏览器中打开",
     "invalidBrowserLink": "请输入以 http:// 或 https:// 开头的网页链接",
+    "noAppLinkCopied": "没有可以打开此链接的应用，已复制链接",
     "browserLaunchFailed": "无法在浏览器中打开此链接"
   },
   "inAppBrowserPage": {
@@ -2796,7 +2806,9 @@
     "uploadFailed": "图片上传失败 $code",
     "uploadRefusedType": "不支持的图片格式：$name",
     "uploadRefusedSize": "图片超过 ${limit: int} KB：$name",
-    "uploadFailedCount": "${count: int} 张图片上传失败"
+    "uploadFailedCount": "${count: int} 张图片上传失败",
+    "uploadLocationRemoved": "已移除位置信息",
+    "uploadLocationNotRemoved": "无法移除位置信息，未上传：$name"
   },
   "imageUpload": {
     "button": "上传图片",
@@ -2824,12 +2836,17 @@
       "output": "上传图片大小",
       "longSide": "长边",
       "quality": "质量",
-      "original": "原图"
+      "original": "原图",
+      "removeLocation": "上传前移除照片的位置信息",
+      "removeLocationDetail": "JPEG 照片：去掉其中记录的 GPS 位置，画面不变"
     }
   },
   "globalStatePage": {
     "autoCheckinRunning": "正在自动签到",
     "autoCheckinFinished": "自动签到已完成",
+    "autoCheckinSucceeded": "自动签到成功",
+    "autoCheckinFailed": "自动签到失败",
+    "autoCheckinCounts": "已签到 ${done: int} 个，失败 ${failed: int} 个",
     "viewDetail": "查看详情",
     "syncAllFinished": "所有账户通知已同步",
     "sessionExpired": {
@@ -2841,6 +2858,7 @@
     "title": "自动签到",
     "detail": "为所有登记过的用户自动签到",
     "running": "进行中",
+    "checkinRemaining": "为今日未签到的账户签到",
     "user": {
       "waiting": "等待中",
       "running": "进行中",
@@ -3072,6 +3090,7 @@
       "title": "有新版可用",
       "version": "版本：${version: String}",
       "versionUpgrade": "${oldVersion: String} -> ${newVersion: String}",
+      "skipVersion": "跳过此版本",
       "changelog": "更新日志"
     },
     "alreadyLatest": "已是最新版本",
@@ -3174,7 +3193,8 @@
     "lengthCountNoMax": "${count: int} 字节",
     "tooShort": "太短：至少 ${min: int} 字节，引用不计（目前 ${count: int}）",
     "tooLong": "太长：最多 ${max: int} 字节（目前 ${count: int}）",
-    "floodWait": "论坛要再等 ${seconds: int} 秒才接受下一次发表"
+    "floodWait": "论坛要再等 ${seconds: int} 秒才接受下一次发表",
+    "uploadingPicture": "正在上传图片…"
   },
   "workaroundRedirect": "查看对话",
   "threadCard": {
@@ -4232,6 +4252,7 @@
     "deleteAllConfirm": "删除这个账号的所有本机草稿？删除后无法恢复。",
     "delete": "删除",
     "deleted": "草稿已删除",
+    "undo": "撤销",
     "copy": "复制内容",
     "open": "前往",
     "older": "较早的版本",
@@ -4249,6 +4270,7 @@
     "savedAt": "保存于 ${time}",
     "offerMaybeSent": "可能已发出，请先确认（${time}）",
     "maybeSent": "可能已发出，请先确认",
+    "restorePermPriceDropped": "这份草稿的阅读权限或售价在这里已不能使用，保留了目前的设置",
     "restoreEditTitle": "恢复这份草稿？",
     "restoreEditMessage": "草稿保存于 ${time}。恢复会取代现在载入的帖子内容，之后若在论坛上改过，发出时较新的内容会被盖掉。"
   },
@@ -4280,6 +4302,7 @@
     "tabsFull": "最多同时打开 ${count: int} 个标签页"
   },
   "quickOpen": {
+    "hint": "ID、链接或关键字",
     "search": "搜索：$text",
     "title": "快速跳转"
   },
@@ -4297,7 +4320,7 @@
       "quickOpen": "快速跳转",
       "settings": "设置",
       "back": "关闭对话框、返回",
-      "refresh": "刷新",
+      "refresh": "刷新（主页、版块、帖子、通知，以及顶栏有刷新按钮的页面）",
       "nextFloor": "下一楼",
       "previousFloor": "上一楼",
       "nextPage": "下一页",
@@ -4727,6 +4750,9 @@
     "queued": "等待中",
     "cancelled": "已取消",
     "failedGeneric": "下载失败",
+    "downloaded": "「$name」下载完成",
+    "downloadFailed": "「$name」下载失败",
+    "downloadFailedReason": "「$name」下载失败：$reason",
     "open": "打开",
     "share": "分享",
     "saveAs": "另存",
@@ -4738,10 +4764,13 @@
     "purchase": "购买",
     "deleteTitle": "删除下载",
     "deleteMessage": "同时删除文件「$name」",
+    "deleteFileFailed": "已从列表移除，但无法删除文件「$name」",
     "largeTitle": "正在使用移动网络",
     "largeMessage": "「$name」大小 $size，确定下载？",
     "saved": "已保存到 $path",
     "openFailed": "没有可以打开此文件的应用",
+    "otherAccount": "这个下载属于切换前的账号，切回该账号才能重试或购买。",
+    "actionFailed": "无法完成「$action」",
     "threadFallback": "帖子 $tid"
   },
   "adminTools": {
@@ -5057,9 +5086,13 @@
     "draftTemplateGone": "这份草稿的模板已不再提供，内容已套用到当前的模板",
     "draftValuesKeptAside": "有些内容在这个表单里已没有对应的栏位，已把整份另存到本机草稿",
     "checkFields": "请检查标出的栏位",
+    "problemCount": "$count 个问题",
     "formChanged": "预览之后表单有变动，没有送出，请再试一次",
     "preview": "预览",
     "requestFailed": "论坛没有回应，请重试",
+    "loadFailed": "表单加载失败",
+    "loadFirst": "先加载表单",
+    "loadNone": "本版没有可在 App 填写的表单",
     "useEditor": "改用一般编辑器",
     "useForm": "改用表单",
     "backToForm": "改回表单？",
@@ -5083,6 +5116,12 @@
       "insert": "插入光标处",
       "overwrite": "覆盖「$name」？",
       "saved": "已保存"
+    },
+    "lastValues": {
+      "hint": "只填入空白的栏位，内容来自你上次在本版发的帖子",
+      "fill": "带入上次的值",
+      "filled": "已带入上次的值：$count 个栏位",
+      "undo": "撤销"
     }
   }
 }

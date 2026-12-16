@@ -7,7 +7,7 @@
 /// * "跳到樓層…" asks a floor, loads its page and brings it to the top;
 /// * the lists dim the threads read before and tell the replies posted since ("+N"); the visit history tells how far
 ///   the reading went;
-/// * the setting "打開看過的貼文時".
+/// * the setting "開啟看過的貼文時".
 library;
 
 import 'dart:async';
@@ -58,7 +58,7 @@ import 'package:tsdm_client/shared/repositories/fragments_repository/fragments_r
 import 'package:tsdm_client/widgets/card/thread_card/thread_card.dart';
 import 'package:tsdm_client/widgets/list_app_bar/menu_item_id.dart';
 
-const _alice = UserLoginInfo(username: 'Alice', uid: 31);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1031);
 const _tid = 1264975;
 
 /// The forum: thread pages of 10 floors (3 pages, 29 replies) as web pages; records the pages asked.
@@ -591,34 +591,34 @@ void main() {
     test('written on the visit, watched, kept when the visit is recorded again, gone with it', () async {
       final db = StorageReadingProgressStore(storage);
       final seen = <Map<int, ReadingProgress>>[];
-      final sub = db.watch(31).listen(seen.add);
+      final sub = db.watch(1031).listen(seen.add);
       addTearDown(sub.cancel);
       await pumpEventQueue();
       expect(seen.last, isEmpty);
 
       // No visit recorded: nothing to write the progress on.
-      await db.save(31, 7, const ReadingProgress(page: 2, pid: 9, floor: 14, seenReplies: 13));
+      await db.save(1031, 7, const ReadingProgress(page: 2, pid: 9, floor: 14, seenReplies: 13));
       await pumpEventQueue();
       expect(seen.last, isEmpty);
 
-      await visit(31, 7);
+      await visit(1031, 7);
       await pumpEventQueue();
       expect(seen.last, {7: const ReadingProgress()}, reason: 'visited, where it stopped not known yet');
-      await db.save(31, 7, const ReadingProgress(page: 2, pid: 9, floor: 14, seenReplies: 13));
+      await db.save(1031, 7, const ReadingProgress(page: 2, pid: 9, floor: 14, seenReplies: 13));
       await pumpEventQueue();
       expect(seen.last, {7: const ReadingProgress(page: 2, pid: 9, floor: 14, seenReplies: 13)});
 
       // The thread page records the visit again at every load: the progress stays.
-      await visit(31, 7);
+      await visit(1031, 7);
       await pumpEventQueue();
       expect(seen.last[7], const ReadingProgress(page: 2, pid: 9, floor: 14, seenReplies: 13));
 
       // Another account keeps its own.
-      await visit(32, 7);
+      await visit(1032, 7);
       await pumpEventQueue();
       expect(seen.last.length, 1);
 
-      await storage.deleteThreadVisitHistory(uid: 31, tid: 7);
+      await storage.deleteThreadVisitHistory(uid: 1031, tid: 7);
       await pumpEventQueue();
       expect(seen.last, isEmpty, reason: 'the history cleared, the thread is not read any more');
     });
@@ -689,5 +689,5 @@ final class _SlowStore implements ReadingProgressStore {
   Stream<Map<int, ReadingProgress>> watch(int uid) => _records.stream;
 
   @override
-  Future<void> save(int uid, int tid, ReadingProgress progress) async {}
+  Future<void> save(int uid, int tid, ReadingProgress progress, {bool placeOnly = false}) async {}
 }

@@ -103,6 +103,11 @@ void main() {
         ..execute('CREATE TABLE settings (name TEXT PRIMARY KEY, int_value INTEGER, string_value TEXT)')
         ..execute("INSERT INTO settings (name, int_value) VALUES ('${SettingsKeys.loginUid.name}', 7)")
         ..execute("INSERT INTO settings (name, string_value) VALUES ('other', 'x')")
+        // What a notification of the auto sync on this device was posted for: another notification on another device.
+        ..execute(
+          "INSERT INTO settings (name, string_value) VALUES ('${StorageProvider.localNoticePostedKey(0)}', "
+          '\'{"uid":1000,"at":1}\')',
+        )
         // An old schema: cookie table without the legacy password columns.
         ..execute('CREATE TABLE cookie (username TEXT, uid INTEGER PRIMARY KEY, cookie TEXT)')
         ..execute("INSERT INTO cookie VALUES ('Carol', 1, '{\"Ystv_2132_auth\":\"tok\"}')");

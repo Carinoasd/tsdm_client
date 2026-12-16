@@ -49,7 +49,7 @@ Map<String, dynamic> _thread({required int draft}) {
   final json = _json('thread_v3_plain');
   return {
     ...json,
-    'uid': 31,
+    'uid': 1031,
     'thread': {...json['thread'] as Map<String, dynamic>, 'draft': draft},
   };
 }
@@ -62,7 +62,7 @@ Future<(PostEditState, Map<String, String>)> _post({
 }) async {
   final posts = <Map<String, String>>[];
   final repo = PostEditRepository.withTransport(
-    currentUid: () => 31,
+    currentUid: () => 1031,
     getPage: (url) async => right(_response(url.contains('viewthread') ? thread ?? _thread(draft: draft) : _cron())),
     sendForm: (url, body) async {
       posts.add(body);
@@ -70,8 +70,8 @@ Future<(PostEditState, Map<String, String>)> _post({
         _response({
           'ok': 1,
           'api': 1,
-          'uid': 31,
-          'formhash': 'f1f2f3f4',
+          'uid': 1031,
+          'formhash': 'XXXXXXXX',
           'type': 'result',
           'schema': 13,
           'kind': 'redirect',
@@ -191,7 +191,7 @@ void main() {
     });
 
     test('the thread not told (another account served): not reported as published', () async {
-      final (state, _) = await _post(at: _at, thread: {..._thread(draft: 1), 'uid': 32});
+      final (state, _) = await _post(at: _at, thread: {..._thread(draft: 1), 'uid': 1032});
       expect(state.status, PostEditStatus.draftUnconfirmed);
     });
 

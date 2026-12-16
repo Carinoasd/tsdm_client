@@ -6,6 +6,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/floor_bookmark/models/floor_bookmark.dart';
 import 'package:tsdm_client/features/floor_bookmark/repository/floor_bookmark_store.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// The floor bookmarks of the account in use.
@@ -41,7 +42,7 @@ final class FloorBookmarkState {
 
 /// The floor bookmarks of the account in use, kept on this device ([FloorBookmarkStore]) and carried by the
 /// cross-device sync. Follows the account in use; empty while none is.
-final class FloorBookmarkCubit extends Cubit<FloorBookmarkState> with LoggerMixin {
+final class FloorBookmarkCubit extends Cubit<FloorBookmarkState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// With [authenticationRepository] the cubit follows the current account; without it the bookmarks of [uid] are

@@ -263,7 +263,7 @@ void main() {
         ..registerSingleton<StorageProvider>(storage)
         ..registerSingleton<SettingsRepository>(settings)
         ..registerSingleton<NetErrorSaver>(NetErrorSaver())
-        ..registerSingleton<CookieProvider>(CookieProvider(const UserLoginInfo(username: 'Alice', uid: 31), {}))
+        ..registerSingleton<CookieProvider>(CookieProvider(const UserLoginInfo(username: 'Alice', uid: 1031), {}))
         ..registerFactory<CookieProvider>(CookieProvider.buildEmpty, instanceName: ServiceKeys.empty);
       await settings.init();
       host = _Host();

@@ -558,8 +558,8 @@ void main() {
       expect(other?.moderates, isFalse);
       expect(other?.perms, isNull);
       // Another account asks again.
-      auth.uid = 35;
-      page = _forumPage(4, uid: 35);
+      auth.uid = 1035;
+      page = _forumPage(4, uid: 1035);
       await repo.moderationOf(4);
       expect(gets, 3);
     });

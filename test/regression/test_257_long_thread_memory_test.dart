@@ -409,7 +409,7 @@ void main() {
   });
 
   testWidgets('nothing of the thread page stays reachable once it is left', (tester) async {
-    const alice = UserLoginInfo(username: 'Alice', uid: 31);
+    const alice = UserLoginInfo(username: 'Alice', uid: 1031);
     final auth = AuthenticationRepository(user: alice);
     final blocks = UserBlockRepository(storage);
     final info = NotificationInfoRepository();

@@ -121,8 +121,8 @@ Map<String, dynamic> _result(String kind, Map<String, Object?> fields) => {
   'ok': 1,
   'api': 1,
   'time': 1700000000,
-  'uid': 33,
-  'formhash': 'f1f2f3f4',
+  'uid': 1033,
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': kind,
@@ -275,7 +275,7 @@ void main() {
       expect(smallFormAnswerOf('<html></html>', SmallFormKind.profile), isNull);
       expect(smallFormAnswerOf({..._form('rate'), 'schema': 16}, SmallFormKind.rate), isNull);
       expect(smallFormAnswerOf({..._form('rate'), 'type': 'post'}, SmallFormKind.rate), isNull);
-      final unknown = {'ok': 0, 'error': 'unknown', 'form': 'rate', 'uid': 33};
+      final unknown = {'ok': 0, 'error': 'unknown', 'form': 'rate', 'uid': 1033};
       expect(smallFormAnswerOf(unknown, SmallFormKind.rate), isNull);
       expect(isSmallFormUnknown(unknown), isTrue);
       expect(isSmallFormUnknown(_result('page', {})), isFalse);
@@ -284,13 +284,13 @@ void main() {
 
     test('the identity fence: served to the account that asked, or the login prompt, or the account changed', () {
       final form = _fields(_form('rate'));
-      expect(form.identityProblem(33), isNull);
-      expect(form.identityProblem(35), t.general.accountChangedRetry);
+      expect(form.identityProblem(1033), isNull);
+      expect(form.identityProblem(1035), t.general.accountChangedRetry);
       expect(form.identityProblem(0), t.general.accountChangedRetry);
       final guest = smallFormAnswerOf(_form('rate_msg_guest'), SmallFormKind.rate)!;
-      expect(guest.identityProblem(33), t.general.needLogin, reason: 'a guest window: the message is empty');
+      expect(guest.identityProblem(1033), t.general.needLogin, reason: 'a guest window: the message is empty');
       final guestPage = smallFormAnswerOf(_form('profile_msg_guest'), SmallFormKind.profile)!;
-      expect(guestPage.identityProblem(35), '您需要先登录才能继续本操作');
+      expect(guestPage.identityProblem(1035), '您需要先登录才能继续本操作');
     });
 
     test("usable: nothing unsupported and no other plugins' fields", () {
@@ -325,7 +325,7 @@ void main() {
       expect(info.isFromApi, isTrue);
       expect(info.tid, '9900001');
       expect(info.pid, '9910002');
-      expect(info.formHash, 'f1f2f3f4');
+      expect(info.formHash, 'XXXXXXXX');
       final score = info.scoreList.single;
       expect(score.id, 'score6');
       expect(score.name, '精灵');
@@ -369,7 +369,7 @@ void main() {
       final info = RateWindowInfo.fromApi(_fields(_form('rate')))!.copyWith(submitFields: null, submitUrl: null);
       expect(info.isFromApi, isFalse);
       expect(info.body(scores: {'score6': ''}, reason: 'r', noticeAuthor: false), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'tid': '9900001',
         'pid': '9910002',
         'referer': '$baseUrl/forum.php?mod=viewthread&tid=9900001&page=0#pid9910002',
@@ -412,7 +412,7 @@ void main() {
             : _api(_result('handle', {'ok': 1, 'handlekey': 'rate', 'message_key': 'thread_rate_succeed'})),
       );
       _use(forum);
-      final repo = RateRepository(currentUid: () => 33);
+      final repo = RateRepository(currentUid: () => 1033);
       final info = _right(await repo.fetchInfo(pid: '9910002', rateTarget: rateAction).run());
       expect(info.isFromApi, isTrue);
       final get = forum.requests.single;
@@ -440,9 +440,9 @@ void main() {
 
     test("the forum's message instead of the window, as the forum wrote it", () async {
       for (final (name, uid, reason) in [
-        ('rate_msg_duplicate', 33, '抱歉，您不能对同一个帖子重复评分'),
-        ('rate_msg_noperm', 31, '抱歉，您所在的用户组(AG低權組)无法进行此操作'),
-        ('rate_msg_guest', 33, t.general.needLogin),
+        ('rate_msg_duplicate', 1033, '抱歉，您不能对同一个帖子重复评分'),
+        ('rate_msg_noperm', 1031, '抱歉，您所在的用户组(AG低權組)无法进行此操作'),
+        ('rate_msg_guest', 1033, t.general.needLogin),
       ]) {
         final forum = _Forum((_) => _api(_form(name)));
         _use(forum);
@@ -459,7 +459,7 @@ void main() {
       final forum = _Forum((_) => _api(_form('rate')));
       _use(forum);
       final failure = _left(
-        await RateRepository(currentUid: () => 35).fetchInfo(pid: '1', rateTarget: rateAction).run(),
+        await RateRepository(currentUid: () => 1035).fetchInfo(pid: '1', rateTarget: rateAction).run(),
       );
       expect(
         failure,
@@ -475,7 +475,7 @@ void main() {
         hold: answer.future,
       );
       _use(forum);
-      final bloc = RateBloc(rateRepository: RateRepository(currentUid: () => 33));
+      final bloc = RateBloc(rateRepository: RateRepository(currentUid: () => 1033));
       addTearDown(bloc.close);
       bloc
         ..add(const RateRateRequested({'score6': '1'}))
@@ -493,7 +493,7 @@ void main() {
       final forum = _Forum((_) => _api(_result('page', {'document': html})));
       _use(forum);
       final info = _right(
-        await RateRepository(currentUid: () => 33).fetchInfo(pid: '77983792', rateTarget: rateAction).run(),
+        await RateRepository(currentUid: () => 1033).fetchInfo(pid: '77983792', rateTarget: rateAction).run(),
       );
       expect(info.isFromApi, isFalse);
       expect(info.pid, '77983792');
@@ -504,7 +504,7 @@ void main() {
       _use(bare);
       expect(
         _right(
-          await RateRepository(currentUid: () => 33).fetchInfo(pid: '77983792', rateTarget: rateAction).run(),
+          await RateRepository(currentUid: () => 1033).fetchInfo(pid: '77983792', rateTarget: rateAction).run(),
         ).isFromApi,
         isFalse,
       );
@@ -514,7 +514,7 @@ void main() {
     test("a form the plugin could not tell, or with other plugins' fields: asked again the old way", () async {
       final xml = File('test/data/rate_window_x5.xml').readAsStringSync();
       for (final first in [
-        <String, dynamic>{'ok': 0, 'error': 'unknown', 'form': 'rate', 'uid': 33},
+        <String, dynamic>{'ok': 0, 'error': 'unknown', 'form': 'rate', 'uid': 1033},
         {
           ..._form('rate'),
           'hook_fields': [
@@ -528,7 +528,7 @@ void main() {
         final forum = _Forum((r) => _asksForm(r) ? _api(first) : _text(xml, type: 'text/xml'));
         _use(forum);
         final info = _right(
-          await RateRepository(currentUid: () => 33).fetchInfo(pid: '77983792', rateTarget: rateAction).run(),
+          await RateRepository(currentUid: () => 1033).fetchInfo(pid: '77983792', rateTarget: rateAction).run(),
         );
         expect(info.isFromApi, isFalse);
         expect(forum.requests, hasLength(2));
@@ -673,7 +673,7 @@ void main() {
 
     test('the price, what the author gets and the balance after, as the JSON gives them', () {
       final info = PurchaseRepository.purchaseConfirmInfoFromApi(_fields(_form('buy')), tid: tid)!;
-      expect(info.author, 'ag_admin');
+      expect(info.author, 'Chuck');
       expect((info.price, info.authorProfit, info.coinsLast), ('5', '4', '995'));
       expect(info.submitUrl, '$baseUrl/forum.php?mod=misc&action=pay&paysubmit=yes&infloat=yes');
       expect(info.submitFields, _asMap(_form300Body(_form('buy'))));
@@ -695,7 +695,7 @@ void main() {
             : _api(_result('handle', {'ok': 1, 'handlekey': 'pay', 'message_key': 'thread_pay_succeed'})),
       );
       _use(forum);
-      final repo = PurchaseRepository(currentUid: () => 35);
+      final repo = PurchaseRepository(currentUid: () => 1035);
       final info = _right(await repo.fetchPurchaseConfirmInfo(tid: tid, pid: '0').run());
       expect(_asksForm(forum.requests.single), isTrue);
       _right(await repo.purchase(info).run());
@@ -727,7 +727,7 @@ void main() {
       ]) {
         final forum = _Forum((r) => r.method == 'GET' ? _api(_form('buy')) : _api(_result('handle', fields)));
         _use(forum);
-        final repo = PurchaseRepository(currentUid: () => 35);
+        final repo = PurchaseRepository(currentUid: () => 1035);
         final info = _right(await repo.fetchPurchaseConfirmInfo(tid: tid, pid: '0').run());
         expect((await repo.purchase(info).run()).isRight(), bought, reason: '$fields');
         await getIt.unregister<NetClientProvider>();
@@ -736,7 +736,7 @@ void main() {
 
     test("not enough credits, bought already: the forum's words; another account's window is not used", () async {
       for (final (answer, uid, reason) in [
-        (_form('buy_msg_poor'), 31, '抱歉，天使币不足 5，请【充值】'),
+        (_form('buy_msg_poor'), 1031, '抱歉，天使币不足 5，请【充值】'),
         (
           {
             'ok': 0,
@@ -744,14 +744,14 @@ void main() {
             'message': '您已经购买过本帖',
             'message_key': 'credits_buy_thread',
             'login': 0,
-            'uid': 35,
+            'uid': 1035,
             'form': 'buy',
             'url': 'forum.php?mod=viewthread&tid=9900002',
           },
-          35,
+          1035,
           '您已经购买过本帖',
         ),
-        (_form('buy'), 31, t.general.accountChangedRetry),
+        (_form('buy'), 1031, t.general.accountChangedRetry),
       ]) {
         final forum = _Forum((_) => _api(answer));
         _use(forum);
@@ -771,7 +771,7 @@ void main() {
             : _api(_result('handle', {'ok': 0, 'handlekey': 'pay', 'message': '抱歉，您的天使币不足', 'alert': 'error'})),
       );
       _use(forum);
-      final repo = PurchaseRepository(currentUid: () => 35);
+      final repo = PurchaseRepository(currentUid: () => 1035);
       final info = _right(await repo.fetchPurchaseConfirmInfo(tid: tid, pid: '0').run());
       expect(
         _left(await repo.purchase(info).run()),
@@ -787,7 +787,7 @@ void main() {
             : _text('<root><![CDATA[购买成功<script>succeedhandle_pay()</script>]]></root>', type: 'text/xml'),
       );
       _use(forum);
-      final repo = PurchaseRepository(currentUid: () => 35);
+      final repo = PurchaseRepository(currentUid: () => 1035);
       final info = _right(await repo.fetchPurchaseConfirmInfo(tid: '1264966', pid: '0').run());
       expect(info.submitFields, isNull);
       expect((info.price, info.coinsLast), ('15', '1987'));
@@ -824,7 +824,7 @@ void main() {
         return _query(r)['do'] == 'switch' ? _api(_form('usergroup_switch')) : _api(_form('usergroup'));
       });
       _use(forum);
-      final repo = SwitchUserGroupRepository(currentUid: () => 35);
+      final repo = SwitchUserGroupRepository(currentUid: () => 1035);
       final list = _right(await repo.fetchAvailableGroups().run());
       expect(list.currentUserGroup, 'AG低權組');
       expect(list.availableGroups.map((e) => e.gid), [22, 24]);
@@ -858,7 +858,7 @@ void main() {
         (r) => _query(r)['do'] == 'switch' ? _api(_form('usergroup_msg_notfound')) : _api(_form('usergroup')),
       );
       _use(forum);
-      final repo = SwitchUserGroupRepository(currentUid: () => 35);
+      final repo = SwitchUserGroupRepository(currentUid: () => 1035);
       final failure = _left(
         await repo
             .switchTo(
@@ -875,7 +875,7 @@ void main() {
       expect(failure, isA<SwitchUserGroupFailed>().having((e) => e.reason, 'reason', '用户组未找到'));
       expect(forum.requests.where((r) => r.method == 'POST'), isEmpty);
 
-      final other = _left(await SwitchUserGroupRepository(currentUid: () => 31).fetchAvailableGroups().run());
+      final other = _left(await SwitchUserGroupRepository(currentUid: () => 1031).fetchAvailableGroups().run());
       expect(other, isA<SwitchUserGroupFailed>().having((e) => e.reason, 'reason', t.general.accountChangedRetry));
     });
 
@@ -883,7 +883,7 @@ void main() {
       const page = '''
 <html><body><div id="ct"><p class="tbmu"><span class="y">您目前有 <span class="xi1">10 天使币</span></span>
 当前用户组: <font color="Red">AG低權組</font></p>
-<input type="hidden" name="formhash" value="f1f2f3f4" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 <table class="dt"><tbody class="th"><tr><th>用户组</th></tr></tbody>
 <tr><td><a href="home.php?mod=spacecp&amp;ac=usergroup&amp;gid=22" class="xi2">字幕組</a></td><td></td><td></td><td></td>
 <td><a href="home.php?mod=spacecp&amp;ac=usergroup&amp;do=switch&amp;groupid=22&amp;handlekey=switchgrouphk">切换</a></td></tr>
@@ -894,14 +894,14 @@ void main() {
             : _text(page),
       );
       _use(forum);
-      final repo = SwitchUserGroupRepository(currentUid: () => 35);
+      final repo = SwitchUserGroupRepository(currentUid: () => 1035);
       final list = _right(await repo.fetchAvailableGroups().run());
       expect(list.currentUserGroup, 'AG低權組');
       expect(list.availableGroups.single.switchUrl, isNull);
       expect(forum.requests, hasLength(1));
       expect(_right(await repo.switchTo(list.availableGroups.single, list.formHash).run()), '字幕組');
       expect(forum.requests, hasLength(2), reason: 'no window: posted to the fixed url');
-      expect(_posted(forum.requests.last), containsPair('formhash', 'f1f2f3f4'));
+      expect(_posted(forum.requests.last), containsPair('formhash', 'XXXXXXXX'));
     });
   });
 
@@ -910,7 +910,7 @@ void main() {
       final api = ProfileApiForm.fromApi(_fields(_form('profile')))!;
       final p = api.profile;
       expect(api.submitUrl, '$baseUrl/home.php?mod=spacecp&ac=profile&op=base');
-      expect(p.usernameReadonly, 'ag_low2');
+      expect(p.usernameReadonly, 'Trudy');
       expect(p.apiKeys, containsAll(['gender', 'birthday', 'field1', 'field2', 'field4', 'field5', 'field6']));
       for (final absent in [
         'qq',
@@ -1045,7 +1045,7 @@ void main() {
             : _api(_result('page', {'document': "<script>parent.show_success('');</script>"})),
       );
       _use(forum);
-      final repo = EditUserProfileRepository(currentUid: () => 35);
+      final repo = EditUserProfileRepository(currentUid: () => 1035);
       final profile = _right(await repo.loadProfile().run());
       expect(profile.apiKeys, isNotNull);
       expect(_asksForm(forum.requests.single), isTrue);
@@ -1069,7 +1069,7 @@ void main() {
             : _api(_result('page', {'ok': 0, 'document': '<script>parent.show_error("field3");</script>'})),
       );
       _use(forum);
-      final repo = EditUserProfileRepository(currentUid: () => 35);
+      final repo = EditUserProfileRepository(currentUid: () => 1035);
       final profile = _right(await repo.loadProfile().run());
       expect(
         _left(await repo.uploadProfile(profile).run()),
@@ -1083,14 +1083,14 @@ void main() {
 
       _use(_Forum((_) => _api(_form('profile_msg_guest'))));
       expect(
-        _left(await EditUserProfileRepository(currentUid: () => 35).loadProfile().run()),
+        _left(await EditUserProfileRepository(currentUid: () => 1035).loadProfile().run()),
         isA<EditUserProfileFormNotFound>().having((e) => e.reason, 'reason', '您需要先登录才能继续本操作'),
       );
       await getIt.unregister<NetClientProvider>();
 
       _use(_Forum((_) => _api(_form('profile'))));
       expect(
-        _left(await EditUserProfileRepository(currentUid: () => 31).loadProfile().run()),
+        _left(await EditUserProfileRepository(currentUid: () => 1031).loadProfile().run()),
         isA<EditUserProfileFormNotFound>().having((e) => e.reason, 'reason', t.general.accountChangedRetry),
       );
     });
@@ -1101,7 +1101,7 @@ void main() {
         final page = File('test/data/profile_edit_form_x5.html').readAsStringSync();
         final forum = _Forum((_) => _text(page));
         _use(forum);
-        final repo = EditUserProfileRepository(currentUid: () => 35);
+        final repo = EditUserProfileRepository(currentUid: () => 1035);
         final profile = _right(await repo.loadProfile().run());
         expect(profile.apiKeys, isNull);
         expect(repo.apiForm, isNull);
@@ -1122,7 +1122,7 @@ void main() {
               : _text(page),
         );
         _use(hooked);
-        final again = EditUserProfileRepository(currentUid: () => 35);
+        final again = EditUserProfileRepository(currentUid: () => 1035);
         expect(_right(await again.loadProfile().run()).apiKeys, isNull);
         expect(hooked.requests, hasLength(2));
         expect(_query(hooked.requests.last), isNot(contains('tsdmapp')), reason: 'the web page as before');
@@ -1142,7 +1142,7 @@ void main() {
         ..registerSingleton<StorageProvider>(storage)
         ..registerSingleton<SettingsRepository>(settings);
       await settings.init();
-      await settings.setValue(SettingsKeys.loginUid, 33);
+      await settings.setValue(SettingsKeys.loginUid, 1033);
     });
 
     tearDown(() async {
@@ -1161,7 +1161,7 @@ void main() {
           child: MaterialApp(
             scaffoldMessengerKey: snackbarKey,
             home: const RatePostPage(
-              username: 'ag_low',
+              username: 'Carlos',
               pid: '9910002',
               floor: '2',
               rateAction: '$baseUrl/forum.php?mod=misc&action=rate&tid=9900001&pid=9910002',

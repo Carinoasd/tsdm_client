@@ -2,9 +2,9 @@
   "ok": 1,
   "api": 1,
   "time": 1700000000,
-  "uid": 31,
+  "uid": 1031,
   "installed": 1,
-  "formhash": "f1f2f3f4",
+  "formhash": "XXXXXXXX",
   "type": "batchrate",
   "schema": 32,
   "supported": 1,
@@ -22,7 +22,7 @@
       "url": "plugin.php?id=batchrate:rate",
       "method": "POST",
       "fields": {
-        "formhash": "f1f2f3f4"
+        "formhash": "XXXXXXXX"
       },
       "mode_field": "brmode",
       "modes": {
@@ -50,7 +50,7 @@
       "url": "plugin.php?id=batchrate:run",
       "method": "POST",
       "fields": {
-        "formhash": "f1f2f3f4"
+        "formhash": "XXXXXXXX"
       },
       "batch_field": "batchid"
     },
@@ -61,7 +61,7 @@
       "url": "plugin.php?id=batchrate:list&bract=undo_item",
       "method": "POST",
       "fields": {
-        "formhash": "f1f2f3f4"
+        "formhash": "XXXXXXXX"
       },
       "item_field": "itemid"
     },
@@ -69,7 +69,7 @@
       "url": "plugin.php?id=batchrate:list&bract=undo_batch",
       "method": "POST",
       "fields": {
-        "formhash": "f1f2f3f4"
+        "formhash": "XXXXXXXX"
       },
       "batch_field": "batchid"
     }

@@ -19,6 +19,7 @@ sealed class CheckinResult with CheckinResultMappable {
       CheckinResultEarlyInTime() => tr.failedEarlyInTime,
       CheckinResultLateInTime() => tr.failedLateInTime,
       CheckinResultOtherError() => tr.failedOtherError(err: result.message),
+      CheckinResultAppError() => tr.checkinFailed,
     };
   }
 }
@@ -89,4 +90,15 @@ final class CheckinResultOtherError extends CheckinResult with CheckinResultOthe
 
   /// Error message.
   final String message;
+}
+
+/// The check-in could not be done on this device: an error of the app (its database, the client of the account), no
+/// answer of the forum.
+///
+/// It reads as a plain "failed to check in": the error itself tells the member nothing, and its text may hold details
+/// of the device.
+@MappableClass()
+final class CheckinResultAppError extends CheckinResult with CheckinResultAppErrorMappable {
+  /// Constructor.
+  const CheckinResultAppError() : super();
 }

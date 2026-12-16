@@ -23,7 +23,7 @@ import 'package:universal_html/parsing.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 /// A repository answering [v4] to the requests with `tsdmv=4`, [page] to the web pages and [window] to the windows;
 /// the requests in [asked], the posts in [posted].
@@ -66,7 +66,7 @@ Map<String, dynamic> _result(String key, {String message = '', int ok = 1, Strin
   'api': 1,
   'time': 1700000000,
   'uid': _uid,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': kind,
@@ -126,7 +126,7 @@ void main() {
     test("the account's magics: the same as the web page", () async {
       knowV4Status();
       final h = _Harness(v4: (_) => v4Json('magic_mybox_v70.json'));
-      final fromApi = await h.repository.fetchList(magicBoxUrl, MagicList.box, 35);
+      final fromApi = await h.repository.fetchList(magicBoxUrl, MagicList.box, 1035);
       final fromWeb = parseMagicList(parseHtmlDocument(v4Raw('magic_mybox_web.html')), MagicList.box);
       expect(fromApi.items, hasLength(5));
       expect(_items(fromApi), _items(fromWeb));
@@ -151,7 +151,7 @@ void main() {
     test("another account refused; the forum's message is its words; not listed: the web page", () async {
       knowV4Status();
       await expectLater(
-        _Harness(v4: (_) => v4Json('magic_shop_v69.json')).repository.fetchList(magicShopUrl, MagicList.shop, 32),
+        _Harness(v4: (_) => v4Json('magic_shop_v69.json')).repository.fetchList(magicShopUrl, MagicList.shop, 1032),
         throwsA(isA<MagicIdentityException>()),
       );
       await expectLater(
@@ -332,7 +332,7 @@ void main() {
         },
       );
       expect(guest.needLogin, isTrue);
-      expect((await load(api: v4Json('achievement_v68_empty.json'), uid: 32)).failed, isTrue);
+      expect((await load(api: v4Json('achievement_v68_empty.json'), uid: 1032)).failed, isTrue);
       knowV4Status(v4Status({'achievement': 0}));
       var webAsked = 0;
       var apiAsked = 0;

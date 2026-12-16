@@ -27,12 +27,12 @@ Map<String, dynamic> _fixture(String name) =>
 T _page<T>(BackgroundShopAnswer<T>? answer) => (answer! as BackgroundShopLoaded<T>).page;
 
 /// A write result of the test forum, as the plugin answered it.
-Map<String, dynamic> _result(String key, String message, {int ok = 0, int uid = 31, int login = 0}) => {
+Map<String, dynamic> _result(String key, String message, {int ok = 0, int uid = 1031, int login = 0}) => {
   'ok': ok,
   'api': 1,
   'time': 1700000000,
   'uid': uid,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': 'message',
@@ -63,14 +63,14 @@ void main() {
         (BackgroundShopWrite.exchange, 'bgshop_exchanged', 'succ_exchange_done'),
       ]) {
         expect(
-          backgroundShopOutcomeOf(_result(key, message, ok: 1), write, uid: 31),
+          backgroundShopOutcomeOf(_result(key, message, ok: 1), write, uid: 1031),
           isA<BackgroundShopDone>(),
           reason: key,
         );
         // Another form's success is not this one's.
         for (final other in BackgroundShopWrite.values.where((w) => w != write)) {
           expect(
-            backgroundShopOutcomeOf(_result(key, message, ok: 1), other, uid: 31),
+            backgroundShopOutcomeOf(_result(key, message, ok: 1), other, uid: 1031),
             isA<BackgroundShopRefused>(),
             reason: '$key for ${other.name}',
           );
@@ -79,7 +79,7 @@ void main() {
     });
 
     test('ok 1 with a key that is not the success is not done', () {
-      final outcome = backgroundShopOutcomeOf(_result('', '请选择支付方式', ok: 1), BackgroundShopWrite.buy, uid: 31);
+      final outcome = backgroundShopOutcomeOf(_result('', '请选择支付方式', ok: 1), BackgroundShopWrite.buy, uid: 1031);
       expect(outcome, isA<BackgroundShopRefused>());
       expect((outcome! as BackgroundShopRefused).message, '请选择支付方式');
     });
@@ -96,7 +96,7 @@ void main() {
         ('bgshop_exchange_closed', 'err_undefined_action_or_empty'),
         ('submit_invalid', '抱歉，您的请求来路不正确或表单验证串不符，无法提交'),
       ]) {
-        final outcome = backgroundShopOutcomeOf(_result(key, message), BackgroundShopWrite.buy, uid: 31);
+        final outcome = backgroundShopOutcomeOf(_result(key, message), BackgroundShopWrite.buy, uid: 1031);
         expect(outcome, isA<BackgroundShopRefused>(), reason: key);
         final refused = outcome! as BackgroundShopRefused;
         expect((refused.key, refused.message), (key, message));
@@ -107,17 +107,17 @@ void main() {
       final outcome = backgroundShopOutcomeOf(
         _result('not_loggedin', '请先登录', uid: 0, login: 1),
         BackgroundShopWrite.style,
-        uid: 31,
+        uid: 1031,
       );
       expect((outcome! as BackgroundShopRefused).login, isTrue);
     });
 
     test('bgshop_unknown, a page, nothing: not known, never done nor refused', () {
-      final unknown = backgroundShopOutcomeOf(_result('bgshop_unknown', '奇怪的提示'), BackgroundShopWrite.buy, uid: 31);
+      final unknown = backgroundShopOutcomeOf(_result('bgshop_unknown', '奇怪的提示'), BackgroundShopWrite.buy, uid: 1031);
       expect(unknown, isA<BackgroundShopUnknown>());
       expect((unknown! as BackgroundShopUnknown).answered, isTrue);
       for (final data in [_staleFormHash, _pluginOff, null, '', '{"ok":1}']) {
-        final outcome = backgroundShopOutcomeOf(data, BackgroundShopWrite.exchange, uid: 31);
+        final outcome = backgroundShopOutcomeOf(data, BackgroundShopWrite.exchange, uid: 1031);
         expect(outcome, isA<BackgroundShopUnknown>(), reason: '$data');
         expect((outcome! as BackgroundShopUnknown).answered, isFalse);
       }
@@ -125,7 +125,7 @@ void main() {
 
     test('an answer served to another account is dropped', () {
       expect(
-        backgroundShopOutcomeOf(_result('bgshop_bought', '购买成功', ok: 1, uid: 32), BackgroundShopWrite.buy, uid: 31),
+        backgroundShopOutcomeOf(_result('bgshop_bought', '购买成功', ok: 1, uid: 1032), BackgroundShopWrite.buy, uid: 1031),
         isNull,
       );
     });
@@ -162,7 +162,7 @@ void main() {
       posted = [];
       got = [];
       unknowns = 0;
-      uid = 31;
+      uid = 1031;
       reply = () => _result('', '');
       answer = (action) => switch (action) {
         'bgmine' => _fixture('bg_mine_v74'),
@@ -200,7 +200,7 @@ void main() {
     test('a guest is asked to log in; an answer of another account is dropped; no answer fails', () async {
       answer = (_) => const {'ok': 0, 'error': 'login', 'message_key': 'to_login', 'login': 1};
       await expectLater(repo().mine(), throwsA(isA<BackgroundShopLoginRequired>()));
-      answer = (_) => {..._fixture('bg_mine_v74'), 'uid': 32};
+      answer = (_) => {..._fixture('bg_mine_v74'), 'uid': 1032};
       await expectLater(repo().mine(), throwsA(isA<IdentityChangedException>()));
       answer = (_) => null;
       await expectLater(repo().slots(), throwsA(isA<FormatException>()));
@@ -213,7 +213,7 @@ void main() {
     test('the display form: once, every field, to its url', () async {
       final background = _page(BackgroundMine.fromJson(_fixture('bg_mine_v74'))).sidebar!;
       reply = () => _result('bgshop_style_saved', '设置成功', ok: 1);
-      final outcome = await repo().saveStyle(31, background.form!, const {
+      final outcome = await repo().saveStyle(1031, background.form!, const {
         'dipbg': '0',
         'background_repeat': '0',
         'background_positionh': '2',
@@ -224,7 +224,7 @@ void main() {
         [
           '$baseUrl/plugin.php?id=background:memcp&ac=my&p=1',
           {
-            'formhash': 'f1f2f3f4',
+            'formhash': 'XXXXXXXX',
             'bgmemeditsubmit': 'true',
             'dipbg': '0',
             'background_repeat': '0',
@@ -239,10 +239,10 @@ void main() {
       final store = _page(BackgroundStore.fromJson(_fixture('bg_store_v75')));
       final item = store.items.first;
       reply = () => _result('bgshop_bought', '购买成功', ok: 1);
-      final outcome = await repo().buy(31, store.buy!, item, BackgroundPosition.content, item.offers.first, 2);
+      final outcome = await repo().buy(1031, store.buy!, item, BackgroundPosition.content, item.offers.first, 2);
       expect(outcome, isA<BackgroundShopDone>());
       expect(posted.single.$1, '$baseUrl/plugin.php?id=background:memcp&ac=buybg&bgid=1&p=0');
-      expect(posted.single.$2, {'formhash': 'f1f2f3f4', 'buysubmit': 'true', 'plan': 'c2', 'buynum': '2'});
+      expect(posted.single.$2, {'formhash': 'XXXXXXXX', 'buysubmit': 'true', 'plan': 'c2', 'buynum': '2'});
       expect(unknowns, 0);
     });
 
@@ -250,13 +250,13 @@ void main() {
       final slots = _page(BackgroundSlots.fromJson(_fixture('bg_slot_v76')));
       reply = () => _result('bgshop_slot_set', '更新完成', ok: 1);
       expect(
-        await repo().useSlot(31, slots.set!, slots.slots.first, BackgroundPosition.content, 1),
+        await repo().useSlot(1031, slots.set!, slots.slots.first, BackgroundPosition.content, 1),
         isA<BackgroundShopDone>(),
       );
       final exchange = _page(BackgroundExchange.fromJson(_fixture('bg_exchange_v77')));
       reply = () => _result('bgshop_medals_insufficient', 'err_not_enough_medals');
       expect(
-        await repo().exchangeFor(31, exchange.form!, exchange.campaigns.first, 96),
+        await repo().exchangeFor(1031, exchange.form!, exchange.campaigns.first, 96),
         isA<BackgroundShopRefused>(),
       );
       expect(got.length, 2);
@@ -272,7 +272,7 @@ void main() {
         posted.clear();
         unknowns = 0;
         reply = () => page;
-        final outcome = await repo().buy(31, store.buy!, item, BackgroundPosition.sidebar, item.offers.first, 1);
+        final outcome = await repo().buy(1031, store.buy!, item, BackgroundPosition.sidebar, item.offers.first, 1);
         expect(outcome, isA<BackgroundShopUnknown>(), reason: '$page');
         expect(posted.length, 1, reason: 'never sent again');
         expect(unknowns, 1);
@@ -282,7 +282,7 @@ void main() {
       unknowns = 0;
       reply = () => throw const BackgroundShopNoAnswer();
       await expectLater(
-        repo().buy(31, store.buy!, item, BackgroundPosition.sidebar, item.offers.first, 1),
+        repo().buy(1031, store.buy!, item, BackgroundPosition.sidebar, item.offers.first, 1),
         throwsA(isA<BackgroundShopNoAnswer>()),
       );
       expect((posted.length, unknowns), (1, 0));
@@ -291,7 +291,7 @@ void main() {
       unknowns = 0;
       reply = () => _result('bgshop_unknown', '');
       expect(
-        await repo().buy(31, store.buy!, item, BackgroundPosition.sidebar, item.offers.first, 1),
+        await repo().buy(1031, store.buy!, item, BackgroundPosition.sidebar, item.offers.first, 1),
         isA<BackgroundShopUnknown>(),
       );
       expect((posted.length, unknowns), (1, 0));
@@ -299,16 +299,16 @@ void main() {
 
     test('nothing is sent once the account changed; an answer of another account is dropped', () async {
       final slots = _page(BackgroundSlots.fromJson(_fixture('bg_slot_v76')));
-      uid = 32;
+      uid = 1032;
       await expectLater(
-        repo().useSlot(31, slots.set!, slots.slots.first, BackgroundPosition.content, 1),
+        repo().useSlot(1031, slots.set!, slots.slots.first, BackgroundPosition.content, 1),
         throwsA(isA<IdentityChangedException>()),
       );
       expect(got, isEmpty);
-      uid = 31;
-      reply = () => _result('bgshop_slot_set', '更新完成', ok: 1, uid: 32);
+      uid = 1031;
+      reply = () => _result('bgshop_slot_set', '更新完成', ok: 1, uid: 1032);
       await expectLater(
-        repo().useSlot(31, slots.set!, slots.slots.first, BackgroundPosition.content, 1),
+        repo().useSlot(1031, slots.set!, slots.slots.first, BackgroundPosition.content, 1),
         throwsA(isA<IdentityChangedException>()),
       );
       expect(got.length, 1);

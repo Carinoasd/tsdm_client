@@ -258,7 +258,7 @@ final List<RouteBase> _appRoutes = [
       return SearchPage(keyword: keyword, authorUid: authorUid, authorName: authorName, fid: fid, page: page);
     },
   ),
-  AppRoute(path: ScreenPaths.rootNotice, builder: (_) => const NotificationPage()),
+  AppRoute(path: ScreenPaths.rootNotice, builder: (state) => NotificationPage.fromQuery(state.uri.queryParameters)),
   AppRoute(
     path: ScreenPaths.reply,
     builder: (state) {

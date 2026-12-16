@@ -3,6 +3,6 @@
  "error": "message",
  "message": "抱歉，您无权查看本帖投票人",
  "login": 0,
- "uid": 31,
+ "uid": 1031,
  "message_key": "thread_poll_nopermission"
 }

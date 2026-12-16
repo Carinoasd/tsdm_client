@@ -7,9 +7,11 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:tsdm_client/features/login_device/login_device_identity.dart';
+import 'package:tsdm_client/features/update/repository/skipped_update.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/site_check.dart';
+import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// Why a backup file can not be imported.
@@ -280,7 +282,14 @@ final class BackupRepository with LoggerMixin {
   /// knows this device by ([LoginDeviceIdentity]), which another device restoring it would be logged out with, and
   /// what the web view of this device got by passing the browser check of the site in front of the forum
   /// ([SiteCheck]), a credential of this device and its address.
-  static final List<String> deviceSettings = [LoginDeviceIdentity.storageKey, SiteCheck.storageKey];
+  ///
+  /// Also the release the user skipped in the dialog of an available update ([skippedUpdateStorageKey]): the device
+  /// restoring the export was not asked about it.
+  static final List<String> deviceSettings = [
+    LoginDeviceIdentity.storageKey,
+    SiteCheck.storageKey,
+    skippedUpdateStorageKey,
+  ];
 
   /// Make a copy of [databaseFile] for export, without credentials.
   ///
@@ -362,7 +371,8 @@ final class BackupRepository with LoggerMixin {
         db.dispose();
       }
     } on SqliteException catch (e) {
-      talker.warning('backup: can not checkpoint the database before copying it: $e');
+      // Not the error's own text: its statement and message may name the database file, under the home directory.
+      talker.warning('backup: can not checkpoint the database before copying it: ${errorWithoutQuote(e)}');
     }
   }
 
@@ -377,7 +387,8 @@ final class BackupRepository with LoggerMixin {
     try {
       _attachedSnapshot(databaseFile, copy);
     } on SqliteException catch (e) {
-      talker.warning('backup: attached snapshot failed ($e), copying with VACUUM INTO');
+      // Not the error's own text: the parameters of `ATTACH` and the message of sqlite name the database file.
+      talker.warning('backup: attached snapshot failed (${errorWithoutQuote(e)}), copying with VACUUM INTO');
       if (copy.existsSync()) {
         copy.deleteSync();
       }
@@ -470,6 +481,10 @@ final class BackupRepository with LoggerMixin {
       final names = [...loginSettings, ...deviceSettings];
       final marks = List.filled(names.length, '?').join(', ');
       db.execute('DELETE FROM settings WHERE name IN ($marks)', names);
+      // What each notification of the auto sync on this device was posted for: on another device the same id is
+      // another notification, which a record from here would have taken back once its account was read.
+      const prefix = StorageProvider.localNoticePostedPrefix;
+      db.execute('DELETE FROM settings WHERE substr(name, 1, ?) = ?', [prefix.length, prefix]);
     }
   }
 
@@ -707,7 +722,8 @@ final class BackupRepository with LoggerMixin {
         await raf.close();
       }
     } on FileSystemException catch (e) {
-      return BackupValidation.failed(BackupProblem.unreadable, e.message);
+      // The detail goes to the log: the path of the file picked stays out of it.
+      return BackupValidation.failed(BackupProblem.unreadable, errorWithoutQuote(e));
     }
     if (head.length < 16 || String.fromCharCodes(head) != _sqliteMagic) {
       return const BackupValidation.failed(BackupProblem.notSqlite, 'header mismatch');
@@ -789,7 +805,8 @@ final class BackupRepository with LoggerMixin {
       try {
         await source.copy(importCopy.path);
       } on FileSystemException catch (e) {
-        final failed = BackupValidation.failed(BackupProblem.unreadable, e.message);
+        // Its message names the copy it was to make, next to the database (under the home directory).
+        final failed = BackupValidation.failed(BackupProblem.unreadable, errorWithoutQuote(e));
         warning('refuse to import backup: $failed');
         throw BackupInvalidException(failed);
       }
@@ -849,8 +866,9 @@ final class BackupRepository with LoggerMixin {
       if (!replaced) {
         await _deleteQuietly(previous);
       }
-      error('failed to replace database: $e, restored=$restored');
-      throw BackupReplaceException(e.message, restored: restored);
+      final told = errorWithoutQuote(e);
+      error('failed to replace database: $told, restored=$restored');
+      throw BackupReplaceException(told, restored: restored);
     } finally {
       await _deleteQuietly(importCopy);
       await _deleteSidecars(importCopy);
@@ -899,7 +917,7 @@ final class BackupRepository with LoggerMixin {
         }
       }
     } on Object catch (e) {
-      talker.warning('backup: can not delete leftovers: $e');
+      talker.warning('backup: can not delete leftovers: ${errorWithoutQuote(e)}');
     }
   }
 
@@ -909,7 +927,8 @@ final class BackupRepository with LoggerMixin {
         await file.delete();
       }
     } on FileSystemException catch (e) {
-      talker.warning('backup: can not delete ${file.path}: $e');
+      // The name alone: the folder of the database is under the home directory.
+      talker.warning('backup: can not delete ${file.uri.pathSegments.last}: ${errorWithoutQuote(e)}');
     }
   }
 
@@ -927,14 +946,15 @@ final class BackupRepository with LoggerMixin {
       await _deleteQuietly(previous);
       return true;
     } on FileSystemException catch (e) {
-      error('failed to restore previous database: $e');
+      error('failed to restore previous database: ${errorWithoutQuote(e)}');
       try {
         final kept = File('${previous.path}$keptSuffix');
         final name = kept.existsSync() ? '${kept.path}-${DateTime.now().microsecondsSinceEpoch}' : kept.path;
         await previous.rename(name);
-        error('the previous database is kept at $name');
+        // Its name tells where: next to the database, whose folder (under the home directory) is not logged.
+        error('the previous database is kept as ${File(name).uri.pathSegments.last}');
       } on FileSystemException catch (e) {
-        error('failed to keep the previous database apart: $e');
+        error('failed to keep the previous database apart: ${errorWithoutQuote(e)}');
       }
       return false;
     }

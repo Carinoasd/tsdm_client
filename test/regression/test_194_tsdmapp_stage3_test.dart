@@ -2,7 +2,7 @@
 /// shop, homepage and profile in JSON mode (`tsdmapp=json`, plugin 1.3.0).
 ///
 /// The app parses the page rebuilt from the JSON blocks with its existing parsers; everything must come out exactly
-/// as from the web page. Pairs from the test forum (account ag_low, 2026-10-06; site name and host replaced). The
+/// as from the web page. Pairs from the test forum (account Carlos, 2026-10-06; site name and host replaced). The
 /// production pages, which the test forum's template does not match everywhere, were compared outside the repository
 /// the same way (see the spec).
 library;
@@ -162,8 +162,8 @@ void main() {
   test('homepage', () {
     same(
       'home state',
-      HomepageBloc.parseStateForTest(api('index'), 'ag_low'),
-      HomepageBloc.parseStateForTest(web('index'), 'ag_low'),
+      HomepageBloc.parseStateForTest(api('index'), 'Carlos'),
+      HomepageBloc.parseStateForTest(web('index'), 'Carlos'),
     );
     same(
       'pinned',

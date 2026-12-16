@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/magic/models/magic_models.dart';
 import 'package:tsdm_client/features/magic/repository/magic_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 /// What a buy or a use came to, as far as the app could tell.
 final class MagicOperationResult {
@@ -102,7 +103,7 @@ final class MagicCenterState {
 
 /// Loads the shop and the account's magics; reads one window and posts it at most once per confirmation, dropping
 /// whatever completes for another account.
-class MagicCenterCubit extends Cubit<MagicCenterState> {
+class MagicCenterCubit extends Cubit<MagicCenterState> with DropEmitAfterClose {
   /// Constructor.
   MagicCenterCubit({required this.currentUid, required this.repository}) : super(const MagicCenterState());
 

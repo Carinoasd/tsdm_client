@@ -81,7 +81,7 @@ void main() {
       get: (_) async => right((statusCode: 200, data: _data('moderate/removerate_window.json'))),
       getOnce: (_) async => throw StateError('no write by GET'),
       post: (_, _) async => right((statusCode: 200, data: _data('moderate/removerate_nopermission_ajax.xml'))),
-      currentUid: () => 31,
+      currentUid: () => 1031,
     );
     await _pump(
       tester,
@@ -126,7 +126,7 @@ void main() {
       ask: (_) async => null,
       get: (url) async => url.contains('bract=detail') ? detail : _data('tsdmapp_390/batchrate_list.json'),
       post: (_, _) async => throw StateError('nothing sent'),
-      currentUid: () => 31,
+      currentUid: () => 1031,
     );
     await _pump(tester, BatchRateListPage(listUrl: list, repository: repo));
     await tester.tap(find.byKey(const ValueKey('batch-rate-batch-10')));
@@ -138,7 +138,7 @@ void main() {
   testWidgets("a magic used: its name converted in the app's sentence", (tester) async {
     String file(String name) => File('test/data/magic/$name').readAsStringSync();
     final cubit = MagicCenterCubit(
-      currentUid: () => 31,
+      currentUid: () => 1031,
       repository: () => MagicRepository(
         getPage: (url) async => file(url.contains('mybox') ? 'mybox_x5.html' : 'shop_x5.html'),
         getWindow: (url) async => file(url.contains('magicid=34&') ? 'use_pkcat_x5.xml' : 'use_missing_x5.xml'),

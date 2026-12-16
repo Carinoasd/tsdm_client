@@ -82,7 +82,7 @@ uh.Document _doc(String name) => parseHtmlDocument(_text('$name.html'));
 
 Object? _json(String name) => jsonDecode(_text('$name.json'));
 
-const _session = SpaceSession(uid: 31, formHash: 'f1f2f3f4');
+const _session = SpaceSession(uid: 1031, formHash: 'XXXXXXXX');
 
 Response<dynamic> _answer(Object? data, String url, {int status = 200}) => Response<dynamic>(
   requestOptions: RequestOptions(path: url),
@@ -101,7 +101,7 @@ final class _OfflineAdapter implements HttpClientAdapter {
 
 /// A transport recording what goes out.
 final class _Transport {
-  _Transport({this.uid = 31});
+  _Transport({this.uid = 1031});
 
   int? uid;
   final gets = <String>[];
@@ -136,19 +136,19 @@ void main() {
   group('the follow lists', () {
     test('the members followed: the remark, the numbers, the follow link, the next page', () {
       final page = parseFollowListPage(_doc('follow_following'));
-      expect(page.items.map((e) => e.uid), [35, 58, 53]);
-      expect(page.session?.uid, 31);
-      expect(page.session?.formHash, 'f1f2f3f4');
+      expect(page.items.map((e) => e.uid), [1035, 1058, 1053]);
+      expect(page.session?.uid, 1031);
+      expect(page.session?.formHash, 'XXXXXXXX');
       expect(page.nextPageUrl, '$baseUrl/home.php?mod=follow&do=following&page=2');
       expect(page.items.every((e) => (e.following ?? false) && e.canRemark), isTrue);
-      final friend = page.items.firstWhere((e) => e.uid == 35);
+      final friend = page.items.firstWhere((e) => e.uid == 1035);
       expect(friend.username, '测试会员乙');
       expect(friend.remark, '老朋友');
-      expect(friend.avatarUrl, '$baseUrl/data/avatar/000/00/00/35_avatar_small.jpg');
+      expect(friend.avatarUrl, '$baseUrl/data/avatar/000/00/10/35_avatar_small.jpg');
       expect((friend.followerCount, friend.followingCount), (1, 1));
       expect(friend.recentNote, isNotNull);
       expect(friend.recentNote, isNot(contains('最近动作')));
-      expect(page.items.firstWhere((e) => e.uid == 53).remark, isNull);
+      expect(page.items.firstWhere((e) => e.uid == 1053).remark, isNull);
 
       final last = parseFollowListPage(_doc('follow_following_p2'));
       expect(last.items, hasLength(2));
@@ -157,13 +157,13 @@ void main() {
 
     test('the followers: one followed back is mutual, no remark', () {
       final page = parseFollowListPage(_doc('follow_follower'));
-      expect(page.items.map((e) => e.uid), contains(35));
-      final back = page.items.firstWhere((e) => e.uid == 35);
+      expect(page.items.map((e) => e.uid), contains(1035));
+      final back = page.items.firstWhere((e) => e.uid == 1035);
       expect(back.mutual, isTrue);
       expect(back.following, isTrue);
       expect(back.canRemark, isFalse);
       // A follower not followed back is offered to be followed.
-      final fan = page.items.where((e) => e.uid != 35).firstOrNull;
+      final fan = page.items.where((e) => e.uid != 1035).firstOrNull;
       if (fan != null) {
         expect(fan.following, isFalse);
         expect(fan.mutual, isFalse);
@@ -172,22 +172,22 @@ void main() {
 
     test("another member's list: no follow link on the rows, the relation in its head", () {
       final page = parseFollowListPage(_doc('follow_relation_mutual'));
-      expect(page.items.single.uid, 31);
+      expect(page.items.single.uid, 1031);
       expect(page.items.single.following, isNull);
       expect(page.items.single.canRemark, isFalse);
 
-      final mutual = parseFollowRelation(_doc('follow_relation_mutual'), 35)!;
+      final mutual = parseFollowRelation(_doc('follow_relation_mutual'), 1035)!;
       expect((mutual.following, mutual.followsViewer), (true, true));
       expect(mutual.username, '测试会员乙');
       expect(mutual.remark, '老朋友');
-      expect(mutual.session.uid, 31);
+      expect(mutual.session.uid, 1031);
       expect(mutual.followingCount, 1);
       expect(mutual.followerCount, greaterThanOrEqualTo(1));
       expect(mutual.feedCount, greaterThan(0));
 
-      final none = parseFollowRelation(_doc('follow_relation_none'), 59)!;
+      final none = parseFollowRelation(_doc('follow_relation_none'), 1059)!;
       expect((none.following, none.followsViewer, none.remark), (false, false, null));
-      final fan = parseFollowRelation(_doc('follow_relation_fan'), 61)!;
+      final fan = parseFollowRelation(_doc('follow_relation_fan'), 1061)!;
       expect((fan.following, fan.followsViewer), (false, true));
 
       // No longer followed: the name noted goes with it; followed again, none comes back.
@@ -197,8 +197,8 @@ void main() {
       expect(mutual.copyWith(remark: '新备注').remark, '新备注');
 
       // The account's own pages have no relation, nor has a guest's.
-      expect(parseFollowRelation(_doc('follow_following'), 31), isNull);
-      expect(parseFollowRelation(_doc('follow_guest'), 35), isNull);
+      expect(parseFollowRelation(_doc('follow_following'), 1031), isNull);
+      expect(parseFollowRelation(_doc('follow_guest'), 1035), isNull);
     });
 
     test("switched off, a guest, a member that does not exist: the forum's words", () {
@@ -215,41 +215,41 @@ void main() {
 
     test('the relation is loaded for the account it was served to only', () async {
       final transport = _Transport()..page = (_) => _text('follow_relation_fan.html');
-      final load = await transport.follow().loadRelation(61);
+      final load = await transport.follow().loadRelation(1061);
       expect(load.kind, SpaceFormLoadKind.ready);
       expect(load.form?.followsViewer, isTrue);
-      expect(transport.gets.single, '$baseUrl/home.php?mod=follow&do=following&uid=61&tsdmapp=json&nodoc=1');
+      expect(transport.gets.single, '$baseUrl/home.php?mod=follow&do=following&uid=1061&tsdmapp=json&nodoc=1');
 
-      final other = _Transport(uid: 35)..page = (_) => _text('follow_relation_fan.html');
-      expect((await other.follow().loadRelation(61)).kind, SpaceFormLoadKind.identityChanged);
+      final other = _Transport(uid: 1035)..page = (_) => _text('follow_relation_fan.html');
+      expect((await other.follow().loadRelation(1061)).kind, SpaceFormLoadKind.identityChanged);
 
       final off = _Transport()..page = (_) => _text('follow_off.html');
-      final denied = await off.follow().loadRelation(61);
+      final denied = await off.follow().loadRelation(1061);
       expect(denied.kind, SpaceFormLoadKind.denied);
       expect(denied.message, '抱歉，关注功能尚未开启');
 
       final guest = _Transport()..page = (_) => _text('follow_guest.html');
-      expect((await guest.follow().loadRelation(61)).kind, SpaceFormLoadKind.loginRequired);
+      expect((await guest.follow().loadRelation(1061)).kind, SpaceFormLoadKind.loginRequired);
     });
   });
 
   group('follow writes', () {
     test('follow and unfollow, each posted once with the form hash of the page', () async {
       final transport = _Transport()..postAnswer = (_, _) => _json('result_follow_added');
-      final followed = await transport.follow().follow(_session, 35);
+      final followed = await transport.follow().follow(_session, 1035);
       expect(followed.outcome, SpaceWriteOutcome.done);
       expect(followed.message, '成功关注');
-      expect(transport.posts.single.$1, '$baseUrl/home.php?mod=spacecp&ac=follow&op=add&fuid=35&inajax=1');
-      expect(transport.posts.single.$2, {'hash': 'f1f2f3f4', 'handlekey': 'followmod'});
+      expect(transport.posts.single.$1, '$baseUrl/home.php?mod=spacecp&ac=follow&op=add&fuid=1035&inajax=1');
+      expect(transport.posts.single.$2, {'hash': 'XXXXXXXX', 'handlekey': 'followmod'});
 
       transport
         ..posts.clear()
         ..postAnswer = (_, _) => _json('result_follow_cancelled');
-      final cancelled = await transport.follow().unfollow(_session, 35);
+      final cancelled = await transport.follow().unfollow(_session, 1035);
       expect(cancelled.outcome, SpaceWriteOutcome.done);
       expect(cancelled.message, '取消成功');
-      expect(transport.posts.single.$1, '$baseUrl/home.php?mod=spacecp&ac=follow&op=del&fuid=35&inajax=1');
-      expect(transport.posts.single.$2['formhash'], 'f1f2f3f4');
+      expect(transport.posts.single.$1, '$baseUrl/home.php?mod=spacecp&ac=follow&op=del&fuid=1035&inajax=1');
+      expect(transport.posts.single.$2['formhash'], 'XXXXXXXX');
     });
 
     test("refusals are the forum's words; a stale hash is refused, not unknown", () async {
@@ -259,55 +259,55 @@ void main() {
         ('result_follow_missing', '抱歉，您指定的用户空间不存在'),
       ]) {
         final transport = _Transport()..postAnswer = (_, _) => _json(fixture);
-        final result = await transport.follow().follow(_session, 35);
+        final result = await transport.follow().follow(_session, 1035);
         expect(result.outcome, SpaceWriteOutcome.rejected, reason: fixture);
         expect(result.message, message);
         expect(transport.posts, hasLength(1));
       }
       final stale = _Transport()..postAnswer = (_, _) => _json('result_follow_bad_hash');
-      final result = await stale.follow().follow(_session, 59);
+      final result = await stale.follow().follow(_session, 1059);
       expect(result.outcome, SpaceWriteOutcome.rejected);
       expect(result.message, isNull);
       // The forum without the app API prints the same two words.
       final plain = _Transport()..postAnswer = (_, _) => 'Access Denied';
-      expect((await plain.follow().follow(_session, 59)).outcome, SpaceWriteOutcome.rejected);
+      expect((await plain.follow().follow(_session, 1059)).outcome, SpaceWriteOutcome.rejected);
     });
 
     test("without the app API: the popup's handler", () async {
       final transport = _Transport()..postAnswer = (_, _) => _text('ajax_follow_added.xml');
-      final result = await transport.follow().follow(_session, 35);
+      final result = await transport.follow().follow(_session, 1035);
       expect(result.outcome, SpaceWriteOutcome.done);
       expect(result.message, '成功关注');
     });
 
     test('a remark: the name the forum kept comes back', () async {
       final transport = _Transport()..postAnswer = (_, _) => _json('result_bkname_saved');
-      final answer = await transport.follow().remark(_session, 35, ' 老朋友<b>x</b> ');
+      final answer = await transport.follow().remark(_session, 1035, ' 老朋友<b>x</b> ');
       expect(answer.result.outcome, SpaceWriteOutcome.done);
       expect(answer.result.message, '备注成功');
       expect(answer.remark, '老朋友x');
-      expect(transport.posts.single.$1, '$baseUrl/home.php?mod=spacecp&ac=follow&op=bkname&fuid=35&inajax=1');
+      expect(transport.posts.single.$1, '$baseUrl/home.php?mod=spacecp&ac=follow&op=bkname&fuid=1035&inajax=1');
       expect(transport.posts.single.$2, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'editbkname': 'true',
         'bkname': '老朋友<b>x</b>',
-        'handlekey': 'fbkname_35',
+        'handlekey': 'fbkname_1035',
       });
 
       final refused = _Transport()..postAnswer = (_, _) => _json('result_bkname_not_followed');
-      final none = await refused.follow().remark(_session, 33, 'x');
+      final none = await refused.follow().remark(_session, 1033, 'x');
       expect(none.result.outcome, SpaceWriteOutcome.rejected);
       expect(none.result.message, '未指定用户');
       expect(none.remark, isNull);
     });
 
     test('nothing is sent for another account; a failed request is not sent again', () async {
-      final transport = _Transport(uid: 35);
+      final transport = _Transport(uid: 1035);
       final repository = transport.follow();
-      // The page was served to 31, the repository belongs to 35.
-      expect((await repository.follow(_session, 33)).outcome, SpaceWriteOutcome.identityChanged);
-      expect((await repository.unfollow(_session, 33)).outcome, SpaceWriteOutcome.identityChanged);
-      expect((await repository.remark(_session, 33, 'x')).result.outcome, SpaceWriteOutcome.identityChanged);
+      // The page was served to 1031, the repository belongs to 1035.
+      expect((await repository.follow(_session, 1033)).outcome, SpaceWriteOutcome.identityChanged);
+      expect((await repository.unfollow(_session, 1033)).outcome, SpaceWriteOutcome.identityChanged);
+      expect((await repository.remark(_session, 1033, 'x')).result.outcome, SpaceWriteOutcome.identityChanged);
       expect((await repository.relay(_session, 1, 'x', reply: false)).outcome, SpaceWriteOutcome.identityChanged);
       expect((await repository.deleteFeed(_session, 1)).outcome, SpaceWriteOutcome.identityChanged);
       expect(transport.posts, isEmpty);
@@ -315,14 +315,14 @@ void main() {
       // The account changes after the repository was built.
       final switched = _Transport();
       final built = switched.follow();
-      switched.uid = 35;
-      expect((await built.follow(_session, 33)).outcome, SpaceWriteOutcome.identityChanged);
-      expect((await built.loadRelation(33)).kind, SpaceFormLoadKind.identityChanged);
+      switched.uid = 1035;
+      expect((await built.follow(_session, 1033)).outcome, SpaceWriteOutcome.identityChanged);
+      expect((await built.loadRelation(1033)).kind, SpaceFormLoadKind.identityChanged);
       expect(switched.posts, isEmpty);
       expect(switched.gets, isEmpty);
 
       final failing = _Transport()..failPost = true;
-      expect((await failing.follow().follow(_session, 33)).outcome, SpaceWriteOutcome.unconfirmed);
+      expect((await failing.follow().follow(_session, 1033)).outcome, SpaceWriteOutcome.unconfirmed);
       expect(failing.posts, hasLength(1));
     });
   });
@@ -333,14 +333,14 @@ void main() {
       expect(url, '$baseUrl/home.php?mod=follow&view=follow');
       final page = parseFollowFeedPage(_doc('feed_follow'), url);
       expect(page.items.map((e) => e.feedId), [718, 716, 715, 709]);
-      expect(page.session?.uid, 31);
+      expect(page.session?.uid, 1031);
       expect(
         page.nextPageUrl,
         '$baseUrl/home.php?mod=spacecp&ac=follow&op=getfeed&archiver=0&page=2&inajax=1&viewtype=follow',
       );
 
       final relay = page.items.first;
-      expect((relay.uid, relay.username), (31, '测试会员甲'));
+      expect((relay.uid, relay.username), (1031, '测试会员甲'));
       expect(relay.note?.text?.trim(), '转播并回帖实测三，这是一则同时回复的转播');
       expect(relay.threadId, 9202766);
       expect(relay.threadTitle, '活动：周末联机开黑');
@@ -351,28 +351,34 @@ void main() {
       expect(relay.time, isNotNull);
 
       final thread = page.items[1];
-      expect((thread.uid, thread.note, thread.origin), (33, null, null));
+      expect((thread.uid, thread.note, thread.origin), (1033, null, null));
       expect(thread.threadId, isNotNull);
       expect(thread.content?.text, isNotEmpty);
       expect((thread.canRelay, thread.canDelete), (true, false));
       // The second of a member's run has no avatar block: it is still read.
-      expect(page.items[2].uid, 33);
+      expect(page.items[2].uid, 1033);
     });
 
     test("a member's broadcasts ask for more with their uid; a short list goes on with the filed ones", () {
-      final url = followFeedUrl(uid: 35);
-      expect(url, '$baseUrl/home.php?mod=follow&uid=35&do=view');
+      final url = followFeedUrl(uid: 1035);
+      expect(url, '$baseUrl/home.php?mod=follow&uid=1035&do=view');
       final page = parseFollowFeedPage(_doc('feed_member'), url);
       expect(page.items, hasLength(3));
-      expect(page.items.every((e) => e.uid == 35), isTrue);
-      expect(page.nextPageUrl, '$baseUrl/home.php?mod=spacecp&ac=follow&op=getfeed&archiver=0&page=2&inajax=1&uid=35');
+      expect(page.items.every((e) => e.uid == 1035), isTrue);
+      expect(
+        page.nextPageUrl,
+        '$baseUrl/home.php?mod=spacecp&ac=follow&op=getfeed&archiver=0&page=2&inajax=1&uid=1035',
+      );
       // The head of a member's broadcasts tells the relation too.
-      expect(parseFollowRelation(_doc('feed_member'), 35)?.following, isTrue);
+      expect(parseFollowRelation(_doc('feed_member'), 1035)?.following, isTrue);
 
-      final last = parseFollowFeedPage(_doc('feed_last'), followFeedUrl(uid: 33));
+      final last = parseFollowFeedPage(_doc('feed_last'), followFeedUrl(uid: 1033));
       expect(last.items, hasLength(2));
       // Fewer than twenty and no script to load more: the website stops, the filed ones are still asked for.
-      expect(last.nextPageUrl, '$baseUrl/home.php?mod=spacecp&ac=follow&op=getfeed&archiver=1&page=1&inajax=1&uid=33');
+      expect(
+        last.nextPageUrl,
+        '$baseUrl/home.php?mod=spacecp&ac=follow&op=getfeed&archiver=1&page=1&inajax=1&uid=1033',
+      );
       expect(
         followMoreFeedUrl(followFeedUrl(view: FollowFeedView.hall), archive: true, page: 2),
         '$baseUrl/home.php?mod=spacecp&ac=follow&op=getfeed&archiver=1&page=2&inajax=1&viewtype=other',
@@ -387,7 +393,7 @@ void main() {
       final page = parseFollowFeedPage(parseHtmlDocument(html), followFeedUrl());
       expect(page.items, isEmpty);
       expect(page.nextPageUrl, isNull);
-      expect(page.session?.uid, 31);
+      expect(page.session?.uid, 1031);
     });
 
     test("switched off and a guest: the forum's words", () {
@@ -454,7 +460,7 @@ void main() {
       expect(relayed.message, '转播成功');
       expect(transport.posts.single.$1, '$baseUrl/home.php?mod=spacecp&ac=follow&op=relay&tid=9202766&inajax=1');
       expect(transport.posts.single.$2, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'relaysubmit': 'true',
         'tid': '9202766',
         'note': '转播实测一',
@@ -479,7 +485,7 @@ void main() {
       expect((await deleting.follow().deleteFeed(_session, 717)).outcome, SpaceWriteOutcome.done);
       expect(deleting.posts.single.$1, '$baseUrl/home.php?mod=spacecp&ac=follow&op=delete&feedid=717&inajax=1');
       expect(deleting.posts.single.$2, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'deletesubmit': 'true',
         'handlekey': 'c_delete_717',
       });
@@ -493,21 +499,21 @@ void main() {
     test('a list: the records, the delete link on the own ones, the form, the next page', () {
       final page = parseDoingListPage(_doc('doing_all'));
       expect(page.items, hasLength(4));
-      expect(page.session?.uid, 31);
+      expect(page.session?.uid, 1031);
       expect(page.canPost, isTrue);
       expect(page.nextPageUrl, contains('do=doing&view=all&page=2'));
       final own = page.items.firstWhere((e) => e.doid == 2);
-      expect((own.uid, own.username, own.canDelete), (31, '测试会员甲', true));
+      expect((own.uid, own.username, own.canDelete), (1031, '测试会员甲', true));
       // What was typed as html is text; the forum's own tag link stays.
       expect(own.content.querySelector('b'), isNull);
       expect(own.content.text, contains('<b>粗体</b>'));
       expect(own.content.querySelector('a.doing_tag')?.text, '#补番#');
       expect(own.time, isNotNull);
       final other = page.items.firstWhere((e) => e.doid == 3);
-      expect((other.uid, other.canDelete), (35, false));
+      expect((other.uid, other.canDelete), (1035, false));
       expect(other.replyCount, greaterThan(0));
-      expect(other.avatarUrl, '$baseUrl/data/avatar/000/00/00/35_avatar_small.jpg');
-      expect(page.items.where((e) => e.uid != 31).every((e) => !e.canDelete), isTrue);
+      expect(other.avatarUrl, '$baseUrl/data/avatar/000/00/10/35_avatar_small.jpg');
+      expect(page.items.where((e) => e.uid != 1031).every((e) => !e.canDelete), isTrue);
 
       final last = parseDoingListPage(_doc('doing_all_p2'));
       expect(last.items, hasLength(2));
@@ -516,9 +522,9 @@ void main() {
 
     test("a member's records and a guest's view have no form; none is an empty list", () {
       final member = parseDoingListPage(_doc('doing_member'));
-      expect(member.items.single.uid, 35);
+      expect(member.items.single.uid, 1035);
       expect(member.canPost, isFalse);
-      expect(member.session?.uid, 31);
+      expect(member.session?.uid, 1031);
       final none = parseDoingListPage(_doc('doing_none'));
       expect(none.items, isEmpty);
       expect((none.message, none.needLogin), (null, false));
@@ -532,8 +538,8 @@ void main() {
       // Read by a member who neither follows its author nor is their friend.
       final page = parseDoingListPage(_doc('doing_one'));
       expect(page.items.single.doid, 1);
-      expect((page.items.single.uid, page.items.single.username), (60, '测试会员24'));
-      expect(page.session?.uid, 61);
+      expect((page.items.single.uid, page.items.single.username), (1060, '测试会员24'));
+      expect(page.session?.uid, 1061);
       expect(page.nextPageUrl, isNull);
     });
 
@@ -548,7 +554,7 @@ void main() {
       expect(doingListUrl(), '$baseUrl/home.php?mod=space&do=doing&view=all');
       expect(doingListUrl(view: DoingView.friends), '$baseUrl/home.php?mod=space&do=doing&view=we');
       expect(doingListUrl(view: DoingView.mine), '$baseUrl/home.php?mod=space&do=doing&view=me');
-      expect(doingListUrl(uid: 35), '$baseUrl/home.php?mod=space&uid=35&do=doing&view=me');
+      expect(doingListUrl(uid: 1035), '$baseUrl/home.php?mod=space&uid=1035&do=doing&view=me');
       expect(doingUrl(3), '$baseUrl/home.php?mod=space&do=doing&doid=3');
       expect(doingLengthOf('abc'), 3);
       expect(doingLengthOf('记录 ok'), 7);
@@ -562,7 +568,7 @@ void main() {
       expect(page.comments.map((e) => e.id), [1, 4, 5, 6, 7, 8, 2, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11]);
       expect(page.comments.where((e) => e.nested).map((e) => e.id), [4, 5, 6, 7, 8, 2, 20]);
       final first = page.comments.first;
-      expect((first.uid, first.username, first.doid), (31, '测试会员甲', 3));
+      expect((first.uid, first.username, first.doid), (1031, '测试会员甲', 3));
       expect((first.canReply, first.canDelete), (true, true));
       expect(first.time, matches(RegExp(r'^\d{4}-\d{1,2}-\d{1,2} \d{2}:\d{2}$')));
       expect(first.message.querySelector('i'), isNull);
@@ -622,7 +628,7 @@ void main() {
       expect(result.outcome, SpaceWriteOutcome.done);
       expect(transport.posts.single.$1, '$baseUrl/home.php?mod=spacecp&ac=doing&inajax=1');
       expect(transport.posts.single.$2, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'addsubmit': 'true',
         'message': '今天把动画补完了',
         'handlekey': 'doing',
@@ -654,7 +660,7 @@ void main() {
       expect((result.outcome, result.message), (SpaceWriteOutcome.done, '操作成功'));
       expect(transport.posts.single.$1, '$baseUrl/home.php?mod=spacecp&ac=doing&op=comment&doid=3&docid=0&inajax=1');
       expect(transport.posts.single.$2, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'commentsubmit': 'true',
         'message': '剧场版好看吗？',
         'handlekey': 'doing_3',
@@ -675,7 +681,7 @@ void main() {
       final repository = transport.doing();
       expect((await repository.delete(_session, 4)).outcome, SpaceWriteOutcome.done);
       expect(transport.posts.single.$1, '$baseUrl/home.php?mod=spacecp&ac=doing&op=delete&doid=4&inajax=1');
-      expect(transport.posts.single.$2, {'formhash': 'f1f2f3f4', 'deletesubmit': 'true', 'handlekey': 'doinghk_4'});
+      expect(transport.posts.single.$2, {'formhash': 'XXXXXXXX', 'deletesubmit': 'true', 'handlekey': 'doinghk_4'});
       expect((await repository.delete(_session, 3, docid: 7)).outcome, SpaceWriteOutcome.done);
       expect(transport.posts.last.$1, '$baseUrl/home.php?mod=spacecp&ac=doing&op=delete&doid=3&docid=7&inajax=1');
       expect(transport.posts.last.$2['handlekey'], 'doinghk_3_7');
@@ -687,7 +693,7 @@ void main() {
     });
 
     test('nothing is sent for another account; a failed request is not sent again', () async {
-      final transport = _Transport(uid: 35);
+      final transport = _Transport(uid: 1035);
       final repository = transport.doing();
       expect((await repository.post(_session, 'x')).outcome, SpaceWriteOutcome.identityChanged);
       expect((await repository.comment(_session, 3, 'x')).outcome, SpaceWriteOutcome.identityChanged);
@@ -710,10 +716,10 @@ void main() {
       for (final (url, path, query) in [
         ('home.php?mod=follow', ScreenPaths.followFeed, <String, String>{}),
         ('home.php?mod=follow&view=other', ScreenPaths.followFeed, <String, String>{}),
-        ('home.php?mod=follow&uid=35&do=view', ScreenPaths.followFeed, {'uid': '35'}),
+        ('home.php?mod=follow&uid=1035&do=view', ScreenPaths.followFeed, {'uid': '1035'}),
         ('home.php?mod=follow&do=following', ScreenPaths.followMembers, <String, String>{}),
-        ('home.php?mod=follow&do=following&uid=35', ScreenPaths.followMembers, {'uid': '35'}),
-        ('home.php?mod=follow&do=follower&uid=35', ScreenPaths.followMembers, {'uid': '35', 'tab': 'follower'}),
+        ('home.php?mod=follow&do=following&uid=1035', ScreenPaths.followMembers, {'uid': '1035'}),
+        ('home.php?mod=follow&do=follower&uid=1035', ScreenPaths.followMembers, {'uid': '1035', 'tab': 'follower'}),
       ]) {
         final route = '$baseUrl/$url'.parseUrlToRoute();
         expect(route?.screenPath, path, reason: url);
@@ -725,16 +731,16 @@ void main() {
       for (final (url, query) in [
         ('home.php?mod=space&do=doing', <String, String>{}),
         ('home.php?mod=space&do=doing&view=me', <String, String>{}),
-        ('home.php?mod=space&uid=35&do=doing&view=me&from=space', {'uid': '35'}),
+        ('home.php?mod=space&uid=1035&do=doing&view=me&from=space', {'uid': '1035'}),
         ('home.php?mod=space&do=doing&doid=3', {'doid': '3'}),
-        ('home.php?mod=space&uid=31&do=doing&view=me&doid=3&highlight=2', {'doid': '3'}),
+        ('home.php?mod=space&uid=1031&do=doing&view=me&doid=3&highlight=2', {'doid': '3'}),
       ]) {
         final route = '$baseUrl/$url'.parseUrlToRoute();
         expect(route?.screenPath, ScreenPaths.doing, reason: url);
         expect(route?.queryParameters, query, reason: url);
       }
       // The profile of a member is still theirs.
-      expect('$baseUrl/home.php?mod=space&uid=35'.parseUrlToRoute()?.screenPath, ScreenPaths.profile);
+      expect('$baseUrl/home.php?mod=space&uid=1035'.parseUrlToRoute()?.screenPath, ScreenPaths.profile);
     });
 
     test('a tap on a follow notice opens who followed, on the news the broadcasts, on a reply its record', () {
@@ -755,7 +761,7 @@ void main() {
       }
 
       final follower = tap('follower');
-      expect(follower, '$baseUrl/home.php?mod=space&uid=31');
+      expect(follower, '$baseUrl/home.php?mod=space&uid=1031');
       expect(follower!.parseUrlToRoute()?.screenPath, ScreenPaths.profile);
       expect(tap('follow')!.parseUrlToRoute()?.screenPath, ScreenPaths.followFeed);
       final reply = tap('comment')!.parseUrlToRoute();
@@ -775,7 +781,7 @@ void main() {
       expect(raw, isNot(matches(RegExp(r'[\w.+-]+@[\w-]+\.[a-z]{2,}'))), reason: '${file.path}: an email address');
       expect(raw, isNot(contains('/home/')), reason: file.path);
       for (final hash in RegExp(r'''(?:form)?hash["'=:\s]+(?:value=")?([0-9a-f]{8})\b''').allMatches(raw)) {
-        expect(hash.group(1), 'f1f2f3f4', reason: file.path);
+        expect(hash.group(1), 'XXXXXXXX', reason: file.path);
       }
     }
   });
@@ -831,7 +837,7 @@ void main() {
   ) async {
     final users = parseFollowListPage(_doc('follow_following')).items;
     offlineImages();
-    final friend = users.firstWhere((e) => e.uid == 35);
+    final friend = users.firstWhere((e) => e.uid == 1035);
     var toggled = 0;
     await pump(tester, FollowUserTile(friend, onToggleFollow: () => toggled++, onRemark: () {}));
     await tester.pump();

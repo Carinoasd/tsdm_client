@@ -8,6 +8,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/checkin/bloc/auto_checkin_bloc.dart';
 import 'package:tsdm_client/features/checkin/models/models.dart';
+import 'package:tsdm_client/features/checkin/utils/auto_checkin_summary.dart';
 import 'package:tsdm_client/features/checkin/utils/checkin_day.dart';
 import 'package:tsdm_client/features/multi_user/bloc/manage_account_bloc.dart';
 import 'package:tsdm_client/features/multi_user/bloc/switch_user_bloc.dart';
@@ -23,6 +24,7 @@ import 'package:tsdm_client/utils/show_dialog.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/heroes.dart';
+import 'package:tsdm_client/widgets/hour_ticker.dart';
 import 'package:tsdm_client/widgets/indicator.dart';
 
 /// Page to manage user account for multi-user target.
@@ -31,7 +33,10 @@ import 'package:tsdm_client/widgets/indicator.dart';
 /// select action in the app bar, enters selection mode where accounts can be deleted from this device together.
 class ManageAccountPage extends StatefulWidget {
   /// Constructor.
-  const ManageAccountPage({super.key});
+  const ManageAccountPage({this.clock = DateTime.now, super.key});
+
+  /// Current time, for the action that checks in the accounts left (tests pass a fake).
+  final DateTime Function() clock;
 
   @override
   State<ManageAccountPage> createState() => _ManageAccountPageState();
@@ -171,6 +176,28 @@ class _ManageAccountPageState extends State<ManageAccountPage> {
             : AppBar(
                 title: Text(tr.title),
                 actions: [
+                  // Checks in the accounts not checked in today, the automatic check-in switched off too (the bloc
+                  // always exists). Off while a run is going, which the bloc would drop, and when a press could only
+                  // fail or do nothing (hasAccountLeftToCheckIn); built again every hour, for check-in opens at 1:00.
+                  BlocBuilder<AutoCheckinBloc, AutoCheckinState>(
+                    builder: (context, checkinState) => HourTicker(
+                      clock: widget.clock,
+                      builder: (context, now) {
+                        final running =
+                            checkinState is AutoCheckinStatePreparing || checkinState is AutoCheckinStateLoading;
+                        return IconButton(
+                          icon: const Icon(Icons.domain_verification_outlined),
+                          tooltip: context.t.autoCheckinPage.checkinRemaining,
+                          onPressed: busy || running || !hasAccountLeftToCheckIn(users, now: now)
+                              ? null
+                              : () async {
+                                  context.read<AutoCheckinBloc>().add(const AutoCheckinStartRequested());
+                                  await context.pushNamed(ScreenPaths.autoCheckinDetail);
+                                },
+                        );
+                      },
+                    ),
+                  ),
                   BlocBuilder<NotificationSyncAllCubit, NotificationSyncAllState>(
                     builder: (context, syncState) {
                       final syncing =
@@ -295,7 +322,7 @@ class _UserInfoListTile extends StatelessWidget with LoggerMixin {
       return null;
     }
     for (final (user, result) in state.failed) {
-      if (user.uid == userInfo.uid && result is! CheckinResultAlreadyChecked) {
+      if (user.uid == userInfo.uid && isCheckinFailure(result)) {
         return CheckinResult.message(context, result);
       }
     }

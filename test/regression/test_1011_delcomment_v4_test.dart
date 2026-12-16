@@ -2,7 +2,7 @@
 /// form `delcomment`; G2).
 ///
 /// * Asked as a small form only once `status` lists `delcomment`; otherwise exactly as before, one request.
-/// * The recorded answer and fragment of the same window (an administrator, uid 32, on the test forum) give the same
+/// * The recorded answer and fragment of the same window (an administrator, uid 1032, on the test forum) give the same
 ///   form: the same fields sent back (`topiclist` one value), posted to the same target, the API's with `tsdmv=4`.
 /// * The forum's refusal in its words; an answer that is not the form asks the window as before and forgets the flag.
 library;
@@ -67,7 +67,7 @@ void main() {
     final forum = _Forum(
       api: v4Json('g2_delcomment.json'),
       web: v4Raw('g2_delcomment.xml'),
-      answer: {'ok': 1, 'type': 'result', 'schema': 13, 'kind': 'handle', 'uid': 32, 'message_key': 'admin_succeed'},
+      answer: {'ok': 1, 'type': 'result', 'schema': 13, 'kind': 'handle', 'uid': 1032, 'message_key': 'admin_succeed'},
     );
     final api = (await forum.repository.openDelete(tid: _tid, commentId: _comment)) as PostCommentWindowForm;
     expect(forum.reads, hasLength(1));
@@ -80,7 +80,7 @@ void main() {
 
     expect(api.form.fields, web.form.fields);
     expect(api.form.fields, containsPair('topiclist', '$_comment'));
-    expect(api.form.uid, 32);
+    expect(api.form.uid, 1032);
     expect(Uri.parse(api.form.action).queryParameters, allOf(containsPair('tsdmv', '4'), containsPair('inajax', '1')));
     expect(_withoutV4(api.form.action), _withoutV4(web.form.action));
 
@@ -99,7 +99,7 @@ void main() {
         'message': '抱歉，您没有权限删除点评',
         'message_key': 'no_privilege_delcomment',
         'login': 0,
-        'uid': 32,
+        'uid': 1032,
         'form': 'delcomment',
       },
     );
@@ -127,7 +127,7 @@ void main() {
 
   test("another account's form is never used", () async {
     knowV4Status();
-    final forum = _Forum(api: v4Json('g2_delcomment.json'), web: v4Raw('g2_delcomment.xml'), uid: 31);
+    final forum = _Forum(api: v4Json('g2_delcomment.json'), web: v4Raw('g2_delcomment.xml'), uid: 1031);
     final window = await forum.repository.openDelete(tid: _tid, commentId: _comment);
     expect(window, isA<PostCommentWindowRefused>());
     expect(forum.reads, hasLength(1));

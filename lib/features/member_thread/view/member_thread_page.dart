@@ -208,6 +208,13 @@ class _MemberThreadPageState extends State<MemberThreadPage> with SingleTickerPr
             )
           : AppCenteredList(
               builder: (context, side, _) => ListView.separated(
+                // Where the rows were scrolled to is kept in the storage of the route, for each list asked: a tab
+                // switched away from is built again once the switch is over, and opens where it was (GitHub #458); the
+                // lists of the other choice of forum, or of another account, have their own place (their top at first).
+                // Not kept alive as the tabs of a forum are: these lists scroll with the primary controller of the
+                // route (the scroll keys of a keyboard, the status bar tap of iOS), meant for one list at a time; kept,
+                // the tabs left would stay on it.
+                key: PageStorageKey((tab, state.forumOnly, state.viewerUid)),
                 physics: physics,
                 padding: side.copyWith(top: 8).add(context.safePadding()),
                 // The end of the list is its last item: built when it comes near, it asks the next page.

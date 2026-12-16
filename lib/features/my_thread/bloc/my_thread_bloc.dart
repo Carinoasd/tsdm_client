@@ -118,10 +118,12 @@ final class MyThreadBloc extends Bloc<MyThreadEvent, MyThreadState> with LoggerM
               return;
             }
             final (threadList, nextThreadPageUrl) = _parseThreadPage(v, url);
+            // A thread may show up twice when the list changed between two page loads.
+            final known = {for (final e in state.threadList) e.threadID};
             emit(
               state.copyWith(
                 status: MyThreadStatus.success,
-                threadList: [...state.threadList, ...threadList],
+                threadList: [...state.threadList, ...threadList.where((e) => !known.contains(e.threadID))],
                 threadPageNumber: state.threadPageNumber + 1,
                 nextThreadPageUrl: nextThreadPageUrl,
                 threadLoadMoreFailed: false,
@@ -159,10 +161,13 @@ final class MyThreadBloc extends Bloc<MyThreadEvent, MyThreadState> with LoggerM
               return;
             }
             final (replyList, nextReplyPageUrl) = _parseReplyPage(v, url);
+            // A reply may show up twice when the list changed between two page loads. It is told by its link, not by
+            // its thread: the tab has one row per reply, several of them in one thread.
+            final known = {for (final e in state.replyList) e.url};
             emit(
               state.copyWith(
                 status: MyThreadStatus.success,
-                replyList: [...state.replyList, ...replyList],
+                replyList: [...state.replyList, ...replyList.where((e) => !known.contains(e.url))],
                 replyPageNumber: state.replyPageNumber + 1,
                 nextReplyPageUrl: nextReplyPageUrl,
                 replyLoadMoreFailed: false,

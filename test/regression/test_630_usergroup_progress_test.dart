@@ -3,7 +3,7 @@
 /// The forum has no app API for it, so `home.php?mod=spacecp&ac=usergroup` is read as the web page: without `gid` it
 /// is about the next group (and says how many credits are missing), with `gid` about that group (and says where it
 /// starts). The samples under `test/data/usergroup_progress` are those pages of the test forum with the permission
-/// tables cut away (the account is uid 31, the groups of the default forum).
+/// tables cut away (the account is uid 1031, the groups of the default forum).
 library;
 
 import 'dart:io';
@@ -93,7 +93,7 @@ void main() {
   group('the page', () {
     test('of a credit-based group names the next group and the credits missing', () {
       final page = UserGroupPage.parse(_sample('default_member_mid'))!;
-      expect(page.uid, 31);
+      expect(page.uid, 1031);
       expect(page.mainGroupName, '高级会员');
       expect(page.credits, 700);
       expect(page.viewedGroupName, '金牌会员');
@@ -144,7 +144,7 @@ void main() {
   group('the repository', () {
     test('reads the bar from the next group and the current one', () async {
       final forum = _use('default_member_mid');
-      final progress = _right(await UserGroupProgressRepository(currentUid: () => 31).fetchProgress().run())!;
+      final progress = _right(await UserGroupProgressRepository(currentUid: () => 1031).fetchProgress().run())!;
       expect(progress.mainGroupName, '高级会员');
       expect(progress.nextName, '金牌会员');
       expect(progress.currentFrom, 500);
@@ -157,7 +157,7 @@ void main() {
 
     test('reads every group for the table', () async {
       final forum = _use('default_member_ext');
-      final progress = _right(await UserGroupProgressRepository(currentUid: () => 31).fetchDetail().run())!;
+      final progress = _right(await UserGroupProgressRepository(currentUid: () => 1031).fetchDetail().run())!;
       expect(progress.tiers.map((t) => (t.name, t.creditsFrom)), [
         ('限制会员', -9999999),
         ('新手上路', 0),
@@ -175,7 +175,7 @@ void main() {
     test('has no progress for the highest group or a special one', () async {
       for (final name in ['default_member_top', 'default_special']) {
         _use(name);
-        final repo = UserGroupProgressRepository(currentUid: () => 31);
+        final repo = UserGroupProgressRepository(currentUid: () => 1031);
         expect(_right(await repo.fetchProgress().run()), isNull, reason: name);
         expect(_right(await repo.fetchDetail().run()), isNull, reason: name);
         await getIt.unregister<NetClientProvider>();
@@ -184,15 +184,15 @@ void main() {
 
     test('never answers with the page of another account', () async {
       _use('default_member_mid');
-      final result = await UserGroupProgressRepository(currentUid: () => 32).fetchProgress().run();
+      final result = await UserGroupProgressRepository(currentUid: () => 1032).fetchProgress().run();
       expect(result.swap().getOrElse((_) => throw StateError('expected a failure')), isA<IdentityChangedException>());
     });
 
     test('never answers once the account changed meanwhile', () async {
       _use('default_member_mid');
-      var uid = 31;
+      var uid = 1031;
       final future = UserGroupProgressRepository(currentUid: () => uid).fetchProgress().run();
-      uid = 32;
+      uid = 1032;
       final result = await future;
       expect(result.isLeft(), isTrue);
     });

@@ -4,6 +4,7 @@ import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/post/models/poll_create.dart';
 import 'package:tsdm_client/features/post/repository/poll_create_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 /// Status of the poll creation page.
 enum PollCreateStatus {
@@ -98,7 +99,7 @@ final class PollCreateState {
 ///
 /// Before the POST a fresh form of the same account and forum is fetched and the confirmed poll is checked against
 /// it. The session ends when the page leaves ([endSession], the route predicate) or the account changes.
-final class PollCreateCubit extends Cubit<PollCreateState> {
+final class PollCreateCubit extends Cubit<PollCreateState> with DropEmitAfterClose {
   /// Constructor.
   PollCreateCubit({
     required PollCreateRepository repository,

@@ -340,7 +340,7 @@ void main() {
         (status: 200, data: {'ok': 1, 'api': 1}),
       ]) {
         FormPostRepository.resetAbsence();
-        expect(await probe(other), isA<FormPostAbsent>(), reason: '$other');
+        expect(await probe(other), isA<FormPostUnanswered>(), reason: '$other');
         expect(await probe(_jsonAnswer()), isA<FormPostAvailable>(), reason: '$other: asked again');
       }
     });

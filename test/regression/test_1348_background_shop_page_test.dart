@@ -31,8 +31,8 @@ Map<String, dynamic> _fixture(String name) =>
 
 Map<String, dynamic> _result(String key, {int ok = 0}) => {
   'ok': ok,
-  'uid': 31,
-  'formhash': 'f1f2f3f4',
+  'uid': 1031,
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': 'message',
@@ -109,7 +109,7 @@ void main() {
       got.add(url);
       return reply();
     },
-    currentUid: () => 31,
+    currentUid: () => 1031,
   );
 
   Future<void> pump(WidgetTester tester, {Size size = const Size(900, 2600), double textScale = 1}) async {

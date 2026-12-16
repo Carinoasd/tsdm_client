@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/profile/models/secondary_title.dart';
 import 'package:tsdm_client/features/profile/repository/my_titles_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// Loading status of the secondary title of the current account.
@@ -69,7 +71,7 @@ final class CurrentTitleState {
 ///
 /// Every account change drops the known title at once and discards answers of requests started for the previous
 /// account.
-final class CurrentTitleCubit extends Cubit<CurrentTitleState> with LoggerMixin {
+final class CurrentTitleCubit extends Cubit<CurrentTitleState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   ///
   /// [currentUid] is the verified current account, [authStatus] its changes; [fetchTitles] reads the titles page of
@@ -140,7 +142,7 @@ final class CurrentTitleCubit extends Cubit<CurrentTitleState> with LoggerMixin 
     emit(CurrentTitleState(uid: uid, status: CurrentTitleStatus.loading, title: state.title));
     final result = await _fetchTitles().run();
     if (isClosed || generation != _generation || _currentUid() != uid) {
-      debug('drop the title read for uid $uid: the account changed meanwhile');
+      debug('drop the title read for uid ${"$uid".obscured(4)}: the account changed meanwhile');
       return;
     }
     switch (result) {

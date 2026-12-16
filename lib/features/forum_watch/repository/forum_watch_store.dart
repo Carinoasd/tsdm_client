@@ -150,7 +150,8 @@ final class ForumWatchStore with LoggerMixin {
     try {
       return jsonDecode(raw);
     } on FormatException catch (e) {
-      warning('forum watch row not readable, starting over: $e');
+      // Not the row it quotes: the authors of the threads found (other members) and the keywords of the user.
+      warning('forum watch row not readable, starting over: ${errorWithoutQuote(e)}');
       return null;
     }
   }

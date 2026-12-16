@@ -10,6 +10,7 @@ import 'package:tsdm_client/features/pokemon/repository/skill_order_store.dart';
 import 'package:tsdm_client/features/pokemon/utils/action_feedback.dart';
 import 'package:tsdm_client/features/pokemon/utils/item_merge.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// Loading status of a battle.
@@ -146,7 +147,7 @@ enum BattleResumeResult {
 }
 
 /// Cubit of a battle: starts/renews it and runs turn/action requests.
-class BattleCubit extends Cubit<BattleState> with LoggerMixin {
+class BattleCubit extends Cubit<BattleState> with LoggerMixin, DropEmitAfterClose {
   /// [repository] and [skillOrder] are injectable for tests.
   BattleCubit({PokemonRepository? repository, SkillOrderStore? skillOrder})
     : _repository = repository ?? PokemonRepository(),

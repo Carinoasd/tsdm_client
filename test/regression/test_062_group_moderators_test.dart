@@ -20,8 +20,8 @@ void main() {
     final groups = buildGroupListFromDocument(parseHtmlDocument(_data('forum_index_x5.html')));
     final byName = {for (final g in groups) g.name: g};
     expect(byName['我收藏的版块']?.moderators, isEmpty);
-    expect(byName['天使·后花园']?.moderators, ['琴吹紬', '捕风巫', 'cu', '未梓林']);
-    expect(byName['天使·综合区']?.moderators, ['雪色物語']);
+    expect(byName['天使·后花园']?.moderators, ['Nym014', 'Nym013', 'Nym028', 'Nym031']);
+    expect(byName['天使·综合区']?.moderators, ['Nym015']);
   });
 
   testWidgets('the row lists the names after the label and disappears when empty', (tester) async {

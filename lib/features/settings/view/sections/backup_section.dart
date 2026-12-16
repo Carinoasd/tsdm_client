@@ -37,7 +37,9 @@ class _BackupSection extends StatelessWidget {
               }
             } on Object catch (e, st) {
               // The copy failed (the database busy for too long, no space left…): say so, the data stays as it was.
-              talker.handle(e, st, 'failed to export the backup');
+              // Not handled with its own text: a file error names the file chosen or the copy next to the database,
+              // a sqlite error the copy it was written to, under the home directory.
+              warnWithoutQuote('failed to export the backup', e, st);
               if (context.mounted) {
                 showSnackBar(context: context, message: tr.exportDataFailed);
               }

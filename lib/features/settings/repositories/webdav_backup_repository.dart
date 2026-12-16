@@ -230,7 +230,9 @@ final class WebdavBackupStore with LoggerMixin {
       }
       return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     } on Object catch (e) {
-      warning('webdav: can not read ${file.uri.pathSegments.last}: $e');
+      // Not the error's own text: a FormatException quotes the settings (the address, the user name), a file error
+      // the path of the file.
+      warning('webdav: can not read ${file.uri.pathSegments.last}: ${errorWithoutQuote(e)}');
       return null;
     }
   }
@@ -482,7 +484,7 @@ final class WebdavBackupRepository with LoggerMixin {
       await _prune(client, dir, config.keep, uploaded: name);
     } on Object catch (e) {
       // The upload is done; old files stay until the next backup.
-      warning('webdav: pruning old backups failed: $e');
+      warning('webdav: pruning old backups failed: ${webdavErrorText(e)}');
     }
     return WebdavBackupFile(name: name, createdAt: time, withAccounts: secretsPassword != null, size: bytes.length);
   }
@@ -526,7 +528,7 @@ final class WebdavBackupRepository with LoggerMixin {
         }
       }
     } on Object catch (e) {
-      warning('webdav: can not clean old downloads: $e');
+      warning('webdav: can not clean old downloads: ${errorWithoutQuote(e)}');
     }
   }
 
@@ -562,7 +564,7 @@ final class WebdavBackupRepository with LoggerMixin {
       await backupNow();
       return true;
     } on Object catch (e, st) {
-      warning('webdav: automatic backup failed: $e');
+      warning('webdav: automatic backup failed: ${webdavErrorText(e)}');
       debug('$st');
       return false;
     }

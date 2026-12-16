@@ -8,8 +8,9 @@
 /// 2. withdrawing reads the confirmation page and sends the form it serves, once, and keeps the forum's reply; a
 ///    reason the forum gives instead, a page that changed (another record, another notice, the record's terms) sends
 ///    nothing and shows the page as it is now;
-/// 3. the page reads the confirmation page before the dialog, showing the wait: its notice is shown with the record, a
-///    reason it gives instead ends there, a failed read says so (not "unsupported"); the forum's reply is shown.
+/// 3. the page reads the confirmation page before the dialog, showing the wait: the refresh and F5 reload nothing
+///    meanwhile, its notice is shown with the record, a reason it gives instead ends there, a failed read says so (not
+///    "unsupported"); the forum's reply is shown.
 ///
 /// Pages after the bank plugin's own templates and language strings (`fix_outform`, `var_error`, `pass_error`);
 /// nothing is sent.
@@ -18,12 +19,14 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/bank/cubit/bank_cubit.dart';
 import 'package:tsdm_client/features/bank/models/bank_data.dart';
 import 'package:tsdm_client/features/bank/repository/bank_repository.dart';
 import 'package:tsdm_client/features/bank/view/bank_page.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:universal_html/parsing.dart';
@@ -293,6 +296,8 @@ void main() {
     late List<Map<String, String>> posts;
     late Future<String> Function(int noid) confirmation;
     late String answer;
+    // The pages of the bank read, the confirmation pages aside.
+    late int loads;
 
     Future<void> pump(WidgetTester tester, {AppLocale locale = AppLocale.en, bool settle = true}) async {
       // Outside the test's fake clock: switching the locale loads it for real.
@@ -300,8 +305,9 @@ void main() {
       final repo = BankRepository(
         getPage: (url) async {
           final query = Uri.parse(url).queryParameters;
-          if (query['action'] != 'fix') return bankDirectoryFixture();
           if (query['op'] == 'out') return confirmation(int.parse(query['noid']!));
+          loads++;
+          if (query['action'] != 'fix') return bankDirectoryFixture();
           return bankServiceFixture(BankService.term, records: _record(7));
         },
         postForm: (url, body) async {
@@ -313,7 +319,11 @@ void main() {
       addTearDown(cubit.close);
       await tester.pumpWidget(
         TranslationProvider(
-          child: MaterialApp(home: BankPage(controller: cubit)),
+          child: MaterialApp(
+            // The keys of the desktop app: F5 reloads as the refresh button does.
+            builder: (context, child) => KeyboardShortcutsHost(onSearch: () {}, onSettings: () {}, child: child!),
+            home: BankPage(controller: cubit),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -331,6 +341,7 @@ void main() {
       posts = [];
       confirmation = (noid) async => _confirmation(noid);
       answer = '';
+      loads = 0;
     });
     tearDown(() async => LocaleSettings.setLocale(AppLocale.en));
 
@@ -371,6 +382,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('bank-service-reading')), findsNothing);
       expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the refresh and F5 reload nothing while the confirmation page is read: the dialog still opens', (
+      tester,
+    ) async {
+      KeyboardShortcutsHost.enabledOverride = true;
+      addTearDown(() => KeyboardShortcutsHost.enabledOverride = null);
+      final page = Completer<String>();
+      confirmation = (_) => page.future;
+      await pump(tester, settle: false);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('bank-service-reading')), findsOneWidget);
+      final before = loads;
+      await tester.tap(find.byTooltip(t.bank.refresh));
+      await tester.pump();
+      expect(loads, before, reason: 'a reload would replace the record the confirmation is read for');
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await tester.pump();
+      expect(loads, before, reason: 'F5 neither');
+      page.complete(_confirmation(7));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget, reason: "the record's dialog opens");
+      expect(find.descendant(of: find.byType(AlertDialog), matching: find.text(_notice)), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 

@@ -64,6 +64,7 @@ import 'package:tsdm_client/widgets/adaptive_ink_response.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/cached_image/cached_image.dart';
 import 'package:tsdm_client/widgets/card/lock_card/locked_card.dart';
+import 'package:tsdm_client/widgets/card/lock_card/reply_to_thread_scope.dart';
 import 'package:tsdm_client/widgets/card/packet_card.dart';
 import 'package:tsdm_client/widgets/card/poll_card.dart';
 import 'package:tsdm_client/widgets/card/post_card/floor_label.dart';
@@ -72,7 +73,6 @@ import 'package:tsdm_client/widgets/card/rate_card.dart';
 import 'package:tsdm_client/widgets/copy_content_dialog.dart';
 import 'package:tsdm_client/widgets/heroes.dart';
 import 'package:tsdm_client/widgets/munched_html.dart';
-import 'package:universal_html/html.dart' as uh;
 import 'package:universal_html/parsing.dart';
 
 part 'post_card_menu.dart';
@@ -116,7 +116,8 @@ class PostCard extends StatefulWidget {
   final void Function(int stand)? onJoinDebate;
 
   /// Open the reply to the thread: the exchange card of the first floor offers it when the forum's exchange plugin
-  /// takes no exchange before the account replied. Null where the account cannot reply now.
+  /// takes no exchange before the account replied, and so does a part of the content hidden until the account replies.
+  /// Null where the account cannot reply now.
   final VoidCallback? onReplyToThread;
 
   /// Manage this floor as a moderator (warn, hide, delete the reply); null where the account does not moderate the
@@ -612,25 +613,13 @@ class _PostCardState extends State<PostCard> with LoggerMixin {
       case _PostCardActions.openInBrowser:
         await launchExternalUrl(Uri.parse(widget.post.shareLink!));
       case _PostCardActions.openAndCopy:
-        final data =
-            parseHtmlDocument(widget.post.data).body?.childNodes
-                .map(
-                  (e) => switch (e.nodeType) {
-                    uh.Node.TEXT_NODE => e.text!.trim(),
-                    uh.Node.ELEMENT_NODE => () {
-                      final x = e as uh.Element;
-                      if (x.tagName.toLowerCase() == 'script') {
-                        return null;
-                      }
-                      return x.innerText.trim();
-                    }(),
-                    _ => null,
-                  },
-                )
-                .whereType<String>()
-                .join() ??
-            '';
-        await showCopySelectContentDialog(context: context, data: data);
+        // The text "copy as plain text" writes: the floor's content without what the page hides (the jammer text, the
+        // tips, the scripts) or what the card shows on its own (the last edit line, the rates). Opened with an empty
+        // text too, so the tap never seems to do nothing.
+        await showCopySelectContentDialog(
+          context: context,
+          data: postHtmlToText(widget.post.data, format: PostExportFormat.plainText, labels: exportLabelsOf(context)),
+        );
       case _PostCardActions.copyAsPlainText:
         await copyPostAsText(context, widget.post, PostExportFormat.plainText);
       case _PostCardActions.copyAsMarkdown:
@@ -885,7 +874,19 @@ class _PostCardState extends State<PostCard> with LoggerMixin {
             onJoinDebate: isOfflineFloor(context) ? null : widget.onJoinDebate,
             webUrl: widget.post.shareLink,
           ),
-        _buildPostBody(context),
+        // A part of the content hidden until the account replies offers the reply too: its card is munched with the
+        // content and kept, it takes the reply from here. Not to a guest: a guest's page has the reply form all the
+        // same (the forum asks for a login in it), the reply bar sends nothing before a login. The account is only
+        // looked at when there is a reply to offer: a card shown outside the thread page has none.
+        ReplyToThreadScope(
+          onReplyToThread:
+              widget.onReplyToThread == null ||
+                  isOfflineFloor(context) ||
+                  context.readOrNull<AuthenticationRepository>()?.currentUser == null
+              ? null
+              : widget.onReplyToThread,
+          child: _buildPostBody(context),
+        ),
         // 红包 if any.
         if (widget.post.locked.isNotEmpty)
           ...widget.post.locked
@@ -1021,7 +1022,8 @@ class _BlockedAvatar extends StatelessWidget {
 /// author's floors only as well). When that floor is not known
 /// (plugin 2.8.4 works it out even for threads that count floors one by one, but gives 0 when it cannot: posted in
 /// the same second, floors the viewer cannot see, reply counts that do not add up; the web page never tells it):
-/// "推荐" alone, nothing to tap.
+/// "推荐" alone. With a link ([Post.shareLink]), a tap copies it, offline too, as the web page's floor number does; a
+/// hot reply going to its floor copies it on a long press or a secondary click instead. Without a link: a plain label.
 class _FloorBadge extends StatelessWidget {
   const _FloorBadge(this.post);
 
@@ -1066,15 +1068,31 @@ class _FloorBadge extends StatelessWidget {
       ),
     );
     final link = post.shareLink;
-    if (!post.hot || post.hotFloor == null || link == null || isOfflineFloor(context)) {
+    if (link == null) {
       return badge;
     }
-    return Tooltip(
-      message: context.t.postCard.jumpToHotFloor,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () async => _goToFloor(context, link),
-        child: badge,
+    // The floor number of the web page is the floor's link, and a click on it copies it. Offline too: a copy needs no
+    // network, unlike the jump of a hot reply, whose tap goes to its floor: its link is copied by a long press or a
+    // secondary click.
+    Future<void> copy() async => copyToClipboard(context, link);
+    final jump = post.hot && post.hotFloor != null && !isOfflineFloor(context);
+    return Semantics(
+      button: true,
+      onLongPressHint: jump ? context.t.postCard.share : null,
+      child: Tooltip(
+        message: jump ? context.t.postCard.jumpToHotFloor : context.t.postCard.share,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: jump ? () async => _goToFloor(context, link) : copy,
+          onLongPress: jump ? copy : null,
+          onSecondaryTap: jump ? copy : null,
+          // The 48 box of the app's small targets, the badge at its top end where it was: the header is that tall for
+          // the avatar already.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Align(alignment: AlignmentDirectional.topEnd, widthFactor: 1, heightFactor: 1, child: badge),
+          ),
+        ),
       ),
     );
   }

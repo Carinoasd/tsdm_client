@@ -537,7 +537,7 @@ ParsedForumForm _parseNoticeIgnoreForm(String raw, {required NoticeIgnoreTarget 
 /// The privacy filter page of plugin 4.0.0 [json] (`type: privacy_filter`, `schema` 55) as the form the web page parses
 /// to ([parsePrivacyFilterPage]): the hidden fields of `submit`, every friend group of `groups` (checked as served) and
 /// every rule of `feeds` and `notices` (all checked: they are the rules there are), each with its field name and value
-/// as served and the text the web page prints next to its box (`话题回复 (ag_low2)`).
+/// as served and the text the web page prints next to its box (`话题回复 (Trudy)`).
 ///
 /// Fails closed like the page parser: a form posting elsewhere, without a `formhash` or its flag, a field name that is
 /// not a filter box, give [NoticeIgnoreFailure.unknownForm]. Never throws anything but the internal rejection.

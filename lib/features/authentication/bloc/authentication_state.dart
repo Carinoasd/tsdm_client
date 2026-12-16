@@ -37,6 +37,7 @@ final class AuthenticationState with AuthenticationStateMappable {
   /// Useless unless is going to login.
   final LoginHash? loginHash;
 
-  /// Exception happened in login.
+  /// Why the last login or form load failed: a refused login stays through the form loaded after it, until the next
+  /// attempt or a form load asked for.
   final AppException? loginException;
 }

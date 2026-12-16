@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:tsdm_client/extensions/string.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 part 'points_changes_cubit.mapper.dart';
 
@@ -26,7 +27,7 @@ final class PointsChangesValue with PointsChangesValueMappable {
   ///
   /// The value is ten `D`-separated segments: an unknown leading segment, 威望,
   /// 天使币, 宣传, 天然, 腹黑, 精灵, 福袋, 通关文牒 and the trailing uid. For
-  /// example `0D1D1D0D0D0D0D0D0D2234424` is 威望 +1 and 天使币 +1. Returns null
+  /// example `0D1D1D0D0D0D0D0D0D1443` is 威望 +1 and 天使币 +1. Returns null
   /// when the value is not in that shape.
   static PointsChangesValue? fromCreditNotice(String value) {
     final segments = value.split('D');
@@ -82,7 +83,7 @@ final class PointsChangesValue with PointsChangesValueMappable {
 }
 
 /// Cubit of user points changes events.
-final class PointsChangesCubit extends Cubit<PointsChangesValue> {
+final class PointsChangesCubit extends Cubit<PointsChangesValue> with DropEmitAfterClose {
   /// Constructor.
   PointsChangesCubit() : super(PointsChangesValue.empty);
 

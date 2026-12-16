@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/features/poll/cubit/poll_cubit.dart';
 import 'package:tsdm_client/features/poll/models/forum_poll.dart';
 import 'package:tsdm_client/features/poll/repository/poll_repository.dart';
@@ -16,7 +16,6 @@ import 'package:tsdm_client/features/thread/v1/bloc/thread_bloc.dart';
 import 'package:tsdm_client/features/thread/v1/utils/offline_floor.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
-import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
@@ -279,6 +278,12 @@ class _PollCardState extends State<PollCard> {
     super.dispose();
   }
 
+  /// The poll again, as its refresh button asks: nothing while the card asks the forum (a load or a vote).
+  void _refresh() {
+    if (_cubit.state.busy) return;
+    unawaited(_cubit.load());
+  }
+
   /// Open the login page, then load the poll when the account in use is still the same one.
   ///
   /// A login of another account changes the account: the thread page reloads with its floors once it shows again, a
@@ -292,7 +297,7 @@ class _PollCardState extends State<PollCard> {
     final uid = auth.effectiveCurrentUid;
     _loginPages++;
     try {
-      await context.pushNamed(ScreenPaths.login);
+      await pushLoginAgain(context);
     } finally {
       _loginPages--;
     }
@@ -475,7 +480,10 @@ class _PollCardState extends State<PollCard> {
                     ),
                 if (!offline)
                   TextButton.icon(
-                    onPressed: state.busy ? null : _cubit.load,
+                    // Never turned off: a button turned off hands the keyboard focus to the control before it, where
+                    // the next Enter does something else. A press meanwhile does nothing (_refresh); the spinner of
+                    // the header shows the request.
+                    onPressed: _refresh,
                     icon: const Icon(Icons.refresh),
                     label: Text(tr.refresh),
                   ),

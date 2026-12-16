@@ -7,11 +7,12 @@ extension _ThreadPageMenu on _ThreadPageState {
   ///
   /// Made each time the menu opens, from what is true then (the thread favorited or put aside meanwhile, the batch
   /// rating answered): everything is read, nothing watched, and no item needs the page built again to say the right
-  /// thing. [context] is the page's, under its blocs; it outlives the menu.
+  /// thing. [context] is the page's, under its blocs; it outlives the menu. [menuContext] is the menu button's, below
+  /// the page's actions: the refresh marks their reloads with it, as F5 does ([KeyboardPageActions.markReload]).
   ///
   /// The conditions are what they were when the items stood in one list: nothing that needs the network on floors
   /// read back offline, nothing of the account without one.
-  List<MenuCustomItem> _pageMenuItems(BuildContext context, String threadUrl) {
+  List<MenuCustomItem> _pageMenuItems(BuildContext context, String threadUrl, BuildContext menuContext) {
     final bloc = context.read<ThreadBloc>();
     final state = bloc.state;
     final t = context.t;
@@ -58,11 +59,22 @@ extension _ThreadPageMenu on _ThreadPageState {
         description: t.networkList.actionBackToTop,
         onSelected: () async => _backToTop(context),
       ),
+      // The End key's way to the end, for touch: the list has no scroll bar to drag there.
+      if (hasFloors)
+        MenuCustomItem(
+          id: 'to-bottom',
+          icon: Icons.vertical_align_bottom_outlined,
+          description: t.networkList.actionToBottom,
+          onSelected: () => _toLastFloor(context),
+        ),
       MenuCustomItem(
         id: 'refresh',
         icon: Icons.refresh_outlined,
         description: t.networkList.actionRefresh,
-        onSelected: () => bloc.add(_refreshEvent()),
+        onSelected: () {
+          KeyboardPageActions.markReload(menuContext);
+          _refreshInPlace();
+        },
       ),
     ];
 
@@ -179,6 +191,36 @@ extension _ThreadPageMenu on _ThreadPageState {
                 )
               : item,
     ];
+  }
+
+  /// Go to the last floor of the thread, landing on the floor; the End key goes here too ([_toEnd]).
+  ///
+  /// With pages after the floors on screen, the last page is asked (past it) and the list lands on its last floor
+  /// ([_landOnLastPost]), as when the thread is opened at its last floor. Not while the floors are shown newest first:
+  /// that landing goes to the newest floor, at the top of the first page, while the end of the list is the oldest
+  /// floor; the last page is opened as the End key opens it. With nothing more to load the list jumps to its last
+  /// floor: an animation to the end of the list stops short of it while the floors on the way are laid out (their
+  /// heights replace the ones the list guessed).
+  ///
+  /// A jump to a floor: the floor read last time, held as the reading position while the page opened at the start of
+  /// the thread ([_heldPosition]), is let go here. Nothing else would: the landing and the list's jump are no scroll of
+  /// the user's own, and a page asked is no floor jumped to. Let go at once: no floor is kept while the page loads
+  /// ([_onTopFloorChanged]), and a load that fails leaves what was kept.
+  void _toLastFloor(BuildContext context) {
+    _heldPosition = null;
+    final bloc = context.read<ThreadBloc>();
+    final state = bloc.state;
+    if (state.canLoadMore && state.shownNewestFirst) {
+      unawaited(_scrollToBottom(context));
+      return;
+    }
+    _appBarCollapser.show();
+    if (state.canLoadMore) {
+      _landOnLastPost = true;
+      bloc.add(const ThreadJumpPageRequested(lastPageAsked, pageFallback: 1));
+    } else if (state.postList.lastOrNull case final last?) {
+      _postListKey.currentState?.revealPost(last.postID);
+    }
   }
 
   bool _follows(BuildContext context, String tid) {

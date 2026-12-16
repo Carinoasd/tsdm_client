@@ -71,18 +71,18 @@ void main() {
   });
 
   test('the links of the forum route as before', () {
-    final thread = 'https://www.tsdm39.com/forum.php?mod=viewthread&tid=123&page=2&authorid=31#pid456'
+    final thread = 'https://www.tsdm39.com/forum.php?mod=viewthread&tid=123&page=2&authorid=1031#pid456'
         .parseUrlToRoute()!;
     expect(thread.screenPath, ScreenPaths.threadV1);
     expect(thread.queryParameters['tid'], '123');
     expect(thread.queryParameters['pageNumber'], '2');
-    expect(thread.queryParameters['onlyVisibleUid'], '31');
+    expect(thread.queryParameters['onlyVisibleUid'], '1031');
     expect(thread.queryParameters['pid'], '456');
     final forum = 'forum.php?mod=forumdisplay&fid=8&filter=typeid&typeid=3'.parseUrlToRoute()!;
     expect(forum.screenPath, ScreenPaths.forum);
     expect(forum.pathParameters['fid'], '8');
     expect(forum.queryParameters['threadTypeID'], '3');
-    expect('home.php?mod=space&uid=31'.parseUrlToRoute()?.queryParameters['uid'], '31');
+    expect('home.php?mod=space&uid=1031'.parseUrlToRoute()?.queryParameters['uid'], '1031');
     expect('home.php?mod=space&username=abc'.parseUrlToRoute()?.queryParameters['username'], 'abc');
     expect('forum.php?gid=1'.parseUrlToRoute()?.pathParameters['gid'], '1');
     // An empty value names nothing else either: as before.

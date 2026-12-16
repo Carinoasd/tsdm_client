@@ -20,7 +20,7 @@ import 'package:tsdm_client/routes/screen_paths.dart';
 
 Map<String, dynamic> _form(String plugin, String action) => {
   'url': 'plugin.php?id=$plugin&action=$action',
-  'fields': {'formhash': 'abcd1234'},
+  'fields': {'formhash': 'XXXXXXXX'},
 };
 
 Map<String, dynamic> _grant(int can) => {

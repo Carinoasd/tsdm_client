@@ -158,7 +158,7 @@ void main() {
     failMethod = null;
     await helper.init();
     expect(trayManager.hasListeners, isTrue);
-    expect(menuLabels(), contains('👥 管理帳戶'));
+    expect(menuLabels(), contains('👥 管理帳號'));
   });
 
   test('concurrent initialization creates one icon and replaces stale cached bytes', () async {

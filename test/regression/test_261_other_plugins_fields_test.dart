@@ -35,9 +35,9 @@ Map<String, dynamic> _json(String name) =>
     jsonDecode(File('$_dir/post_v16_$name.json').readAsStringSync()) as Map<String, dynamic>;
 
 /// A web page of the account [uid] whose `form#postform` holds [form]; [outside] goes after the form.
-String _page(String form, {int uid = 31, String outside = ''}) =>
+String _page(String form, {int uid = 1031, String outside = ''}) =>
     "<html><head><script>var discuz_uid = '$uid';</script></head><body>"
-    '<form id="postform" method="post"><input type="hidden" name="formhash" value="f1f2f3f4">$form</form>$outside'
+    '<form id="postform" method="post"><input type="hidden" name="formhash" value="XXXXXXXX">$form</form>$outside'
     '</body></html>';
 
 /// The tag fields the test forum's tag plugin prints on the edit of a tagged thread's first post (`post_top`).
@@ -53,8 +53,8 @@ Map<String, dynamic> _redirectTo(int tid) => {
   'ok': 1,
   'api': 1,
   'time': 1792705300,
-  'uid': 31,
-  'formhash': 'f1f2f3f4',
+  'uid': 1031,
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': 'redirect',
@@ -80,7 +80,7 @@ final class _Harness {
   final posts = <(String, Map<String, String>)>[];
 
   late final repo = PostEditRepository.withTransport(
-    currentUid: () => 31,
+    currentUid: () => 1031,
     getPage: (url) async {
       gets.add(url);
       if (url.contains('tsdmapp=json')) return right(_response(api));
@@ -242,7 +242,7 @@ void main() {
     });
 
     test("a page served to another account is no page of this editor's", () async {
-      final harness = _Harness(api: _json('edit_first'), web: _page(_tagFields, uid: 32));
+      final harness = _Harness(api: _json('edit_first'), web: _page(_tagFields, uid: 1032));
       final answer = await harness.repo.fetchForm(_editUrl).run();
       expect(answer.getLeft().toNullable(), isA<IdentityChangedException>());
     });

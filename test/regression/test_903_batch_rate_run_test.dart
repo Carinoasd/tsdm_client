@@ -23,7 +23,7 @@ import 'package:tsdm_client/instance.dart';
 Map<String, dynamic> _fixture(String name) =>
     jsonDecode(File('test/data/tsdmapp_390/$name.json').readAsStringSync()) as Map<String, dynamic>;
 
-Map<String, dynamic> _step(Map<String, String> values, {int uid = 31}) => {
+Map<String, dynamic> _step(Map<String, String> values, {int uid = 1031}) => {
   ..._fixture('batchrate_run_step'),
   'uid': uid,
   'values': values,
@@ -51,7 +51,7 @@ void main() {
         (true, null, 52, 0, null),
       );
       expect(made.links.run!.url, '$baseUrl/plugin.php?id=batchrate:run');
-      expect(made.links.run!.fields, {'formhash': 'f1f2f3f4'});
+      expect(made.links.run!.fields, {'formhash': 'XXXXXXXX'});
       expect(made.links.resultUrl, '$baseUrl/plugin.php?id=batchrate:rate&brmode=result&batchid=52');
       final running = BatchRateBatchPage.fromJson(_fixture('batchrate_continue'))!;
       expect((running.run, running.batch.batchId, running.batch.canContinue), (true, 11, true));
@@ -75,7 +75,7 @@ void main() {
           posted.add((url, data));
           return answers.removeAt(0);
         },
-        currentUid: () => 31,
+        currentUid: () => 1031,
       );
       final form = BatchRateBatchPage.fromJson(_fixture('batchrate_batch_made'))!.links.run!;
       final a = (await repo.run(form, 52) as BatchRateAnswered<BatchRateStep>).value;
@@ -88,7 +88,7 @@ void main() {
       expect((d.ok, d.finished, d.done), (true, true, 3));
       await expectLater(repo.run(form, 52), throwsA(isA<Exception>()));
       expect(posted, hasLength(5));
-      expect(posted.map((e) => e.$2), everyElement(equals({'formhash': 'f1f2f3f4', 'batchid': '52'})));
+      expect(posted.map((e) => e.$2), everyElement(equals({'formhash': 'XXXXXXXX', 'batchid': '52'})));
     });
   });
 
@@ -110,7 +110,7 @@ void main() {
               return _fixture('batchrate_result_done');
             },
             post: (_, _) async => answers.removeAt(0),
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -139,7 +139,7 @@ void main() {
               posts++;
               return answers.removeAt(0);
             },
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -173,7 +173,7 @@ void main() {
                   ? _step({'done': '3', 'total': '10', 'remaining': '6', 'finished': '0'})
                   : await pending.future;
             },
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -196,7 +196,7 @@ void main() {
               posts++;
               return posts == 1 ? _step({'done': '1', 'total': '6', 'finished': '0'}) : await pending.future;
             },
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -218,7 +218,7 @@ void main() {
             ask: (_) async => null,
             get: (_) async => _fixture('batchrate_result_done'),
             post: (_, _) async => answers.removeAt(0),
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -239,7 +239,7 @@ void main() {
               posts++;
               return _step({'done': '2', 'total': '4', 'remaining': '2', 'finished': '0'});
             },
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -255,7 +255,7 @@ void main() {
             ask: (_) async => null,
             get: (_) async => null,
             post: (_, _) async => _step({'done': '2'}, uid: 99),
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );

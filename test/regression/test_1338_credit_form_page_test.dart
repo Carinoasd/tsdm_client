@@ -29,7 +29,7 @@ import 'package:tsdm_client/shared/providers/net_client_provider/net_client_prov
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 Map<String, dynamic> _result(String name) => Map<String, dynamic>.from(v4Json('credit_results_v13.json')[name] as Map);
 
@@ -41,7 +41,7 @@ V4Forum _forum(CreditFormKind kind, V4Reply post) => V4Forum(
 );
 
 /// The transfer page answered as recorded, with formhash [hash] and the balance lowered by [spent].
-Map<String, dynamic> _transferPage({String hash = 'f1f2f3f4', int spent = 0}) {
+Map<String, dynamic> _transferPage({String hash = 'XXXXXXXX', int spent = 0}) {
   final json = v4Json('credit_transfer_v72.json');
   ((json['submit'] as Map)['fields'] as Map)['formhash'] = hash;
   json['balance'] = (json['balance'] as int) - spent;
@@ -226,7 +226,7 @@ void main() {
     final forum = V4Forum(
       (o) => o.method == 'POST'
           ? const V4Reply('<html>System Error</html>', status: 503)
-          : V4Reply(_transferPage(hash: gets++ == 0 ? 'f1f2f3f4' : 'a1a2a3a4')),
+          : V4Reply(_transferPage(hash: gets++ == 0 ? 'XXXXXXXX' : 'a1a2a3a4')),
     );
     await _open(tester, CreditFormKind.transfer, forum, onWritten: () => written++);
     await _sendTransfer(tester);
@@ -290,7 +290,7 @@ void main() {
         final forum = V4Forum(
           (o) => o.method == 'POST'
               ? const V4Reply('<html>System Error</html>', status: 503)
-              : V4Reply(gets++ == 0 ? page(hash: 'f1f2f3f4') : second),
+              : V4Reply(gets++ == 0 ? page(hash: 'XXXXXXXX') : second),
         );
         await _open(tester, CreditFormKind.exchange, forum, onWritten: () => written++);
         await tester.enterText(_field(tr.amount), '5');

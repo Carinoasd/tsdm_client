@@ -59,10 +59,14 @@ final class LatestThreadBloc extends Bloc<LatestThreadEvent, LatestThreadState> 
               return;
             }
             final (threadList, nextPageUrl) = _parsePage(v, url);
+            // A row may show up twice when new posts moved the list between two page loads. A row is told by what
+            // it opens, not by its thread: the list of the account's replies has one row per reply, several of them
+            // in one thread.
+            final known = {for (final e in state.threadList) ?e.url};
             emit(
               state.copyWith(
                 status: LatestThreadStatus.success,
-                threadList: [...state.threadList, ...?threadList],
+                threadList: [...state.threadList, ...?threadList?.where((e) => !known.contains(e.url))],
                 pageNumber: state.pageNumber + 1,
                 nextPageUrl: nextPageUrl,
                 loadingMore: false,

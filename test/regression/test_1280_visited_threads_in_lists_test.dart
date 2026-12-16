@@ -53,7 +53,7 @@ import 'package:tsdm_client/utils/html/author_style.dart';
 import 'package:tsdm_client/widgets/card/thread_card/thread_card.dart';
 import 'package:universal_html/parsing.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 /// A [MemoryReadingProgressStore] that counts the watches asked of it.
 final class _CountingStore implements ReadingProgressStore {
@@ -67,7 +67,8 @@ final class _CountingStore implements ReadingProgressStore {
   }
 
   @override
-  Future<void> save(int uid, int tid, ReadingProgress progress) => _inner.save(uid, tid, progress);
+  Future<void> save(int uid, int tid, ReadingProgress progress, {bool placeOnly = false}) =>
+      _inner.save(uid, tid, progress, placeOnly: placeOnly);
 }
 
 /// No image is loaded: the avatars fail at once, nothing goes to the network.

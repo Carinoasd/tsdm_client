@@ -12,6 +12,7 @@ import 'package:tsdm_client/features/root/bloc/root_location_cubit.dart';
 import 'package:tsdm_client/features/root/view/root_page.dart';
 import 'package:tsdm_client/features/update/cubit/update_cubit.dart';
 import 'package:tsdm_client/features/update/models/latest_version_info.dart';
+import 'package:tsdm_client/features/update/repository/skipped_update.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/app_routes.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
@@ -20,6 +21,10 @@ import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/custom_alert_dialog.dart';
+
+/// What the user chose in the dialog of an available update. Closed any other way (cancel, the barrier, back) there
+/// is no choice: the next check announces the same version again.
+enum _UpdateNoticeChoice { skip, update }
 
 /// The app wide singleton stands on top of all other pages to act on different events in app.
 class RootSingleton extends StatefulWidget {
@@ -43,9 +48,18 @@ class _RootSingletonState extends State<RootSingleton> with LoggerMixin {
     }
     _updateDialogOpen = true;
     final tr = context.t;
-    bool? openUpdate;
+    var openUpdate = false;
     try {
-      openUpdate = await showDialog<bool>(
+      // Read with the flag already set: a check finishing meanwhile must not open a second dialog.
+      if (await isUpdateSkipped(info)) {
+        debug('update ${info.versionCode} was skipped by the user, not announced');
+        return;
+      }
+      // The read left room for the page to change: the update page describes the version itself.
+      if (!mounted || !dialogContext.mounted || context.read<RootLocationCubit>().isIn(ScreenPaths.update)) {
+        return;
+      }
+      final choice = await showDialog<_UpdateNoticeChoice>(
         context: dialogContext,
         builder: (context) {
           final size = MediaQuery.sizeOf(context);
@@ -96,14 +110,18 @@ class _RootSingletonState extends State<RootSingleton> with LoggerMixin {
                 ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr.general.cancel)),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(_UpdateNoticeChoice.skip),
+                  child: Text(tr.updatePage.availableDialog.skipVersion),
+                ),
+                TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr.general.cancel)),
                 // Stays a text button (tests find it by type); the tonal colors mark it as the main action.
                 TextButton(
                   style: TextButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
                     foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
                   ),
-                  onPressed: () => Navigator.of(context).pop(true),
+                  onPressed: () => Navigator.of(context).pop(_UpdateNoticeChoice.update),
                   child: Text(tr.settingsPage.othersSection.update),
                 ),
               ],
@@ -111,10 +129,15 @@ class _RootSingletonState extends State<RootSingleton> with LoggerMixin {
           );
         },
       );
+      if (choice == _UpdateNoticeChoice.skip) {
+        // Kept before the flag is released: a check finishing right now must not announce the version again.
+        await skipUpdate(info);
+      }
+      openUpdate = choice == _UpdateNoticeChoice.update;
     } finally {
       _updateDialogOpen = false;
     }
-    if ((openUpdate ?? false) && mounted && !context.read<RootLocationCubit>().isIn(ScreenPaths.update)) {
+    if (openUpdate && mounted && !context.read<RootLocationCubit>().isIn(ScreenPaths.update)) {
       unawaited(router.pushNamed<void>(ScreenPaths.update));
     }
   }

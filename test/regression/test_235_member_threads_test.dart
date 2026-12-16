@@ -7,7 +7,7 @@
 /// top-level `uid` the viewer); an older plugin's answer and the web page are parsed as the "my threads" page parses
 /// them, with the same parser.
 ///
-/// Fixtures: `mythread_v9_other.json` is the answer of the test forum to `uid=31&type=thread` asked as uid 35 (the
+/// Fixtures: `mythread_v9_other.json` is the answer of the test forum to `uid=1031&type=thread` asked as uid 1035 (the
 /// contract tool, `fixtures.py --group mythread`; fetched again on 2026-10-23, the same but for `time`).
 /// `mythread_v9_other_reply.json` is derived from `mythread_v9_reply.json` of the same tool, which has no reply list of
 /// another member: `owner` and `self` rewritten as the plugin README describes `schema: 9` for `uid=` (the source is
@@ -103,23 +103,29 @@ void _use(_Forum forum) => getIt.registerFactory<NetClientProvider>(
 
 bool _asksLean(RequestOptions o) => o.uri.queryParameters['tsdmapp'] == 'json' && o.uri.queryParameters['nodoc'] == '1';
 
-/// The test forum's lists of uid 31 as uid 35 sees them, by `type` and `page`.
+/// The test forum's lists of uid 1031 as uid 1035 sees them, by `type` and `page`. Page 2, the last one, holds three rows
+/// page 1 does not hold (the forum lists a row on one page): three threads of the second page of the fixtures, or
+/// three other replies in the first threads.
 _Answer _member31(RequestOptions o) {
   final reply = o.uri.queryParameters['type'] == 'reply';
   final json = _json(reply ? 'mythread_v9_other_reply.json' : 'mythread_v9_other.json');
   if (o.uri.queryParameters['page'] == '2') {
+    final rows = (reply ? json : _json('mythread_v9_thread_p2.json'))['threads'] as List;
     json
       ..['page'] = 2
       ..['has_next'] = 0
-      ..['threads'] = (json['threads'] as List).take(3).toList();
+      ..['threads'] = [
+        for (final row in rows.take(3).cast<Map<String, dynamic>>())
+          if (reply) {...row, 'pid': (row['pid'] as int) + 100000} else row,
+      ];
   }
   return _api(json);
 }
 
 /// The session the cubit reads: the account and its generation, changed by the tests.
-MemberThreadSession _session = (uid: 35, generation: 1);
+MemberThreadSession _session = (uid: 1035, generation: 1);
 
-MemberThreadCubit _cubit({String? uid = '31', String? username}) =>
+MemberThreadCubit _cubit({String? uid = '1031', String? username}) =>
     MemberThreadCubit(repository: MyThreadRepository(), uid: uid, username: username, session: () => _session);
 
 /// Wait until [cubit] has no list loading.
@@ -159,7 +165,7 @@ String _webRow(int tid, {String? reply}) =>
 
 /// The web page of member 1103's list [type] (no `from=space`: the layout the app asks) served to [viewer]; [paged]
 /// for the pagination, whose links name the member's uid (one page has none).
-String _webPage(String type, {int viewer = 35, bool paged = true}) =>
+String _webPage(String type, {int viewer = 1035, bool paged = true}) =>
     '''
 <html><head><script>var discuz_uid = '$viewer';</script></head><body><div id="wp" class="wp"><div id="ct" class="ct2_a wp cl"><div class="mn pbw">
 <div class="tl"><form method="post" autocomplete="off" name="delform" id="delform" action="home.php?mod=space&amp;do=thread&amp;view=all&amp;order=dateline"><table cellspacing="0" cellpadding="0">
@@ -228,7 +234,7 @@ void main() {
   });
   setUp(() {
     TsdmAppApi.reset();
-    _session = (uid: 35, generation: 1);
+    _session = (uid: 1035, generation: 1);
   });
 
   group("1. the route of a member's list", () {
@@ -265,18 +271,21 @@ void main() {
         '$baseUrl/home.php?mod=space&username=%E5%90%8D%E5%AD%97+a%26b&do=thread&view=me&type=reply',
       );
       expect(
-        memberThreadUrl(MemberThreadTab.thread, uid: '31'),
-        '$baseUrl/home.php?mod=space&uid=31&do=thread&view=me&type=thread',
+        memberThreadUrl(MemberThreadTab.thread, uid: '1031'),
+        '$baseUrl/home.php?mod=space&uid=1031&do=thread&view=me&type=thread',
       );
     });
 
     test('the own list: by uid or by name, the "my threads" page; nobody named: as before; comments: the web', () {
       // The route's redirect.
-      expect(memberThreadRedirect({'uid': '35'}, currentUid: 35, currentUsername: 'me'), ScreenPaths.myThread);
+      expect(memberThreadRedirect({'uid': '1035'}, currentUid: 1035, currentUsername: 'me'), ScreenPaths.myThread);
       // The tab the link named: the replies, the draft box.
-      expect(memberThreadRedirect({'uid': '35', 'tab': 'reply'}, currentUid: 35), '${ScreenPaths.myThread}?tab=reply');
       expect(
-        memberThreadRedirect({'uid': '35', 'filter': 'save'}, currentUid: 35),
+        memberThreadRedirect({'uid': '1035', 'tab': 'reply'}, currentUid: 1035),
+        '${ScreenPaths.myThread}?tab=reply',
+      );
+      expect(
+        memberThreadRedirect({'uid': '1035', 'filter': 'save'}, currentUid: 1035),
         '${ScreenPaths.myThread}?tab=drafts',
       );
       // The name as the forum's collation compares it (case, trailing blanks, full-width letters); the uid as intval.
@@ -284,14 +293,17 @@ void main() {
         expect(memberThreadRedirect({'username': name}, currentUsername: 'me'), ScreenPaths.myThread, reason: name);
       }
       expect(memberThreadRedirect({'username': 'mee'}, currentUsername: 'me'), isNull);
-      expect(memberThreadRedirect({'uid': '035'}, currentUid: 35), ScreenPaths.myThread);
-      expect(memberThreadRedirect({'username': 'me'}, currentUid: 35, currentUsername: 'me'), ScreenPaths.myThread);
-      expect(memberThreadRedirect({'uid': '31'}, currentUid: 35, currentUsername: 'me'), isNull);
-      expect(memberThreadRedirect({'username': 'other'}, currentUid: 35, currentUsername: 'me'), isNull);
+      expect(memberThreadRedirect({'uid': '1035'}, currentUid: 1035), ScreenPaths.myThread);
+      expect(memberThreadRedirect({'username': 'me'}, currentUid: 1035, currentUsername: 'me'), ScreenPaths.myThread);
+      expect(memberThreadRedirect({'uid': '1031'}, currentUid: 1035, currentUsername: 'me'), isNull);
+      expect(memberThreadRedirect({'username': 'other'}, currentUid: 1035, currentUsername: 'me'), isNull);
       // The forum takes the name over the uid.
-      expect(memberThreadRedirect({'uid': '35', 'username': 'other'}, currentUid: 35, currentUsername: 'me'), isNull);
+      expect(
+        memberThreadRedirect({'uid': '1035', 'username': 'other'}, currentUid: 1035, currentUsername: 'me'),
+        isNull,
+      );
       // A guest has no own list.
-      expect(memberThreadRedirect({'uid': '35'}), isNull);
+      expect(memberThreadRedirect({'uid': '1035'}), isNull);
       expect(memberThreadRedirect({'username': 'me'}), isNull);
 
       expect('home.php?mod=space&do=thread&view=me'.parseUrlToRoute()!.screenPath, ScreenPaths.myThread);
@@ -310,41 +322,41 @@ void main() {
         final route = 'home.php?mod=space&uid=$uid&do=thread&view=me'.parseUrlToRoute()!;
         expect(route.screenPath, ScreenPaths.myThread, reason: uid);
       }
-      // `035` is uid 35 to the forum; a type it does not know is the threads; the draft filter is kept for the
+      // `035` is uid 1035 to the forum; a type it does not know is the threads; the draft filter is kept for the
       // redirect to the own list.
-      final padded = 'home.php?mod=space&uid=035&do=thread&view=me&type=Reply&filter=save'.parseUrlToRoute()!;
+      final padded = 'home.php?mod=space&uid=1035&do=thread&view=me&type=Reply&filter=save'.parseUrlToRoute()!;
       expect(padded.screenPath, ScreenPaths.memberThread);
-      expect(padded.queryParameters, {'uid': '35'});
-      final saved = 'home.php?mod=space&uid=35&do=thread&view=me&filter=save'.parseUrlToRoute()!;
-      expect(saved.queryParameters, {'uid': '35', 'filter': 'save'});
-      expect(memberThreadRedirect(saved.queryParameters, currentUid: 35), '${ScreenPaths.myThread}?tab=drafts');
+      expect(padded.queryParameters, {'uid': '1035'});
+      final saved = 'home.php?mod=space&uid=1035&do=thread&view=me&filter=save'.parseUrlToRoute()!;
+      expect(saved.queryParameters, {'uid': '1035', 'filter': 'save'});
+      expect(memberThreadRedirect(saved.queryParameters, currentUid: 1035), '${ScreenPaths.myThread}?tab=drafts');
     });
   });
 
   group('2. the lists from the fields (schema 9)', () {
     test(
-      'both tabs of uid 31 asked lean by uid, the rows as on "my threads", the member as the forum named them',
+      'both tabs of uid 1031 asked lean by uid, the rows as on "my threads", the member as the forum named them',
       () async {
         final forum = _Forum(_member31);
         _use(forum);
         final cubit = _cubit();
         final state = await _loadBoth(cubit);
 
-        expect(state.ownerUid, 31);
-        expect(state.ownerName, 'ag_low');
-        expect(state.viewerUid, 35);
+        expect(state.ownerUid, 1031);
+        expect(state.ownerName, 'Carlos');
+        expect(state.viewerUid, 1035);
         expect(state.thread.status, MemberThreadStatus.success);
         expect(state.thread.items, hasLength(20));
         expect(state.thread.items.first.threadID, '9199941', reason: 'a moved thread is the row of its target');
         expect(state.thread.items.first.stateSet, contains(ThreadStateModel.closed));
-        expect(state.thread.nextPageUrl, '${memberThreadUrl(MemberThreadTab.thread, uid: '31')}&page=2');
+        expect(state.thread.nextPageUrl, '${memberThreadUrl(MemberThreadTab.thread, uid: '1031')}&page=2');
         expect(state.reply.status, MemberThreadStatus.success);
         expect(state.reply.items, hasLength(16));
         expect(state.reply.items.first.quotedMessage, 'TM M7 954975');
         expect(state.reply.items.first.url, '$baseUrl/forum.php?mod=redirect&goto=findpost&ptid=9199341&pid=3925');
         expect(forum.requests, hasLength(2));
         expect(forum.requests.every(_asksLean), isTrue);
-        expect(forum.requests.map((e) => e.uri.queryParameters['uid']), everyElement('31'));
+        expect(forum.requests.map((e) => e.uri.queryParameters['uid']), everyElement('1031'));
         expect(forum.requests.map((e) => e.uri.queryParameters['type']).toSet(), {'thread', 'reply'});
 
         // The next page, then no more.
@@ -354,7 +366,7 @@ void main() {
         expect(more.thread.pageNumber, 2);
         expect(more.thread.nextPageUrl, isNull);
         expect(forum.requests.last.uri.queryParameters, containsPair('page', '2'));
-        expect(forum.requests.last.uri.queryParameters, containsPair('uid', '31'));
+        expect(forum.requests.last.uri.queryParameters, containsPair('uid', '1031'));
         expect(_asksLean(forum.requests.last), isTrue);
         await cubit.loadMore(MemberThreadTab.thread);
         expect(forum.requests, hasLength(3), reason: 'no next page');
@@ -373,12 +385,12 @@ void main() {
     test('by name only: asked by name, the uid learnt from the answer', () async {
       final forum = _Forum(_member31);
       _use(forum);
-      final cubit = _cubit(uid: null, username: 'ag_low');
+      final cubit = _cubit(uid: null, username: 'Carlos');
       expect(cubit.state.ownerUid, isNull);
       final state = await _loadBoth(cubit);
       await cubit.close();
-      expect(state.ownerUid, 31);
-      expect(forum.requests.map((e) => e.uri.queryParameters['username']), everyElement('ag_low'));
+      expect(state.ownerUid, 1031);
+      expect(forum.requests.map((e) => e.uri.queryParameters['username']), everyElement('Carlos'));
       expect(forum.requests.every((e) => !e.uri.queryParameters.containsKey('uid')), isTrue);
     });
 
@@ -390,7 +402,7 @@ void main() {
       expect(state.thread.status, MemberThreadStatus.needLogin);
       expect(state.reply.status, MemberThreadStatus.needLogin);
 
-      _use(_Forum((_) => _api({'ok': 0, 'error': 'message', 'message': '指定的空间不存在', 'login': 0, 'uid': 35})));
+      _use(_Forum((_) => _api({'ok': 0, 'error': 'message', 'message': '指定的空间不存在', 'login': 0, 'uid': 1035})));
       cubit = _cubit(uid: '99999');
       state = await _loadBoth(cubit);
       await cubit.close();
@@ -460,14 +472,14 @@ void main() {
         (
           'the web page',
           _html(
-            "<html><head><script>var discuz_uid = '35';</script></head><body><div id=\"wp\"><div id=\"ct\"> "
+            "<html><head><script>var discuz_uid = '1035';</script></head><body><div id=\"wp\"><div id=\"ct\"> "
             '<div class="bm"><h2>Profile</h2></div></div></div></body></html>',
           ),
         ),
         // Plugin 2.5.0 answers it as the profile page (`type profile`, `schema 4`), lean: no document.
         (
           'the profile answer',
-          _api({'ok': 1, 'api': 1, 'uid': 35, 'type': 'profile', 'schema': 4, 'profile': <String, Object?>{}}),
+          _api({'ok': 1, 'api': 1, 'uid': 1035, 'type': 'profile', 'schema': 4, 'profile': <String, Object?>{}}),
         ),
       ]) {
         _use(_Forum((_) => answer));
@@ -504,14 +516,14 @@ void main() {
       unawaited(cubit.load(MemberThreadTab.thread));
       await pumpEventQueue();
       expect(forum.requests, hasLength(1));
-      // Another account comes into use while the answer is on its way (its answer served to uid 35).
+      // Another account comes into use while the answer is on its way (its answer served to uid 1035).
       _session = (uid: 36, generation: 2);
       forum.gate!.complete();
       await pumpEventQueue();
       expect(forum.requests, hasLength(2), reason: 'asked again');
       final state = await cubit.stream.firstWhere((s) => s.thread.status != MemberThreadStatus.loading);
       await cubit.close();
-      // The second answer is still the fixture served to uid 35: not taken as the list of uid 36.
+      // The second answer is still the fixture served to uid 1035: not taken as the list of uid 36.
       expect(state.thread.status, MemberThreadStatus.failed);
       expect(state.thread.items, isEmpty);
     });
@@ -522,7 +534,7 @@ void main() {
       final cubit = _cubit();
       unawaited(cubit.load(MemberThreadTab.reply));
       await pumpEventQueue();
-      _session = (uid: 35, generation: 2);
+      _session = (uid: 1035, generation: 2);
       forum.gate!.complete();
       final state = await _settledTab(cubit, MemberThreadTab.reply);
       await cubit.close();
@@ -539,7 +551,7 @@ void main() {
       forum.gate = Completer<void>();
       unawaited(cubit.loadMore(MemberThreadTab.thread));
       await pumpEventQueue();
-      _session = (uid: 35, generation: 3);
+      _session = (uid: 1035, generation: 3);
       forum.gate!.complete();
       await pumpEventQueue();
       final state = await _settledTab(cubit, MemberThreadTab.thread);
@@ -554,7 +566,7 @@ void main() {
       _use(forum);
       final cubit = _cubit();
       await _loadBoth(cubit);
-      _session = (uid: 35, generation: 9);
+      _session = (uid: 1035, generation: 9);
       await cubit.loadMore(MemberThreadTab.thread);
       final state = await _settledTab(cubit, MemberThreadTab.thread);
       await cubit.close();
@@ -592,7 +604,7 @@ void main() {
       await settings.init();
       settingsBloc = SettingsBloc(settingsRepository: settings, fragmentsRepository: FragmentsRepository());
       blocks = UserBlockRepository(storage);
-      auth = _Auth(const UserLoginInfo(username: 'viewer', uid: 35));
+      auth = _Auth(const UserLoginInfo(username: 'viewer', uid: 1035));
       // The status the repository replays to a new listener: the account was logged in before the page opened.
       auth.latestStatus = AuthStatusAuthed(auth.currentUser!);
     });
@@ -607,7 +619,7 @@ void main() {
     Future<MemberThreadCubit> pump(
       WidgetTester tester, {
       MemberThreadTab tab = MemberThreadTab.thread,
-      String? uid = '31',
+      String? uid = '1031',
       String? username,
       ChineseDisplayMode? display,
     }) async {
@@ -654,7 +666,7 @@ void main() {
     testWidgets('the title names the member, the rows look as on "my threads", the replies tab first', (tester) async {
       _use(_Forum(_member31));
       await pump(tester, tab: MemberThreadTab.reply);
-      expect(find.text(_tr.memberThreadPage.title(name: 'ag_low')), findsOneWidget);
+      expect(find.text(_tr.memberThreadPage.title(name: 'Carlos')), findsOneWidget);
       expect(find.text(_tr.myThreadPage.threadTab.title), findsOneWidget);
       expect(find.text(_tr.myThreadPage.replyTab.title), findsOneWidget);
       expect(find.byType(MyThreadCard), findsWidgets);
@@ -663,7 +675,7 @@ void main() {
 
     testWidgets('a member blocked on this device: their lists hidden', (tester) async {
       _use(_Forum(_member31));
-      await tester.runAsync(() => blocks.block(ownerUid: 35, uid: 31, username: 'ag_low'));
+      await tester.runAsync(() => blocks.block(ownerUid: 1035, uid: 1031, username: 'Carlos'));
       await pump(tester);
       expect(find.text(_tr.memberThreadPage.blocked), findsOneWidget);
       expect(find.byType(MyThreadCard), findsNothing);
@@ -674,20 +686,20 @@ void main() {
       _use(forum);
       final cubit = await pump(tester);
       expect(forum.requests, hasLength(2));
-      expect(cubit.state.viewerUid, 35);
+      expect(cubit.state.viewerUid, 1035);
       // The status replayed to a new listener: nothing asked again.
       auth.replay();
       await _pumpSettled(tester);
       expect(forum.requests, hasLength(2));
       // A login of the same account again with every list shown: nothing to ask again either.
-      auth.switchTo(const UserLoginInfo(username: 'viewer', uid: 35));
+      auth.switchTo(const UserLoginInfo(username: 'viewer', uid: 1035));
       await _pumpSettled(tester);
       expect(forum.requests, hasLength(2));
       _session = (uid: 36, generation: 2);
       auth.switchTo(const UserLoginInfo(username: 'other', uid: 36));
       await _pumpSettled(tester);
       expect(forum.requests, hasLength(4));
-      // The fixture is served to uid 35: the lists of uid 36 are not taken from it.
+      // The fixture is served to uid 1035: the lists of uid 36 are not taken from it.
       expect(cubit.state.thread.status, MemberThreadStatus.failed);
     });
 
@@ -704,12 +716,12 @@ void main() {
       await _pumpSettled(tester);
       expect(forum.requests, hasLength(2));
       guest = false;
-      _session = (uid: 35, generation: 7);
-      auth.switchTo(const UserLoginInfo(username: 'viewer', uid: 35));
+      _session = (uid: 1035, generation: 7);
+      auth.switchTo(const UserLoginInfo(username: 'viewer', uid: 1035));
       await _pumpSettled(tester);
       expect(forum.requests, hasLength(4));
       expect(cubit.state.thread.status, MemberThreadStatus.success);
-      expect(find.text(_tr.memberThreadPage.title(name: 'ag_low')), findsOneWidget);
+      expect(find.text(_tr.memberThreadPage.title(name: 'Carlos')), findsOneWidget);
     });
 
     testWidgets('the forum answered the own list (a link naming the account otherwise): titled "my threads"', (
@@ -718,7 +730,7 @@ void main() {
       _use(
         _Forum((o) {
           final json = _json('mythread_v9_other.json')
-            ..['owner'] = {'uid': 35, 'username': 'viewer'}
+            ..['owner'] = {'uid': 1035, 'username': 'viewer'}
             ..['self'] = 1;
           return _api(json);
         }),
@@ -729,14 +741,14 @@ void main() {
 
     testWidgets('a member blocked by name, answered by a single web page naming no uid: hidden', (tester) async {
       _use(_Forum((o) => _html(_webPage(o.uri.queryParameters['type']!, paged: false))));
-      await tester.runAsync(() => blocks.block(ownerUid: 35, uid: 1103, username: 'Someone'));
+      await tester.runAsync(() => blocks.block(ownerUid: 1035, uid: 1103, username: 'Someone'));
       await pump(tester, uid: null, username: 'someone ');
       expect(find.text(_tr.memberThreadPage.blocked), findsOneWidget);
       expect(find.byType(MyThreadCard), findsNothing);
     });
 
     testWidgets('another page than the list: the notice, not "no data"', (tester) async {
-      _use(_Forum((_) => _api({'ok': 1, 'api': 1, 'uid': 35, 'type': 'profile', 'schema': 4})));
+      _use(_Forum((_) => _api({'ok': 1, 'api': 1, 'uid': 1035, 'type': 'profile', 'schema': 4})));
       await pump(tester);
       expect(find.text(_tr.memberThreadPage.notList), findsOneWidget);
     });
@@ -748,7 +760,7 @@ void main() {
         s2t: ChineseConverter.parse(File('assets/text/opencc/s2t.txt').readAsStringSync()),
       );
       addTearDown(ChineseDisplay.instance.useConverters);
-      _use(_Forum((_) => _api({'ok': 1, 'api': 1, 'uid': 35, 'type': 'profile', 'schema': 4})));
+      _use(_Forum((_) => _api({'ok': 1, 'api': 1, 'uid': 1035, 'type': 'profile', 'schema': 4})));
       await pump(tester, display: ChineseDisplayMode.traditional);
       expect(find.text(_tr.memberThreadPage.notList), findsOneWidget);
     });

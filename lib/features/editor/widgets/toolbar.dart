@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:dart_bbcode_parser/dart_bbcode_parser.dart';
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +20,7 @@ import 'package:tsdm_client/features/editor/widgets/quick_phrases_sheet.dart';
 import 'package:tsdm_client/features/editor/widgets/url_dialog.dart';
 import 'package:tsdm_client/features/editor/widgets/username_picker_dialog.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/utils/bbcode/spoiler_normalizer.dart';
 import 'package:tsdm_client/utils/clipboard.dart';
@@ -232,8 +232,7 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
               return;
             }
             try {
-              final delta = parseBBCodeTextToDelta(bbcode.replaceAll('\r', ''));
-              controller.setDocumentFromDelta(delta);
+              controller.loadText(bbcode.replaceAll('\r', ''), parse: true);
             } on Exception catch (e, st) {
               error('failed to paste bbcode: exception thrown');
               handleRaw(e, st);
@@ -269,8 +268,7 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
               return;
             }
             try {
-              final delta = parseBBCodeTextToDelta(normalizeBlockMarkerNesting(data.replaceAll('\r', '')));
-              controller.setDocumentFromDelta(delta);
+              controller.loadText(normalizeBlockMarkerNesting(data.replaceAll('\r', '')), parse: true);
             } on Exception catch (e, st) {
               error('failed to import bbcode: exception thrown');
               handleRaw(e, st);
@@ -310,7 +308,8 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
             }
             try {
               final d = jsonDecode(data.replaceAll('\r', ''));
-              if (d is List<Map<String, dynamic>>) {
+              // What jsonDecode gives is never a List<Map<String, dynamic>>: its lists are List<dynamic>.
+              if (d is List<dynamic>) {
                 // Not versioned.
                 final delta = Delta.fromJson(d);
                 controller.setDocumentFromDelta(delta);
@@ -323,9 +322,15 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
               } else {
                 throw FormatException('invalid quill delta document type ${d.runtimeType}');
               }
-            } on Exception catch (e, st) {
-              error('failed to paste quill delta: exception thrown');
-              handleRaw(e, st);
+            } on FormatException catch (e) {
+              // Not the text it quotes: what the clipboard held, anything the user copied.
+              error('failed to paste quill delta: ${errorWithoutQuote(e)}');
+              return;
+            } on Object catch (e) {
+              // A list or a map that is no document: what reads it throws (a TypeError, an ArgumentError, a
+              // MapperException). Named by its type alone: a MapperException may quote a value it could not read.
+              // Logged and the sheet left open, rather than left uncaught.
+              error('failed to paste quill delta: ${errorWithoutQuote(e)}');
               return;
             }
 
@@ -374,9 +379,15 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
               } else {
                 throw FormatException('invalid quill delta document type ${d.runtimeType}');
               }
-            } on Exception catch (e, st) {
-              error('failed to import quill delta: exception thrown');
-              handleRaw(e, st);
+            } on FormatException catch (e) {
+              // Not the text it quotes: the start of the file picked.
+              error('failed to import quill delta: ${errorWithoutQuote(e)}');
+              return;
+            } on Object catch (e) {
+              // A list or a map that is no document: what reads it throws (a TypeError, an ArgumentError, a
+              // MapperException). Named by its type alone: a MapperException may quote a value it could not read.
+              // Logged and the sheet left open, rather than left uncaught.
+              error('failed to import quill delta: ${errorWithoutQuote(e)}');
               return;
             }
             Navigator.of(context).pop();
@@ -396,7 +407,7 @@ class EditorToolbar extends StatelessWidget with LoggerMixin {
         final picked = await showEmojiPicker(context, sendCustomEmoji: sendCustomEmoji);
         // A saved image sticker (#5) is BBCode, not an emoji code: insert it here and give the package nothing.
         if (isCustomImageBBCode(picked)) {
-          bbcodeController.insertBBCode(picked!);
+          bbcodeController.insertBBCodeAtCursor(picked!);
           return null;
         }
         // A custom emoji is an attachment: its code goes in as text, as the uploads of the editor do.
@@ -495,16 +506,28 @@ Future<String?> _importFile(BuildContext context, List<String> exts) async {
   if (result == null) {
     return null;
   }
-  return File(result.files.single.path!).readAsString();
+  try {
+    return await File(result.files.single.path!).readAsString();
+  } on FileSystemException catch (e) {
+    // Not uncaught, whose log names the file picked: the user's own file name under their home directory.
+    talker.warning('editor: the file picked can not be read: ${errorWithoutQuote(e)}');
+    return null;
+  }
 }
 
 Future<void> _exportFile(BuildContext context, String prefix, String ext, String data) async {
-  final result = await FilePicker.platform.saveFile(
-    fileName: '$prefix${DateTime.now().yyyyMMDDHHMMSSPlain()}.$ext',
-    bytes: Uint8List.fromList(utf8.encode(data)),
-  );
-  if (result == null) {
-    return;
+  try {
+    // On a computer the picker writes the bytes itself, and its failure names the file chosen: caught here too.
+    final result = await FilePicker.platform.saveFile(
+      fileName: '$prefix${DateTime.now().yyyyMMDDHHMMSSPlain()}.$ext',
+      bytes: Uint8List.fromList(utf8.encode(data)),
+    );
+    if (result == null) {
+      return;
+    }
+    await File(result).writeAsString(data);
+  } on Object catch (e) {
+    // Not uncaught, whose log names the file chosen to save to.
+    talker.warning('editor: the file chosen can not be written: ${errorWithoutQuote(e)}');
   }
-  await File(result).writeAsString(data);
 }

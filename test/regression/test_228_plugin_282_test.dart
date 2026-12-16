@@ -307,7 +307,7 @@ void main() {
       late StorageProvider storage;
       late SettingsRepository settings;
       late CookieProvider cookie;
-      const viewer = UserLoginInfo(uid: 35, username: 'ag_low2');
+      const viewer = UserLoginInfo(uid: 1035, username: 'Trudy');
 
       setUp(() async {
         db = AppDatabase(NativeDatabase.memory());
@@ -950,7 +950,7 @@ void main() {
         expect(raw, isNot(contains(marker)), reason: '${file.path} $marker');
       }
       expect(raw, isNot(matches(RegExp(r'[\w.+-]+@[\w-]+\.[a-z]{2,}'))), reason: '${file.path}: an email address');
-      expect((jsonDecode(raw) as Map<String, dynamic>)['formhash'], 'f1f2f3f4', reason: file.path);
+      expect((jsonDecode(raw) as Map<String, dynamic>)['formhash'], 'XXXXXXXX', reason: file.path);
     }
   });
 

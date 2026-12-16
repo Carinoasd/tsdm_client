@@ -20,7 +20,7 @@ import 'package:tsdm_client/instance.dart';
 
 String _raw(String name) => File('test/data/warning_log/$name.xml').readAsStringSync();
 
-const _url = '$baseUrl/forum.php?mod=misc&action=viewwarning&tid=9199072&uid=31&inajax=1';
+const _url = '$baseUrl/forum.php?mod=misc&action=viewwarning&tid=9199072&uid=1031&inajax=1';
 
 WarningLogRepository _repo(
   List<Object?> answers, {
@@ -38,7 +38,7 @@ WarningLogRepository _repo(
       }
       return right((statusCode: status, data: answer));
     },
-    currentUid: uid ?? () => 35,
+    currentUid: uid ?? () => 1035,
   );
 }
 
@@ -57,37 +57,37 @@ void main() {
   group('repository', () {
     test('one GET of the window of the author in the thread', () async {
       final asked = <String>[];
-      final answer = await _repo([_raw('staff')], asked: asked).fetch(tid: 9199072, uid: 31);
+      final answer = await _repo([_raw('staff')], asked: asked).fetch(tid: 9199072, uid: 1031);
       expect(asked, [_url]);
       expect(answer.getRight().toNullable(), isA<WarningLogShown>());
     });
 
     test('a guest may look as the forum lets it', () async {
-      final answer = await _repo([_raw('staff')], uid: () => 0).fetch(tid: 9199072, uid: 31);
+      final answer = await _repo([_raw('staff')], uid: () => 0).fetch(tid: 9199072, uid: 1031);
       expect(answer.getRight().toNullable(), isA<WarningLogShown>());
     });
 
     test('an answer after the account changed is dropped', () async {
-      var uid = 35;
+      var uid = 1035;
       final repo = WarningLogRepository(
         get: (url) async {
-          uid = 31;
+          uid = 1031;
           return right((statusCode: 200, data: _raw('staff')));
         },
         currentUid: () => uid,
       );
-      final answer = await repo.fetch(tid: 9199072, uid: 31);
+      final answer = await repo.fetch(tid: 9199072, uid: 1031);
       expect(answer.getLeft().toNullable(), isA<IdentityChangedException>());
     });
 
     test('no thread or member: nothing asked; not the window or not 200: a failure', () async {
       final asked = <String>[];
-      expect((await _repo([_raw('staff')], asked: asked).fetch(tid: 0, uid: 31)).isLeft(), isTrue);
+      expect((await _repo([_raw('staff')], asked: asked).fetch(tid: 0, uid: 1031)).isLeft(), isTrue);
       expect((await _repo([_raw('staff')], asked: asked).fetch(tid: 9199072, uid: 0)).isLeft(), isTrue);
       expect(asked, isEmpty);
-      expect((await _repo(['<html></html>']).fetch(tid: 9199072, uid: 31)).isLeft(), isTrue);
-      expect((await _repo([null]).fetch(tid: 9199072, uid: 31)).isLeft(), isTrue);
-      expect((await _repo([_raw('staff')], status: 503).fetch(tid: 9199072, uid: 31)).isLeft(), isTrue);
+      expect((await _repo(['<html></html>']).fetch(tid: 9199072, uid: 1031)).isLeft(), isTrue);
+      expect((await _repo([null]).fetch(tid: 9199072, uid: 1031)).isLeft(), isTrue);
+      expect((await _repo([_raw('staff')], status: 503).fetch(tid: 9199072, uid: 1031)).isLeft(), isTrue);
     });
   });
 
@@ -95,7 +95,7 @@ void main() {
     testWidgets('a tap shows the warnings: the reason, who and when, the line under them', (tester) async {
       final asked = <String>[];
       await tester.pumpWidget(
-        _app(WarnedFloorMark(tid: 9199072, authorUid: 31, repository: _repo([_raw('staff')], asked: asked))),
+        _app(WarnedFloorMark(tid: 9199072, authorUid: 1031, repository: _repo([_raw('staff')], asked: asked))),
       );
       expect(asked, isEmpty);
       await tester.tap(find.byKey(const ValueKey('floor-warned-mark')));
@@ -112,7 +112,7 @@ void main() {
 
     testWidgets("the forum's refusal in its words", (tester) async {
       await tester.pumpWidget(
-        _app(WarnedFloorMark(tid: 9199072, authorUid: 35, repository: _repo([_raw('no_warning')]))),
+        _app(WarnedFloorMark(tid: 9199072, authorUid: 1035, repository: _repo([_raw('no_warning')]))),
       );
       await tester.tap(find.byKey(const ValueKey('floor-warned-mark')));
       await tester.pumpAndSettle();
@@ -123,14 +123,14 @@ void main() {
     testWidgets('a failure offers a retry, which asks again', (tester) async {
       final asked = <String>[];
       final repo = _repo([HttpRequestFailedException(500), _raw('moderators')], asked: asked);
-      await tester.pumpWidget(_app(WarnedFloorMark(tid: 9199072, authorUid: 31, repository: repo)));
+      await tester.pumpWidget(_app(WarnedFloorMark(tid: 9199072, authorUid: 1031, repository: repo)));
       await tester.tap(find.byKey(const ValueKey('floor-warned-mark')));
       await tester.pumpAndSettle();
       expect(find.text('Retry'), findsOneWidget);
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(asked, hasLength(2));
-      expect(find.text('ag_mid · 2026-9-12 04:42'), findsOneWidget);
+      expect(find.text('Craig · 2026-9-12 04:42'), findsOneWidget);
       // A moderator linked opens the profile.
       expect(tester.widget<ListTile>(find.byKey(const ValueKey('warning-record-0'))).onTap, isNotNull);
     });
@@ -142,7 +142,7 @@ void main() {
           Column(
             children: [
               WarnedFloorMark(tid: 9199072, authorUid: null, repository: _repo([_raw('staff')], asked: asked)),
-              WarnedFloorMark(tid: null, authorUid: 31, repository: _repo([_raw('staff')], asked: asked)),
+              WarnedFloorMark(tid: null, authorUid: 1031, repository: _repo([_raw('staff')], asked: asked)),
             ],
           ),
         ),

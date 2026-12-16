@@ -433,7 +433,8 @@ final class _Builder {
   void _anchor(uh.Element el) {
     final href = el.attributes['href']?.trim() ?? '';
     final usable = href.isNotEmpty && !href.startsWith('#') && !href.toLowerCase().startsWith('javascript:');
-    if (!usable || _link != null) {
+    // An attachment is its name, linking nowhere: its address is the account's ([exportsWithoutAddress]).
+    if (!usable || _link != null || exportsWithoutAddress(href)) {
       _children(el);
       return;
     }

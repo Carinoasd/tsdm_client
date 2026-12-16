@@ -17,7 +17,7 @@ import 'package:tsdm_client/features/points/models/credit_forms.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 CreditTransferForm _transfer([Map<String, Object?> changes = const {}]) =>
     CreditTransferForm.fromJson({...v4Json('credit_transfer_v72.json'), ...changes}, uid: _uid)!;
@@ -58,7 +58,7 @@ void main() {
     test('the body: the served fields, the page fields, nothing else', () {
       final body = _transfer().body(to: '测试会员', amount: 10, message: '谢谢', password: 'secret');
       expect(body, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'transfersubmit': 'true',
         'handlekey': 'transfercredit',
         'to': '测试会员',
@@ -148,7 +148,7 @@ void main() {
       final form = _exchange();
       final body = form.body(target: _credit(form.to, 6), source: _credit(form.from, 2), amount: 3, password: 'pw');
       expect(body, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'operation': 'exchange',
         'exchangesubmit': 'true',
         'outi': '',

@@ -111,7 +111,7 @@ String _forumRow(int fid, String name, _Counts counts) =>
 String _index(
   List<String> forums, {
   _Counts counts = _defaultCounts,
-  List<String> moderators = const ['琴吹紬', '捕风巫', 'cu', '未梓林'],
+  List<String> moderators = const ['Nym014', 'Nym013', 'Nym028', 'Nym031'],
 }) {
   final mods = moderators.map((e) => '<a href="home.php?mod=space&amp;username=$e">$e</a>').join(', ');
   return '<html><body><div id="hd"><div class="wp"><div class="hdc cl"><div id="um"> '
@@ -415,9 +415,9 @@ void main() {
 
     r.pop();
     await pumpFrames(tester);
-    await tester.tap(find.widgetWithText(ActionChip, '捕风巫'));
+    await tester.tap(find.widgetWithText(ActionChip, 'Nym013'));
     await pumpFrames(tester);
-    expect(find.text('profile 捕风巫'), findsOneWidget);
+    expect(find.text('profile Nym013'), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, variant: _windows);
 }

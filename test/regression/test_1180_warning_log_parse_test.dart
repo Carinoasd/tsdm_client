@@ -30,24 +30,24 @@ void main() {
       expect(log.records.map((e) => e.operatorUid), [null, null]);
       expect(log.records.map((e) => e.time), ['2026-9-12 04:42', '2026-9-12 08:20']);
       expect(log.records.map((e) => e.reason), ['BU區警告46626', 'notify 警告理由（warn_1789171425534）']);
-      expect(log.summary, 'ag_low 已被累计警告 2 次，30 天内累计被警告 3 次，将被自动禁止发帖 30 天');
+      expect(log.summary, 'Carlos 已被累计警告 2 次，30 天内累计被警告 3 次，将被自动禁止发帖 30 天');
     });
 
     test('the moderators linked where the forum shows them', () {
       final log = _shown(_raw('moderators'));
-      expect(log.records.map((e) => e.operator), ['ag_mid', 'ag_admin']);
-      expect(log.records.map((e) => e.operatorUid), [33, 32]);
+      expect(log.records.map((e) => e.operator), ['Craig', 'Chuck']);
+      expect(log.records.map((e) => e.operatorUid), [1033, 1032]);
     });
 
     test('the window as the page opens it (infloat) reads the same', () {
       final log = _shown(_raw('staff_float'));
       expect(log.records.map((e) => e.reason), ['BU區警告46626', 'notify 警告理由（warn_1789171425534）']);
-      expect(log.summary, startsWith('ag_low 已被累计警告 2 次'));
+      expect(log.summary, startsWith('Carlos 已被累计警告 2 次'));
     });
 
     test("the line under the list is the window's own, not another on the page", () {
       final raw = _raw('staff').replaceFirst('<div class="f_c">', '<div class="o">其他</div>\n<div class="f_c">');
-      expect(_shown(raw).summary, startsWith('ag_low 已被累计警告 2 次'));
+      expect(_shown(raw).summary, startsWith('Carlos 已被累计警告 2 次'));
       final none = _raw('staff').replaceFirst(RegExp('<div class="o pns">.*?</div>', dotAll: true), '');
       expect(_shown(none).summary, isEmpty);
     });
@@ -78,10 +78,10 @@ void main() {
 
     test('the url of the window: the thread and the member, as an ajax window', () {
       expect(
-        warningLogUrl(tid: 9199072, uid: 31),
-        '$baseUrl/forum.php?mod=misc&action=viewwarning&tid=9199072&uid=31&inajax=1',
+        warningLogUrl(tid: 9199072, uid: 1031),
+        '$baseUrl/forum.php?mod=misc&action=viewwarning&tid=9199072&uid=1031&inajax=1',
       );
-      expect(warningLogUrl(tid: 0, uid: 31), isNull);
+      expect(warningLogUrl(tid: 0, uid: 1031), isNull);
       expect(warningLogUrl(tid: 9199072, uid: 0), isNull);
     });
   });

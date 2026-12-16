@@ -52,7 +52,7 @@ BackgroundGrantRepository _repo({
     posted?.add((url, data));
     return reply ?? _fixture('bggrant_result_success');
   },
-  currentUid: uid ?? () => 31,
+  currentUid: uid ?? () => 1031,
 );
 
 Future<void> _pump(WidgetTester tester, Widget home) async {
@@ -81,7 +81,7 @@ void main() {
   group('answer', () {
     test('the catalogue, the expiry and the form of an account that may send', () {
       final info = BackgroundGrantInfo.fromJson(_fixture('bggrant_can'))!;
-      expect(info.uid, 31);
+      expect(info.uid, 1031);
       expect(info.usable, isTrue);
       expect(info.items.map((b) => b.file), ['1209-1.jpg', '1209-2.jpg', '1209-3.jpg', '1209-4.jpg']);
       expect(info.items.first.name, '夜空');
@@ -92,7 +92,7 @@ void main() {
       expect(info.maxUrl, 255);
       final form = info.form!;
       expect(form.url, '$baseUrl/plugin.php?id=background:memcp&ac=slotadd');
-      expect(form.fields, {'formhash': 'f1f2f3f4', 'slotaddsubmit': 'true'});
+      expect(form.fields, {'formhash': 'XXXXXXXX', 'slotaddsubmit': 'true'});
       expect(
         (form.urlField, form.uidsField, form.timeField, form.notifyField),
         ('slotaddurl', 'slotadduid', 'slotaddtime', 'slotaddnotify'),
@@ -149,15 +149,15 @@ void main() {
 
     test('the body: the image, the members, the expiry, the notice only when wanted', () {
       final form = BackgroundGrantInfo.fromJson(_fixture('bggrant_can'))!.form!;
-      expect(form.body(image: '1209-2.jpg', uids: [35, 36], expiry: '7天', notify: true), {
-        'formhash': 'f1f2f3f4',
+      expect(form.body(image: '1209-2.jpg', uids: [1035, 36], expiry: '7天', notify: true), {
+        'formhash': 'XXXXXXXX',
         'slotaddsubmit': 'true',
         'slotaddurl': '1209-2.jpg',
-        'slotadduid': '35,36',
+        'slotadduid': '1035,36',
         'slotaddtime': '7天',
         'slotaddnotify': '1',
       });
-      final quiet = form.body(image: 'https://img.test/a.jpg', uids: [35], expiry: '', notify: false);
+      final quiet = form.body(image: 'https://img.test/a.jpg', uids: [1035], expiry: '', notify: false);
       expect(quiet.containsKey('slotaddnotify'), isFalse);
       expect(quiet['slotaddtime'], '0');
       expect(quiet['slotaddurl'], 'https://img.test/a.jpg');
@@ -169,10 +169,10 @@ void main() {
         ...json,
         'fields': {...json['fields'] as Map<String, dynamic>, 'slotaddnotify': '1', 'slotadduid': '1'},
       })!;
-      expect(form.fields, {'formhash': 'f1f2f3f4', 'slotaddsubmit': 'true'});
-      final body = form.body(image: 'a.jpg', uids: [35], expiry: '0', notify: false);
+      expect(form.fields, {'formhash': 'XXXXXXXX', 'slotaddsubmit': 'true'});
+      final body = form.body(image: 'a.jpg', uids: [1035], expiry: '0', notify: false);
       expect(body.containsKey('slotaddnotify'), isFalse);
-      expect(body['slotadduid'], '35');
+      expect(body['slotadduid'], '1035');
     });
 
     test('done only when the message starts with the prefix', () {
@@ -203,22 +203,22 @@ void main() {
     });
 
     test('an answer served to another account is dropped', () async {
-      await expectLater(_repo(uid: () => 32).load(), throwsA(isA<IdentityChangedException>()));
+      await expectLater(_repo(uid: () => 1032).load(), throwsA(isA<IdentityChangedException>()));
     });
 
     test('posts the form once and reads the message', () async {
       final posted = <(String, Map<String, String>)>[];
       final repo = _repo(posted: posted);
       final info = (await repo.load())!;
-      final done = await repo.submit(info, image: '1209-1.jpg', uids: [35], expiry: '0', notify: true);
+      final done = await repo.submit(info, image: '1209-1.jpg', uids: [1035], expiry: '0', notify: true);
       expect(done.success, isTrue);
       expect(done.message, startsWith('已发放给 1 位会员'));
       expect(posted.single.$1, info.form!.url);
-      expect(posted.single.$2['slotadduid'], '35');
+      expect(posted.single.$2['slotadduid'], '1035');
 
       final refused = await _repo(
         reply: _fixture('bggrant_result_noperm'),
-      ).submit(info, image: '1209-1.jpg', uids: [35], expiry: '0', notify: true);
+      ).submit(info, image: '1209-1.jpg', uids: [1035], expiry: '0', notify: true);
       expect(refused, (success: false, message: '没有发放背景的权限'));
     });
 
@@ -226,13 +226,13 @@ void main() {
       final posted = <(String, Map<String, String>)>[];
       final info = (await _repo().load())!;
       await expectLater(
-        _repo(posted: posted, uid: () => 32).submit(info, image: 'a.jpg', uids: [35], expiry: '0', notify: true),
+        _repo(posted: posted, uid: () => 1032).submit(info, image: 'a.jpg', uids: [1035], expiry: '0', notify: true),
         throwsA(isA<IdentityChangedException>()),
       );
       expect(posted, isEmpty);
-      final other = {..._fixture('bggrant_result_success'), 'uid': 32};
+      final other = {..._fixture('bggrant_result_success'), 'uid': 1032};
       await expectLater(
-        _repo(reply: other).submit(info, image: 'a.jpg', uids: [35], expiry: '0', notify: true),
+        _repo(reply: other).submit(info, image: 'a.jpg', uids: [1035], expiry: '0', notify: true),
         throwsA(isA<IdentityChangedException>()),
       );
     });
@@ -251,7 +251,7 @@ void main() {
       final asked = <Map<String, String>>[];
       expect(
         await PanelToolsAccess.check(
-          31,
+          1031,
           status: () async => status(bggrant: 0),
           backgrounds: _repo(asked: asked),
         ),
@@ -260,16 +260,16 @@ void main() {
       expect(asked, isEmpty);
       expect(
         await PanelToolsAccess.check(
-          32,
+          1032,
           status: () async => status(report: 0),
-          backgrounds: _repo(uid: () => 32),
+          backgrounds: _repo(uid: () => 1032),
         ),
         isNull,
         reason: 'the catalogue served to another account is dropped, nothing told',
       );
       expect(
         await PanelToolsAccess.check(
-          33,
+          1033,
           status: () async => status(),
           backgrounds: _repo(asked: asked),
         ),
@@ -277,25 +277,25 @@ void main() {
       );
       expect(asked.length, 1);
       // Kept: not asked again.
-      await PanelToolsAccess.check(33, status: () async => throw Exception('asked again'));
-      expect(PanelToolsAccess.cached(33), (background: true, modcpReport: true));
+      await PanelToolsAccess.check(1033, status: () async => throw Exception('asked again'));
+      expect(PanelToolsAccess.cached(1033), (background: true, modcpReport: true));
     });
 
     test('can_grant 0 hides it; an older plugin and a failed status tell nothing', () async {
       expect(
         await PanelToolsAccess.check(
-          31,
+          1031,
           status: () async => status(),
           backgrounds: _repo(answer: (_) => _fixture('bggrant_cannot')),
         ),
         (background: false, modcpReport: true),
       );
       expect(
-        await PanelToolsAccess.check(34, status: () async => {'ok': 1, 'version': '3.8.0'}),
+        await PanelToolsAccess.check(1034, status: () async => {'ok': 1, 'version': '3.8.0'}),
         (background: false, modcpReport: false),
       );
-      expect(await PanelToolsAccess.check(35, status: () async => null), isNull);
-      expect(PanelToolsAccess.cached(35), isNull);
+      expect(await PanelToolsAccess.check(1035, status: () async => null), isNull);
+      expect(PanelToolsAccess.cached(1035), isNull);
       expect(
         await PanelToolsAccess.check(36, status: () async => status(), stillCurrent: () => false, backgrounds: _repo()),
         isNull,
@@ -306,20 +306,20 @@ void main() {
     test('the catalogue failing is shown without the entry and asked again later', () async {
       expect(
         await PanelToolsAccess.check(
-          31,
+          1031,
           status: () async => status(),
           backgrounds: _repo(answer: (_) => null),
         ),
         (background: false, modcpReport: true),
       );
-      expect(PanelToolsAccess.cached(31), isNull);
+      expect(PanelToolsAccess.cached(1031), isNull);
     });
 
     test('the first page read for the entry is handed to the page once', () async {
-      await PanelToolsAccess.check(31, status: () async => status(), backgrounds: _repo());
-      expect(PanelToolsAccess.takeFirstPage(31)?.items.length, 4);
-      expect(PanelToolsAccess.takeFirstPage(31), isNull);
-      expect(PanelToolsAccess.takeFirstPage(32), isNull);
+      await PanelToolsAccess.check(1031, status: () async => status(), backgrounds: _repo());
+      expect(PanelToolsAccess.takeFirstPage(1031)?.items.length, 4);
+      expect(PanelToolsAccess.takeFirstPage(1031), isNull);
+      expect(PanelToolsAccess.takeFirstPage(1032), isNull);
     });
   });
 
@@ -330,11 +330,11 @@ void main() {
         tester,
         BackgroundGrantPage(
           repository: _repo(posted: posted),
-          initialMembers: '35',
+          initialMembers: '1035',
           today: () => DateTime(2026, 1, 31),
         ),
       );
-      expect(_field(tester, 'bggrant-members').text, '35');
+      expect(_field(tester, 'bggrant-members').text, '1035');
       expect(_field(tester, 'bggrant-expiry').text, '0');
       expect(find.byKey(const ValueKey('bggrant-item-1')), findsOneWidget);
 
@@ -344,22 +344,22 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('bggrant-preset-2')));
       await tester.pump();
       expect(_field(tester, 'bggrant-expiry').text, '2026-02-28');
-      await tester.enterText(find.byKey(const ValueKey('bggrant-members')), '35, 36');
+      await tester.enterText(find.byKey(const ValueKey('bggrant-members')), '1035, 36');
       await tester.tap(find.byKey(const ValueKey('bggrant-notify')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('bggrant-send')));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.text('UID 35, 36'), findsOneWidget);
+      expect(find.text('UID 1035, 36'), findsOneWidget);
       await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
       await tester.pumpAndSettle();
 
       expect(posted.single.$2, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'slotaddsubmit': 'true',
         'slotaddurl': '1209-2.jpg',
-        'slotadduid': '35,36',
+        'slotadduid': '1035,36',
         'slotaddtime': '2026-02-28',
       });
       expect(find.textContaining('1209-1.jpg'), findsOneWidget);
@@ -371,14 +371,14 @@ void main() {
         tester,
         BackgroundGrantPage(
           repository: _repo(posted: posted),
-          initialMembers: '35',
+          initialMembers: '1035',
         ),
       );
       await tester.tap(find.byKey(const ValueKey('bggrant-send')));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       await tester.enterText(find.byKey(const ValueKey('bggrant-image')), '1209-1.jpg');
-      await tester.enterText(find.byKey(const ValueKey('bggrant-members')), '35 abc');
+      await tester.enterText(find.byKey(const ValueKey('bggrant-members')), '1035 abc');
       await tester.tap(find.byKey(const ValueKey('bggrant-send')));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);

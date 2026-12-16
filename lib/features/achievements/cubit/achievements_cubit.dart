@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/achievements/models/achievement_page_data.dart';
 import 'package:tsdm_client/features/authentication/utils/logged_user_parser.dart';
 import 'package:tsdm_client/features/tsdmapp/v4.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:universal_html/parsing.dart';
 
 /// Current-account achievement state, with no persistent/cross-account cache.
@@ -23,7 +24,7 @@ final class AchievementsState {
 }
 
 /// Loads only the current account's achievement landing page.
-class AchievementsCubit extends Cubit<AchievementsState> {
+class AchievementsCubit extends Cubit<AchievementsState> with DropEmitAfterClose {
   /// [fetchPage] must use the app's identity-bound network client.
   AchievementsCubit({required this.fetchPage, required this.currentUid, this.fetchApi, this.ensureStatus})
     : super(const AchievementsState());

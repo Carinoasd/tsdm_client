@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
+import 'package:tsdm_client/shared/models/models.dart';
 
 /// How the check-in shortcut ended, see [startCheckinWhenVerified].
 enum ShortcutCheckinOutcome {
@@ -44,6 +45,22 @@ Future<ShortcutCheckinOutcome> startCheckinWhenVerified({
   }
   start();
   return ShortcutCheckinOutcome.started;
+}
+
+/// The name to fill in the login form opened after [ShortcutCheckinOutcome.notAuthed]: the name of [user], the account in
+/// use, when it is the account [expiredUid] whose session the storage told expired while the check-in waited; null
+/// otherwise, for an empty form (nothing told expired: a logout meanwhile; another account in use by then).
+///
+/// The rule of `pushLoginAgain`, with the expiry the check-in was told itself: at a cold start, when the shortcut is
+/// used most, the `SessionExpiryCubit` has not read the storage yet. The name and the uid are those of one account, so
+/// the name of another account is never filled in: `AuthenticationRepository.effectiveCurrentUser` may name the
+/// account of the settings while the uid that was checked is the one of the cookie.
+String? expiredLoginName(UserLoginInfo? user, {required int? expiredUid}) {
+  final name = user?.username;
+  if (expiredUid == null || user?.uid != expiredUid || name == null || name.isEmpty) {
+    return null;
+  }
+  return name;
 }
 
 /// Whether the first answer says "not authed"; null when none came within [timeout] (or a stream failed).

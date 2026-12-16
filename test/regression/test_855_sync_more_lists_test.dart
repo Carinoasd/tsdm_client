@@ -42,7 +42,7 @@ import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 
-const _uid = 31;
+const _uid = 1031;
 
 /// The device clock of the tests (milliseconds).
 const _t = 1700000000000;
@@ -79,7 +79,7 @@ final class _Api implements SyncApi {
   @override
   Future<SyncPullAnswer> pull(int uid) async {
     pulls++;
-    final answer = SyncPulled(updated: forum.updated, data: forum.data, formhash: 'f1f2f3f4', uid: _uid);
+    final answer = SyncPulled(updated: forum.updated, data: forum.data, formhash: 'XXXXXXXX', uid: _uid);
     final hook = afterPull;
     afterPull = null;
     await hook?.call();
@@ -224,7 +224,7 @@ void main() {
       expect(encodeFrequentForums({_uid: back}), raw);
 
       // Saved by a version before the sync: no time, no rank, no records.
-      const legacy = '{"31":{"pinned":[{"fid":3,"name":"c"},{"fid":1,"name":"a"}],"recent":[{"fid":2,"name":"b"}]}}';
+      const legacy = '{"1031":{"pinned":[{"fid":3,"name":"c"},{"fid":1,"name":"a"}],"recent":[{"fid":2,"name":"b"}]}}';
       final old = decodeFrequentForums(legacy)[_uid]!;
       expect([for (final e in old.pinned) (e.fid, e.name, e.updated, e.rank)], [(3, 'c', 0, 0), (1, 'a', 0, _step)]);
       expect(old.unpinned, isEmpty);
@@ -232,7 +232,7 @@ void main() {
       // What this version saves, a version before reads: the same lists (it looks at fid and name only).
       final saved = jsonDecode(raw) as Map<String, dynamic>;
       expect(
-        [for (final e in (saved['31'] as Map<String, dynamic>)['pinned'] as List) (e as Map<String, dynamic>)['fid']],
+        [for (final e in (saved['1031'] as Map<String, dynamic>)['pinned'] as List) (e as Map<String, dynamic>)['fid']],
         [5, 7],
       );
       // An account with nothing but a record is kept: the record has yet to reach the other devices.
@@ -1287,10 +1287,10 @@ void main() {
 
     test('lists kept before the sync on both: united, neither loses a forum', () async {
       a.pinnedByUid[_uid] = decodeFrequentForums(
-        '{"31":{"pinned":[{"fid":3,"name":"c"},{"fid":1,"name":"a"}],"recent":[]}}',
+        '{"1031":{"pinned":[{"fid":3,"name":"c"},{"fid":1,"name":"a"}],"recent":[]}}',
       )[_uid]!;
       b.pinnedByUid[_uid] = decodeFrequentForums(
-        '{"31":{"pinned":[{"fid":1,"name":"a"},{"fid":2,"name":"b"}],"recent":[]}}',
+        '{"1031":{"pinned":[{"fid":1,"name":"a"},{"fid":2,"name":"b"}],"recent":[]}}',
       )[_uid]!;
       expect(await repoA.pull(_uid), SyncOutcome.pushed);
       expect(await repoB.pull(_uid), SyncOutcome.pushed);

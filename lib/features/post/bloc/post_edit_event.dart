@@ -149,6 +149,17 @@ final class ThreadPubFetchInfoRequested extends PostEditEvent with ThreadPubFetc
   final ThreadKind kind;
 }
 
+/// Ask the forms plugin again for the form of forum [fid] it did not answer for ([FormPostQuery.unanswered]). The
+/// editor stays as it is, with what was typed.
+@MappableClass()
+final class ThreadPubFormPostRequested extends PostEditEvent with ThreadPubFormPostRequestedMappable {
+  /// Constructor.
+  const ThreadPubFormPostRequested({required this.fid});
+
+  /// Forum id.
+  final String fid;
+}
+
 /// Post a new thread to forum.
 @MappableClass()
 final class ThreadPubPostThread extends PostEditEvent with ThreadPubPostThreadMappable {
@@ -164,11 +175,17 @@ final class ThreadPubPostThread extends PostEditEvent with ThreadPubPostThreadMa
     this.debate,
     this.cronPublish,
     this.extraFields = const {},
+    this.remember,
   });
 
   /// Fields of the forms plugin posted with the thread ([PostFormEdits.extra]): the form's values, the choice of the
   /// forum's editor, the tags.
   final Map<String, String> extraFields;
+
+  /// What the form sent, kept as what the account sent last in the forum once the forum takes the thread
+  /// ([FormPostLastValuesStore.remember]), whatever the page does then (it may be gone); null to keep nothing (a
+  /// draft saved on the forum, a thread written with the forum's editor, a thread of another kind).
+  final FormPostSentValues? remember;
 
   /// When the thread is published ([PostFormEdits.cronPublish]), null for now.
   final DateTime? cronPublish;

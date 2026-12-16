@@ -11,6 +11,8 @@ import 'package:tsdm_client/features/image/models/gallery_image.dart';
 import 'package:tsdm_client/features/image/utils/image_actions.dart';
 import 'package:tsdm_client/features/image/utils/image_sizes.dart';
 import 'package:tsdm_client/features/image/utils/save_all_images.dart';
+import 'package:tsdm_client/features/keyboard/utils/hardware_keyboard_presence.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
 import 'package:tsdm_client/features/root/view/root_page.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
@@ -88,6 +90,8 @@ const _dismissVelocity = 900.0;
 /// A picture taller than the screen (a long strip) fills the width from its top and scrolls down; it closes when
 /// dragged down from its top.
 ///
+/// With a keyboard, Left / Right and Page Up / Page Down turn the pages; on a desktop the buttons on both sides do too.
+///
 /// The pictures load as they are shown, with their progress, and a failed one is tapped to try again.
 class ImageGalleryPage extends StatefulWidget {
   /// Constructor.
@@ -136,6 +140,14 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
   bool _leaving = false;
 
   PageRoute<dynamic>? _route;
+
+  /// The focus of the node taking the paging keys and of the previous and next buttons, for [_handOverPagingFocus].
+  final _pagingKeysFocus = FocusNode(debugLabel: 'image gallery paging keys');
+  final _previousFocus = FocusNode(debugLabel: 'image gallery previous');
+  final _nextFocus = FocusNode(debugLabel: 'image gallery next');
+
+  /// Around the bar on top: one of its buttons has the focus when this node has it, for [_toggleChrome].
+  final _topBarFocus = FocusNode(debugLabel: 'image gallery top bar', canRequestFocus: false, skipTraversal: true);
 
   _PageZoom _zoomOf(int index) => _zooms.putIfAbsent(index, _PageZoom.new);
 
@@ -209,6 +221,10 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
     }
     _dragBack.dispose();
     _pageController.dispose();
+    _pagingKeysFocus.dispose();
+    _previousFocus.dispose();
+    _nextFocus.dispose();
+    _topBarFocus.dispose();
     super.dispose();
   }
 
@@ -229,6 +245,7 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
   }
 
   void _onPageChanged(int index) {
+    _handOverPagingFocus(index);
     _zoomOf(_index)
       ..transform.removeListener(_onTransform)
       // A page left goes back to its fit: it shows from the start when swiped back to.
@@ -238,6 +255,42 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
       _index = index;
       _zoomed = _zoomOf(index).zoomed;
     });
+  }
+
+  /// The previous or next button about to go at its end of the pictures ([index] shown next) hands its focus on before
+  /// it goes: the focus would fall back to the button of the bar focused before it, where the next Enter opens what that
+  /// one opens. It goes to the other button when that one is shown already (one shown from this page on would take it
+  /// only after the button going let it go), else to the node taking the paging keys.
+  void _handOverPagingFocus(int index) {
+    final last = widget.images.length - 1;
+    if (index == last && _nextFocus.hasPrimaryFocus) {
+      (_index > 0 ? _previousFocus : _pagingKeysFocus).requestFocus();
+    } else if (index == 0 && _previousFocus.hasPrimaryFocus) {
+      (_index < last ? _nextFocus : _pagingKeysFocus).requestFocus();
+    }
+  }
+
+  /// Show or hide the bar on top and the previous and next buttons, as a tap on the picture asks.
+  ///
+  /// Hidden, they are out of the focus and of the Tab order: an unseen button would take Tab and Enter. One of them
+  /// focused hands the focus to the node taking the paging keys before they go, so the keys keep turning the pages and
+  /// Enter presses nothing; left to Flutter, the focus would fall back to whatever had it before. Shown again, the
+  /// focus stays where it is.
+  void _toggleChrome() {
+    if (_chromeVisible && (_topBarFocus.hasFocus || _previousFocus.hasFocus || _nextFocus.hasFocus)) {
+      _pagingKeysFocus.requestFocus();
+    }
+    setState(() => _chromeVisible = !_chromeVisible);
+  }
+
+  /// Turn to the picture [delta] pages away from the one shown, when there is one: past an end the pages would
+  /// bounce on the platforms that overscroll.
+  void _turnPage(int delta) {
+    final target = _index + delta;
+    if (target < 0 || target >= widget.images.length) {
+      return;
+    }
+    unawaited(_pageController.animateToPage(target, duration: duration200, curve: Curves.easeOutCubic));
   }
 
   /// Whether a drag down by [dy] starts closing the gallery: one finger, the picture not zoomed in and showing its top.
@@ -308,6 +361,73 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
       title: tr.statistics,
       route: DialogPaths.imageDetail,
     );
+  }
+
+  /// [child] taking the keys that turn the pages: Left / Right and Page Up / Page Down, while the picture is not zoomed
+  /// in (zoomed, the pointer pans it). Esc is left to the back key of the app, which closes the gallery.
+  Widget _withPagingKeys(Widget child) {
+    if (!keyboardShortcutsBuilt) {
+      return child;
+    }
+    void turn(int delta) {
+      if (!_zoomed) {
+        _turnPage(delta);
+      }
+    }
+
+    return KeyboardCallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => turn(-1),
+        const SingleActivator(LogicalKeyboardKey.pageUp): () => turn(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => turn(1),
+        const SingleActivator(LogicalKeyboardKey.pageDown): () => turn(1),
+      },
+      // The keys go from the focused node up, and nothing else in the gallery has the focus before a Tab.
+      child: Focus(focusNode: _pagingKeysFocus, autofocus: true, child: child),
+    );
+  }
+
+  /// The previous and next buttons on both sides, on a desktop platform (a phone swipes), each one gone at its end of
+  /// the pictures; they come and go with the bar on top.
+  List<Widget> _buildPagingButtons(BuildContext context, {required bool dragging}) {
+    if (!HardwareKeyboardPresence.desktopPlatform || widget.images.length < 2) {
+      return const [];
+    }
+    final tr = context.t.imageGallery;
+    Widget button({required bool next}) => Positioned(
+      // Kept by its key when the other one comes or goes: a button pressed from the keyboard keeps its focus.
+      key: ValueKey(next ? 'image-gallery-next-slot' : 'image-gallery-previous-slot'),
+      left: next ? null : 8,
+      right: next ? 8 : null,
+      top: 0,
+      bottom: 0,
+      child: Center(
+        // Hidden with the bar on top, out of the focus as its buttons ([_toggleChrome]).
+        child: ExcludeFocus(
+          excluding: !_chromeVisible,
+          child: IgnorePointer(
+            ignoring: !_chromeVisible || dragging,
+            child: AnimatedOpacity(
+              opacity: _chromeVisible && !dragging ? 1 : 0,
+              duration: duration100,
+              child: IconButton(
+                key: ValueKey(next ? 'image-gallery-next' : 'image-gallery-previous'),
+                focusNode: next ? _nextFocus : _previousFocus,
+                // Dark enough to stand out over a white picture at 3:1, hovered too.
+                style: IconButton.styleFrom(backgroundColor: const Color(0x99000000), foregroundColor: Colors.white),
+                icon: Icon(next ? Icons.chevron_right : Icons.chevron_left),
+                tooltip: next ? tr.next : tr.previous,
+                onPressed: () => _turnPage(next ? 1 : -1),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return [
+      if (_index > 0) button(next: false),
+      if (_index < widget.images.length - 1) button(next: true),
+    ];
   }
 
   Widget _buildTopBar(BuildContext context) {
@@ -395,7 +515,9 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _withPagingKeys(_buildGallery(context));
+
+  Widget _buildGallery(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final progress = (_dragOffset.dy / (size.height * 0.4)).clamp(0.0, 1.0);
     final dragging = _dragOffset != Offset.zero;
@@ -409,7 +531,7 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
         key: ValueKey('image-gallery-page-$index'),
         image: widget.images[index],
         zoom: _zoomOf(index),
-        onTap: () => setState(() => _chromeVisible = !_chromeVisible),
+        onTap: _toggleChrome,
       ),
     );
 
@@ -455,15 +577,23 @@ class _ImageGalleryPageState extends State<ImageGalleryPage>
                   left: 0,
                   right: 0,
                   top: 0,
-                  child: IgnorePointer(
-                    ignoring: !_chromeVisible || dragging,
-                    child: AnimatedOpacity(
-                      opacity: _chromeVisible && !dragging ? 1 : 0,
-                      duration: duration100,
-                      child: _buildTopBar(context),
+                  // Hidden, its buttons are out of the focus ([_toggleChrome]).
+                  child: Focus(
+                    focusNode: _topBarFocus,
+                    includeSemantics: false,
+                    descendantsAreFocusable: _chromeVisible,
+                    descendantsAreTraversable: _chromeVisible,
+                    child: IgnorePointer(
+                      ignoring: !_chromeVisible || dragging,
+                      child: AnimatedOpacity(
+                        opacity: _chromeVisible && !dragging ? 1 : 0,
+                        duration: duration100,
+                        child: _buildTopBar(context),
+                      ),
                     ),
                   ),
                 ),
+                ..._buildPagingButtons(context, dragging: dragging),
               ],
             ),
           ),

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
@@ -135,7 +136,10 @@ class OfflineThreadRepository with LoggerMixin {
 
   /// Save the answer [data] of [key], loaded now, then keep the [pagesPerThread] most recently used pages of its thread
   /// and the [limit] most recently used threads.
-  void save(OfflineThreadKey key, Object? data) {
+  ///
+  /// With [replacing] (a key without an author filter), the same page kept under order type [replacing] goes once the
+  /// page is written: the page is kept once.
+  void save(OfflineThreadKey key, Object? data, {int? replacing}) {
     final now = DateTime.now();
     _queue('save $key', () async {
       // Checked again when the write runs: the setting may have been turned off (and the pages cleared) meanwhile.
@@ -161,6 +165,16 @@ class OfflineThreadRepository with LoggerMixin {
       if (!written) {
         debug('offline threads: account of $key no longer stored, page dropped');
         return;
+      }
+      if (replacing != null && key.authorId == 0) {
+        // Before the pages of the thread are counted: still there, the page kept twice would push another one out.
+        await _store.deleteOfflineThreadPageKeptTwice(
+          uid: key.uid,
+          tid: key.tid,
+          page: key.page,
+          orderType: replacing,
+          keptOrderType: key.orderType,
+        );
       }
       final limit = this.limit;
       final pages = await _store.trimOfflineThreadPages(uid: key.uid, tid: key.tid, limit: pagesPerThread);
@@ -239,12 +253,26 @@ class OfflineThreadRepository with LoggerMixin {
     }
   }
 
-  /// The threads kept for account [uid], most recently used first; empty when reading failed.
-  Future<List<OfflineThreadCopy>> copies(int uid) async {
+  /// The saved page of thread [tid] of account [uid] with the lowest page number, whatever its request (order, author
+  /// filter), without marking it used (see [peek]); null when none or when reading failed.
+  Future<OfflineThreadPage?> peekFirst({required int uid, required int tid}) async {
     try {
-      return await _store.fetchOfflineThreadCopies(uid);
+      final entity = await _store.peekFirstOfflineThreadPage(uid: uid, tid: tid);
+      return entity == null ? null : (body: entity.body, savedAt: entity.savedAt);
     } on Object catch (e, st) {
-      error('offline threads: failed to list the copies of $uid: $e');
+      error('offline threads: failed to peek the first page of thread $tid: $e');
+      handleRaw(e, st);
+      return null;
+    }
+  }
+
+  /// The threads kept for account [uid], most recently used first; empty when reading failed. The pages of the default
+  /// request of each are those kept under [orderType] without an author filter, none without [orderType].
+  Future<List<OfflineThreadCopy>> copies(int uid, {int? orderType}) async {
+    try {
+      return await _store.fetchOfflineThreadCopies(uid, orderType: orderType);
+    } on Object catch (e, st) {
+      error('offline threads: failed to list the copies of ${"$uid".obscured(4)}: $e');
       handleRaw(e, st);
       return const [];
     }
@@ -267,13 +295,35 @@ class OfflineThreadRepository with LoggerMixin {
     }
   }
 
-  /// Delete the pages of the default request of thread [tid] of account [uid] after page [page], after the writes
-  /// queued before: the thread has fewer pages now.
-  Future<void> removePagesAfter({required int uid, required int tid, required int page}) {
+  /// Delete the pages of the default request (order [orderType], no author filter) of thread [tid] of account [uid]
+  /// after page [page], after the writes queued before: the thread has fewer pages now.
+  Future<void> removePagesAfter({required int uid, required int tid, required int page, required int orderType}) {
     _queue('delete the pages of $tid after $page', () async {
-      await _store.deleteOfflineThreadPagesAfter(uid: uid, tid: tid, page: page);
+      await _store.deleteOfflineThreadPagesAfter(uid: uid, tid: tid, page: page, orderType: orderType);
     });
     return _writes;
+  }
+
+  /// Delete the pages of thread [tid] of account [uid] kept under [orderType] without an author filter that are kept
+  /// under [keptOrderType] without one as well, after the writes queued before: each page is kept once, as [save] keeps
+  /// it with `replacing`. Completes with the number of pages deleted, 0 when the write failed.
+  Future<int> removePagesKeptTwice({
+    required int uid,
+    required int tid,
+    required int orderType,
+    required int keptOrderType,
+  }) async {
+    var deleted = 0;
+    _queue('delete the pages of $tid kept twice', () async {
+      deleted = await _store.deleteOfflineThreadPagesKeptTwice(
+        uid: uid,
+        tid: tid,
+        orderType: orderType,
+        keptOrderType: keptOrderType,
+      );
+    });
+    await _writes;
+    return deleted;
   }
 
   /// Completes once every write queued so far is done.

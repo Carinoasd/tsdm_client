@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/task_center/models/task_center.dart';
 import 'package:tsdm_client/features/task_center/repository/task_center_repository.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 /// One list of the task center as last loaded.
 final class TaskTabState {
@@ -79,7 +80,7 @@ final class TaskCenterState {
 }
 
 /// Loads the task lists and sends at most one apply or claim per tap, discarding completions of another account.
-class TaskCenterCubit extends Cubit<TaskCenterState> {
+class TaskCenterCubit extends Cubit<TaskCenterState> with DropEmitAfterClose {
   /// Constructor.
   TaskCenterCubit({required this.currentUid, required this.repository}) : super(const TaskCenterState());
 

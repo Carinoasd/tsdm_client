@@ -218,7 +218,8 @@ final class _ThreadAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-/// Serves a captured guide page instead of the network, for every page; the urls asked for are recorded.
+/// Serves a captured guide page instead of the network; the urls asked for are recorded. The capture is the first
+/// page: a later page (`page=N`) holds its rows as other threads, as the forum lists a thread on one page.
 final class _FixtureRepository extends LatestThreadRepository {
   _FixtureRepository(this.name);
 
@@ -228,7 +229,13 @@ final class _FixtureRepository extends LatestThreadRepository {
   @override
   AsyncEither<TsdmAppPageAnswer> fetchPage(String url) {
     urls.add(url);
-    return AsyncEither.of(TsdmAppWebPage(parseHtmlDocument(File('test/data/$name').readAsStringSync())));
+    final html = File('test/data/$name').readAsStringSync();
+    final page = Uri.parse(url).queryParameters['page'];
+    return AsyncEither.of(
+      TsdmAppWebPage(
+        parseHtmlDocument(page == null ? html : html.replaceAllMapped(RegExp(r'tid=(\d+)'), (m) => 'tid=$page${m[1]}')),
+      ),
+    );
   }
 }
 

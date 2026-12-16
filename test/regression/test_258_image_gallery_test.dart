@@ -516,7 +516,7 @@ void main() {
     ) async {
       final json = jsonDecode(File('test/data/tsdmapp/thread_v14_attachments.json').readAsStringSync());
       final post = threadPageFromApi(json as Map<String, dynamic>, 1).postList.first.copyWith(
-        author: const User(name: 'Alice', uid: '31', url: '$baseUrl/home.php?mod=space&uid=31'),
+        author: const User(name: 'Alice', uid: '1031', url: '$baseUrl/home.php?mod=space&uid=1031'),
         userBriefProfile: null,
         postMedals: null,
         badge: null,

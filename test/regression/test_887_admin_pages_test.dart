@@ -160,7 +160,7 @@ void main() {
         'reason': '活动奖励',
         'notify': '1',
         'opid': opid,
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
       });
       expect(find.byKey(const ValueKey('admin-credit-result')), findsOneWidget);
       expect(find.textContaining(t.adminTools.notified(n: 2)), findsOneWidget);
@@ -306,10 +306,10 @@ void main() {
         tester.widget<DropdownButtonFormField<int>>(find.byKey(const ValueKey('admin-group-main'))).initialValue,
         10,
       );
-      await tester.enterText(find.byKey(const ValueKey('admin-target')), '37');
+      await tester.enterText(find.byKey(const ValueKey('admin-target')), '1037');
       await tester.tap(find.byKey(const ValueKey('admin-lookup')));
       await tester.pumpAndSettle();
-      expect(forum.of('admingroup').last.data, {'uid': '37'});
+      expect(forum.of('admingroup').last.data, {'uid': '1037'});
       final field = find.byKey(const ValueKey('admin-group-main'));
       expect(find.descendant(of: field, matching: find.text('字幕组')), findsOneWidget);
       expect(find.descendant(of: field, matching: find.text('新手上路')), findsNothing);
@@ -485,7 +485,7 @@ void main() {
       expect(failed.reply!.json, isNull);
       expect(forum.session.clearCursor(96, 99), (cursor: '0-100', total: 6, remaining: 4));
       // Another account does not see it.
-      expect(forum.session.clearCursor(31, 99), isNull);
+      expect(forum.session.clearCursor(1031, 99), isNull);
 
       var steps = 0;
       final stopped = await runAdminClear(
@@ -558,7 +558,7 @@ void main() {
         'reason': '广告',
         'clear[0]': 'post',
         'opid': posts.first.data['opid'],
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
       });
       expect(posts.skip(1).map((r) => r.data['cursor']), ['0-0', '0-50']);
       expect(forum.session.clearCursor(96, 99), isNull);
@@ -586,7 +586,7 @@ void main() {
         'op': 'clear',
         'uid': '99',
         'cursor': '0-300',
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
       });
       expect(find.byKey(const ValueKey('admin-ban-resume')), findsNothing);
 
@@ -595,7 +595,7 @@ void main() {
       });
       await _pump(
         tester,
-        AdminBanPage(key: UniqueKey(), repository: p.repository(), initialMember: '33', writable: true),
+        AdminBanPage(key: UniqueKey(), repository: p.repository(), initialMember: '1033', writable: true),
       );
       expect(find.byKey(const ValueKey('admin-ban-cannot')), findsOneWidget);
       expect(find.byKey(const ValueKey('admin-ban-submit')), findsNothing);

@@ -366,7 +366,7 @@ final class _SwitchForum implements HttpClientAdapter {
     if (options.uri.queryParameters case {'id': 'tsdmapp:api', 'action': 'status'}) {
       // The account of the session, as the forum's app API tells it (the switch asks it before the settings page).
       return ResponseBody.fromString(
-        jsonEncode({'ok': 1, 'api': 1, 'uid': guest ? 0 : user.uid, 'formhash': 'f1f2f3f4'}),
+        jsonEncode({'ok': 1, 'api': 1, 'uid': guest ? 0 : user.uid, 'formhash': 'XXXXXXXX'}),
         200,
         headers: {
           Headers.contentTypeHeader: ['application/json; charset=utf-8'],

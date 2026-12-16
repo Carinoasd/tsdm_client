@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/url.dart';
@@ -9,9 +10,12 @@ import 'package:tsdm_client/features/friend/widgets/approve_friend_dialog.dart';
 import 'package:tsdm_client/features/in_app_browser/utils/link_routing.dart';
 import 'package:tsdm_client/features/purchase/utils/sales_history.dart';
 import 'package:tsdm_client/features/purchase/widgets/sales_history_dialog.dart';
+import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/utils/clipboard.dart';
 import 'package:tsdm_client/utils/external_launch.dart';
+import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/two_pane.dart';
 
 /// Extension on [BuildContext] that provides ability to dispatch a [String]
@@ -44,7 +48,10 @@ extension DispatchUrl<T> on BuildContext {
       talker.error('failed to dispatch empty url');
       return null;
     }
-    final u = Uri.tryParse(url);
+    // An `ed2k://` link with `[` or `]` in its file name parses only escaped ([parseLinkForLaunch]): it is the link of
+    // another app, never a page of the forum, and goes to the launch as written.
+    final parsed = Uri.tryParse(url);
+    final u = parsed ?? parseLinkForLaunch(url);
     if (u == null) {
       // Do nothing if is invalid url.
       talker.error('failed to dispatch invalid url: $url ');
@@ -55,7 +62,9 @@ extension DispatchUrl<T> on BuildContext {
       if (await resolveLinkTarget(u, explicitBrowser: true) == LinkTarget.inAppBrowser) {
         return mounted ? _pushInAppBrowser(u) : null;
       }
-      await launchExternalUrl(absoluteForumUri(u), original: url);
+      if (!await launchExternalUrl(absoluteForumUri(u), original: url)) {
+        await _tellFailedLaunch(u, url);
+      }
       return null;
     }
     // The "批准申请" link of a friend request notice: approve inside the app instead of the browser.
@@ -70,7 +79,7 @@ extension DispatchUrl<T> on BuildContext {
       await showSalesHistoryDialog(this, salesTid);
       return null;
     }
-    final route = url.parseUrlToRoute();
+    final route = parsed == null ? null : url.parseUrlToRoute();
     if (route != null) {
       // A thread linked from a pane of a wide list page stays in its detail pane.
       if (route.screenPath == ScreenPaths.threadV1 && openThreadInPane(this, route.queryParameters)) {
@@ -105,7 +114,9 @@ extension DispatchUrl<T> on BuildContext {
     }
     // Launch in external browser if is a foreign url; only the schemes of web pages, mail and the forum's downloads go
     // to another app ([mayLaunchExternally]).
-    await launchExternalUrl(absoluteForumUri(u), original: url);
+    if (!await launchExternalUrl(absoluteForumUri(u), original: url)) {
+      await _tellFailedLaunch(u, url);
+    }
     return null;
   }
 
@@ -117,6 +128,39 @@ extension DispatchUrl<T> on BuildContext {
       return null;
     }
     return router.pushNamed<T>(ScreenPaths.inAppBrowser, queryParameters: {'url': '${absoluteForumUri(url)}'});
+  }
+
+  /// What follows a [launchExternalUrl] of [url] ([u] as parsed) that answered false: no app took the link (none is
+  /// installed for its scheme, or the system declined it), or it was never handed over.
+  ///
+  /// A link of another app than the browser (`magnet:`, `ed2k://`, `thunder://`: the downloads of a resource post) is
+  /// copied as written, to be pasted where it opens, and the member is told so; never as parsed, which changes a
+  /// `thunder://` or an `ed2k://` link ([externalLaunchTarget]). A web page is told as the "Open in app" page tells it,
+  /// and is not copied. A link never handed over (a file, a script: not [mayLaunchExternally]) failed nothing: nothing
+  /// is copied or told.
+  ///
+  /// The texts are those of the app's language (`t`), not of [TranslationProvider]: a link may be dispatched from a
+  /// context without one.
+  Future<void> _tellFailedLaunch(Uri u, String url) async {
+    final uri = absoluteForumUri(u);
+    if (!mayLaunchExternally(uri) || !mounted) {
+      return;
+    }
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'http' || scheme == 'https') {
+      showSnackBar(context: this, message: t.openInAppPage.browserLaunchFailed, clearPrevious: true);
+      return;
+    }
+    try {
+      await setClipboardText(url.trim());
+    } on PlatformException catch (e, st) {
+      // Refused (on Windows while another program holds the clipboard open): no bar telling of a copy not made.
+      talker.handle(e, st, 'failed to copy a link no app opened');
+      return;
+    }
+    if (mounted) {
+      showSnackBar(context: this, message: t.openInAppPage.noAppLinkCopied, clearPrevious: true);
+    }
   }
 }
 

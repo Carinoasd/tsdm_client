@@ -9,7 +9,7 @@
 <span><a href="javascript:;" class="flbc" onclick="hideWindow('magics');return false;" title="关闭">关闭</a></span>
 </h3>
 <div class="c">
-<input type="hidden" name="formhash" value="f1f2f3f4" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 <input type="hidden" name="handlekey" value="magics" /><input type="hidden" name="operation" value="buy" />
 <input type="hidden" name="mid" value="prankmagic:pkcat" />
 <dl class="xld cl">

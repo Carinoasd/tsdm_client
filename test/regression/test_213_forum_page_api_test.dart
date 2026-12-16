@@ -165,7 +165,7 @@ void main() {
       expect(page.currentPage, 1);
       expect(page.totalPages, 3);
       expect(page.canLoadMore, isTrue);
-      expect(page.pollOfferUid, 35, reason: 'allow_poll 1, uid 35');
+      expect(page.pollOfferUid, 1035, reason: 'allow_poll 1, uid 1035');
 
       // The sticky rows, in the forum's order (global, in type, in forum), apart from the normal ones.
       expect(page.stickThreadList.map((e) => e.threadID), ['9199849', '9199845', '9199841']);
@@ -339,13 +339,13 @@ void main() {
       expect(t.threadID, '9199849');
       expect(t.title, '1.8.0 分类标签验收（原生）711734');
       expect(t.url, '$baseUrl/forum.php?mod=viewthread&tid=9199849');
-      expect(t.author.name, 'ag_admin');
-      expect(t.author.uid, '32');
-      expect(t.author.url, '$baseUrl/home.php?mod=space&uid=32');
-      expect(t.author.avatarUrl, avatarUrlOfUid('32'), reason: 'built from the uid as the page path does');
-      expect(t.latestReplyAuthor.name, 'ag_admin');
-      expect(t.latestReplyAuthor.uid, '32');
-      expect(t.latestReplyAuthor.url, '$baseUrl/home.php?mod=space&username=ag_admin');
+      expect(t.author.name, 'Chuck');
+      expect(t.author.uid, '1032');
+      expect(t.author.url, '$baseUrl/home.php?mod=space&uid=1032');
+      expect(t.author.avatarUrl, avatarUrlOfUid('1032'), reason: 'built from the uid as the page path does');
+      expect(t.latestReplyAuthor.name, 'Chuck');
+      expect(t.latestReplyAuthor.uid, '1032');
+      expect(t.latestReplyAuthor.url, '$baseUrl/home.php?mod=space&username=Chuck');
       expect(t.replyCount, 0);
       // Views are live data (every fetch of the thread adds one): the count of the row.
       final views = _row('forum_v2_fid2.json', 9199849)['views'] as int;
@@ -548,15 +548,15 @@ void main() {
         fid: 2,
         typePrefix: 0,
       );
-      expect(unknown.latestReplyAuthor.name, 'ag_admin');
+      expect(unknown.latestReplyAuthor.name, 'Chuck');
       expect(unknown.latestReplyAuthor.uid, isNull);
-      expect(unknown.latestReplyAuthor.url, '$baseUrl/home.php?mod=space&username=ag_admin');
+      expect(unknown.latestReplyAuthor.url, '$baseUrl/home.php?mod=space&username=Chuck');
 
       // An author the forum names but gives no id for (anonymous by the spec): named, without a link by uid.
       final named = NormalThread.fromApi(_row('forum_v2_fid2.json', 9199849)..['authorid'] = 0, fid: 2, typePrefix: 0);
-      expect(named.author.name, 'ag_admin');
+      expect(named.author.name, 'Chuck');
       expect(named.author.uid, isNull);
-      expect(named.author.url, '$baseUrl/home.php?mod=space&username=ag_admin');
+      expect(named.author.url, '$baseUrl/home.php?mod=space&username=Chuck');
       expect(named.author.avatarUrl, isNull);
     });
 
@@ -602,8 +602,8 @@ void main() {
       expect(forum.latestThreadTime, DateTime.fromMillisecondsSinceEpoch(1792256772 * 1000));
       expect(_forumClock(forum.latestThreadTime), '2026-10-18 01:06:12');
       expect(forum.latestThreadTimeText, forum.latestThreadTime?.yyyyMMDDHHMM());
-      expect(forum.latestThreadUserName, 'ag_low2');
-      expect(forum.latestThreadUserUrl, '$baseUrl/home.php?mod=space&username=ag_low2');
+      expect(forum.latestThreadUserName, 'Trudy');
+      expect(forum.latestThreadUserUrl, '$baseUrl/home.php?mod=space&username=Trudy');
       expect(forum.subForumList, isNull, reason: 'no subforums of its own: the page has no such row');
       expect(forum.subThreadList, isNull);
       expect(forum.isExpanded, isTrue, reason: 'the card shows the last post');
@@ -656,7 +656,7 @@ void main() {
       expect(page.subredditList, hasLength(1));
       expect(page.havePermission, isTrue);
       expect(page.needLogin, isFalse);
-      expect(page.pollOfferUid, 35);
+      expect(page.pollOfferUid, 1035);
     });
 
     test('schema 2 without a document is a page, not an answer without one', () async {
@@ -877,8 +877,8 @@ void main() {
       // The anonymous row, with a named last replier so that "匿名" is the author's name only.
       final thread = NormalThread.fromApi(
         _row('forum_v2_fid25.json', 9199069)
-          ..['lastposter'] = 'ag_low2'
-          ..['lastposterid'] = 35,
+          ..['lastposter'] = 'Trudy'
+          ..['lastposterid'] = 1035,
         fid: 25,
         typePrefix: 0,
       );
@@ -901,7 +901,7 @@ void main() {
       final thread = _thread('forum_v2_fid2.json', 9199849);
       expect(thread.author.url, isNotEmpty);
       await pump(tester, thread);
-      expect(detectorOf(tester, find.text('ag_admin')).onTap, isNotNull);
+      expect(detectorOf(tester, find.text('Chuck')).onTap, isNotNull);
     });
   });
 }

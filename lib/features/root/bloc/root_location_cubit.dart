@@ -5,6 +5,7 @@ import 'package:dart_mappable/dart_mappable.dart';
 import 'package:tsdm_client/features/root/models/models.dart';
 import 'package:tsdm_client/features/root/stream/root_location_stream.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 part 'root_location_cubit.mapper.dart';
@@ -17,7 +18,7 @@ part 'root_location_state.dart';
 ///
 /// Now this class handles page locations. Every page path saved in state is the page we in or nested in. The global
 /// cubit listener is responsible to check pop page logic, ensuring all pop requests are satisfies user settings.
-final class RootLocationCubit extends Cubit<RootLocationState> with LoggerMixin {
+final class RootLocationCubit extends Cubit<RootLocationState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   RootLocationCubit() : super(const RootLocationState()) {
     _sub = rootLocationStream.stream.listen(

@@ -23,13 +23,13 @@ import 'package:universal_html/parsing.dart';
 
 String _raw(String name) => File('test/data/modcp_recommend/$name.html').readAsStringSync();
 
-RecommendList? _parse(String name, {int uid = 33}) => parseRecommendList(parseHtmlDocument(_raw(name)), uid: uid);
+RecommendList? _parse(String name, {int uid = 1033}) => parseRecommendList(parseHtmlDocument(_raw(name)), uid: uid);
 
 void main() {
   group('list', () {
     test('a forum ordering it by hand: the rows, the forums, the form', () {
       final list = _parse('editable')!;
-      expect(list.uid, 33);
+      expect(list.uid, 1033);
       expect(list.fid, 6);
       expect(list.editable, isTrue);
       expect(list.formHash, isNotEmpty);
@@ -39,10 +39,10 @@ void main() {
       final first = list.threads.first;
       expect(first.order, 1);
       expect(first.subject, '本周推荐 <新番>');
-      expect(first.author, 'ag_low2');
-      expect(first.authorUid, 35);
-      expect(first.recommender, 'ag_mid');
-      expect(first.recommenderUid, 33);
+      expect(first.author, 'Trudy');
+      expect(first.authorUid, 1035);
+      expect(first.recommender, 'Craig');
+      expect(first.recommenderUid, 1033);
       expect(first.expiration, '2027-1-2 03:04');
       expect(list.threads.last.order, 2);
       expect(list.threads.last.expiration, isEmpty);
@@ -61,14 +61,14 @@ void main() {
 
     test('a row not as the panel prints it: read only, nothing posted empty', () {
       final missing = _raw('editable').replaceFirst(RegExp(r'<input type="text" name="subject\[9199890\]"[^>]*>'), '');
-      final list = parseRecommendList(parseHtmlDocument(missing), uid: 33)!;
+      final list = parseRecommendList(parseHtmlDocument(missing), uid: 1033)!;
       expect(list.threads, hasLength(2));
       expect(list.editable, isFalse);
       final badOrder = _raw('editable').replaceFirst(
         RegExp(r'name="order\[9199890\]" class="px" size="3" value="\d+"'),
         'name="order[9199890]" class="px" size="3" value="x"',
       );
-      expect(parseRecommendList(parseHtmlDocument(badOrder), uid: 33)!.editable, isFalse);
+      expect(parseRecommendList(parseHtmlDocument(badOrder), uid: 1033)!.editable, isFalse);
     });
 
     test('no thread recommended: the forum, an empty list', () {

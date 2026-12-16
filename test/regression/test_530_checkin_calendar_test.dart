@@ -343,6 +343,7 @@ void main() {
       await cubit.load();
       expect(cubit.state.status, CheckinCalendarStatus.success);
       expect(cubit.state.streak, 8);
+      expect(cubit.state.streakAtLeast, isTrue, reason: 'October was not read, the row may go on there');
       expect(cubit.state.failure?.kind, LoadFailureKind.timeout);
       await cubit.close();
     });

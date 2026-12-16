@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:tsdm_client/extensions/fp.dart';
+import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/favorite/repository/favorite_repository.dart';
@@ -193,12 +194,22 @@ class TopicsBloc extends Bloc<TopicsEvent, TopicsState> with LoggerMixin {
         return false;
       }
       if (_stalePage == null) {
-        info('forum index of user $pageUid ignored, current user is $currentUid: fetching again');
+        info(
+          'forum index of user ${"$pageUid".obscured(4)} ignored, '
+          'current user is ${"$currentUid".obscured(4)}: fetching again',
+        );
         _stalePage = page;
-        add(const TopicsRefreshRequested(silent: true));
+        // Not when the bloc was closed while its own fetch was on its way (the tab left): a closed bloc takes no
+        // event, and the error of adding one would be taken for a crash of the app.
+        if (!isClosed) {
+          add(const TopicsRefreshRequested(silent: true));
+        }
         return false;
       }
-      warning('forum index of user $pageUid shown to user $currentUid, favorite forums not seeded');
+      warning(
+        'forum index of user ${"$pageUid".obscured(4)} shown to user ${"$currentUid".obscured(4)}, '
+        'favorite forums not seeded',
+      );
     }
     _shownPage = page;
     emit(_parse(page, seedUid: pageUid, own: own));

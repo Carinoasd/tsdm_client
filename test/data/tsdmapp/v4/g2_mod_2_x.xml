@@ -9,7 +9,7 @@
 </h3>
 <form id="moderateform" method="post" autocomplete="off" action="forum.php?mod=topicadmin&amp;action=moderate&amp;optgroup=2&amp;modsubmit=yes&amp;infloat=yes" onsubmit="ajaxpost('moderateform', 'return_mods', 'return_mods', 'onerror');return false;">
 <input type="hidden" name="frommodcp" value="" />
-<input type="hidden" name="formhash" value="f1f2f3f4" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 <input type="hidden" name="fid" value="2" />
 <input type="hidden" name="redirect" value="https://forum.test/./" />
 <input type="hidden" name="handlekey" value="mods" /><input type="hidden" name="moderate[]" value="9202952" />

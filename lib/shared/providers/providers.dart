@@ -3,6 +3,7 @@ import 'package:tsdm_client/features/attachment_download/repository/attachment_d
 import 'package:tsdm_client/features/custom_emoji/repository/custom_emoji_store.dart';
 import 'package:tsdm_client/features/editor/repository/recent_emoji_store.dart';
 import 'package:tsdm_client/features/floor_bookmark/repository/floor_bookmark_store.dart';
+import 'package:tsdm_client/features/form_post/repository/form_post_last_values_store.dart';
 import 'package:tsdm_client/features/forum_watch/repository/forum_watch_store.dart';
 import 'package:tsdm_client/features/local_draft/repository/local_draft_store.dart';
 import 'package:tsdm_client/features/offline_thread/repository/offline_thread_repository.dart';
@@ -75,6 +76,8 @@ Future<void> initProviders() async {
     ..registerSingleton(OfflineThreadRepository())
     // The drafts the editors did not send, a file per account; the emojis used lately.
     ..registerSingleton(LocalDraftStore())
+    // What each account sent last in each forum with the form of the forms plugin, a file per account.
+    ..registerSingleton(FormPostLastValuesStore())
     // The attachment downloads of every account.
     ..registerSingleton(AttachmentDownloadManager())
     // The floor bookmarks of every account.

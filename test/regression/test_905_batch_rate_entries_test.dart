@@ -63,7 +63,7 @@ void main() {
       for (final answer in [
         _fixture('batchrate_info_norate'),
         {..._fixture('batchrate_info_nofid'), 'supported': 0},
-        {'ok': 1, 'uid': 31, 'type': 'batchrate', 'schema': 32, 'installed': 0},
+        {'ok': 1, 'uid': 1031, 'type': 'batchrate', 'schema': 32, 'installed': 0},
         null,
       ]) {
         await _pump(
@@ -98,7 +98,7 @@ void main() {
         posted.add(data);
         return data['brmode'] == '2' ? _fixture('batchrate_confirm_check') : _fixture('batchrate_confirm_range');
       },
-      currentUid: () => 31,
+      currentUid: () => 1031,
     );
 
     testWidgets('by number: from the second floor by default, written the plugin way', (tester) async {
@@ -114,7 +114,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('batch-rate-next')));
       await tester.pumpAndSettle();
       expect(find.byType(BatchRateConfirmPage), findsOneWidget);
-      expect(posted.single, {'formhash': 'f1f2f3f4', 'brmode': '3', 'fid': '2', 'tid': '1019', 'floors': '2~4 7 9~'});
+      expect(posted.single, {'formhash': 'XXXXXXXX', 'brmode': '3', 'fid': '2', 'tid': '1019', 'floors': '2~4 7 9~'});
     });
 
     testWidgets('one by one among the floors loaded', (tester) async {
@@ -131,7 +131,7 @@ void main() {
       expect(find.text('2 picked'), findsOneWidget);
       await tester.tap(next);
       await tester.pumpAndSettle();
-      expect(posted.single, {'formhash': 'f1f2f3f4', 'brmode': '2', 'fid': '2', 'tid': '1019', 'pids': '37,39'});
+      expect(posted.single, {'formhash': 'XXXXXXXX', 'brmode': '2', 'fid': '2', 'tid': '1019', 'pids': '37,39'});
     });
 
     testWidgets('no floors loaded: by number only', (tester) async {

@@ -1,7 +1,8 @@
 part of 'dao.dart';
 
 /// One thread kept for an account: how many pages of every request, their size, when the newest was loaded and which
-/// pages of the default request are there.
+/// pages of the default request are there (those of the order asked, without an author filter; none when no order is
+/// asked).
 ///
 /// `probePage` is the page of the default request that was loaded the longest ago (the highest page of those), null
 /// when there is none: what it tells about the thread (replies, pages) is the oldest, so any change since shows.
@@ -108,8 +109,24 @@ final class OfflineThreadDao extends DatabaseAccessor<AppDatabase> with _$Offlin
             ..limit(1))
           .getSingleOrNull();
 
+  /// The saved page of thread [tid] for user [uid] with the lowest page number, whatever its request (order, author
+  /// filter), null when none: every page of a thread names its title and forum.
+  Future<OfflineThreadEntity?> selectFirstPage({required int uid, required int tid}) async =>
+      (select(offlineThread)
+            ..where((e) => e.uid.equals(uid) & e.tid.equals(tid))
+            ..orderBy([
+              (e) => OrderingTerm.asc(e.page),
+              (e) => OrderingTerm.asc(e.orderType),
+              (e) => OrderingTerm.asc(e.authorId),
+            ])
+            ..limit(1))
+          .getSingleOrNull();
+
   /// One row per thread kept for user [uid] (most recently used first), read from the index alone: no body is touched.
-  Future<List<OfflineThreadCopyRow>> selectCopies(int uid) async {
+  ///
+  /// The pages of the default request are those kept under [orderType] without an author filter (the order the thread
+  /// page reads a thread in, which the batch updates keep up to date); none are read without [orderType].
+  Future<List<OfflineThreadCopyRow>> selectCopies(int uid, {int? orderType}) async {
     final lastUsed = offlineThread.lastUsedAt.max();
     final savedAt = offlineThread.savedAt.max();
     final pages = offlineThread.page.count();
@@ -121,15 +138,17 @@ final class OfflineThreadDao extends DatabaseAccessor<AppDatabase> with _$Offlin
               ..groupBy([offlineThread.tid])
               ..orderBy([OrderingTerm.desc(lastUsed), OrderingTerm.desc(offlineThread.tid)]))
             .get();
-    // The pages of the default request (no order, no author filter), which the batch updates keep up to date.
-    final defaults =
-        await (selectOnly(offlineThread)
-              ..addColumns([offlineThread.tid, offlineThread.page, offlineThread.savedAt])
-              ..where(
-                offlineThread.uid.equals(uid) & offlineThread.orderType.equals(0) & offlineThread.authorId.equals(0),
-              )
-              ..orderBy([OrderingTerm.asc(offlineThread.page)]))
-            .get();
+    final defaults = orderType == null
+        ? const <TypedResult>[]
+        : await (selectOnly(offlineThread)
+                ..addColumns([offlineThread.tid, offlineThread.page, offlineThread.savedAt])
+                ..where(
+                  offlineThread.uid.equals(uid) &
+                      offlineThread.orderType.equals(orderType) &
+                      offlineThread.authorId.equals(0),
+                )
+                ..orderBy([OrderingTerm.asc(offlineThread.page)]))
+              .get();
     final defaultPages = <int, List<int>>{};
     final probes = <int, ({int page, DateTime savedAt})>{};
     for (final row in defaults) {
@@ -200,18 +219,70 @@ final class OfflineThreadDao extends DatabaseAccessor<AppDatabase> with _$Offlin
     return rows.read<int>('n');
   }
 
-  /// Delete the pages of the default request (no order, no author filter) of thread [tid] for user [uid] after page
-  /// [page]: the thread has fewer pages than it had. Returns the number of pages deleted.
-  Future<int> deletePagesAfter({required int uid, required int tid, required int page}) async =>
+  /// Delete the pages of the default request (order [orderType], no author filter) of thread [tid] for user [uid] after
+  /// page [page]: the thread has fewer pages than it had. Returns the number of pages deleted.
+  Future<int> deletePagesAfter({
+    required int uid,
+    required int tid,
+    required int page,
+    required int orderType,
+  }) async =>
       (delete(offlineThread)..where(
             (e) =>
                 e.uid.equals(uid) &
                 e.tid.equals(tid) &
-                e.orderType.equals(0) &
+                e.orderType.equals(orderType) &
                 e.authorId.equals(0) &
                 e.page.isBiggerThanValue(page),
           ))
           .go();
+
+  /// Delete page [page] of thread [tid] for user [uid] kept under [orderType] without an author filter, only when the
+  /// same page is kept under [keptOrderType] without one as well: the page kept twice keeps one copy, never none.
+  /// Returns the number of pages deleted.
+  Future<int> deletePageKeptTwice({
+    required int uid,
+    required int tid,
+    required int page,
+    required int orderType,
+    required int keptOrderType,
+  }) async => customUpdate(
+    'DELETE FROM offline_thread WHERE uid = ?1 AND tid = ?2 AND page = ?3 AND order_type = ?4 AND author_id = 0 '
+    'AND EXISTS (SELECT 1 FROM offline_thread '
+    'WHERE uid = ?1 AND tid = ?2 AND page = ?3 AND order_type = ?5 AND author_id = 0)',
+    variables: [
+      Variable.withInt(uid),
+      Variable.withInt(tid),
+      Variable.withInt(page),
+      Variable.withInt(orderType),
+      Variable.withInt(keptOrderType),
+    ],
+    updates: {offlineThread},
+    updateKind: UpdateKind.delete,
+  );
+
+  /// [deletePageKeptTwice] for every page of thread [tid] for user [uid] in one statement: each page kept under
+  /// [orderType] and [keptOrderType] alike, both without an author filter, keeps the one under [keptOrderType]. The
+  /// same order on both sides deletes nothing (a page is not kept twice under one key). Returns the number of pages
+  /// deleted.
+  Future<int> deletePagesKeptTwice({
+    required int uid,
+    required int tid,
+    required int orderType,
+    required int keptOrderType,
+  }) async => customUpdate(
+    'DELETE FROM offline_thread WHERE uid = ?1 AND tid = ?2 AND order_type = ?3 AND author_id = 0 AND ?3 <> ?4 '
+    'AND EXISTS (SELECT 1 FROM offline_thread AS kept WHERE kept.uid = ?1 AND kept.tid = ?2 '
+    'AND kept.page = offline_thread.page AND kept.order_type = ?4 AND kept.author_id = 0)',
+    variables: [
+      Variable.withInt(uid),
+      Variable.withInt(tid),
+      Variable.withInt(orderType),
+      Variable.withInt(keptOrderType),
+    ],
+    updates: {offlineThread},
+    updateKind: UpdateKind.delete,
+  );
 
   /// Delete every saved page of user [uid].
   Future<int> deleteByUid(int uid) async => (delete(offlineThread)..where((e) => e.uid.equals(uid))).go();

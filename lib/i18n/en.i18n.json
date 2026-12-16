@@ -16,7 +16,8 @@
     "accountChanged": "Your account changed and this editing session has ended. Reopen the draft to continue.",
     "unsupported": "This content uses a special thread type or editor format that the app cannot preserve. Continue in your browser.",
     "openBrowser": "Continue in browser",
-    "submitUnconfirmed": "The result could not be confirmed. Check Drafts or My threads before submitting again to avoid a duplicate."
+    "submitUnconfirmed": "The result could not be confirmed. Check Drafts or My threads before submitting again to avoid a duplicate.",
+    "submitNotListed": "The forum's answer could not be confirmed, and the thread is not in My threads yet: it may not have been posted, or the forum is not done with it. Check My threads later before submitting again, so it is not posted twice."
   },
   "pollCreate": {
     "title": "Create poll",
@@ -223,7 +224,8 @@
       },
       "unknown": {
         "title": "Failed to load",
-        "hint": "Try again; if it keeps failing, the details below help to report it."
+        "hint": "Try again; if it keeps failing, the details below help to report it.",
+        "hintNoDetails": "Try again."
       }
     },
     "details": "Details",
@@ -962,6 +964,7 @@
         "settings-auto-sync-notice": "notification refresh interval poll",
         "settings-background-message-service": "background service keep alive notification",
         "settings-post-image-auto-load": "image picture data wifi",
+        "settings-remove-image-location": "gps exif location position privacy photo",
         "settings-data-saver-mode": "data saver traffic mobile",
         "settings-clear-cache": "cache storage clean space",
         "settings-proxy": "proxy vpn network http",
@@ -1117,7 +1120,7 @@
       "success": "Checked in: $msg",
       "failedNotAuthorized": "Your login has expired. Log in again to check in",
       "failedRequest": "Request failed: status code $err",
-      "failedRateLimited": "The forum rate-limited the request (429), try again next time the app starts",
+      "failedRateLimited": "The forum rate-limited the request (429), try again later",
       "failedFormHashNotFound": "Form hash not found",
       "failedAlreadyCheckedIn": "Already checked in today",
       "failedEarlyInTime": "Check-in has not opened yet",
@@ -1328,6 +1331,7 @@
     },
     "resume": {
       "message": "Last read: floor ${floor: int}",
+      "messageInFloor": "Last read: floor ${floor: int}, about ${percent: int}% in",
       "action": "Continue",
       "close": "Dismiss"
     },
@@ -1373,6 +1377,7 @@
       "titleReply": "Reply",
       "titleRate": "Rating details",
       "titleMention": "Mention",
+      "openThread": "View in the thread",
       "postNotFound": "Content not found"
     },
     "cardMenu": {
@@ -1845,7 +1850,8 @@
       },
       "afterPostDialog": {
         "title": "Posted",
-        "message": "Go to the new thread?"
+        "message": "Go to the new thread?",
+        "foundInOwnThreads": "The forum's answer could not be confirmed, but the thread is in My threads. Go to the new thread?"
       }
     },
     "permDialog": {
@@ -2027,6 +2033,8 @@
   },
   "imageGallery": {
     "counter": "${index: int} / ${total: int}",
+    "previous": "Previous image",
+    "next": "Next image",
     "percent": "${value: int}%",
     "failedTapToRetry": "Failed to load, tap to retry",
     "tapToLoad": "Tap to load image",
@@ -2045,6 +2053,7 @@
     "actionCopyUrl": "Copy URL",
     "actionOpenInBrowser": "Open in browser",
     "actionBackToTop": "Back to top",
+    "actionToBottom": "Go to bottom",
     "actionForwardOrder": "Forward order",
     "actionReverseOrder": "Reverse order"
   },
@@ -2774,6 +2783,7 @@
     "openInBrowser": "Open in browser",
     "browserHint": "Links the app cannot open can still be opened in the browser",
     "invalidBrowserLink": "Enter a web link starting with http:// or https://",
+    "noAppLinkCopied": "No app can open this link. The link was copied.",
     "browserLaunchFailed": "Could not open the link in the browser"
   },
   "inAppBrowserPage": {
@@ -2796,7 +2806,9 @@
     "uploadFailed": "Image upload failed $code",
     "uploadRefusedType": "Image type not accepted: $name",
     "uploadRefusedSize": "Image over ${limit: int} KB: $name",
-    "uploadFailedCount": "${count: int} images failed to upload"
+    "uploadFailedCount": "${count: int} images failed to upload",
+    "uploadLocationRemoved": "Location removed",
+    "uploadLocationNotRemoved": "Location could not be removed, not uploaded: $name"
   },
   "imageUpload": {
     "button": "Upload image",
@@ -2824,12 +2836,17 @@
       "output": "Uploaded image size",
       "longSide": "Long side",
       "quality": "Quality",
-      "original": "Original"
+      "original": "Original",
+      "removeLocation": "Remove location from photos before upload",
+      "removeLocationDetail": "JPEG photos: the GPS position in them is taken out, the picture stays as it is"
     }
   },
   "globalStatePage": {
     "autoCheckinRunning": "Checking in automatically…",
     "autoCheckinFinished": "Automatic check-in finished",
+    "autoCheckinSucceeded": "Checked in automatically",
+    "autoCheckinFailed": "Automatic check-in failed",
+    "autoCheckinCounts": "${done: int} checked in, ${failed: int} failed",
     "viewDetail": "View details",
     "syncAllFinished": "All accounts synced",
     "sessionExpired": {
@@ -2841,6 +2858,7 @@
     "title": "Automatic check-in",
     "detail": "Check in automatically for all saved accounts",
     "running": "Running…",
+    "checkinRemaining": "Check in accounts not checked in today",
     "user": {
       "waiting": "Waiting",
       "running": "Running",
@@ -3072,6 +3090,7 @@
       "title": "New version available",
       "version": "Version: ${version: String}",
       "versionUpgrade": "${oldVersion: String} -> ${newVersion: String}",
+      "skipVersion": "Skip this version",
       "changelog": "Changelog"
     },
     "alreadyLatest": "Already up to date",
@@ -3174,7 +3193,8 @@
     "lengthCountNoMax": "${count: int} bytes",
     "tooShort": "Too short: at least ${min: int} bytes, quotes not counted (now ${count: int})",
     "tooLong": "Too long: up to ${max: int} bytes (now ${count: int})",
-    "floodWait": "The forum accepts the next post in ${seconds: int} s"
+    "floodWait": "The forum accepts the next post in ${seconds: int} s",
+    "uploadingPicture": "Uploading picture…"
   },
   "workaroundRedirect": "View conversation",
   "threadCard": {
@@ -4232,6 +4252,7 @@
     "deleteAllConfirm": "Delete every local draft of this account? This cannot be undone.",
     "delete": "Delete",
     "deleted": "Draft deleted",
+    "undo": "Undo",
     "copy": "Copy text",
     "open": "Open",
     "older": "Earlier version",
@@ -4249,6 +4270,7 @@
     "savedAt": "Saved ${time}",
     "offerMaybeSent": "May have been sent, check first (${time})",
     "maybeSent": "May have been sent, check first",
+    "restorePermPriceDropped": "This draft's read permission or price is not offered here now; the current one was kept",
     "restoreEditTitle": "Restore this draft?",
     "restoreEditMessage": "The draft was saved ${time}. Restoring replaces the post content loaded now; if the post was edited on the forum since then, sending will overwrite the newer content."
   },
@@ -4280,6 +4302,7 @@
     "tabsFull": "Up to ${count: int} tabs can be open"
   },
   "quickOpen": {
+    "hint": "ID, link or keyword",
     "search": "Search: $text",
     "title": "Quick open"
   },
@@ -4297,7 +4320,7 @@
       "quickOpen": "Quick open",
       "settings": "Settings",
       "back": "Close dialog, go back",
-      "refresh": "Refresh",
+      "refresh": "Refresh (home, forums, threads, notifications and pages with a refresh button in the app bar)",
       "nextFloor": "Next floor",
       "previousFloor": "Previous floor",
       "nextPage": "Next page",
@@ -4727,6 +4750,9 @@
     "queued": "Waiting",
     "cancelled": "Canceled",
     "failedGeneric": "Download failed",
+    "downloaded": "Downloaded \"$name\"",
+    "downloadFailed": "Failed to download \"$name\"",
+    "downloadFailedReason": "Failed to download \"$name\": $reason",
     "open": "Open",
     "share": "Share",
     "saveAs": "Save as",
@@ -4738,10 +4764,13 @@
     "purchase": "Buy",
     "deleteTitle": "Delete download",
     "deleteMessage": "The file \"$name\" is deleted too",
+    "deleteFileFailed": "Removed from the list, but the file \"$name\" could not be deleted",
     "largeTitle": "On mobile data",
     "largeMessage": "\"$name\" is $size. Download it?",
     "saved": "Saved to $path",
     "openFailed": "No app can open this file",
+    "otherAccount": "This download belongs to the account you switched from. Switch back to it to retry or buy.",
+    "actionFailed": "Could not finish \"$action\"",
     "threadFallback": "Thread $tid"
   },
   "adminTools": {
@@ -5057,9 +5086,13 @@
     "draftTemplateGone": "This draft's template is no longer offered; its values went into the current template",
     "draftValuesKeptAside": "Some values have no field in this form now; a copy with all of them was saved to Local drafts",
     "checkFields": "Check the marked fields",
+    "problemCount": "Problems: $count",
     "formChanged": "The form changed after its preview and nothing was sent; try again",
     "preview": "Preview",
     "requestFailed": "The forum did not answer. Try again.",
+    "loadFailed": "The form did not load",
+    "loadFirst": "Load the form first",
+    "loadNone": "This forum has no form the app can fill in",
     "useEditor": "Use the forum's editor",
     "useForm": "Use the form",
     "backToForm": "Back to the form?",
@@ -5083,6 +5116,12 @@
       "insert": "Insert at cursor",
       "overwrite": "Replace “$name”?",
       "saved": "Saved"
+    },
+    "lastValues": {
+      "hint": "Only empty fields are filled, from your last thread in this forum",
+      "fill": "Fill in last values",
+      "filled": "Fields filled from your last thread in this forum: $count",
+      "undo": "Undo"
     }
   }
 }

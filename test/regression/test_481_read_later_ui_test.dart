@@ -106,15 +106,15 @@ void main() {
   group('the page', () {
     testWidgets('lists the entries, opens one, and swiping drops it', (tester) async {
       await storage.addReadLater(
-        uid: 31,
+        uid: 1031,
         tid: 7,
         title: 'seven',
         author: 'Bob',
         forumName: 'forum',
         time: DateTime(2026, 1, 2),
       );
-      await storage.addReadLater(uid: 31, tid: 8, title: 'eight', time: DateTime(2026, 1, 3));
-      final cubit = ReadLaterCubit(storageProvider: storage, uid: 31);
+      await storage.addReadLater(uid: 1031, tid: 8, title: 'eight', time: DateTime(2026, 1, 3));
+      final cubit = ReadLaterCubit(storageProvider: storage, uid: 1031);
       addTearDown(cubit.close);
       await tester.pumpWidget(host(const ReadLaterPage(), cubit));
       await settle(tester);
@@ -128,7 +128,7 @@ void main() {
       await tester.pumpAndSettle();
       await settle(tester);
       expect(find.text('eight'), findsNothing);
-      expect((await storage.fetchReadLater(31)).map((e) => e.tid), [7]);
+      expect((await storage.fetchReadLater(1031)).map((e) => e.tid), [7]);
 
       await tester.tap(find.text('seven'));
       await settle(tester);
@@ -136,9 +136,9 @@ void main() {
     });
 
     testWidgets('the filter of the app bar: by title, author and forum name, said when nothing fits', (tester) async {
-      await storage.addReadLater(uid: 31, tid: 7, title: 'seven', author: 'Bob', forumName: '動畫討論');
-      await storage.addReadLater(uid: 31, tid: 8, title: 'Eight', author: 'Carol', forumName: 'Games');
-      final cubit = ReadLaterCubit(storageProvider: storage, uid: 31);
+      await storage.addReadLater(uid: 1031, tid: 7, title: 'seven', author: 'Bob', forumName: '動畫討論');
+      await storage.addReadLater(uid: 1031, tid: 8, title: 'Eight', author: 'Carol', forumName: 'Games');
+      final cubit = ReadLaterCubit(storageProvider: storage, uid: 1031);
       addTearDown(cubit.close);
       await tester.pumpWidget(host(const ReadLaterPage(), cubit));
       await settle(tester);
@@ -174,8 +174,8 @@ void main() {
     });
 
     testWidgets('clear asks first, then empties the list', (tester) async {
-      await storage.addReadLater(uid: 31, tid: 7, title: 'seven');
-      final cubit = ReadLaterCubit(storageProvider: storage, uid: 31);
+      await storage.addReadLater(uid: 1031, tid: 7, title: 'seven');
+      final cubit = ReadLaterCubit(storageProvider: storage, uid: 1031);
       addTearDown(cubit.close);
       await tester.pumpWidget(host(const ReadLaterPage(), cubit));
       await settle(tester);
@@ -186,14 +186,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(TextButton).first);
       await settle(tester);
-      expect(await storage.fetchReadLater(31), hasLength(1));
+      expect(await storage.fetchReadLater(1031), hasLength(1));
 
       await tester.tap(find.byKey(const ValueKey('read-later-clear')));
       await settle(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.byType(TextButton).last);
       await settle(tester);
-      expect(await storage.fetchReadLater(31), isEmpty);
+      expect(await storage.fetchReadLater(1031), isEmpty);
       expect(find.text(t.readLater.empty), findsOneWidget);
     });
 
@@ -233,7 +233,7 @@ void main() {
     }
 
     testWidgets('puts a thread aside and takes it off again', (tester) async {
-      final cubit = ReadLaterCubit(storageProvider: storage, uid: 31);
+      final cubit = ReadLaterCubit(storageProvider: storage, uid: 1031);
       addTearDown(cubit.close);
       await tester.pumpWidget(host(Scaffold(body: ListView(children: [NormalThreadCard(thread(5))])), cubit));
       await settle(tester);
@@ -241,14 +241,14 @@ void main() {
       await openMenu(tester);
       await tester.tap(find.text(t.readLater.add));
       await settle(tester);
-      final row = (await storage.fetchReadLater(31)).single;
+      final row = (await storage.fetchReadLater(1031)).single;
       expect((row.tid, row.threadTitle, row.author), (5, 'thread 5', 'Bob'));
 
       await openMenu(tester);
       expect(find.text(t.readLater.add), findsNothing);
       await tester.tap(find.text(t.readLater.remove));
       await settle(tester);
-      expect(await storage.fetchReadLater(31), isEmpty);
+      expect(await storage.fetchReadLater(1031), isEmpty);
     });
 
     testWidgets('a guest is not offered it', (tester) async {

@@ -1,3 +1,4 @@
+import 'package:tsdm_client/features/blocking/utils/forum_url.dart';
 import 'package:tsdm_client/features/netdisk/models/netdisk_link.dart';
 import 'package:universal_html/html.dart' as uh;
 
@@ -220,12 +221,17 @@ bool _startsLineRightBefore(String text, _Label label, int linkStart) {
   return text.substring(lineStart, label.start).trim().isEmpty;
 }
 
+/// The code [url] carries in its query, null when it has none.
+///
+/// Null too for a query that cannot be decoded (an escape that is no UTF-8: old Chinese sites write GBK ones): the
+/// link is a share all the same, with the code written beside it, if any.
 String? _codeOfUrl(String url, NetdiskProvider provider) {
   final uri = Uri.tryParse(url);
-  if (uri == null) {
+  final query = uri == null ? null : safeQueryParameters(uri);
+  if (query == null) {
     return null;
   }
-  final code = uri.queryParameters[provider.codeParam ?? 'pwd'] ?? uri.queryParameters['pwd'];
+  final code = query[provider.codeParam ?? 'pwd'] ?? query['pwd'];
   return code == null || code.isEmpty ? null : code;
 }
 

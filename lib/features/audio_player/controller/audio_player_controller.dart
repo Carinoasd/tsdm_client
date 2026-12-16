@@ -8,6 +8,7 @@ import 'package:tsdm_client/features/audio_player/controller/audio_fetcher.dart'
 import 'package:tsdm_client/features/audio_player/controller/audio_queue.dart';
 import 'package:tsdm_client/features/audio_player/models/audio_track.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// What the player does.
@@ -71,7 +72,7 @@ final class AudioPlayerState extends Equatable {
 ///
 /// A track is fetched to a file ([AudioFetcher]) and played from there ([AudioBackend]). A track that cannot be
 /// played stops the queue there: the next one is not fetched for nothing.
-final class AudioPlayerController extends Cubit<AudioPlayerState> with LoggerMixin {
+final class AudioPlayerController extends Cubit<AudioPlayerState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   AudioPlayerController({required AudioBackend backend, required AudioFetcher fetcher})
     : _backend = backend,

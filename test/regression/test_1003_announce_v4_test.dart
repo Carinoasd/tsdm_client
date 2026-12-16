@@ -24,14 +24,14 @@ import 'package:tsdm_client/features/tsdmapp/v4.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _uid = 31;
+const _uid = 1031;
 final int _now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
 Map<String, Object?> _row(int id, int dateline, {bool unread = false, String text = 'text'}) => {
   'id': id,
   'new': unread ? 1 : 0,
-  'authorid': 32,
-  'author': 'ag_admin',
+  'authorid': 1032,
+  'author': 'Chuck',
   'system': 0,
   'dateline': dateline,
   'text': text,
@@ -58,7 +58,7 @@ Map<String, Object?> _notify() => {
   'version': '4.0.0',
   'time': _now,
   'uid': _uid,
-  'formhash': 'f1f2f3f4',
+  'formhash': 'XXXXXXXX',
   'timeoffset': 8,
   'counts': {'notice': 0, 'pm': 0, 'announce': 0},
   'pm_last': 0,
@@ -118,7 +118,7 @@ void main() {
     });
 
     test('not the list: another account, a pmlist without the filter, a refusal, nothing', () {
-      expect(BroadcastMessage.listFromApi(_list([_row(1, _now)], uid: 35), uid: _uid), isNull);
+      expect(BroadcastMessage.listFromApi(_list([_row(1, _now)], uid: 1035), uid: _uid), isNull);
       expect(BroadcastMessage.listFromApi({..._list([]), 'filter': null}, uid: _uid), isNull);
       expect(BroadcastMessage.listFromApi(const {'ok': 0, 'error': 'login'}, uid: _uid), isNull);
       expect(BroadcastMessage.listFromApi(null, uid: _uid), isNull);
@@ -170,7 +170,7 @@ void main() {
       'api': 1,
       'time': _now,
       'uid': uid,
-      'formhash': 'f1f2f3f4',
+      'formhash': 'XXXXXXXX',
       'timeoffset': 8,
       'type': 'announcepm',
       'schema': 40,
@@ -180,8 +180,8 @@ void main() {
 
     final announce = {
       'id': 3,
-      'authorid': 32,
-      'author': 'ag_admin',
+      'authorid': 1032,
+      'author': 'Chuck',
       'system': 0,
       'dateline': 1789177714,
       'text': 'Bold\n  line',
@@ -229,7 +229,7 @@ void main() {
       expect(q.queryParameters, containsPair('pmid', '3'));
       expect(q.queryParameters, containsPair('tsdmv', '4'));
 
-      final other = await NotificationRepository().fetchAnnounceDetail('3', uid: 35).run();
+      final other = await NotificationRepository().fetchAnnounceDetail('3', uid: 1035).run();
       expect(other.isLeft(), isTrue);
     });
 

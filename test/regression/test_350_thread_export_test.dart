@@ -171,6 +171,14 @@ void main() {
     test('what the page does not show is not exported', () {
       expect(_txt('a<script>alert(1)</script><span style="display:none">x</span><font class="jammer">j</font>b'), 'ab');
       expect(_txt('<i class="pstatus"> 本帖最后由 a 于 2001-1-1 编辑 </i>body'), 'body');
+      // The rate log and the heading the page puts before it: the post card shows the rates on its own.
+      const rated =
+          'body<h3 class="psth xs1"><span class="icon_ring vm"></span>评分</h3>\n'
+          '<dl id="ratelog_1" class="rate"><dd>参与人数 1</dd></dl>';
+      expect(_txt(rated), 'body');
+      expect(_md(rated), 'body');
+      // A heading of that class before anything else is text of the floor.
+      expect(_txt('<h3 class="psth xs1">标题</h3>body'), '标题\n\nbody');
     });
   });
 

@@ -379,8 +379,8 @@ void main() {
       ]) {
         FormPostRepository.resetAbsence();
         final forum = _Forum({'op=form': (_, _) => answer});
-        expect(await forum.repo().probe('11'), isA<FormPostAbsent>());
-        expect(await forum.repo().probe('11'), isA<FormPostAbsent>());
+        expect(await forum.repo().probe('11'), isA<FormPostUnanswered>());
+        expect(await forum.repo().probe('11'), isA<FormPostUnanswered>());
         expect(forum.gets, hasLength(2), reason: '$answer');
       }
     });

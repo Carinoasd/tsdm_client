@@ -128,9 +128,23 @@ class _JumpToFloorDialogState extends State<_JumpToFloorDialog> {
 
 /// Offers to go on reading where it stopped last time, floating above the floors (it moves none of them).
 class _ResumeBanner extends StatelessWidget {
-  const _ResumeBanner({required this.floor, required this.onResume, required this.onClose});
+  const _ResumeBanner({
+    required this.floor,
+    required this.textScaler,
+    required this.onResume,
+    required this.onClose,
+    this.permille,
+  });
 
   final int floor;
+
+  /// How far into [floor] the reading went ([ReadingProgress.permille]): said as a share, the floor number alone does
+  /// not tell a first floor read half way from its start.
+  final int? permille;
+
+  /// The text scale of the app, not the larger one of the floors it floats over ([threadContentMaxTextScale]): grown
+  /// with them, the banner would cover the list of a narrow window, its message wrapped a few letters a line.
+  final TextScaler textScaler;
 
   final VoidCallback onResume;
 
@@ -140,33 +154,68 @@ class _ResumeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final tr = context.t.threadPage.resume;
     final colorScheme = Theme.of(context).colorScheme;
-    return Material(
-      key: const ValueKey('thread-resume-banner'),
-      elevation: 3,
-      color: colorScheme.secondaryContainer,
-      borderRadius: BorderRadius.circular(appInnerRadius * 2),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
-        child: Row(
-          children: [
-            Icon(Icons.bookmark_outline, size: 20, color: colorScheme.onSecondaryContainer),
-            sizedBoxW8H8,
-            Expanded(
-              child: Text(
-                tr.message(floor: floor),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSecondaryContainer),
-              ),
-            ),
-            TextButton(key: const ValueKey('thread-resume-go'), onPressed: onResume, child: Text(tr.action)),
-            IconButton(
-              key: const ValueKey('thread-resume-close'),
-              tooltip: tr.close,
-              icon: const Icon(Icons.close),
-              color: colorScheme.onSecondaryContainer,
-              onPressed: onClose,
-            ),
-          ],
+    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSecondaryContainer);
+    final icon = Icon(Icons.bookmark_outline, size: 20, color: colorScheme.onSecondaryContainer);
+    final message = Text(
+      switch (permille) {
+        final permille? => tr.messageInFloor(floor: floor, percent: (permille / 10).round().clamp(1, 99)),
+        null => tr.message(floor: floor),
+      },
+      style: style,
+    );
+    final actions = [
+      TextButton(key: const ValueKey('thread-resume-go'), onPressed: onResume, child: Text(tr.action)),
+      IconButton(
+        key: const ValueKey('thread-resume-close'),
+        tooltip: tr.close,
+        icon: const Icon(Icons.close),
+        color: colorScheme.onSecondaryContainer,
+        onPressed: onClose,
+      ),
+    ];
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+      child: Material(
+        key: const ValueKey('thread-resume-banner'),
+        elevation: 3,
+        color: colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(appInnerRadius * 2),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // The actions beside the message while that leaves it room for a few words a line; below it otherwise (a
+              // narrow window at a large text scale), the message as wide as the banner.
+              if (constraints.maxWidth >= textScaler.scale(style?.fontSize ?? 14) * 18) {
+                return Row(
+                  children: [
+                    icon,
+                    sizedBoxW8H8,
+                    Expanded(child: message),
+                    ...actions,
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, right: 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        icon,
+                        sizedBoxW8H8,
+                        Expanded(child: message),
+                      ],
+                    ),
+                  ),
+                  Row(mainAxisSize: MainAxisSize.min, children: actions),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

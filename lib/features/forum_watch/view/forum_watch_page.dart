@@ -194,11 +194,85 @@ class _ForumCount extends StatelessWidget {
   }
 }
 
-class _ForumSection extends StatelessWidget {
+/// The forums of the forum index (the cached homepage, fetched when there is none) as the forum picker lists them;
+/// empty when the index can not be read.
+Future<List<SearchForumOption>> _loadForumOptions(BuildContext context) async {
+  final repository = context.readOrNull<ForumHomeRepository>();
+  if (repository == null) {
+    return const [];
+  }
+  final groups = (await repository.fetchHomePage().run()).fold(
+    (_) => const <ForumGroup>[],
+    (page) => switch (page) {
+      ForumHomeWebPage(:final document) => buildGroupListFromDocument(document),
+      ForumHomeApiPage(:final json) => forumGroupsFromApi(json),
+    },
+  );
+  return searchForumOptions(groups);
+}
+
+class _ForumSection extends StatefulWidget {
   const _ForumSection({required this.config, required this.uid});
 
   final ForumWatchConfig config;
   final int uid;
+
+  @override
+  State<_ForumSection> createState() => _ForumSectionState();
+}
+
+class _ForumSectionState extends State<_ForumSection> {
+  List<SearchForumOption> _options = const [];
+  bool _loading = false;
+
+  /// Watch the forums picked from the forum index, in the order picked, up to the limit, which is told once.
+  ///
+  /// Only adds: a watched forum unticked in the picker stays watched (its chip removes it), so a mis-tap does not drop
+  /// the forum together with the newest thread it was checked to. A forum added here has no newest thread yet: the
+  /// threads after its first check are announced.
+  Future<void> _add() async {
+    if (_loading) {
+      return;
+    }
+    final cubit = context.read<ForumWatchCubit>();
+    final uid = widget.uid;
+    if (_options.isEmpty) {
+      setState(() => _loading = true);
+      final options = await _loadForumOptions(context);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _options = options;
+        _loading = false;
+      });
+    }
+    if (_options.isEmpty) {
+      showSnackBar(context: context, message: context.t.general.failedToLoad);
+      return;
+    }
+    final names = {for (final o in _options) o.fid: o.name};
+    final watched = {for (final f in widget.config.forums) f.fid};
+    final picked = await showSearchForumPicker(
+      context,
+      options: _options,
+      // A watched forum the index does not list (a private one watched from its page) stays out: the picker would
+      // show it by id only, and unticking removes nothing here.
+      selected: watched.where(names.containsKey).toSet(),
+    );
+    if (picked == null) {
+      return;
+    }
+    for (final fid in picked.where((e) => !watched.contains(e))) {
+      final result = await cubit.watchForum(fid, name: names[fid] ?? '', expectedUid: uid);
+      if (result == ForumWatchChange.limitReached || result == ForumWatchChange.noAccount) {
+        if (mounted) {
+          showForumWatchChange(context, result);
+        }
+        return;
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -211,20 +285,43 @@ class _ForumSection extends StatelessWidget {
             tr.forums,
             icon: Icons.forum_outlined,
             padding: const EdgeInsets.only(bottom: 8),
-            trailing: _ForumCount(config),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ForumCount(widget.config),
+                sizedBoxW8H8,
+                // The tooltip is told on the button itself: a tooltip around a button lands on the header's node,
+                // the button read without it.
+                Tooltip(
+                  message: tr.pickForums,
+                  excludeFromSemantics: true,
+                  child: TextButton.icon(
+                    key: const ValueKey('forum-watch-forum-add'),
+                    // Never turned off while the forums of the index load: a button turned off hands the keyboard
+                    // focus to the control before it, where the next Enter does something else. _add does nothing
+                    // meanwhile.
+                    onPressed: _add,
+                    icon: _loading
+                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.add),
+                    label: Semantics(tooltip: tr.pickForums, child: Text(tr.add)),
+                  ),
+                ),
+              ],
+            ),
           ),
-          if (config.forums.isNotEmpty)
+          if (widget.config.forums.isNotEmpty)
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final f in config.forums)
+                for (final f in widget.config.forums)
                   InputChip(
                     key: ValueKey('forum-watch-forum-${f.fid}'),
                     label: Text(f.name.isEmpty ? context.t.searchPage.filter.forumId(fid: f.fid) : f.name),
                     onPressed: () async => context.dispatchAsUrl('$baseUrl/forum.php?mod=forumdisplay&fid=${f.fid}'),
                     onDeleted: () async {
-                      final result = await context.read<ForumWatchCubit>().unwatchForum(f.fid, expectedUid: uid);
+                      final result = await context.read<ForumWatchCubit>().unwatchForum(f.fid, expectedUid: widget.uid);
                       if (context.mounted) {
                         showForumWatchChange(context, result);
                       }
@@ -374,35 +471,20 @@ class _ScopeSectionState extends State<_ScopeSection> {
     }
   }
 
-  /// The forums of the forum index (the cached homepage, fetched when there is none).
-  Future<void> _loadOptions() async {
-    final repository = context.readOrNull<ForumHomeRepository>();
-    if (repository == null) {
-      return;
-    }
-    final groups = (await repository.fetchHomePage().run()).fold(
-      (_) => const <ForumGroup>[],
-      (page) => switch (page) {
-        ForumHomeWebPage(:final document) => buildGroupListFromDocument(document),
-        ForumHomeApiPage(:final json) => forumGroupsFromApi(json),
-      },
-    );
-    if (mounted) {
-      setState(() => _options = searchForumOptions(groups));
-    }
-  }
-
   Future<void> _pick() async {
     if (_loading) {
       return;
     }
     if (_options.isEmpty) {
       setState(() => _loading = true);
-      await _loadOptions();
+      final options = await _loadForumOptions(context);
       if (!mounted) {
         return;
       }
-      setState(() => _loading = false);
+      setState(() {
+        _options = options;
+        _loading = false;
+      });
     }
     if (_options.isEmpty && _scope.forums.isEmpty) {
       showSnackBar(context: context, message: context.t.general.failedToLoad);
@@ -473,7 +555,8 @@ class _ScopeSectionState extends State<_ScopeSection> {
                   ),
                 TextButton.icon(
                   key: const ValueKey('forum-watch-scope-pick'),
-                  onPressed: _loading ? null : _pick,
+                  // Never turned off, as the add button of the forums (_pick does nothing while the index loads).
+                  onPressed: _pick,
                   icon: _loading
                       ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.edit_outlined),

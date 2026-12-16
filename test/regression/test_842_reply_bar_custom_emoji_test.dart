@@ -10,6 +10,7 @@
 /// Synthetic accounts and forms only (the recorded forms of test_236): nothing reaches a forum.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -29,6 +30,8 @@ import 'package:tsdm_client/features/custom_emoji/utils/custom_emoji_image.dart'
 import 'package:tsdm_client/features/custom_emoji/widgets/custom_emoji_grid.dart';
 import 'package:tsdm_client/features/editor/repository/recent_emoji_store.dart';
 import 'package:tsdm_client/features/editor/widgets/emoji_panel.dart';
+import 'package:tsdm_client/features/editor/widgets/rich_editor.dart';
+import 'package:tsdm_client/features/editor/widgets/toolbar.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -48,9 +51,9 @@ import 'package:tsdm_client/widgets/reply_bar/repository/reply_repository.dart';
 const _dir = 'test/data/tsdmapp';
 
 /// The account of the recorded reply page (`uid` 35).
-const _uid = 35;
+const _uid = 1035;
 
-const _params = ReplyParameters(fid: '2', tid: '9600001', postTime: '1700000000', formHash: 'f1f2f3f4', subject: '');
+const _params = ReplyParameters(fid: '2', tid: '9600001', postTime: '1700000000', formHash: 'XXXXXXXX', subject: '');
 
 const _floorAction = 'forum.php?mod=post&action=reply&fid=2&tid=9600001&repquote=9700002&extra=&page=1';
 
@@ -67,6 +70,9 @@ final class _Forum implements HttpClientAdapter {
 
   /// The next reply gets a server error (the forum may have stored it).
   bool failNextReply = false;
+
+  /// While set, an upload is answered once it completes.
+  Completer<void>? holdUploads;
   final requests = <({String method, Uri uri, Map<String, String> form})>[];
 
   List<Uri> get uploads => [
@@ -92,6 +98,7 @@ final class _Forum implements HttpClientAdapter {
     final q = uri.queryParameters;
     String answer;
     if (uri.path.endsWith('/misc.php')) {
+      await holdUploads?.future;
       answer = 'DISCUZUPLOAD|1|0|${aid++}|1|202611/10/emoji.png|emoji.png|0';
     } else if (options.method == 'POST') {
       if (failNextReply) {
@@ -296,7 +303,10 @@ void main() {
   });
 
   group('C. the reply bar', () {
-    Future<(ReplyBarController, ReplyBloc)> pumpBar(WidgetTester tester) async {
+    Future<(ReplyBarController, ReplyBloc)> pumpBar(
+      WidgetTester tester, {
+      Widget body = const Center(child: Text('thread page')),
+    }) async {
       final controller = ReplyBarController();
       final auth = AuthenticationRepository(
         user: const UserLoginInfo(username: 'Alice', uid: _uid),
@@ -317,7 +327,7 @@ void main() {
               child: MaterialApp(
                 home: Scaffold(
                   resizeToAvoidBottomInset: false,
-                  body: const Center(child: Text('thread page')),
+                  body: body,
                   bottomNavigationBar: ReplyBar(controller: controller, replyType: ReplyTypes.thread),
                 ),
               ),
@@ -378,6 +388,144 @@ void main() {
       expect(form['message'], contains('[attachimg]1700[/attachimg]'));
       expect(form.keys.where((e) => e.startsWith('attachnew')), ['attachnew[1700][description]']);
       expect(tester.takeException(), isNull);
+    });
+
+    group('the focus once the emoji went up', () {
+      /// Whether the editor of the reply has the focus.
+      bool editorFocused(WidgetTester tester) =>
+          tester.binding.focusManager.primaryFocus?.context?.findAncestorWidgetOfExactType<RichEditor>() != null;
+
+      /// What the reply's editor would ask for on a phone with the keyboard down (in tests it takes the keyboard as up
+      /// and asks for nothing): a request of the keyboard at each change of the document, unless the change ignores
+      /// the focus or a skip is armed, which that one request uses up. On a phone a request takes the focus back to
+      /// the editor.
+      int Function() phoneKeyboardRequests(WidgetTester tester) {
+        final editor = tester.widget<RichEditor>(find.byType(RichEditor)).controller;
+        var requests = 0;
+        editor.addListener(() {
+          if (editor.ignoreFocusOnTextChange) {
+            return;
+          }
+          if (editor.skipRequestKeyboard) {
+            editor.skipRequestKeyboard = false;
+            return;
+          }
+          requests++;
+        });
+        return () => requests;
+      }
+
+      /// The reply bar under a widget [outside] can focus (the list beside the thread), the editor open, a custom emoji
+      /// going up once the test lets it.
+      Future<(CustomEmojiStore, ReplyBarController, ReplyBloc)> pumpHeld(WidgetTester tester, FocusNode outside) async {
+        final store = (await tester.runAsync(registerStore))!;
+        registerForum(_Forum()..holdUploads = Completer<void>());
+        final (controller, bloc) = await pumpBar(
+          tester,
+          body: Focus(focusNode: outside, child: const Text('thread page')),
+        );
+        controller.setHintText('');
+        await settle(tester);
+        return (store, controller, bloc);
+      }
+
+      testWidgets('moved on while it went up (the list beside the thread): stays there, the emoji goes in', (
+        tester,
+      ) async {
+        final outside = FocusNode(debugLabel: 'the list beside the thread');
+        addTearDown(outside.dispose);
+        final (store, _, bloc) = await pumpHeld(tester, outside);
+        expect(editorFocused(tester), isTrue);
+
+        await openPanelAndTap(tester, store);
+        expect(forum.uploads, hasLength(1), reason: 'going up, not answered yet');
+        outside.requestFocus();
+        await tester.pump();
+
+        final keyboardRequests = phoneKeyboardRequests(tester);
+        forum.holdUploads!.complete();
+        await settle(tester);
+        expect(outside.hasFocus, isTrue, reason: 'the focus is not taken back to the editor');
+        expect(keyboardRequests(), 0, reason: 'nor on a phone, where asking for the keyboard would take it back');
+
+        await tester.tap(find.byKey(const ValueKey('reply-bar-send')));
+        await settle(tester);
+        expect(bloc.state.status, ReplyStatus.success);
+        expect(forum.replies.single['message'], contains('[attachimg]1700[/attachimg]'));
+      });
+
+      testWidgets('left in the editor: the editor keeps it', (tester) async {
+        final outside = FocusNode(debugLabel: 'the list beside the thread');
+        addTearDown(outside.dispose);
+        final (store, _, _) = await pumpHeld(tester, outside);
+
+        await openPanelAndTap(tester, store);
+        final keyboardRequests = phoneKeyboardRequests(tester);
+        forum.holdUploads!.complete();
+        await settle(tester);
+        expect(editorFocused(tester), isTrue);
+        expect(keyboardRequests(), greaterThan(0), reason: 'on a phone the keyboard is asked for, as after any emoji');
+      });
+
+      testWidgets('moved within the bar while it went up (a tab of the emoji panel): the editor takes it back', (
+        tester,
+      ) async {
+        final outside = FocusNode(debugLabel: 'the list beside the thread');
+        addTearDown(outside.dispose);
+        final (store, _, _) = await pumpHeld(tester, outside);
+
+        await openPanelAndTap(tester, store);
+        // The focus on the tab of the recent emojis: a node of this bar other than the editor (set here directly).
+        final tab = Focus.of(tester.element(find.byKey(const ValueKey('emoji-panel-recent-tab'))))..requestFocus();
+        await tester.pump();
+        expect(tab.hasPrimaryFocus, isTrue);
+        expect(editorFocused(tester), isFalse);
+
+        forum.holdUploads!.complete();
+        await settle(tester);
+        expect(
+          editorFocused(tester),
+          isTrue,
+          reason: 'the focus was still in this bar: the editor takes it, to type on',
+        );
+      });
+
+      testWidgets('one of the emoji sheet of the toolbar tapped meanwhile: the tap in the panel still decides', (
+        tester,
+      ) async {
+        final sheet = FocusNode(debugLabel: 'the emoji sheet of the toolbar, open on top');
+        addTearDown(sheet.dispose);
+        final (store, _, _) = await pumpHeld(tester, sheet);
+
+        // Tapped in the panel with the focus in the editor, then one tapped in the sheet, which has the focus: it goes
+        // up through the toolbar, and the sheet puts it in itself.
+        await openPanelAndTap(tester, store);
+        sheet.requestFocus();
+        await tester.pump();
+        final fromSheet = tester.widget<EditorToolbar>(find.byType(EditorToolbar)).sendCustomEmoji!(
+          store.packs.value.single.emojis.single,
+        );
+
+        forum.holdUploads!.complete();
+        await settle(tester);
+        await tester.runAsync(() => fromSheet);
+        expect(sheet.hasFocus, isTrue, reason: 'the emoji of the panel is no reason to take the focus from the sheet');
+        expect(editorFocused(tester), isFalse);
+      });
+
+      testWidgets('elsewhere at the tap and still there: the editor takes it, as after any emoji', (tester) async {
+        final outside = FocusNode(debugLabel: 'the list beside the thread');
+        addTearDown(outside.dispose);
+        final (store, _, _) = await pumpHeld(tester, outside);
+        outside.requestFocus();
+        await tester.pump();
+
+        await openPanelAndTap(tester, store);
+        expect(outside.hasFocus, isTrue, reason: 'a tap on the emoji leaves the focus where it was');
+        forum.holdUploads!.complete();
+        await settle(tester);
+        expect(editorFocused(tester), isTrue);
+      });
     });
 
     testWidgets('an unused upload of the account the reply page lists is reused, not uploaded again', (tester) async {

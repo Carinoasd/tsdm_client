@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:chat_bottom_container/chat_bottom_container.dart';
-import 'package:dart_bbcode_parser/dart_bbcode_parser.dart';
 import 'package:dart_quill_delta/dart_quill_delta.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
@@ -16,6 +16,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/features/chat/models/models.dart';
 import 'package:tsdm_client/features/custom_emoji/models/custom_emoji.dart';
 import 'package:tsdm_client/features/custom_emoji/repository/custom_emoji_store.dart';
@@ -32,15 +33,20 @@ import 'package:tsdm_client/features/local_draft/repository/local_draft_store.da
 import 'package:tsdm_client/features/local_draft/utils/draft_autosaver.dart';
 import 'package:tsdm_client/features/local_draft/utils/draft_text.dart';
 import 'package:tsdm_client/features/local_draft/widgets/draft_offer_banner.dart';
+import 'package:tsdm_client/features/local_notice/tap.dart' show routerTopLocation;
 import 'package:tsdm_client/features/multi_user/widgets/current_account_avatar.dart';
 import 'package:tsdm_client/features/post/models/post_form.dart';
 import 'package:tsdm_client/features/post/repository/post_edit_repository.dart';
 import 'package:tsdm_client/features/post/utils/attachment_upload.dart';
+import 'package:tsdm_client/features/post/utils/image_upload.dart';
+import 'package:tsdm_client/features/post/utils/pasted_image.dart';
 import 'package:tsdm_client/features/post/utils/post_limits.dart';
+import 'package:tsdm_client/features/post/widgets/image_upload_button.dart';
 import 'package:tsdm_client/features/post/widgets/sec_check_dialog.dart';
 import 'package:tsdm_client/features/root/models/models.dart';
 import 'package:tsdm_client/features/root/stream/root_location_stream.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
+import 'package:tsdm_client/features/share_receive/models/shared_content.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
@@ -53,6 +59,7 @@ import 'package:tsdm_client/utils/bbcode/spoiler_normalizer.dart';
 import 'package:tsdm_client/utils/browser_launcher.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/platform.dart';
+import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/heroes.dart';
 import 'package:tsdm_client/widgets/reply_bar/bloc/reply_bloc.dart';
@@ -93,15 +100,19 @@ BBCodeEditorController _editorControllerFor(String body, {String? delta}) {
         return buildBBCodeEditorController(initialDelta: Delta.fromJson(json));
       }
     } on Object catch (e) {
-      talker.warning('reply bar: the kept document does not load, the text is parsed again: $e');
+      // Not the document a FormatException quotes: the text of the draft.
+      talker.warning('reply bar: the kept document does not load, the text is parsed again: ${errorWithoutQuote(e)}');
     }
   }
   final parserEnabled = getIt.get<SettingsRepository>().currentSettings.enableEditorBBCodeParser;
   // FIXME: CAUTION! This initial delta parsing step may cause ui jank.
   return parserEnabled
-      ? buildBBCodeEditorController(initialDelta: parseBBCodeTextToDelta(body))
+      ? (buildBBCodeEditorController()..loadText(body, parse: true))
       : buildBBCodeEditorController(initialText: normalizeBlockMarkerNesting(body));
 }
+
+/// The code that shows an attachment in a post ([attachmentImageBBCode]), its `aid` in the group.
+final _attachmentCodeRe = RegExp(r'\[attachimg\](\d+)\[/attachimg\]');
 
 /// The custom emojis of the replies of one account to one thread ([sendCustomEmojiAttachment]): the upload the reply
 /// page of the thread offers, the emojis put into the reply as attachments and the attachments to bind to it.
@@ -255,6 +266,12 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
       // Now we already have an editor, not now override with another one.
       return;
     }
+    // Nothing is sent without an account (the box says so): a guest asking to reply (the end card's reply, the reply
+    // key, an exchange's "reply first", a floor's reply) goes to log in, instead of getting an editor that cannot send.
+    if (context.read<AuthenticationRepository>().currentUser == null) {
+      _askLogin();
+      return;
+    }
 
     // Here we actually want to ensure the editor is shown when user set hint
     // text: which means user want to reply to something.
@@ -361,6 +378,26 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
   void _showHint(String hint) {
     _shownHint = hint;
     controller.text = hint;
+  }
+
+  /// Take a guest asking to reply to the login page, as the other actions that need an account do (rating a thread,
+  /// adding to a collection): the thread page loads again for the account once logged in, and the reply goes out as
+  /// it. Outside a router, no page to go to, the guest is only told.
+  ///
+  /// The account in use is such a guest too when its login expired before the app started (no session verified): the
+  /// form is then filled with its name, as the other "log in" buttons do ([pushLoginAgain]).
+  void _askLogin() {
+    final router = GoRouter.maybeOf(context);
+    if (router == null) {
+      showSnackBar(context: context, message: context.t.threadPage.needLogin, clearPrevious: true);
+      return;
+    }
+    // Asked twice before the page is up (a double tap): one login page. The name is a query, not part of the location.
+    if (routerTopLocation(router) == ScreenPaths.login) {
+      return;
+    }
+    // Completes only when the login page is closed, nothing to wait for.
+    pushLoginAgain(context).ignore();
   }
 
   /// Look at the target of the draft after this frame (the page told more, another floor was picked).
@@ -536,7 +573,7 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
         // above the gesture bar. Hosts do not wrap the bar in a horizontal SafeArea, which left a blank strip beside
         // the bar (feedback 110): with one, the insets are already consumed here and this adds nothing.
         final sideInsets = MediaQuery.paddingOf(context);
-        final field = TextField(
+        final textField = TextField(
           key: const ValueKey('reply-bar-field'),
           controller: controller,
           readOnly: true,
@@ -559,6 +596,15 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
           ),
           onTap: onTapCallback,
         );
+        // The box of a guest stays locked, but a tap on it, where a reply starts, leads to what it asks for: a login.
+        final field = hasLogin
+            ? textField
+            : GestureDetector(
+                key: const ValueKey('reply-bar-login'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _askLogin,
+                child: textField,
+              );
         return DecoratedBox(
           key: const ValueKey('reply-bar-background'),
           decoration: BoxDecoration(
@@ -598,7 +644,7 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
                         DraftOfferBanner(
                           draft: offer.draft,
                           onRestore: _restoreOffer,
-                          onDiscard: _drafts.saver.discardOffer,
+                          onDiscard: () => discardOfferedDraft(context, _drafts.saver),
                         ),
                         sizedBoxW8H8,
                         field,
@@ -721,8 +767,22 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
   /// Custom emojis going up as attachments.
   int _sendingCustomEmoji = 0;
 
+  /// Where the focus was when a custom emoji was tapped last in the emoji panel of this bar ([_sendCustomEmoji]), see
+  /// [_insertPicked]. A tap in the emoji sheet of the toolbar leaves it: the sheet puts its emoji in itself.
+  FocusNode? _focusAtCustomEmojiTap;
+
+  /// See [ReplyBarController._addingImages].
+  bool get _addingImages => widget.controller._addingImages;
+
+  /// The reply held attachments when this editor opened: the reply page is read again for them
+  /// ([_askCustomEmojiUpload]).
+  bool _heldAttachmentsAtOpen = false;
+
   /// The attachments of the reply are looked at before it is sent ([_attachNewOf]).
   bool _preparingSend = false;
+
+  /// The reply is on its way: its attachments are looked at ([_preparingSend]), or the forum was asked to store it.
+  bool get _sendInFlight => isSendingReply || _preparingSend;
 
   /// Ticks while the forum still refuses the next post ([ReplyState.retryAt]).
   Timer? _countdown;
@@ -1030,9 +1090,10 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
     }
   }
 
-  /// The reply window whose info this editor shows (the quote of the floor, the forum's limits): the floor's reply
-  /// link (the quoting one while the quote is taken out), else the reply page of the thread; null in the chat pages
-  /// and before the thread loaded.
+  /// The reply window whose info this editor shows (the quote of the floor, the forum's limits, the image upload): the
+  /// floor's reply link (the quoting one while the quote is taken out), else the reply page of the thread for the
+  /// limits and the image upload, which only the app API's form tells; null in the chat pages and before the thread
+  /// loaded.
   String? get _windowUrl {
     if (widget.replyType != ReplyTypes.thread && widget.replyType != ReplyTypes.notice) {
       return null;
@@ -1042,7 +1103,7 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
       // A quoting floor: its quote is shown. Its limits too, which only the app API's form tells.
       return action.contains('repquote=') || TsdmAppApi.knowsPostForm ? action : null;
     }
-    // The reply to the thread: only the limits, which only the app API's form tells.
+    // The reply to the thread: the limits and the image upload, which only the app API's form tells.
     final parameters = _replyParameters;
     return parameters == null || !TsdmAppApi.knowsPostForm
         ? null
@@ -1103,7 +1164,13 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
 
   /// Whether the send button is enabled: something to send, nothing in flight, thread open, user logged in.
   bool get _sendEnabled =>
-      canSendReply && !isSendingReply && !_closed && _hasLogin && _sendingCustomEmoji == 0 && !_preparingSend;
+      canSendReply &&
+      !isSendingReply &&
+      !_closed &&
+      _hasLogin &&
+      _sendingCustomEmoji == 0 &&
+      !_addingImages &&
+      !_preparingSend;
 
   /// Send from the keyboard, same rules as the send button (#18).
   void _sendByShortcut() {
@@ -1156,17 +1223,54 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
 
   /// Insert what the emoji panel gave: an emoji, or a saved image as BBCode. The panel stays open.
   void _insertPicked(String code) {
-    if (isCustomImageBBCode(code)) {
-      _replyRichController.insertBBCode(code);
-    } else if (isCustomEmojiBBCode(code)) {
-      // An attachment: its code goes in as text, as in the post editor.
-      _replyRichController.insertTextAtCursor(code);
-    } else {
-      _replyRichController.insertEmoji(code);
+    // A custom emoji comes once it went up, maybe seconds after its tap: the focus is taken only from this bar or from
+    // where it was at the tap, not from where it moved on meanwhile (the list beside the thread, a page opened on top).
+    final customEmoji = isCustomEmojiBBCode(code);
+    final takeFocus =
+        !customEmoji || _focusInBar() || identical(FocusManager.instance.primaryFocus, _focusAtCustomEmojiTap);
+    void insert() {
+      if (isCustomImageBBCode(code)) {
+        _replyRichController.insertBBCodeAtCursor(code);
+      } else if (customEmoji) {
+        // An attachment: its code goes in as text, as in the post editor.
+        _replyRichController.insertTextAtCursor(code);
+      } else {
+        _replyRichController.insertEmoji(code);
+      }
     }
-    if (!isMobile) {
+
+    if (takeFocus) {
+      insert();
+    } else {
+      // On a phone with the keyboard down, each change would ask for it, taking the focus back to the editor.
+      _replyRichController.editWithoutKeyboard(insert);
+    }
+    // On a desktop the editor has the focus again, to type on.
+    if (!isMobile && takeFocus) {
       focusNode.requestFocus();
     }
+  }
+
+  /// Whether the global [position] (a click) is on this bar: its editor, its toolbar, its emoji panel.
+  bool _inBar(Offset position) {
+    final box = context.findRenderObject();
+    return box is RenderBox && box.hasSize && box.size.contains(box.globalToLocal(position));
+  }
+
+  /// Whether the focus is in this bar: its editor, or a widget under it (the emoji panel, a button of its toolbar).
+  bool _focusInBar() {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused == null) {
+      return false;
+    }
+    var inBar = identical(focused, context);
+    if (!inBar) {
+      focused.visitAncestorElements((element) {
+        inBar = identical(element, context);
+        return !inBar;
+      });
+    }
+    return inBar;
   }
 
   /// The custom emojis of the reply written now: of the account replying, to this thread, made the first time they are
@@ -1219,13 +1323,15 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
     _ => null,
   };
 
-  /// Read once while the editor is open what the reply page offers for the custom emojis, when there are any.
+  /// Read once while the editor is open what the reply page offers for the custom emojis, when there are any, or when
+  /// the reply held attachments as the editor opened (pictures from the device put in an earlier editor): what the
+  /// forum bound elsewhere meanwhile is forgotten ([_CustomEmojiReply.reread]).
   void _askCustomEmojiUpload() {
     if (!TsdmAppApi.knowsPostForm || _closed) {
       return;
     }
     final store = CustomEmojiStore.app;
-    if (store == null || !store.packs.value.any((e) => e.emojis.isNotEmpty)) {
+    if ((store == null || !store.packs.value.any((e) => e.emojis.isNotEmpty)) && !_heldAttachmentsAtOpen) {
       return;
     }
     final reply = _customEmojiReplyOf();
@@ -1268,16 +1374,20 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
   }
 
   /// Puts a custom emoji into the reply ([sendCustomEmojiAttachment]); null when the reply cannot take one (the forum
-  /// offers no image upload here, a chat page).
-  CustomEmojiSender? get _customEmojiSender {
+  /// offers no image upload here, a chat page). [inPanel]: for the emoji panel of this bar, whose emoji goes in with
+  /// [_insertPicked]; not for the emoji sheet of the toolbar, which may be open while one of the panel goes up.
+  CustomEmojiSender? _customEmojiSender({required bool inPanel}) {
     final reply = _customEmojiReplyOf();
     if (reply == null || !(reply.upload?.image ?? false)) {
       return null;
     }
-    return (emoji) => _sendCustomEmoji(reply, emoji);
+    return (emoji) => _sendCustomEmoji(reply, emoji, inPanel: inPanel);
   }
 
-  Future<String?> _sendCustomEmoji(_CustomEmojiReply reply, CustomEmoji emoji) async {
+  Future<String?> _sendCustomEmoji(_CustomEmojiReply reply, CustomEmoji emoji, {required bool inPanel}) async {
+    if (inPanel) {
+      _focusAtCustomEmojiTap = FocusManager.instance.primaryFocus;
+    }
     setState(() => _sendingCustomEmoji++);
     try {
       return await sendCustomEmojiAttachment(
@@ -1300,9 +1410,10 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
     }
   }
 
-  /// The attachments the reply [message] binds: the custom emojis put into it here that it still shows, and the
-  /// account's own uploads of custom emojis whose codes it holds otherwise (a draft restored) while the forum still
-  /// keeps them unused. An attachment bound to another post never is: binding it again moves it out of that post.
+  /// The attachments the reply [message] binds: the custom emojis and the pictures put into it here that it still
+  /// shows, and the account's own uploads whose codes it holds otherwise (a draft restored) while the forum still keeps
+  /// them unused, asked only then. An attachment bound to another post never is: binding it again moves it out of that
+  /// post.
   Future<List<int>> _attachNewOf(String message) async {
     final reply = _customEmojiReplyOf();
     if (reply == null) {
@@ -1310,16 +1421,180 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
       return const [];
     }
     final aids = attachmentsInMessage(message, reply.attachNew);
-    final others = attachmentsInMessage(
-      message,
-      (CustomEmojiStore.app?.uploadedAids(reply.uid) ?? const <int>{}).where((e) => !aids.contains(e)),
-    );
+    final others = {
+      for (final match in _attachmentCodeRe.allMatches(message)) ?int.tryParse(match.group(1)!),
+    }.where((e) => !aids.contains(e)).toList();
     if (others.isNotEmpty) {
       final unused = (await _replyPageForm())?.unusedAttachmentImages ?? const <int>{};
       aids.addAll(others.where(unused.contains));
     }
     widget.controller._sentAttachNew = aids;
     return aids;
+  }
+
+  /// The image upload the reply page offers the account replying ([ReplyFormInfo.upload], asked with the forum's
+  /// limits); null when the reply takes no picture from the device: no form of the forum's app API (the forum's own
+  /// window offers no upload), no images allowed there, a chat page, a closed thread. An upload offered to another
+  /// account (switched since) is never used: the forum would take the picture as that account's.
+  AttachmentUpload? get _imageUpload {
+    final reply = _customEmojiReplyOf();
+    if (reply == null || _closed) {
+      return null;
+    }
+    final upload = _drafts.uploadOf(reply.tid, reply.uid) ?? reply.upload;
+    return upload != null && upload.image && upload.uid == reply.uid ? upload : null;
+  }
+
+  /// Put pictures from [source] into the reply ([uploadImageBatch]), through the image editor when [edit]: each goes in
+  /// at the cursor as the code of its attachment, bound to the reply when it is sent ([_CustomEmojiReply.attachNew]).
+  /// The send button waits meanwhile.
+  ///
+  /// None while the reply is on its way ([_sendInFlight]): the editor is cleared once the forum stored it, and a
+  /// picture put in then would be an upload no post shows. A picker may answer late: once the editor closed, a reply
+  /// started meanwhile, or the reply is another one by then (another thread, another account), nothing goes up or in,
+  /// and what the picker wrote for the app is deleted.
+  ///
+  /// The editor closed while a picture goes up: it still goes into the reply ([ReplyBarController._insertImage]), the
+  /// collapsed box or the editor opened since, for the same account and thread; the pictures after it do not go up
+  /// (the image editor and what went wrong need the editor).
+  Future<void> _addImages(ImageUploadSource source, {required bool edit}) async {
+    final reply = _customEmojiReplyOf();
+    final upload = _imageUpload;
+    if (reply == null || upload == null || _addingImages || _sendInFlight) {
+      return;
+    }
+    final controller = widget.controller;
+    final repo = _uploadRepository();
+    bool stillHere() =>
+        repo.isCurrent && controller._writes(reply) && (!mounted || identical(_customEmojiReplyOf(), reply));
+    setState(() => controller._addingImages = true);
+    var discard = const <String>[];
+    // On a desktop the menu and the file dialog took the focus, also when nothing was picked: the editor gets it back
+    // once the picker answered, as after an emoji ([_insertPicked]). Not once the pictures went up, seconds later: the
+    // focus may have moved on meanwhile (the list beside the thread, a page opened on top), and it stays there. Nor
+    // under a page opened on top while the picker was open: the chooser of Linux leaves the app usable
+    // ([pickUploadImages]). Nor after a click in the app outside this bar while the picker was open (the floor list):
+    // the member went on there, and a click there mostly moves no focus (the menu's click already took it out of the
+    // editor), so the click itself is what tells. Where the focus was at the click is no guide here, as it is for a
+    // custom emoji: a dialog holding the window (Windows, macOS) makes the app inactive, and the focus manager parks
+    // the focus on its root meanwhile, which may stay there; that dialog takes the clicks of the window, so none of
+    // them is counted there.
+    var refocused = false;
+    var clickedElsewhere = false;
+    void refocus() {
+      if (!refocused && mounted && !isMobile) {
+        refocused = true;
+        if (!clickedElsewhere && (ModalRoute.isCurrentOf(context) ?? true)) {
+          focusNode.requestFocus();
+        }
+      }
+    }
+
+    void onPointer(PointerEvent event) {
+      if (event is PointerDownEvent && mounted && !_inBar(event.position)) {
+        clickedElsewhere = true;
+      }
+    }
+
+    try {
+      GestureBinding.instance.pointerRouter.addGlobalRoute(onPointer);
+      final picked = await pickUploadImages(
+        context,
+        source,
+        ClipboardImageReader.platform(),
+      ).whenComplete(() => GestureBinding.instance.pointerRouter.removeGlobalRoute(onPointer));
+      refocus();
+      if (picked == null) {
+        return;
+      }
+      discard = picked.discard;
+      if (!mounted || _sendInFlight || !stillHere()) {
+        discardSharedFiles(discard);
+        return;
+      }
+      await uploadImageBatch(
+        context,
+        upload: upload,
+        repo: repo,
+        settings: getIt.get<SettingsRepository>().currentSettings,
+        prepare: picked.prepare,
+        discard: discard,
+        edit: edit,
+        stillHere: stillHere,
+        onUploaded: (aid) {
+          if (!reply.attachNew.contains(aid)) reply.attachNew.add(aid);
+          controller._insertImage(aid);
+        },
+      );
+    } on Object catch (e, st) {
+      // A picker refused (no camera permission) or failed: nothing goes in.
+      handleRaw(e, st);
+      discardSharedFiles(discard);
+    } finally {
+      controller._addingImages = false;
+      // This editor, or one opened after it closed, waits no more.
+      controller._state?._imagesSettled();
+      // A picker that failed (on a desktop: a file dialog that could not open) took the focus all the same.
+      refocus();
+    }
+  }
+
+  /// The pictures from the device stopped going up ([ReplyBarController._addingImages]), maybe for an editor closed
+  /// since.
+  void _imagesSettled() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  /// The reply may take pictures from the device and the reply window telling it ([_windowUrl]) has not answered yet.
+  bool get _imageUploadPending {
+    final url = _windowUrl;
+    return url != null &&
+        TsdmAppApi.knowsPostForm &&
+        !_closed &&
+        _customEmojiReplyOf() != null &&
+        _drafts.pendingOf(url);
+  }
+
+  /// [toolbar] with the image button at the end of its first row while the reply takes pictures from the device
+  /// ([_imageUpload]): the button row below the editor is full on a phone. A spinner stands in for it while pictures
+  /// are picked or go up; its place waits empty while the reply page is asked ([_imageUploadPending]), so the rows of
+  /// the toolbar do not move when it comes.
+  Widget _withImageUpload(Widget toolbar) {
+    final upload = _imageUpload;
+    if (upload == null && !_imageUploadPending) {
+      return toolbar;
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: toolbar),
+        if (upload == null)
+          const SizedBox.square(key: ValueKey('reply-bar-image-pending'), dimension: kMinInteractiveDimension)
+        else if (_addingImages)
+          const SizedBox.square(
+            key: ValueKey('reply-bar-image-uploading'),
+            dimension: kMinInteractiveDimension,
+            child: Center(child: sizedCircularProgressIndicator),
+          )
+        else
+          // Shaped as the toolbar's buttons.
+          IconButtonTheme(
+            data: IconButtonThemeData(
+              style: IconButton.styleFrom(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(appInnerRadius)),
+              ),
+            ),
+            child: ImageUploadButton(
+              key: const ValueKey('reply-bar-image-upload'),
+              editsByDefault: getIt.get<SettingsRepository>().currentSettings.editImageBeforeUpload,
+              enabled: !_sendInFlight,
+              onPicked: (source, {required edit}) => unawaited(_addImages(source, edit: edit)),
+            ),
+          ),
+      ],
+    );
   }
 
   /// Open or close the emoji panel: in place of the keyboard on mobile, under the editor on desktop.
@@ -1520,7 +1795,11 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
     }
     return Padding(
       padding: edgeInsetsL12T8R12,
-      child: DraftOfferBanner(draft: offer.draft, onRestore: _restoreOffer, onDiscard: _drafts.saver.discardOffer),
+      child: DraftOfferBanner(
+        draft: offer.draft,
+        onRestore: _restoreOffer,
+        onDiscard: () => discardOfferedDraft(context, _drafts.saver),
+      ),
     );
   }
 
@@ -1550,11 +1829,13 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
     if (isMobile) {
       return sizedBoxEmpty;
     }
-    return EditorToolbar(
-      bbcodeController: _replyRichController,
-      disabledFeatures: fullScreen ? widget.fullScreenDisabledEditorFeatures : widget.disabledEditorFeatures,
-      editorFocusNode: focusNode,
-      sendCustomEmoji: _customEmojiSender,
+    return _withImageUpload(
+      EditorToolbar(
+        bbcodeController: _replyRichController,
+        disabledFeatures: fullScreen ? widget.fullScreenDisabledEditorFeatures : widget.disabledEditorFeatures,
+        editorFocusNode: focusNode,
+        sendCustomEmoji: _customEmojiSender(inPanel: false),
+      ),
     );
   }
 
@@ -1576,11 +1857,13 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
               left: MediaQuery.paddingOf(context).left,
               right: MediaQuery.paddingOf(context).right,
             ),
-            child: EditorToolbar(
-              bbcodeController: _replyRichController,
-              disabledFeatures: fullScreen ? widget.fullScreenDisabledEditorFeatures : widget.disabledEditorFeatures,
-              editorFocusNode: focusNode,
-              sendCustomEmoji: _customEmojiSender,
+            child: _withImageUpload(
+              EditorToolbar(
+                bbcodeController: _replyRichController,
+                disabledFeatures: fullScreen ? widget.fullScreenDisabledEditorFeatures : widget.disabledEditorFeatures,
+                editorFocusNode: focusNode,
+                sendCustomEmoji: _customEmojiSender(inPanel: false),
+              ),
             ),
           ),
           // As tall as the keyboard it takes the place of, once that was seen.
@@ -1592,7 +1875,7 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
             child: EmojiPanel(
               height: panelController.keyboardHeight > 120 ? panelController.keyboardHeight : 280,
               onPicked: _insertPicked,
-              sendCustomEmoji: _customEmojiSender,
+              sendCustomEmoji: _customEmojiSender(inPanel: true),
             ),
           ),
         };
@@ -1720,7 +2003,11 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
       ),
     );
 
-    final sendTip = waiting > 0 ? tr.floodWait(seconds: waiting) : (issue ?? context.t.threadPage.sendReply);
+    final sendTip = waiting > 0
+        ? tr.floodWait(seconds: waiting)
+        : _addingImages
+        ? tr.uploadingPicture
+        : (issue ?? context.t.threadPage.sendReply);
     final Widget sendChild;
     if (isSendingReply) {
       sendChild = sizedCircularProgressIndicator;
@@ -1733,6 +2020,8 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
     final content = Column(
       mainAxisSize: _maximized ? MainAxisSize.max : MainAxisSize.min,
       children: [
+        // Pictures going up, as in the post editor: at the top, seen also while the keyboard hides the toolbar.
+        if (_addingImages) LinearProgressIndicator(minHeight: 2, semanticsLabel: tr.uploadingPicture),
         // A draft kept on this device for the target.
         Padding(padding: horizontal, child: _buildDraftOffer(context)),
         // Reply hint row, with the quote of the floor.
@@ -1749,7 +2038,11 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
             padding: horizontal.add(edgeInsetsL12R12),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(appInnerRadius),
-              child: EmojiPanel(height: 240, onPicked: _insertPicked, sendCustomEmoji: _customEmojiSender),
+              child: EmojiPanel(
+                height: 240,
+                onPicked: _insertPicked,
+                sendCustomEmoji: _customEmojiSender(inPanel: true),
+              ),
             ),
           ),
         Padding(padding: horizontal, child: _buildDesktopToolbar(context, state)),
@@ -1801,7 +2094,7 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
                     return;
                   }
                   if (pickResult != null) {
-                    _replyRichController.insertBBCode(normalizeBlockMarkerNesting(pickResult.data));
+                    _replyRichController.insertBBCodeAtCursor(normalizeBlockMarkerNesting(pickResult.data));
                   }
                   focusNode.requestFocus();
                 },
@@ -1873,6 +2166,7 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
     });
     fullScreen = widget.fullScreen;
     // What the reply page offers is read again for this editor: the unused uploads change elsewhere.
+    _heldAttachmentsAtOpen = widget.controller._customEmoji?.held.isNotEmpty ?? false;
     widget.controller._customEmoji
       ?..asked = false
       ..tries = 0;
@@ -2113,6 +2407,48 @@ final class ReplyBarController with LoggerMixin {
   /// The custom emojis of the reply, kept across editors until a reply is sent.
   _CustomEmojiReply? _customEmoji;
 
+  /// Pictures from the device are being picked or going up ([_ReplyBarState._addImages]). Kept here, not in the
+  /// editor: one opened while they go up waits for them too.
+  bool _addingImages = false;
+
+  /// Whether [reply] is still the reply the bars of this controller write: of the account and the thread of the draft's
+  /// target. Asked by what may finish after the editor that started it closed.
+  bool _writes(_CustomEmojiReply reply) {
+    final target = _drafts.target;
+    return identical(_customEmoji, reply) && target != null && target.uid == reply.uid && target.key.tid == reply.tid;
+  }
+
+  /// Put the code of the picture [aid] that went up into the reply ([insertUploadedImage]): at the cursor of the open
+  /// editor, else at the end of what the collapsed box holds (the editor closed while it went up), else of the text
+  /// kept for the next bar.
+  ///
+  /// The box's text goes through the editor's document of it ([_ReplyDraftSession.deltaFor]): the next editor opens on
+  /// that document with the code (what BBCode does not carry stays), and the draft is written with it.
+  void _insertImage(int aid) {
+    final state = _state;
+    if (state != null) {
+      insertUploadedImage(state._replyRichController, aid);
+      return;
+    }
+    final outer = _outerTextController;
+    final text = outer?.text ?? _keptDraft ?? '';
+    final editor = _editorControllerFor(text, delta: _drafts.deltaFor(text));
+    try {
+      insertUploadedImage(editor..moveCursorToEnd(), aid);
+      final body = editor.toForumBBCode();
+      _drafts
+        ..setCollapsed(body, delta: editor.toQuillDelta())
+        ..changed();
+      if (outer != null) {
+        outer.text = body;
+      } else {
+        _keptDraft = body;
+      }
+    } finally {
+      editor.dispose();
+    }
+  }
+
   /// The attachments the reply sent now binds, kept until the forum stored it.
   List<int> _sentAttachNew = const [];
 
@@ -2197,7 +2533,7 @@ final class ReplyBarController with LoggerMixin {
   void insertBBCode(String bbcode) {
     final state = _state;
     if (state != null) {
-      state._replyRichController.insertBBCode(bbcode);
+      state._replyRichController.insertBBCodeAtCursor(bbcode);
       return;
     }
     final outer = _outerTextController;
@@ -2292,4 +2628,10 @@ final class ReplyBarController with LoggerMixin {
   // not following a correct child-to-parent order.
   /// Close the bound reply bar.
   void dispose() => _state?._manuallyDispose();
+
+  /// Stop the local draft of the bars of this controller for good. The page that made the controller calls it from its
+  /// own `dispose`: its bar went before it (a child goes first) and wrote what it held then.
+  ///
+  /// Not [dispose], which every bar calls when it goes, also when the page builds a new one with this controller.
+  void disposeDraft() => _drafts.dispose();
 }

@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/platform.dart';
 
@@ -43,7 +44,7 @@ final class _PermissionHandlerGateway implements AndroidPermissionGateway {
 /// Tracks and requests the Android permissions the auto sync push relies on (#13, #3).
 ///
 /// Every method is a no-op when [enabled] is false, which defaults to running on Android.
-final class AndroidPermissionCubit extends Cubit<AndroidPermissionState> with LoggerMixin {
+final class AndroidPermissionCubit extends Cubit<AndroidPermissionState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   AndroidPermissionCubit({bool? enabled, AndroidPermissionGateway? gateway})
     : _enabled = enabled ?? isAndroid,

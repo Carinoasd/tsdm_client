@@ -47,7 +47,7 @@ const _fid = 10;
 const _admin = 30;
 
 /// The super moderator of the other answers.
-const _moderator = 31;
+const _moderator = 1031;
 
 String _text(String name) => File('$_dir/$name').readAsStringSync();
 
@@ -97,7 +97,7 @@ void main() {
       final form = _stickWindow('floor_stick_window.json');
       expect(form.uid, _admin);
       expect(form.fields, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'fid': '10',
         'tid': _tid,
         'handlekey': 'mods',
@@ -138,7 +138,7 @@ void main() {
         tid: _tid,
         fid: _fid,
         pid: _pid,
-        fields: {'formhash': 'f1f2f3f4'},
+        fields: {'formhash': 'XXXXXXXX'},
         undo: true,
       );
       expect(ban.choosing(undo: false).body()['banned'], '0');
@@ -297,11 +297,11 @@ void main() {
       for (final name in ['removerate_window.json', 'removerate_window_ajax.xml']) {
         final form = _rateWindow(name);
         expect(form.uid, _moderator, reason: name);
-        expect(form.fields, {'formhash': 'f1f2f3f4', 'tid': _tid, 'pid': _pid, 'handlekey': 'rate'}, reason: name);
+        expect(form.fields, {'formhash': 'XXXXXXXX', 'tid': _tid, 'pid': _pid, 'handlekey': 'rate'}, reason: name);
         expect(
           [for (final e in form.entries) (e.logId, e.username, e.uid, e.time, e.credit, e.reason)],
           [
-            ('31 6 1700004217', '测试版主', 31, '2026-11-10 12:16', '精灵 +1', 'MX評分mid'),
+            ('1031 6 1700004217', '测试版主', 1031, '2026-11-10 12:16', '精灵 +1', 'MX評分mid'),
             ('30 1 1700004218', '测试管理员', 30, '2026-11-10 12:16', '威望 +1', 'MX評分admin'),
           ],
           reason: name,
@@ -314,7 +314,7 @@ void main() {
     test('the body: the rates chosen by index, none the window does not list', () {
       final form = _rateWindow('removerate_window.json');
       expect(form.body(['30 1 1700004218', '1 1 1', '30 1 1700004218'], reason: ' 误评 ', notify: true), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'tid': _tid,
         'pid': _pid,
         'handlekey': 'rate',
@@ -328,7 +328,7 @@ void main() {
     test("a member: the forum's words, as JSON and as AJAX; a window of another account is dropped", () {
       for (final name in ['removerate_nopermission.json', 'removerate_nopermission_ajax.xml']) {
         expect(
-          _rateWindowOf(name, uid: 42),
+          _rateWindowOf(name, uid: 1042),
           isA<Right<AppException, RemoveRateWindow>>().having(
             (e) => (e.value as RemoveRateWindowRefused).message,
             'message',
@@ -383,14 +383,14 @@ void main() {
         expect(await repo.removeRates(form, const []).run(), isA<Left<AppException, FloorOpOutcome>>());
         expect(posts, isEmpty);
 
-        final outcome = await repo.removeRates(form, ['31 6 1700004217']).run();
+        final outcome = await repo.removeRates(form, ['1031 6 1700004217']).run();
         expect(outcome.getRight().toNullable(), isA<FloorOpSucceeded>());
         expect(posts.single.$1, endsWith('forum.php?mod=misc&action=removerate&ratesubmit=yes&infloat=yes&inajax=1'));
-        expect(posts.single.$2['logidarray[0]'], '31 6 1700004217');
+        expect(posts.single.$2['logidarray[0]'], '1031 6 1700004217');
 
         uid = 99;
         expect(
-          await repo.removeRates(form, ['31 6 1700004217']).run(),
+          await repo.removeRates(form, ['1031 6 1700004217']).run(),
           isA<Left<AppException, FloorOpOutcome>>().having((e) => e.value, 'value', isA<IdentityChangedException>()),
         );
         expect(posts, hasLength(1));
@@ -448,7 +448,7 @@ void main() {
 
     test('repository: one GET that is never retried, the edit form of the same account only', () async {
       // The author deleted it (the answer was served to the author).
-      const author = 42;
+      const author = 1042;
       var uid = author;
       final once = <String>[];
       final repo = FloorOpsRepository(
@@ -461,20 +461,20 @@ void main() {
         currentUid: () => uid,
       );
       final outcome = await repo
-          .deleteAttachment(tid: _tid, pid: _pid, aid: 90008, formHash: 'f1f2f3f4', formUid: author)
+          .deleteAttachment(tid: _tid, pid: _pid, aid: 90008, formHash: 'XXXXXXXX', formUid: author)
           .run();
       expect(outcome.getRight().toNullable(), isA<FloorOpSucceeded>());
       expect(
         once.single,
         contains(
-          'forum.php?mod=ajax&action=deleteattach&inajax=yes&formhash=f1f2f3f4&tid=$_tid&pid=$_pid&aids%5B%5D=90008',
+          'forum.php?mod=ajax&action=deleteattach&inajax=yes&formhash=XXXXXXXX&tid=$_tid&pid=$_pid&aids%5B%5D=90008',
         ),
       );
       expect(once.single, contains('tsdmapp=json'));
 
-      uid = 44;
+      uid = 1044;
       expect(
-        await repo.deleteAttachment(tid: _tid, pid: _pid, aid: 90008, formHash: 'f1f2f3f4', formUid: author).run(),
+        await repo.deleteAttachment(tid: _tid, pid: _pid, aid: 90008, formHash: 'XXXXXXXX', formUid: author).run(),
         isA<Left<AppException, FloorOpOutcome>>().having((e) => e.value, 'value', isA<IdentityChangedException>()),
       );
       expect(once, hasLength(1));
@@ -521,7 +521,7 @@ void main() {
           return right(_ok(_data('deleteattach_ok.json')));
         },
         post: (_, _) async => throw StateError('no post'),
-        currentUid: () => 42,
+        currentUid: () => 1042,
       );
       await tester.pumpWidget(
         TranslationProvider(
@@ -531,8 +531,8 @@ void main() {
                 attachments: editAttachmentsOf(_data('edit_attach_moderator.json')! as Map<String, dynamic>),
                 tid: _tid,
                 pid: _pid,
-                formHash: 'f1f2f3f4',
-                formUid: 42,
+                formHash: 'XXXXXXXX',
+                formUid: 1042,
                 onDeleted: deleted.add,
                 repository: repo,
               ),
@@ -570,7 +570,7 @@ void main() {
       get: (_) async => throw StateError('no read'),
       getOnce: (_) => answer.future,
       post: (_, _) async => throw StateError('no post'),
-      currentUid: () => 42,
+      currentUid: () => 1042,
     );
     await tester.pumpWidget(
       TranslationProvider(
@@ -580,8 +580,8 @@ void main() {
               attachments: editAttachmentsOf(_data('edit_attach_moderator.json')! as Map<String, dynamic>),
               tid: _tid,
               pid: _pid,
-              formHash: 'f1f2f3f4',
-              formUid: 42,
+              formHash: 'XXXXXXXX',
+              formUid: 1042,
               onDeleted: deleted.add,
               repository: repo,
             ),
@@ -609,7 +609,7 @@ void main() {
     test('a moderator is offered its edit, and the forum shows who edited it last', () {
       final page = threadPageFromApi(_data('thread_moderator_edit_api.json')! as Map<String, dynamic>, 1);
       final floor = page.postList.firstWhere((e) => e.postID == _pid);
-      expect(floor.author.uid, '42');
+      expect(floor.author.uid, '1042');
       expect(floor.editUrl, contains('mod=post&action=edit&fid=10&tid=$_tid&pid=$_pid'));
       expect(floor.lastEditUsername, '测试版主');
 

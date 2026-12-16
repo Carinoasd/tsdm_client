@@ -30,7 +30,7 @@ import 'package:universal_html/parsing.dart';
 
 String _raw(String name) => File('test/data/modcp_recommend/$name.html').readAsStringSync();
 
-RecommendList _list(String name) => parseRecommendList(parseHtmlDocument(_raw(name)), uid: 33)!;
+RecommendList _list(String name) => parseRecommendList(parseHtmlDocument(_raw(name)), uid: 1033)!;
 
 final class _Log {
   final gets = <String>[];
@@ -49,7 +49,7 @@ ModcpRepository _repo(_Log log, {List<String> pages = const [], String? posted, 
       log.posts.add((url, body));
       return posted == null ? left(HttpRequestFailedException(null)) : right((statusCode: 200, data: posted));
     },
-    currentUid: uid ?? () => 33,
+    currentUid: uid ?? () => 1033,
     ensureStatus: () async => throw StateError('the status is not asked'),
   );
 }
@@ -78,7 +78,7 @@ void main() {
     });
 
     test('a page served to another account is dropped', () async {
-      final answer = await _repo(_Log(), pages: [_raw('editable')], uid: () => 34).fetchRecommends(fid: 6).run();
+      final answer = await _repo(_Log(), pages: [_raw('editable')], uid: () => 1034).fetchRecommends(fid: 6).run();
       expect(answer.getLeft().toNullable(), isA<IdentityChangedException>());
     });
 
@@ -86,7 +86,7 @@ void main() {
       final noperm = await _repo(
         _Log(),
         pages: [_raw('noperm').replaceFirst("'33'", "'34'")],
-        uid: () => 34,
+        uid: () => 1034,
       ).fetchRecommends(fid: 6).run();
       expect(
         noperm.getRight().toNullable(),
@@ -95,7 +95,7 @@ void main() {
       final message = await _repo(
         _Log(),
         pages: [_raw('message').replaceFirst("'33'", "'35'")],
-        uid: () => 35,
+        uid: () => 1035,
       ).fetchRecommends(fid: 6).run();
       expect(message.getRight().toNullable(), isA<ModcpRefused<RecommendList>>());
     });
@@ -173,7 +173,7 @@ void main() {
       final changed = await _repo(
         log,
         posted: _raw('saved'),
-        uid: () => 34,
+        uid: () => 1034,
       ).saveRecommends(_list('editable'), remove: {9199890}).run();
       expect(changed.getLeft().toNullable(), isA<IdentityChangedException>());
       expect(log.posts, isEmpty);
@@ -302,7 +302,7 @@ void main() {
         tester,
         ModeratorPanelPage(
           key: UniqueKey(),
-          repository: _repo(_Log(), pages: [_raw('noperm').replaceFirst("'33'", "'34'")], uid: () => 34),
+          repository: _repo(_Log(), pages: [_raw('noperm').replaceFirst("'33'", "'34'")], uid: () => 1034),
         ),
       );
       expect(find.byKey(const ValueKey('modcp-recommend')), findsNothing);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:fpdart/fpdart.dart' show Left, Right;
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/pokemon/models/models.dart';
 import 'package:tsdm_client/features/pokemon/repository/adventure_cache.dart';
 import 'package:tsdm_client/features/pokemon/utils/action_feedback.dart';
@@ -43,6 +44,10 @@ class _AdventurePageState extends State<AdventurePage> {
   /// Whether a map detail sheet / battle start is already in flight, so a double tap cannot start two battles.
   bool _sheetOpen = false;
 
+  /// Loads running ([_load]), whoever started them: the first one, the one after a battle, a refresh. The refresh
+  /// waits for them ([_refresh]): F5 held down repeats, and two loads at once would each resume the same battle.
+  int _loads = 0;
+
   @override
   void initState() {
     super.initState();
@@ -64,8 +69,18 @@ class _AdventurePageState extends State<AdventurePage> {
     await _cache.setClassicMode(classic: classic);
   }
 
-  /// Resume an unfinished battle and refresh maps/pokemon concurrently.
+  /// [_resumeAndRefresh], counted in [_loads].
   Future<void> _load() async {
+    _loads++;
+    try {
+      await _resumeAndRefresh();
+    } finally {
+      _loads--;
+    }
+  }
+
+  /// Resume an unfinished battle and refresh maps/pokemon concurrently.
+  Future<void> _resumeAndRefresh() async {
     // A battle cannot appear between two entries a moment apart, so a fresh "no battle" answer is reused.
     final askedForBattle = !_cache.battleCheckFresh;
     final recoverFuture = askedForBattle ? _cache.recoverBattle().run() : null;
@@ -187,8 +202,18 @@ class _AdventurePageState extends State<AdventurePage> {
     if (mounted) unawaited(_load());
   }
 
+  /// The maps again, as the app bar's refresh asks: nothing while the first load, with nothing cached, runs, nor while
+  /// any load runs. Not a guard inside [_load]: the load after a resumed battle runs inside the one that resumed it.
+  void _refresh() {
+    if (_loading || _loads > 0) return;
+    unawaited(_load());
+  }
+
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) {
     final tr = context.t.adventure;
     final maps = _cache.maps;
     final Widget body;
@@ -242,7 +267,7 @@ class _AdventurePageState extends State<AdventurePage> {
             IconButton(
               icon: const Icon(Icons.refresh),
               tooltip: tr.refresh,
-              onPressed: _loading ? null : () => unawaited(_load()),
+              onPressed: _loading ? null : _refresh,
             ),
           ],
         ),

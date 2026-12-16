@@ -2,7 +2,7 @@
 ///
 /// The fixtures under `test/data/recommend` are the test forum's answers (Discuz! X5 with plugin tsdmapp 3.7.0, the
 /// evaluation on with the texts "支持" and "踩踩", as the live forum has them), scrubbed (thread 9199345, account 31,
-/// form hash `f1f2f3f4`, time 1700000000):
+/// form hash `XXXXXXXX`, time 1700000000):
 ///
 /// * `p_btn_member.html` / `p_btn_guest.html`: the first floor's `div#p_btn` of the web page served to a member and to
 ///   a guest, the thread with 1 support and 2 treads;
@@ -52,7 +52,7 @@ Object? _result(String name) => name.endsWith('.json') ? jsonDecode(_raw(name)) 
 Map<String, dynamic> _thread() =>
     jsonDecode(File('test/data/tsdmapp/thread_v3_plain.json').readAsStringSync()) as Map<String, dynamic>;
 
-ThreadRecommend? _parse(String html, {int? viewerUid = 31}) =>
+ThreadRecommend? _parse(String html, {int? viewerUid = 1031}) =>
     ThreadRecommend.fromNode(parseHtmlDocument(html).body, viewerUid: viewerUid);
 
 /// A forum answering every request with [answer] (JSON), recording it.
@@ -99,14 +99,14 @@ void main() {
     test("a member's: the forum's texts, counts, thread and form hash", () {
       final r = _parse(_raw('p_btn_member.html'))!;
       expect(r.tid, 9199345);
-      expect(r.hash, 'f1f2f3f4');
+      expect(r.hash, 'XXXXXXXX');
       expect(r.guest, isFalse);
-      expect(r.viewerUid, 31);
+      expect(r.viewerUid, 1031);
       expect(r.add, const ThreadRecommendButton(label: '支持', count: 1));
       expect(r.subtract, const ThreadRecommendButton(label: '踩踩', count: 2));
       expect(
         r.url(ThreadRecommendSide.add),
-        '$baseUrl/forum.php?mod=misc&action=recommend&do=add&tid=9199345&hash=f1f2f3f4&inajax=1',
+        '$baseUrl/forum.php?mod=misc&action=recommend&do=add&tid=9199345&hash=XXXXXXXX&inajax=1',
       );
       expect(Uri.parse(r.url(ThreadRecommendSide.subtract)).queryParameters['do'], 'subtract');
     });
@@ -149,15 +149,15 @@ void main() {
       String floor(int pid, String pBtn) => [
         '<div id="post_$pid"><table><tbody><tr><td class="pls"></td><td class="plc">',
         '<div class="pi"><div class="pti"><div class="authi">',
-        '<a href="home.php?mod=space&amp;uid=35" class="xi2">ag</a> <em id="authorposton$pid">发表于 2026-11-10 12:00</em>',
+        '<a href="home.php?mod=space&amp;uid=1035" class="xi2">ag</a> <em id="authorposton$pid">发表于 2026-11-10 12:00</em>',
         '</div></div></div><div class="pct"><div class="pcb"><div class="t_fsz"><table><tr>',
         '<td class="t_f" id="postmessage_$pid">x</td></tr></table></div></div></div></td></tr>',
         '<tr><td class="plc plm">$pBtn</td></tr></tbody></table></div>',
       ].join();
       final first = parseHtmlDocument(floor(1, _raw('p_btn_member.html'))).querySelector('div#post_1')!;
       final reply = parseHtmlDocument(floor(2, '')).querySelector('div#post_2')!;
-      expect(Post.fromPostNode(first, 1, viewerUid: 31)?.recommend?.subtract?.count, 2);
-      expect(Post.fromPostNode(reply, 1, viewerUid: 31)?.recommend, isNull);
+      expect(Post.fromPostNode(first, 1, viewerUid: 1031)?.recommend?.subtract?.count, 2);
+      expect(Post.fromPostNode(reply, 1, viewerUid: 1031)?.recommend, isNull);
     });
   });
 

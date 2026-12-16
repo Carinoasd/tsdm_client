@@ -5,7 +5,8 @@
 ///   right has no back button of its own, the empty pane shows an icon only;
 /// * the system back takes the thread on the right away first, then leaves the forum page;
 /// * a narrower window, or the setting off, pushes the thread as a page of its own, as before;
-/// * a window turning narrow with a thread on the right goes on reading it as a page of its own, at the page read;
+/// * a window turning narrow with a thread on the right goes on reading it as a page of its own, at the page read
+///   and the floor at the top of the list (at the place inside it when taller than the window);
 ///   turning the setting off does the same; while another page is above the list page the panes stay until it is on
 ///   top again;
 /// * the app's snack bars show once, on the detail pane;
@@ -37,6 +38,7 @@ import 'package:tsdm_client/features/authentication/repository/authentication_re
 import 'package:tsdm_client/features/blocking/cubit/user_block_cubit.dart';
 import 'package:tsdm_client/features/blocking/repository/user_block_repository.dart';
 import 'package:tsdm_client/features/blocking/utils/thread_author_cache.dart';
+import 'package:tsdm_client/features/blocking/widgets/block_aware_post.dart';
 import 'package:tsdm_client/features/favorite/repository/favorite_repository.dart';
 import 'package:tsdm_client/features/forum/repository/forum_repository.dart';
 import 'package:tsdm_client/features/forum/view/forum_page.dart';
@@ -44,6 +46,9 @@ import 'package:tsdm_client/features/jump_page/cubit/jump_page_cubit.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_state_cubit.dart';
 import 'package:tsdm_client/features/notification/repository/notification_info_repository.dart';
+import 'package:tsdm_client/features/reading_progress/cubit/reading_progress_cubit.dart';
+import 'package:tsdm_client/features/reading_progress/models/reading_progress.dart';
+import 'package:tsdm_client/features/reading_progress/repository/reading_progress_store.dart';
 import 'package:tsdm_client/features/settings/bloc/settings_bloc.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/features/thread/v1/bloc/thread_bloc.dart';
@@ -74,7 +79,7 @@ const _alice = UserLoginInfo(username: 'Alice', uid: 1000);
 const _linkedTid = 777;
 
 /// The member every first floor links to.
-const _authorUid = 32;
+const _authorUid = 1032;
 
 /// The forum of the fixture.
 const _fid = '2';
@@ -89,8 +94,9 @@ Map<String, dynamic> _fixture(String name) =>
 Map<String, dynamic> _forum() => _fixture('forum_v2_fid2.json')..remove('document');
 
 /// The thread [tid] (schema 3), one of three pages: the fixture's thread under that id, its first floor saying which
-/// thread and page it is and linking to thread [_linkedTid] and to the member [_authorUid].
-Map<String, dynamic> _thread(int tid, {int page = 1}) {
+/// thread and page it is and linking to thread [_linkedTid] and to the member [_authorUid]. With [longFloor], the
+/// second floor is far taller than the window.
+Map<String, dynamic> _thread(int tid, {int page = 1, bool longFloor = false}) {
   final json = _fixture('thread_v3_plain.json')..remove('document');
   (json['thread'] as Map<String, dynamic>)
     ..['tid'] = tid
@@ -106,6 +112,13 @@ Map<String, dynamic> _thread(int tid, {int page = 1}) {
       '<a href="home.php?mod=space&amp;uid=$_authorUid" target="_blank">看作者</a><br />'
       '<a href="forum.php?mod=redirect&amp;tid=$_linkedTid&amp;goto=lastpost" target="_blank">看最后回复</a>'
       '</td></tr></table></div>';
+  if (longFloor) {
+    final second = (json['posts'] as List).cast<Map<String, dynamic>>()[1];
+    second['body_html'] =
+        '<div class="t_fsz"><table cellspacing="0" cellpadding="0"><tr><td class="t_f" id="postmessage_${second['pid']}">'
+        '${List.filled(120, '长楼的一行').join('<br />')}'
+        '</td></tr></table></div>';
+  }
   return json;
 }
 
@@ -115,6 +128,12 @@ final class _ForumAdapter implements HttpClientAdapter {
 
   /// While set, the threads are answered only once it completes (a slow network).
   Completer<void>? hold;
+
+  /// The threads are answered with a second floor far taller than the window ([_thread]).
+  bool longFloor = false;
+
+  /// While set, the threads are not answered at all (the network gone).
+  bool threadsOffline = false;
 
   @override
   Future<ResponseBody> fetch(
@@ -127,12 +146,16 @@ final class _ForumAdapter implements HttpClientAdapter {
     if (hold case final hold? when uri.queryParameters['mod'] == 'viewthread') {
       await hold.future;
     }
+    if (threadsOffline && uri.queryParameters['mod'] == 'viewthread') {
+      throw DioException.connectionError(requestOptions: options, reason: 'offline');
+    }
     final q = uri.queryParameters;
     final json = switch (uri.pathSegments.lastOrNull) {
       'forum.php' when q['mod'] == 'forumdisplay' => _forum(),
       'forum.php' when q['mod'] == 'viewthread' && q['tid'] != null => _thread(
         int.parse(q['tid']!),
         page: int.tryParse(q['page'] ?? '') ?? 1,
+        longFloor: longFloor,
       ),
       _ => null,
     };
@@ -211,6 +234,12 @@ final class _App {
   late _ForumAdapter adapter;
   GoRouter? _router;
 
+  /// Where Alice stopped reading each thread, in memory.
+  late MemoryReadingProgressStore progressStore;
+
+  /// The reading progress of the app, given to the pages only when [pump]ed with it.
+  late ReadingProgressCubit progress;
+
   /// The router, once [pump]ed.
   GoRouter get router => _router!;
 
@@ -251,10 +280,13 @@ final class _App {
     info = NotificationInfoRepository();
     counts = NotificationStateCubit(info);
     history = ThreadVisitHistoryBloc(ThreadVisitHistoryRepo(storage));
+    progressStore = MemoryReadingProgressStore();
+    progress = ReadingProgressCubit(store: progressStore, uid: _alice.uid);
   }
 
   Future<void> tearDown() async {
     _router?.dispose();
+    await progress.close();
     await history.close();
     await counts.close();
     await info.dispose();
@@ -268,8 +300,9 @@ final class _App {
     await db.close();
   }
 
-  /// Pump the app in a [size] window with the forum page open above a home page.
-  Future<void> pump(WidgetTester tester, {Size size = _wide}) async {
+  /// Pump the app in a [size] window with the forum page open above a home page; with [withProgress], the pages keep
+  /// and offer where the reading stopped ([progress]).
+  Future<void> pump(WidgetTester tester, {Size size = _wide, bool withProgress = false}) async {
     tester.view
       ..physicalSize = size
       ..devicePixelRatio = 1;
@@ -311,6 +344,7 @@ final class _App {
               BlocProvider<NotificationBloc>.value(value: _Notifications()),
               BlocProvider<NotificationStateCubit>.value(value: counts),
               BlocProvider<ThreadVisitHistoryBloc>.value(value: history),
+              if (withProgress) BlocProvider<ReadingProgressCubit>.value(value: progress),
             ],
             child: MaterialApp.router(
               debugShowCheckedModeBanner: false,
@@ -387,6 +421,26 @@ void main() {
       case _:
         fail('unknown recognizer $recognizer');
     }
+  }
+
+  /// The scrollable of the floors.
+  Finder postScrollable() => find.descendant(of: find.byType(PostList), matching: find.byType(Scrollable)).first;
+
+  /// The scroll position of the floors.
+  ScrollPosition postPosition(WidgetTester tester) => tester.state<ScrollableState>(postScrollable()).position;
+
+  /// The floor whose card covers the top of the list, and how far down the card that top is (0 to 1).
+  (String, double)? topFloorOf(WidgetTester tester) {
+    final top = tester.getRect(postScrollable()).top;
+    for (final element in find.byType(BlockAwarePost).evaluate()) {
+      final box = element.renderObject! as RenderBox;
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      if (rect.top <= top && rect.bottom > top) {
+        return ((element.widget as BlockAwarePost).post.postID, (top - rect.top) / rect.height);
+      }
+    }
+    // The title above the floors (the start of the page) or nothing laid out.
+    return null;
   }
 
   group('wide window', () {
@@ -540,6 +594,140 @@ void main() {
       expect(threadPage(tester).threadID, tid);
       expect(threadPage(tester).pageNumber, '2');
       expect(find.textContaining('正文 $tid 第2页', findRichText: true), findsOneWidget);
+      await _finish(tester);
+    });
+
+    for (final (name, longFloor) in [('a floor', false), ('the place inside a floor taller than the window', true)]) {
+      testWidgets('a window turning narrow keeps $name read on a later page, not the top of that page', (tester) async {
+        app.adapter.longFloor = longFloor;
+        await app.pump(tester);
+        final tid = await tapCard(tester, 0);
+        BlocProvider.of<ThreadBloc>(tester.element(find.byType(PostList))).add(const ThreadJumpPageRequested(2));
+        await _settle(tester);
+        expect(find.textContaining('正文 $tid 第2页', findRichText: true), findsOneWidget);
+
+        Finder list() => postScrollable();
+        ScrollPosition position() => postPosition(tester);
+        (String, double)? topFloor() => topFloorOf(tester);
+
+        // Read down the page, into the second floor (half way down the long one).
+        final floors = BlocProvider.of<ThreadBloc>(tester.element(find.byType(PostList))).state.postList;
+        final second = find.byWidgetPredicate((w) => w is BlockAwarePost && w.post.postID == floors[1].postID);
+        final secondRect = tester.getRect(second);
+        position().jumpTo(
+          position().pixels + secondRect.top - tester.getRect(list()).top + (longFloor ? secondRect.height / 2 : 10),
+        );
+        await _settle(tester, rounds: 6);
+        final (pid, place) = topFloor()!;
+        expect(pid, floors[1].postID);
+        if (longFloor) {
+          expect(place, closeTo(0.5, 0.05));
+        }
+
+        tester.view.physicalSize = _narrow;
+        await _settle(tester);
+        expect(app.stack, ['/', ScreenPaths.forum, ScreenPaths.threadV1]);
+        expect(threadPage(tester).threadID, tid);
+        expect(threadPage(tester).pageNumber, '2');
+        expect(BlocProvider.of<ThreadBloc>(tester.element(find.byType(PostList))).state.firstPage, 2);
+        final after = topFloor();
+        expect(after?.$1, pid, reason: 'the floor read stays at the top, not the start of the page');
+        // A floor that fits the window shows whole from its top; a taller one at the place read.
+        expect(after!.$2, closeTo(longFloor ? place : 0, 0.05), reason: 'at the place inside it');
+        await _finish(tester);
+      });
+    }
+
+    testWidgets('a window turning narrow keeps the floor read among those kept after a reload that failed', (
+      tester,
+    ) async {
+      await app.pump(tester);
+      final tid = await tapCard(tester, 0);
+      ThreadBloc bloc() => BlocProvider.of<ThreadBloc>(tester.element(find.byType(PostList)));
+      bloc().add(const ThreadJumpPageRequested(2));
+      await _settle(tester);
+
+      // The reload (F5) fails: the floors stay on screen, the state a failure.
+      app.adapter.threadsOffline = true;
+      bloc().add(const ThreadJumpPageRequested(2));
+      await _settle(tester);
+      expect(bloc().state.status, ThreadStatus.failure);
+      expect(bloc().state.postList, isNotEmpty);
+
+      final floors = bloc().state.postList;
+      final second = find.byWidgetPredicate((w) => w is BlockAwarePost && w.post.postID == floors[1].postID);
+      postPosition(tester).jumpTo(
+        postPosition(tester).pixels + tester.getRect(second).top - tester.getRect(postScrollable()).top + 10,
+      );
+      await _settle(tester, rounds: 6);
+      expect(topFloorOf(tester)?.$1, floors[1].postID);
+
+      app.adapter.threadsOffline = false;
+      tester.view.physicalSize = _narrow;
+      await _settle(tester);
+      expect(threadPage(tester).threadID, tid);
+      expect(threadPage(tester).pageNumber, '2');
+      expect(topFloorOf(tester)?.$1, floors[1].postID, reason: 'the floor read, not the start of the page');
+      await _finish(tester);
+    });
+
+    testWidgets('a window turning narrow on the start of the thread keeps its top and where the reading stopped', (
+      tester,
+    ) async {
+      await app.pump(tester, withProgress: true);
+      final tid = tidOf(tester, cards().first);
+      await tester.runAsync(
+        () => app.progressStore.save(
+          _alice.uid!,
+          int.parse(tid),
+          const ReadingProgress(page: 3, pid: 4000, floor: 25, seenReplies: 29),
+        ),
+      );
+      await tapCard(tester, 0);
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.byKey(const ValueKey('thread-resume-banner')), findsOneWidget);
+      expect(postPosition(tester).extentBefore, 0);
+
+      // Not scrolled: the page goes on as opened from the list, from the title above the first floor.
+      tester.view.physicalSize = _narrow;
+      await _settle(tester);
+      expect(app.stack, ['/', ScreenPaths.forum, ScreenPaths.threadV1]);
+      expect(threadPage(tester).threadID, tid);
+      expect(threadPage(tester).pageNumber, '1');
+      expect(threadPage(tester).placePid, isNull, reason: 'the start of the thread is no place to hold');
+      expect(postPosition(tester).extentBefore, 0, reason: 'the title stays in view');
+      expect(find.byKey(const ValueKey('thread-resume-banner')), findsOneWidget, reason: 'still offered');
+      await tester.pump(const Duration(seconds: 2));
+      await _settle(tester, rounds: 3);
+      final kept = app.progress.state.of(int.parse(tid));
+      expect((kept?.page, kept?.floor), (3, 25), reason: 'not the start of the thread kept over it');
+      await _finish(tester);
+    });
+
+    testWidgets('a tab shown again keeps the floor read on a later page', (tester) async {
+      await app.pump(tester);
+      final tid = await tapCard(tester, 0);
+      BlocProvider.of<ThreadBloc>(tester.element(find.byType(PostList))).add(const ThreadJumpPageRequested(2));
+      await _settle(tester);
+      final floors = BlocProvider.of<ThreadBloc>(tester.element(find.byType(PostList))).state.postList;
+      final second = find.byWidgetPredicate((w) => w is BlockAwarePost && w.post.postID == floors[1].postID);
+      postPosition(tester).jumpTo(
+        postPosition(tester).pixels + tester.getRect(second).top - tester.getRect(postScrollable()).top + 10,
+      );
+      await _settle(tester, rounds: 6);
+      expect(topFloorOf(tester)?.$1, floors[1].postID);
+
+      // Another tab shown, then this one again: its page is built anew from where it was read.
+      final tabs = tester.widget<TwoPaneScope>(find.byType(TwoPaneScope).first).tabs;
+      expect(tabs.openInNewTab({'tid': tidOf(tester, cards().at(1))}), isTrue);
+      tabs.select(1);
+      await _settle(tester);
+      expect(threadPage(tester).threadID, isNot(tid));
+      tabs.select(0);
+      await _settle(tester);
+      expect(threadPage(tester).threadID, tid);
+      expect(threadPage(tester).pageNumber, '2');
+      expect(topFloorOf(tester)?.$1, floors[1].postID, reason: 'the floor read, not the top of the page');
       await _finish(tester);
     });
 

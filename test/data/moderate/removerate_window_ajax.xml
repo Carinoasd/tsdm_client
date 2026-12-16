@@ -7,7 +7,7 @@
 <span>
 <a href="javascript:;" class="flbc" onclick="hideWindow('rate')" title="关闭">关闭</a></span>
 </h3>
-<input type="hidden" name="formhash" value="f1f2f3f4" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 <input type="hidden" name="tid" value="1234567">
 <input type="hidden" name="pid" value="7654321">
 <input type="hidden" name="referer" value="https://forum.test/forum.php?mod=viewthread&tid=1234567&page=#pid7654321" />
@@ -22,8 +22,8 @@
 <td>理由</td>
 </tr>
 </thead><tr>
-<td><input type="checkbox" name="logidarray[]" value="31 6 1700004217" /></td>
-<td><a href="home.php?mod=space&amp;uid=31">测试版主</a></td>
+<td><input type="checkbox" name="logidarray[]" value="1031 6 1700004217" /></td>
+<td><a href="home.php?mod=space&amp;uid=1031">测试版主</a></td>
 <td><span title="2026-11-10 12:16">4&nbsp;分钟前</span></td>
 <td>精灵 <span class="xw1">+1</span> </td>
 <td>MX評分mid</td>

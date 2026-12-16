@@ -35,14 +35,14 @@ void main() {
       // Ten a page, one of them kept from the viewer.
       expect(page.items, hasLength(9));
       final first = page.items.first;
-      expect(first.uid, 31);
+      expect(first.uid, 1031);
       expect(first.blogId, greaterThan(0));
       expect(first.author, '测试会员甲');
       expect(first.time, isNotNull);
       expect(first.privacy, isNull);
       expect(page.items.map((e) => e.blogId), isNot(contains(6)));
       expect(page.hiddenNote, '本页有 1 篇日志因作者的隐私设置或未通过审核而隐藏');
-      expect(page.nextPageUrl, '$baseUrl/home.php?mod=space&uid=31&do=blog&view=me&order=dateline&page=2');
+      expect(page.nextPageUrl, '$baseUrl/home.php?mod=space&uid=1031&do=blog&view=me&order=dateline&page=2');
     });
 
     test('the last page: a blog with its category, reads and comments, and no next page', () {
@@ -81,7 +81,7 @@ void main() {
       final comment = blog.comments.first;
       expect(comment.cid, 7);
       expect(comment.author, '测试会员乙');
-      expect(comment.uid, 33);
+      expect(comment.uid, 1033);
       expect(comment.time, '2026-11-9 01:08');
       expect(comment.avatarUrl, 'https://forum.test/data/avatar/noavatar.svg');
       expect(comment.message.text, '很好看的日志');
@@ -94,7 +94,7 @@ void main() {
       final blog = parseSpaceBlogDetail(_page('blog_detail_comments'));
       expect(blog.commentCount, 22);
       expect(blog.comments, hasLength(20));
-      expect(blog.nextCommentsUrl, '$baseUrl/home.php?mod=space&uid=31&do=blog&id=5&page=2#comment');
+      expect(blog.nextCommentsUrl, '$baseUrl/home.php?mod=space&uid=1031&do=blog&id=5&page=2#comment');
     });
 
     test('a blog the author keeps from the viewer: the privacy notice', () {
@@ -141,7 +141,7 @@ void main() {
       expect(page.items, hasLength(2));
       final album = page.items.first;
       expect(album.albumId, 1);
-      expect(album.uid, 31);
+      expect(album.uid, 1031);
       expect(album.name, '测试相册');
       expect(album.count, 2);
       expect(album.coverUrl, '$baseUrl/data/attachment/album/cover/c4/1.jpg');
@@ -184,8 +184,8 @@ void main() {
     test('the new blog form', () {
       final page = parseBlogPostForm(_page('blog_form'));
       final form = page.form!;
-      expect(form.uid, 31);
-      expect(form.formHash, 'f1f2f3f4');
+      expect(form.uid, 1031);
+      expect(form.formHash, 'XXXXXXXX');
       expect(form.categories, [(value: '1', label: '日常')]);
       expect(form.privacy.map((e) => e.value), ['0', '1', '2', '3', '4']);
       expect(form.privacy.first.label, '全站用户可见');
@@ -200,10 +200,10 @@ void main() {
 
     test('the album upload page', () {
       final form = parseAlbumUploadForm(_page('album_upload')).form!;
-      expect(form.uid, 31);
-      expect(form.formHash, 'f1f2f3f4');
+      expect(form.uid, 1031);
+      expect(form.formHash, 'XXXXXXXX');
       expect(form.uploadUrl, 'https://forum.test/misc.php?mod=swfupload&action=swfupload&operation=album');
-      expect(form.uploadUid, '31');
+      expect(form.uploadUid, '1031');
       expect(form.uploadHash, '0123456789abcdef0123456789abcdef');
       expect(form.maxKb, 2000);
       expect(form.extensions, ['jpg', 'jpeg', 'gif', 'png']);
@@ -223,11 +223,11 @@ void main() {
     });
 
     test('where the forum goes once a blog is posted, and pictures filed', () {
-      expect(spaceBlogIdOfUrl('home.php?mod=space&uid=31&do=blog&quickforward=1&id=5'), 5);
-      expect(spaceBlogIdOfUrl('home.php?mod=space&uid=31&do=album&id=5'), isNull);
+      expect(spaceBlogIdOfUrl('home.php?mod=space&uid=1031&do=blog&quickforward=1&id=5'), 5);
+      expect(spaceBlogIdOfUrl('home.php?mod=space&uid=1031&do=album&id=5'), isNull);
       expect(spaceBlogIdOfUrl(null), isNull);
-      expect(spaceAlbumIdOfUrl('home.php?mod=space&uid=31&do=album&quickforward=1&id=-1'), -1);
-      expect(spaceAlbumIdOfUrl('home.php?mod=space&uid=31&do=album&quickforward=1&id=1'), 1);
+      expect(spaceAlbumIdOfUrl('home.php?mod=space&uid=1031&do=album&quickforward=1&id=-1'), -1);
+      expect(spaceAlbumIdOfUrl('home.php?mod=space&uid=1031&do=album&quickforward=1&id=1'), 1);
     });
 
     test('a blog posted as plain text shows what was typed', () {

@@ -779,7 +779,11 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> with L
   /// or a friend card at any time. The state copy, when there is one, is updated in place for the list on screen and
   /// the unread counts are recounted from storage afterwards, see [_publishUnreadCounts].
   Future<void> _onMarkReadRequested(_Emit emit, RecordMark recordMark) async {
-    debug('mark notice: $recordMark');
+    // A conversation is told by the account and the read state, without the other member: logs go into bug reports.
+    final markLogged = recordMark is RecordMarkPersonalMessage
+        ? 'RecordMarkPersonalMessage(uid: ${recordMark.uid}, alreadyRead: ${recordMark.alreadyRead})'
+        : '$recordMark';
+    debug('mark notice: $markLogged');
     final int uid;
     final AsyncVoidEither task;
     switch (recordMark) {

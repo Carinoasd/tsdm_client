@@ -9,7 +9,7 @@
 </h3>
 <form method="post" autocomplete="off" name="login" id="loginform_LOr87" class="cl" onsubmit="pwdclear = 1;ajaxpost('loginform_LOr87', 'returnmessage_LOr87', 'returnmessage_LOr87', 'onerror');return false;" action="member.php?mod=logging&amp;action=login&amp;loginsubmit=yes&amp;handlekey=login&amp;loginhash=LOr87">
 <div class="c cl">
-<input type="hidden" name="formhash" value="6ec78a6a" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 <input type="hidden" name="referer" value="https://www.tsdm39.com/./" />
 <div class="rfm">
 <table>
@@ -96,7 +96,7 @@
 </h3>
 <form method="post" autocomplete="off" id="lostpwform_LOr87" class="cl" onsubmit="ajaxpost('lostpwform_LOr87', 'returnmessage3_LOr87', 'returnmessage3_LOr87', 'onerror');return false;" action="member.php?mod=lostpasswd&amp;lostpwsubmit=yes&amp;infloat=yes">
 <div class="c cl">
-<input type="hidden" name="formhash" value="6ec78a6a" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 <input type="hidden" name="handlekey" value="lostpwform" />
 <div class="rfm">
 <table>

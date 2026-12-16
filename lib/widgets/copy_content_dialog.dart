@@ -202,6 +202,9 @@ class _CopySelectContentDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tr = context.t.copyDialog;
+    // A floor whose content is all hidden has no text: the share sheet refuses an empty one (it throws), and "copy all"
+    // would say it copied nothing.
+    final hasText = data.trim().isNotEmpty;
 
     return CustomAlertDialog.sync(
       title: Row(
@@ -216,24 +219,28 @@ class _CopySelectContentDialog extends StatelessWidget {
         TextButton.icon(
           icon: const Icon(Icons.share_outlined),
           label: Text(tr.share),
-          onPressed: () async {
-            await SharePlus.instance.share(ShareParams(text: data));
-            if (!context.mounted) {
-              return;
-            }
-            context.pop();
-          },
+          onPressed: hasText
+              ? () async {
+                  await SharePlus.instance.share(ShareParams(text: data));
+                  if (!context.mounted) {
+                    return;
+                  }
+                  context.pop();
+                }
+              : null,
         ),
         FilledButton.icon(
           icon: const Icon(Icons.copy_all_outlined),
           label: Text(tr.copyAll),
-          onPressed: () async {
-            await copyToClipboard(context, data);
-            if (!context.mounted) {
-              return;
-            }
-            context.pop();
-          },
+          onPressed: hasText
+              ? () async {
+                  await copyToClipboard(context, data);
+                  if (!context.mounted) {
+                    return;
+                  }
+                  context.pop();
+                }
+              : null,
         ),
       ],
     );

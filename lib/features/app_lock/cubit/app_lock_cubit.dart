@@ -7,6 +7,7 @@ import 'package:tsdm_client/features/app_lock/models/app_lock_config.dart';
 import 'package:tsdm_client/features/app_lock/repository/app_lock_store.dart';
 import 'package:tsdm_client/features/app_lock/repository/biometric_authenticator.dart';
 import 'package:tsdm_client/features/app_lock/repository/pin_hasher.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// Time since the device started, on a clock that can not be set by hand (the wall clock can): what the waits of the
@@ -129,7 +130,7 @@ final class AppLockState {
 }
 
 /// The app lock: its settings, whether the app is locked, and unlocking with the PIN or the system unlock.
-final class AppLockCubit extends Cubit<AppLockState> with LoggerMixin {
+final class AppLockCubit extends Cubit<AppLockState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor; the app starts locked when [config] has the lock on. [now] is the wall clock, [sinceBoot] the
   /// monotonic one ([appLockSinceBoot]); tests replace both.
   factory AppLockCubit({
@@ -287,7 +288,8 @@ final class AppLockCubit extends Cubit<AppLockState> with LoggerMixin {
       emit(state.copyWith(config: config));
     }
     return _writes = _writes.then((_) => _store.save(config)).catchError((Object e) {
-      error('app lock: failed to save: $e');
+      // Not the error's own text alone: a FileSystemException names the file, under the home directory.
+      error('app lock: failed to save: ${errorWithoutQuote(e)}');
     });
   }
 

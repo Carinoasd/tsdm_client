@@ -68,7 +68,7 @@ void main() {
       final info = ThreadLinkCardInfo.ofPage(9199345, _apiPage(_json('thread_v3_plain.json')))!;
       expect(info.title, '[Rulebot multi fixture 20260930-101846] FID2 版規問答測試');
       expect(info.forumName, '📢 公告 & 新手報到');
-      expect(info.author, 'ag_admin');
+      expect(info.author, 'Chuck');
       expect(info.replyCount, 8);
       expect(info.viewCount, 100);
       // The forum's time (`dateline` 1790763526 in its `timeoffset` 8), as the thread page shows it, whatever the time
@@ -105,7 +105,7 @@ void main() {
       // The login prompt of a guest.
       expect(ThreadLinkCardInfo.ofPage(1, _apiPage(_json('thread_v3_denied_guest.json'))), isNull);
       // A member without permission.
-      final message = {'ok': 0, 'error': 'message', 'message': '抱歉，本帖要求阅读权限高于 20 才能浏览', 'login': 0, 'uid': 35};
+      final message = {'ok': 0, 'error': 'message', 'message': '抱歉，本帖要求阅读权限高于 20 才能浏览', 'login': 0, 'uid': 1035};
       expect(ThreadLinkCardInfo.ofPage(1, _apiPage(message)), isNull);
       // The forum's message page.
       expect(
@@ -123,7 +123,7 @@ void main() {
 
     setUp(() {
       asked = [];
-      uid = 35;
+      uid = 1035;
       answers = {};
       repository = ThreadLinkCardRepository(
         fetchPage: (tid) async {
@@ -150,14 +150,14 @@ void main() {
     });
 
     test('a thread the forum refuses to the account is kept as no card', () async {
-      final message = {'ok': 0, 'error': 'message', 'message': '抱歉，本帖要求阅读权限高于 200 才能浏览', 'login': 0, 'uid': 35};
+      final message = {'ok': 0, 'error': 'message', 'message': '抱歉，本帖要求阅读权限高于 200 才能浏览', 'login': 0, 'uid': 1035};
       answers[2] = () => Right(_apiPage(message));
       expect(await repository.load(2), isNull);
       expect(repository.isCached(2), isTrue);
       expect(await repository.load(2), isNull);
       expect(asked, [2]);
       // The plugin's answer for a thread that does not exist, as the test forum answers it.
-      answers[3] = () => Right(_apiPage({'ok': 0, 'error': 'message', 'message': '没有找到帖子', 'login': 0, 'uid': 35}));
+      answers[3] = () => Right(_apiPage({'ok': 0, 'error': 'message', 'message': '没有找到帖子', 'login': 0, 'uid': 1035}));
       expect(await repository.load(3), isNull);
       expect(repository.isCached(3), isTrue);
       expect(asked, [2, 3]);
@@ -247,7 +247,7 @@ void main() {
       expect(await pending, isNull);
       uid = 36;
       expect(repository.isCached(5), isFalse);
-      uid = 35;
+      uid = 1035;
       expect(repository.cached(5)?.title, '甲');
       expect(asked, [5, 5]);
     });

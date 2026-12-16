@@ -3,18 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fpdart/fpdart.dart' show Left, Right;
-import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/achievements/cubit/achievements_cubit.dart';
 import 'package:tsdm_client/features/achievements/models/achievement_page_data.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/features/tsdmapp/v4.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
-import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/utils/retry_button.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
@@ -67,8 +67,17 @@ class _AchievementsPageState extends State<AchievementsPage> {
     super.dispose();
   }
 
+  /// The achievements again, as the app bar's refresh asks: nothing while they load.
+  void _refresh() {
+    if (_cubit.state.loading) return;
+    unawaited(_cubit.load());
+  }
+
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) => BlocBuilder<AchievementsCubit, AchievementsState>(
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) => BlocBuilder<AchievementsCubit, AchievementsState>(
     bloc: _cubit,
     builder: (context, state) {
       final tr = context.t.achievementsPage;
@@ -82,7 +91,7 @@ class _AchievementsPageState extends State<AchievementsPage> {
           message: tr.loginRequired,
           action: FilledButton.tonalIcon(
             onPressed: () async {
-              await context.pushNamed(ScreenPaths.login);
+              await pushLoginAgain(context);
               if (mounted) await _cubit.load();
             },
             icon: const Icon(Icons.login),
@@ -178,7 +187,9 @@ class _AchievementsPageState extends State<AchievementsPage> {
             IconButton(
               tooltip: tr.refresh,
               icon: const Icon(Icons.refresh),
-              onPressed: state.loading ? null : _cubit.load,
+              // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where the
+              // next Enter leaves the page. A press meanwhile does nothing (_refresh); the body shows the load.
+              onPressed: _refresh,
             ),
           ],
         ),

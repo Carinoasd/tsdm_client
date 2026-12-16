@@ -111,8 +111,8 @@ Map<String, Object?> _status({int? device = 1, String version = '3.6.0'}) => {
   'api': 1,
   'version': version,
   'time': 1700000000,
-  'uid': 31,
-  'formhash': 'f1f2f3f4',
+  'uid': 1031,
+  'formhash': 'XXXXXXXX',
   'actions': ['status', 'notify', if (device != null) 'device'],
   'nodoc': 1,
   'preview': 1,
@@ -173,7 +173,7 @@ void main() {
       expect(TsdmAppApi.pluginInfo.value!.device, isTrue);
 
       // notify names the version, not `device`: what status said holds.
-      answers['notify'] = {'ok': 1, 'version': '3.6.0', 'time': 1700000000, 'uid': 31, 'notices': <Object?>[]};
+      answers['notify'] = {'ok': 1, 'version': '3.6.0', 'time': 1700000000, 'uid': 1031, 'notices': <Object?>[]};
       await TsdmAppApi.ask(client, 'notify', {'since': '0'});
       expect(TsdmAppApi.knowsDevice, isTrue);
 
@@ -247,9 +247,9 @@ void main() {
   group('C. device_revoked', () {
     test('of a JSON object or text, nothing else', () {
       final revoked = _json('device_v20_revoked.json');
-      expect(loginDeviceRevokedOf(revoked), (uid: 31, device: _otherId));
-      expect(loginDeviceRevokedOf(jsonEncode(revoked)), (uid: 31, device: _otherId));
-      expect(loginDeviceRevokedOf('  ${jsonEncode(revoked)}'), (uid: 31, device: _otherId));
+      expect(loginDeviceRevokedOf(revoked), (uid: 1031, device: _otherId));
+      expect(loginDeviceRevokedOf(jsonEncode(revoked)), (uid: 1031, device: _otherId));
+      expect(loginDeviceRevokedOf('  ${jsonEncode(revoked)}'), (uid: 1031, device: _otherId));
       expect(loginDeviceRevokedOf({'ok': 0, 'error': 'login'}), isNull);
       expect(loginDeviceRevokedOf(_json('device_v20_list.json')), isNull);
       expect(loginDeviceRevokedOf('<p>"device_revoked"</p>'), isNull, reason: 'a page that names it');
@@ -268,12 +268,12 @@ void main() {
 
       // A page in the JSON mode: the answer is no page, the request failed with the reason.
       final page = await client.get('$baseUrl/forum.php?mod=forumdisplay&fid=2&tsdmapp=json&nodoc=1').run();
-      expect(page.getLeft().toNullable(), isA<LoginDeviceRevokedException>().having((e) => e.uid, 'uid', 31));
-      expect(told, [(31, _otherId)]);
+      expect(page.getLeft().toNullable(), isA<LoginDeviceRevokedException>().having((e) => e.uid, 'uid', 1031));
+      expect(told, [(1031, _otherId)]);
 
       // The API: no answer.
       expect(await TsdmAppApi.ask(client, 'notify'), isNull);
-      expect(await TsdmAppApi.post(client, 'seen', {'formhash': 'f1f2f3f4'}), isNull);
+      expect(await TsdmAppApi.post(client, 'seen', {'formhash': 'XXXXXXXX'}), isNull);
       expect(told, hasLength(3));
 
       // An answer naming no account fails without being told.
@@ -288,10 +288,10 @@ void main() {
   group('D. the repository', () {
     test('the list: every device, this one marked, the logged out ones too', () async {
       final forum = _Forum((o) => _ok(_json('device_v20_list.json')));
-      final result = await LoginDeviceRepository(buildClient: (_) => _client(forum)).list(31);
+      final result = await LoginDeviceRepository(buildClient: (_) => _client(forum)).list(1031);
       final list = (result as LoginDeviceDone<LoginDeviceList>).value;
-      expect(list.uid, 31);
-      expect(list.formHash, 'f1f2f3f4');
+      expect(list.uid, 1031);
+      expect(list.formHash, 'XXXXXXXX');
       expect(list.devices.map((e) => e.id), [_otherId, _thisId]);
       final other = list.devices.first;
       expect(other.platform, 'windows');
@@ -308,9 +308,9 @@ void main() {
 
     test('unsupported: supported 0, an older plugin; failed: login, no JSON', () async {
       Future<LoginDeviceResult<LoginDeviceList>> listOf(Object body) =>
-          LoginDeviceRepository(buildClient: (_) => _client(_Forum((_) => _ok(body)))).list(31);
+          LoginDeviceRepository(buildClient: (_) => _client(_Forum((_) => _ok(body)))).list(1031);
       expect(
-        await listOf({'ok': 1, 'uid': 31, 'type': 'devices', 'schema': 20, 'supported': 0}),
+        await listOf({'ok': 1, 'uid': 1031, 'type': 'devices', 'schema': 20, 'supported': 0}),
         isA<LoginDeviceUnsupported<LoginDeviceList>>(),
       );
       expect(await listOf({'ok': 0, 'error': 'action'}), isA<LoginDeviceUnsupported<LoginDeviceList>>());
@@ -324,7 +324,7 @@ void main() {
       final forum = _Forum((o) => _ok(_action(o) == 'status' ? _status() : _json('device_v20_register.json')));
       final repo = LoginDeviceRepository(buildClient: (_) => _client(forum));
       final result = await repo.register(
-        31,
+        1031,
         device: _thisId,
         platform: 'android',
         appVersion: '1.52.1+164',
@@ -334,7 +334,7 @@ void main() {
       final post = forum.deviceCalls.single;
       expect(post.method, 'POST');
       expect(_form(post), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'op': 'register',
         'device': _thisId,
         'platform': 'android',
@@ -344,13 +344,13 @@ void main() {
       expect(_header(post), _thisId);
 
       // An empty name is left out: the plugin keeps the one it has.
-      await repo.register(31, device: _thisId, platform: 'ios', appVersion: '1.52.1+164', name: '');
+      await repo.register(1031, device: _thisId, platform: 'ios', appVersion: '1.52.1+164', name: '');
       expect(_form(forum.deviceCalls.last).containsKey('name'), isFalse);
 
       // The id replaced while status was asked: nothing sent.
       final before = forum.deviceCalls.length;
       final replaced = await repo.register(
-        31,
+        1031,
         device: _thisId,
         platform: 'android',
         appVersion: '1.52.1+164',
@@ -364,7 +364,7 @@ void main() {
         final off = _Forum((o) => _ok(_status(device: device)));
         final r = await LoginDeviceRepository(
           buildClient: (_) => _client(off),
-        ).register(31, device: _thisId, platform: 'android', appVersion: '1.52.1+164', name: '');
+        ).register(1031, device: _thisId, platform: 'android', appVersion: '1.52.1+164', name: '');
         expect(r, isA<LoginDeviceUnsupported<LoginDevice>>());
         expect(off.deviceCalls, isEmpty);
       }
@@ -386,28 +386,28 @@ void main() {
       });
       final repo = LoginDeviceRepository(buildClient: (_) => _client(forum));
 
-      final revoked = await repo.revoke(31, formHash: 'f1f2f3f4', device: _otherId);
+      final revoked = await repo.revoke(1031, formHash: 'XXXXXXXX', device: _otherId);
       expect((revoked as LoginDeviceDone<LoginDevice>).value.revoked, isTrue);
       expect(forum.deviceCalls, hasLength(2), reason: 'sent again after the "too soon"');
-      expect(_form(forum.deviceCalls.last), {'formhash': 'f1f2f3f4', 'op': 'revoke', 'device': _otherId});
+      expect(_form(forum.deviceCalls.last), {'formhash': 'XXXXXXXX', 'op': 'revoke', 'device': _otherId});
 
-      expect(await repo.remove(31, formHash: 'f1f2f3f4', device: _otherId), isA<LoginDeviceDone<void>>());
+      expect(await repo.remove(1031, formHash: 'XXXXXXXX', device: _otherId), isA<LoginDeviceDone<void>>());
 
       // Busy twice: given up, the plugin's error.
       busy = 2;
       expect(
-        await repo.revoke(31, formHash: 'f1f2f3f4', device: _otherId),
+        await repo.revoke(1031, formHash: 'XXXXXXXX', device: _otherId),
         isA<LoginDeviceFailed<LoginDevice>>().having((e) => e.error, 'error', 'busy'),
       );
 
       final gone = LoginDeviceRepository(
         buildClient: (_) => _client(_Forum((_) => _ok({'ok': 0, 'error': 'nodevice'}))),
       );
-      expect(await gone.remove(31, formHash: 'f1f2f3f4', device: _otherId), isA<LoginDeviceDone<void>>());
+      expect(await gone.remove(1031, formHash: 'XXXXXXXX', device: _otherId), isA<LoginDeviceDone<void>>());
       expect(
         await LoginDeviceRepository(
           buildClient: (_) => _client(_Forum((_) => _ok({'ok': 0, 'error': 'notrevoked'}))),
-        ).remove(31, formHash: 'f1f2f3f4', device: _thisId),
+        ).remove(1031, formHash: 'XXXXXXXX', device: _thisId),
         isA<LoginDeviceFailed<void>>().having((e) => e.error, 'error', 'notrevoked'),
       );
     });
@@ -451,8 +451,8 @@ void main() {
 
     test('a register answered device_revoked: new id, the login dropped once, told, not registered again', () async {
       await storage.saveString(LoginDeviceIdentity.storageKey, _otherId);
-      await storage.saveCookie(username: 'alice', uid: 31, cookie: {'${cookiePrefix}_auth': 'a1'});
-      expect(await storage.hasCookieOfUid(31), isTrue);
+      await storage.saveCookie(username: 'alice', uid: 1031, cookie: {'${cookiePrefix}_auth': 'a1'});
+      expect(await storage.hasCookieOfUid(1031), isTrue);
 
       final forum = _Forum((o) {
         if (_action(o) == 'status') {
@@ -473,29 +473,29 @@ void main() {
       await coordinator.start();
       expect(LoginDeviceIdentity.id, _otherId, reason: 'the stored id');
 
-      await coordinator.register(31);
+      await coordinator.register(1031);
       await pumpEventQueue();
       final renewed = LoginDeviceIdentity.id;
       expect(renewed, isNot(_otherId));
       expect(LoginDeviceIdentity.isValid(renewed!), isTrue);
       expect(await storage.getString(LoginDeviceIdentity.storageKey), renewed);
-      expect(await storage.hasCookieOfUid(31), isFalse, reason: 'the saved login of the account is gone');
-      expect(told, [(uid: 31, username: 'alice')]);
+      expect(await storage.hasCookieOfUid(1031), isFalse, reason: 'the saved login of the account is gone');
+      expect(told, [(uid: 1031, username: 'alice')]);
 
       // An answer of a request sent with the old id arrives late: not told again.
-      LoginDeviceIdentity.onRevoked!(31, _otherId);
+      LoginDeviceIdentity.onRevoked!(1031, _otherId);
       await pumpEventQueue();
       expect(told, hasLength(1));
 
       // Not registered again with the new id while it is not logged in again.
       final sent = forum.requests.length;
-      await coordinator.register(31);
+      await coordinator.register(1031);
       expect(forum.requests, hasLength(sent));
     });
 
     test('two accounts logged out with the same id, one after the other: both dropped, the id renewed once', () async {
-      await storage.saveCookie(username: 'alice', uid: 31, cookie: {'${cookiePrefix}_auth': 'a1'});
-      await storage.saveCookie(username: 'bob', uid: 35, cookie: {'${cookiePrefix}_auth': 'b1'});
+      await storage.saveCookie(username: 'alice', uid: 1031, cookie: {'${cookiePrefix}_auth': 'a1'});
+      await storage.saveCookie(username: 'bob', uid: 1035, cookie: {'${cookiePrefix}_auth': 'b1'});
       final forum = _Forum((o) => _ok(_action(o) == 'status' ? _status() : _json('device_v20_register.json')));
       final coordinator = LoginDeviceCoordinator(
         authentication: AuthenticationRepository(),
@@ -509,24 +509,24 @@ void main() {
       await coordinator.start();
       final old = LoginDeviceIdentity.id!;
 
-      LoginDeviceIdentity.onRevoked!(31, old);
+      LoginDeviceIdentity.onRevoked!(1031, old);
       await pumpEventQueue();
       final renewed = LoginDeviceIdentity.id!;
       expect(renewed, isNot(old));
-      // The answer for 35 to a request sent with the old id arrives after the renewal.
-      LoginDeviceIdentity.onRevoked!(35, old);
-      LoginDeviceIdentity.onRevoked!(35, old);
+      // The answer for 1035 to a request sent with the old id arrives after the renewal.
+      LoginDeviceIdentity.onRevoked!(1035, old);
+      LoginDeviceIdentity.onRevoked!(1035, old);
       await pumpEventQueue();
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(LoginDeviceIdentity.id, renewed, reason: 'renewed once');
-      expect(told, [(uid: 31, username: 'alice'), (uid: 35, username: 'bob')]);
-      expect(await storage.hasCookieOfUid(31), isFalse);
-      expect(await storage.hasCookieOfUid(35), isFalse);
+      expect(told, [(uid: 1031, username: 'alice'), (uid: 1035, username: 'bob')]);
+      expect(await storage.hasCookieOfUid(1031), isFalse);
+      expect(await storage.hasCookieOfUid(1035), isFalse);
 
       // Neither is registered with the new id until it is logged in again; an id this device never had is no answer.
-      await coordinator.register(31);
-      await coordinator.register(35);
-      LoginDeviceIdentity.onRevoked!(40, '11111111-2222-4333-8444-555555555555');
+      await coordinator.register(1031);
+      await coordinator.register(1035);
+      LoginDeviceIdentity.onRevoked!(1040, '11111111-2222-4333-8444-555555555555');
       await pumpEventQueue();
       expect(forum.deviceCalls, isEmpty);
       expect(told, hasLength(2));
@@ -535,9 +535,9 @@ void main() {
     test(
       'the id in use logged out: every other stored account asked once with it, dropped when logged out too',
       () async {
-        await storage.saveCookie(username: 'alice', uid: 31, cookie: {'${cookiePrefix}_auth': 'a1'});
-        await storage.saveCookie(username: 'bob', uid: 35, cookie: {'${cookiePrefix}_auth': 'b1'});
-        await storage.saveCookie(username: 'carol', uid: 40, cookie: {'${cookiePrefix}_auth': 'c1'});
+        await storage.saveCookie(username: 'alice', uid: 1031, cookie: {'${cookiePrefix}_auth': 'a1'});
+        await storage.saveCookie(username: 'bob', uid: 1035, cookie: {'${cookiePrefix}_auth': 'b1'});
+        await storage.saveCookie(username: 'carol', uid: 1040, cookie: {'${cookiePrefix}_auth': 'c1'});
         // The stored clients name their account in a query parameter here; the forum answers by it.
         var busyOnce = true;
         final forum = _Forum((o) {
@@ -548,14 +548,14 @@ void main() {
               return (body: {'ok': 0, 'error': 'busy', 'retry_after': 0}, status: 429);
             }
             // Bob was logged out with the old id as well, Carol was not.
-            return who == '35'
-                ? _ok({..._json('device_v20_revoked.json'), 'uid': 35, 'device': _header(o)})
+            return who == '1035'
+                ? _ok({..._json('device_v20_revoked.json'), 'uid': 1035, 'device': _header(o)})
                 : _ok(_status());
           }
           return _ok(_action(o) == 'status' ? _status() : _json('device_v20_register.json'));
         });
         final coordinator = LoginDeviceCoordinator(
-          authentication: AuthenticationRepository(user: const UserLoginInfo(username: 'carol', uid: 40)),
+          authentication: AuthenticationRepository(user: const UserLoginInfo(username: 'carol', uid: 1040)),
           storage: storage,
           repository: LoginDeviceRepository(
             buildClient: (_) => _client(forum),
@@ -572,7 +572,7 @@ void main() {
         await coordinator.start();
         final old = LoginDeviceIdentity.id!;
 
-        LoginDeviceIdentity.onRevoked!(31, old);
+        LoginDeviceIdentity.onRevoked!(1031, old);
         for (var i = 0; i < 20 && forum.deviceCalls.isEmpty; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 100));
         }
@@ -580,11 +580,14 @@ void main() {
         expect(renewed, isNot(old));
         final probes = forum.requests.where((r) => r.uri.queryParameters['who'] != null).toList();
         expect(probes.map(_header).toSet(), {old}, reason: 'asked with the old id');
-        expect(probes.map((r) => r.uri.queryParameters['who']).toSet(), {'35', '40'}, reason: 'not the one logged out');
-        expect(told, [(uid: 31, username: 'alice'), (uid: 35, username: 'bob')]);
-        expect(await storage.hasCookieOfUid(31), isFalse);
-        expect(await storage.hasCookieOfUid(35), isFalse);
-        expect(await storage.hasCookieOfUid(40), isTrue);
+        expect(probes.map((r) => r.uri.queryParameters['who']).toSet(), {
+          '1035',
+          '1040',
+        }, reason: 'not the one logged out');
+        expect(told, [(uid: 1031, username: 'alice'), (uid: 1035, username: 'bob')]);
+        expect(await storage.hasCookieOfUid(1031), isFalse);
+        expect(await storage.hasCookieOfUid(1035), isFalse);
+        expect(await storage.hasCookieOfUid(1040), isTrue);
         // The account in use registered with the new id after the check; neither of the others.
         final registers = forum.deviceCalls.map(_form).toList();
         expect(registers, hasLength(1));
@@ -593,11 +596,11 @@ void main() {
     );
 
     test('a login while the other accounts are checked waits for the check', () async {
-      await storage.saveCookie(username: 'alice', uid: 31, cookie: {'${cookiePrefix}_auth': 'a1'});
-      await storage.saveCookie(username: 'bob', uid: 35, cookie: {'${cookiePrefix}_auth': 'b1'});
+      await storage.saveCookie(username: 'alice', uid: 1031, cookie: {'${cookiePrefix}_auth': 'a1'});
+      await storage.saveCookie(username: 'bob', uid: 1035, cookie: {'${cookiePrefix}_auth': 'b1'});
       final answer = Completer<void>();
       final forum = _Forum((o) => _ok(_action(o) == 'status' ? _status() : _json('device_v20_register.json')));
-      final auth = AuthenticationRepository(user: const UserLoginInfo(username: 'bob', uid: 35));
+      final auth = AuthenticationRepository(user: const UserLoginInfo(username: 'bob', uid: 1035));
       final coordinator = LoginDeviceCoordinator(
         authentication: auth,
         storage: storage,
@@ -617,25 +620,25 @@ void main() {
       await coordinator.start();
       final old = LoginDeviceIdentity.id!;
 
-      LoginDeviceIdentity.onRevoked!(31, old);
+      LoginDeviceIdentity.onRevoked!(1031, old);
       await pumpEventQueue();
       // The homepage tells Bob authenticated meanwhile.
-      final waiting = coordinator.register(35);
+      final waiting = coordinator.register(1035);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(forum.requests, isEmpty, reason: 'nothing before the check is done');
       answer.complete();
       await waiting;
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(forum.deviceCalls, isEmpty, reason: 'Bob was logged out with the old id: never registered');
-      expect(await storage.hasCookieOfUid(35), isFalse);
+      expect(await storage.hasCookieOfUid(1035), isFalse);
     });
 
     test('a check that throws leaves the next registers working', () async {
-      await storage.saveCookie(username: 'alice', uid: 31, cookie: {'${cookiePrefix}_auth': 'a1'});
-      await storage.saveCookie(username: 'bob', uid: 35, cookie: {'${cookiePrefix}_auth': 'b1'});
+      await storage.saveCookie(username: 'alice', uid: 1031, cookie: {'${cookiePrefix}_auth': 'a1'});
+      await storage.saveCookie(username: 'bob', uid: 1035, cookie: {'${cookiePrefix}_auth': 'b1'});
       final forum = _Forum((o) => _ok(_action(o) == 'status' ? _status() : _json('device_v20_register.json')));
       final coordinator = LoginDeviceCoordinator(
-        authentication: AuthenticationRepository(user: const UserLoginInfo(username: 'bob', uid: 35)),
+        authentication: AuthenticationRepository(user: const UserLoginInfo(username: 'bob', uid: 1035)),
         storage: storage,
         repository: LoginDeviceRepository(
           buildClient: (_) => _client(forum),
@@ -645,20 +648,20 @@ void main() {
       );
       addTearDown(coordinator.dispose);
       await coordinator.start();
-      LoginDeviceIdentity.onRevoked!(31, LoginDeviceIdentity.id!);
+      LoginDeviceIdentity.onRevoked!(1031, LoginDeviceIdentity.id!);
       for (var i = 0; i < 20 && forum.deviceCalls.isEmpty; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
       expect(forum.deviceCalls, hasLength(1), reason: 'the account in use registered after the check');
-      await coordinator.register(40);
+      await coordinator.register(1040);
       expect(forum.deviceCalls, hasLength(2));
     });
 
     test('another stored account logged out: the account in use registered with the new id, that one not', () async {
-      await storage.saveCookie(username: 'alice', uid: 31, cookie: {'${cookiePrefix}_auth': 'a1'});
+      await storage.saveCookie(username: 'alice', uid: 1031, cookie: {'${cookiePrefix}_auth': 'a1'});
       final forum = _Forum((o) => _ok(_action(o) == 'status' ? _status() : _json('device_v20_register.json')));
       final coordinator = LoginDeviceCoordinator(
-        authentication: AuthenticationRepository(user: const UserLoginInfo(username: 'bob', uid: 35)),
+        authentication: AuthenticationRepository(user: const UserLoginInfo(username: 'bob', uid: 1035)),
         storage: storage,
         repository: LoginDeviceRepository(buildClient: (uid) => _client(forum)),
         deviceName: () async => '',
@@ -669,14 +672,14 @@ void main() {
       await coordinator.start();
       final old = LoginDeviceIdentity.id!;
 
-      // The poll of every account got `device_revoked` for 31.
-      LoginDeviceIdentity.onRevoked!(31, old);
+      // The poll of every account got `device_revoked` for 1031.
+      LoginDeviceIdentity.onRevoked!(1031, old);
       await pumpEventQueue();
       await Future<void>.delayed(const Duration(milliseconds: 50));
       final renewed = LoginDeviceIdentity.id!;
       expect(renewed, isNot(old));
-      expect(told, [(uid: 31, username: 'alice')]);
-      expect(await storage.hasCookieOfUid(31), isFalse);
+      expect(told, [(uid: 1031, username: 'alice')]);
+      expect(await storage.hasCookieOfUid(1031), isFalse);
       final registers = forum.deviceCalls.map(_form).toList();
       expect(registers, hasLength(1));
       expect(registers.single['device'], renewed);
@@ -694,7 +697,7 @@ void main() {
       addTearDown(coordinator.dispose);
       await coordinator.start();
       for (var i = 0; i < 3; i++) {
-        await auth.loginWithServedUser(const UserLoginInfo(username: 'alice', uid: 31), guest: false).run();
+        await auth.loginWithServedUser(const UserLoginInfo(username: 'alice', uid: 1031), guest: false).run();
         await pumpEventQueue();
       }
       expect(forum.requests.where((r) => _action(r) == 'status'), hasLength(1));
@@ -716,10 +719,10 @@ void main() {
       );
       addTearDown(coordinator.dispose);
       await coordinator.start();
-      await coordinator.register(31);
+      await coordinator.register(1031);
       fail = false;
-      await coordinator.register(31);
-      await coordinator.register(31);
+      await coordinator.register(1031);
+      await coordinator.register(1031);
       expect(forum.deviceCalls, hasLength(2));
       expect(_form(forum.deviceCalls.last)['platform'], loginDevicePlatform);
 
@@ -731,8 +734,8 @@ void main() {
         deviceName: () async => '',
       );
       addTearDown(other.dispose);
-      await other.register(35);
-      await other.register(35);
+      await other.register(1035);
+      await other.register(1035);
       expect(refusing.deviceCalls, hasLength(1));
     });
   });
@@ -801,7 +804,7 @@ void main() {
         MultiRepositoryProvider(
           providers: [
             RepositoryProvider<AuthenticationRepository>.value(
-              value: AuthenticationRepository(user: const UserLoginInfo(username: 'alice', uid: 31)),
+              value: AuthenticationRepository(user: const UserLoginInfo(username: 'alice', uid: 1031)),
             ),
             RepositoryProvider<LoginDeviceCoordinator>.value(value: coordinator),
           ],
@@ -856,7 +859,7 @@ void main() {
       );
       final cubit = LoginDevicesCubit(
         repository: LoginDeviceRepository(buildClient: (_) => _client(forum), buildStoredClient: (_) async => null),
-        uid: 31,
+        uid: 1031,
       );
       addTearDown(cubit.close);
       await cubit.load();
@@ -875,7 +878,7 @@ void main() {
             ),
           ),
         ),
-        uid: 31,
+        uid: 1031,
       );
       addTearDown(refusing.close);
       await refusing.load();
@@ -891,7 +894,7 @@ void main() {
             _Forum((o) => _ok(down ? {'ok': 0, 'error': 'login'} : _json('device_v20_list.json'))),
           ),
         ),
-        uid: 31,
+        uid: 1031,
       );
       addTearDown(flaky.close);
       await flaky.load();
@@ -958,7 +961,7 @@ void main() {
       }
 
       final entry = find.byKey(const ValueKey('settings-login-devices'));
-      await pump(AuthenticationRepository(user: const UserLoginInfo(username: 'alice', uid: 31)));
+      await pump(AuthenticationRepository(user: const UserLoginInfo(username: 'alice', uid: 1031)));
       expect(entry, findsNothing, reason: 'nothing told yet');
 
       TsdmAppApi.pluginInfo.value = TsdmAppPluginInfo.fromAnswer(_status(device: null, version: '3.5.0'));

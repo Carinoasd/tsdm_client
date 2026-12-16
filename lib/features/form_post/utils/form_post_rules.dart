@@ -429,6 +429,69 @@ List<FormPostShareGroup> formPostShareGroups(FormPostTemplate template) {
   ]..sort((a, b) => a.n != b.n ? a.n - b.n : a.link.compareTo(b.link));
 }
 
+// A key naming what is not kept for the next thread ([formPostRememberable]): a password, a code or a key of any kind
+// (their pinyin too: `mima`, `tqm`), a proof, a contact, an account. Anywhere in the key; `code` and `key` at its end
+// or before `_` or a digit (`dlkey`, `zipcode`, `code2`, not `codec` or `keyword`); the short words as a word of their
+// own between its ends, `_` and digits (not `spin`, `zipper`, `border`, `hotel`).
+final _secretKeyRe = RegExp(
+  'pass|pwd|secret|token|unzip|unrar|extract|auth(?!or)|cookie|hash|answer|captcha|verif|serial|licen[cs]|proof|'
+  'receipt|invoice|mail|phone|mobile|addr|postal|account|qq|wechat|weixin|invit|mima|tiqu|jieya|tqm|jymm|'
+  r'(?:code|key)(?=$|[_\d])|(?:^|[_\d])(?:pw|pin|zip|rar|otp|order|tel)(?=$|[_\d])',
+  caseSensitive: false,
+);
+
+// The same in a label or a hint, Chinese or English: `密` alone (a password, a key, a secret, a code of a card), the
+// codes and keys of every kind, an order and its proof, a contact, an account, an address or a link.
+final _secretTextRe = RegExp(
+  '密|钥|鑰|口令|暗号|暗號|提取|解压|解壓|激活|启用码|啟用碼|序号|序號|序列|注册码|註冊碼|兑换|兌換|验证|驗證|邀请|邀請|'
+  '授权|授權|证明|證明|凭证|憑證|订单|訂單|发票|發票|收据|收據|邮箱|郵箱|信箱|电邮|電郵|手机|手機|电话|電話|号码|號碼|'
+  '账号|帳號|賬號|帐号|帳戶|账户|賬戶|地址|网址|網址|链接|鏈接|連結|链结|鏈結|连接|連接|'
+  r'pass|pwd|\bpw\b|\bpin\b|\bcodes?\b|\bkeys?\b|secret|token|unzip|extract|serial|licen[cs]e|activat|redeem|invit|'
+  r'proof|receipt|invoice|order\s*(?:no|number|id|#)|e-?mail|phone|account|address|link|url',
+  caseSensitive: false,
+);
+
+// The words of a secret itself in a help, which also names other fields ("its link box appears") and where a value
+// comes from ("extracted from which platform"): a password, the code of a link, of a licence, of an invitation.
+final _secretHelpRe = RegExp(
+  '密码|密碼|口令|密钥|密鑰|秘钥|秘鑰|金钥|金鑰|卡密|提取码|提取碼|解压码|解壓碼|激活码|激活碼|序列号|序列號|注册码|註冊碼|'
+  '兑换码|兌換碼|验证码|驗證碼|邀请码|邀請碼|授权码|授權碼|'
+  r'password|passcode|passwd|\bpwd\b|licen[cs]e key|serial (?:number|key)|activation code|redeem(?:ption)? code|'
+  'invit(?:e|ation) code|extraction code',
+  caseSensitive: false,
+);
+
+/// Whether the value of [field] of [template] may be kept on this device once the thread is sent, to fill the next
+/// form of the template in the forum ("fill in last values"). Decided by the field, never by its value, and on the side
+/// of not keeping: never the title ([FormPostTemplate.titleKey]), a field of several lines, a web address (the links of
+/// drives, covers, proofs, several in a field too), the links of drives, their codes and their drives
+/// ([formPostShareGroups]: a drive goes with its link, which is not kept; left empty, the forum chooses it from the
+/// address pasted, where one kept would stay on a link of another drive, and a drive after the first shows a link the
+/// thread may not have), nor a field whose key, label or hint names a password, a code or a key, a proof, a contact or
+/// an account, or whose hint shows an address ([formPostHasLink]), or whose help names a secret itself (a password,
+/// the code of a link): a help also names other fields ("the link of the drive chosen here shows below") and the place
+/// a value comes from ("extracted from which platform"), which keep it.
+bool formPostRememberable(FormPostTemplate template, FormPostField field) {
+  if (!field.isInput || field.key == template.titleKey || field.isMultiline || field.type == FormPostFieldType.url) {
+    return false;
+  }
+  if (formPostShareGroups(template).any((g) => g.link == field.key || g.code == field.key || g.drive == field.key)) {
+    return false;
+  }
+  if (_secretKeyRe.hasMatch(field.key)) {
+    return false;
+  }
+  if (_secretHelpRe.hasMatch(field.help) || _secretHelpRe.hasMatch(field.helpEn)) {
+    return false;
+  }
+  return ![
+    field.label,
+    field.labelEn,
+    field.placeholder,
+    field.placeholderEn,
+  ].any((text) => _secretTextRe.hasMatch(text) || formPostHasLink(text));
+}
+
 // The writing of a file format the plugin makes the same before its checks (`format_tidy()`, on a text field
 // `format`, `format2`… with suggestions): its white space (`[\s\x{3000}]` with `u`: [_phpSpace]) as one space,
 // trimmed; the codecs it knows in capitals; a bit rate `320 kbps` as `320K`. The last two patterns have no `u`: ASCII

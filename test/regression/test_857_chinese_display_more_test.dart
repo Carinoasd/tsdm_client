@@ -233,7 +233,7 @@ void main() {
   testWidgets('the task center: the name, the description and the reward of a task', (tester) async {
     final page = File('test/data/task/list_new_x5.html').readAsStringSync();
     final cubit = TaskCenterCubit(
-      currentUid: () => 31,
+      currentUid: () => 1031,
       repository: () =>
           TaskCenterRepository(getPage: (_) async => page, getWrite: (_) async => (data: '', location: null)),
     );

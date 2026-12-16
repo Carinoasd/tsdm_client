@@ -2,6 +2,10 @@
 /// the form drawn instead of the title and the post, its conditions followed while the member fills it, the forum's
 /// preview asked before the thread is posted with the preview's title and post and the form's fields.
 ///
+/// The image button of the forum's editor as the reply bar's (test_1529): the image in on a line of its own without
+/// asking for the keyboard; on a desktop the editor has the focus again once the picker answered, not once the image
+/// went up, nor under a page opened on top; the editor and the title not built anew as the image comes in.
+///
 /// The plugin's answers of test/data/formpost behind a fake forum; nothing leaves the test.
 library;
 
@@ -12,10 +16,12 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_quill/flutter_quill.dart' show ChangeSource;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as img;
@@ -470,11 +476,17 @@ void main() {
       ..addAll([_json('preview_errors'), _json('preview_ok')]);
     await pump(tester);
 
-    // Nothing filled: the app's own checks, nothing sent.
+    // Nothing filled: the app's own checks, nothing sent. What to put right is listed over the form, closed (a tap
+    // beside it) to go on.
+    final titleRequired = context(tester).t.formPost.required(label: '标题');
     await tester.tap(find.byKey(const ValueKey('post-edit-publish')));
     await _settle(tester);
     expect(forum.posts, isEmpty);
-    expect(find.text(context(tester).t.formPost.required(label: '标题')), findsWidgets);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text(titleRequired)), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text(titleRequired), findsOneWidget, reason: 'on its field');
 
     await tester.enterText(_field('标题'), 'AP290 測試');
     await choose(tester, '网盘', '百度网盘');
@@ -487,12 +499,16 @@ void main() {
     await tester.tap(find.widgetWithText(FilterChip, 'LOG'));
     await tester.pumpAndSettle();
 
-    // The forum's preview refuses: its errors on their fields, nothing posted.
+    // The forum's preview refuses: its errors listed and on their fields, nothing posted.
+    const linkError = '「网盘链接」必须是 http:// 或 https:// 开头的网址';
     await tester.tap(find.byKey(const ValueKey('post-edit-publish')));
     await _settle(tester);
     expect(forum.posts, hasLength(1));
     expect(forum.posts.single.$1.queryParameters['id'], 'formpost:preview');
-    expect(find.text('「网盘链接」必须是 http:// 或 https:// 开头的网址'), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text(linkError)), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.text(linkError), findsOneWidget);
 
     // Accepted: confirmed, then posted with the preview's title and post.
     await tester.tap(find.byKey(const ValueKey('post-edit-publish')));
@@ -3270,8 +3286,8 @@ void main() {
         await uploaded(tester);
       }
       final message = editor(tester).toForumBBCode();
-      // At the cursor, the end of the post restored.
-      expect(message, attach ? '$restored[attachimg]2001[/attachimg]\n' : restored);
+      // At the cursor, the end of the post restored, on a line of its own.
+      expect(message, attach ? '$restored\n[attachimg]2001[/attachimg]\n' : restored);
       await tester.tap(find.byKey(const ValueKey('post-edit-publish')));
       await _settle(tester);
       await tester.tap(find.text('確定').last);
@@ -3282,6 +3298,218 @@ void main() {
       await _unpump(tester);
     });
   }
+
+  group("the image button of the forum's editor", () {
+    /// The forum's editor of a new thread with the upload of the form, a picture in the gallery ([picture]) answered
+    /// at once by the forum unless [held]; the editor's focus.
+    Future<FocusNode> pumpEditor(WidgetTester tester, {bool held = false}) async {
+      picture();
+      if (!held) forum.uploadGate = null;
+      forum
+        ..form = _json('form_new_none')
+        ..postForm = editorForm();
+      await pump(tester);
+      expect(find.byKey(const ValueKey('form-post-view')), findsNothing);
+      final focus = tester.widget<RichEditor>(find.byType(RichEditor)).editorFocusNode!;
+      expect(focus.hasPrimaryFocus, isTrue, reason: 'the editor opens focused');
+      return focus;
+    }
+
+    /// The gallery chosen from the image button with the mouse; the picker asked, the frame after it.
+    Future<void> clickGallery(WidgetTester tester) async {
+      await tester.tap(find.byType(ImageUploadButton), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(context(tester).t.imageUpload.gallery).last, kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets(
+      'on a desktop the editor has the focus again once the picker answered: nothing picked, or the image in',
+      (
+        tester,
+      ) async {
+        final focus = await pumpEditor(tester);
+        final picker = FilePicker.platform as _Picker;
+        final picked = picker.paths;
+        picker.paths = const [];
+        await clickGallery(tester);
+        await _settle(tester);
+        expect(forum.uploads, isEmpty);
+        expect(focus.hasPrimaryFocus, isTrue, reason: 'nothing picked: writing goes on');
+
+        picker.paths = picked;
+        await clickGallery(tester);
+        await until(tester, () => editor(tester).toForumBBCode().contains('[attachimg]2001[/attachimg]'));
+        await tester.pump();
+        expect(focus.hasPrimaryFocus, isTrue, reason: 'writing goes on after the image');
+        expect(tester.takeException(), isNull);
+        await _unpump(tester);
+      },
+    );
+
+    testWidgets('an image going up a while leaves the focus in the title, where it was moved meanwhile', (
+      tester,
+    ) async {
+      final focus = await pumpEditor(tester, held: true);
+      await clickGallery(tester);
+      await until(tester, () => forum.uploads.isNotEmpty);
+      await tester.pump();
+      expect(focus.hasPrimaryFocus, isTrue, reason: 'back in the editor once the picker answered');
+
+      // The title written in while it goes up.
+      final title = find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == '標題');
+      FocusNode titleFocus() =>
+          tester.widget<EditableText>(find.descendant(of: title, matching: find.byType(EditableText))).focusNode;
+      await tester.tap(title);
+      await tester.pump();
+      expect(titleFocus().hasPrimaryFocus, isTrue);
+      final editorState = tester.state(find.byType(RichEditor));
+
+      // The image in, the count of the post shown below the editor in the same frame as the bar above it goes.
+      forum.uploadGate!.complete();
+      await until(tester, () => editor(tester).toForumBBCode().contains('[attachimg]2001[/attachimg]'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('post-edit-body-length')), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(tester.state(find.byType(RichEditor)), same(editorState), reason: 'the editor is not built anew');
+      expect(focus.hasFocus, isFalse, reason: 'what is typed next goes where the focus went, not into the post');
+      expect(titleFocus().hasPrimaryFocus, isTrue);
+      expect(tester.takeException(), isNull);
+      await _unpump(tester);
+    });
+
+    testWidgets('on a desktop a picker that fails hands the focus back to the editor all the same', (tester) async {
+      final focus = await pumpEditor(tester);
+      (FilePicker.platform as _Picker).error = PlatformException(code: 'portal', message: 'no file chooser');
+      await clickGallery(tester);
+      await _settle(tester);
+      expect(forum.uploads, isEmpty);
+      expect(focus.hasPrimaryFocus, isTrue, reason: 'the click on the menu took it, the failure gives it back');
+      expect(tester.takeException(), isNull);
+      await _unpump(tester);
+    });
+
+    testWidgets('on a desktop a page opened on top while the picker is open keeps the focus (the chooser of Linux)', (
+      tester,
+    ) async {
+      final focus = await pumpEditor(tester);
+      final controller = editor(tester);
+      final picker = (FilePicker.platform as _Picker)..gate = Completer<void>();
+      await clickGallery(tester);
+
+      // The app is usable while the chooser is open: another page opened over the editor, its field focused. The page
+      // waits meanwhile with a moving bar: no pumpAndSettle.
+      final field = FocusNode(debugLabel: 'a field of the page on top');
+      addTearDown(field.dispose);
+      final navigator = Navigator.of(context(tester));
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(body: TextField(focusNode: field)),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      field.requestFocus();
+      await tester.pump();
+      expect(field.hasPrimaryFocus, isTrue);
+
+      // The image picked, its upload answered under the page on top.
+      picker.gate!.complete();
+      await until(tester, () => controller.toForumBBCode().contains('[attachimg]2001[/attachimg]'));
+      await tester.pump();
+      expect(field.hasPrimaryFocus, isTrue, reason: 'what is typed next goes into the page on top, not into the post');
+      expect(focus.hasFocus, isFalse);
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(identical(editor(tester), controller), isTrue);
+      expect(tester.takeException(), isNull);
+      await _unpump(tester);
+    });
+
+    testWidgets('on a desktop a click on the title while the picker is open keeps the focus there (the chooser of '
+        'Linux)', (tester) async {
+      final focus = await pumpEditor(tester);
+      final controller = editor(tester);
+      final picker = (FilePicker.platform as _Picker)..gate = Completer<void>();
+      await clickGallery(tester);
+
+      final title = find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == '標題');
+      FocusNode titleFocus() =>
+          tester.widget<EditableText>(find.descendant(of: title, matching: find.byType(EditableText))).focusNode;
+      await tester.tap(title, kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(titleFocus().hasPrimaryFocus, isTrue);
+
+      picker.gate!.complete();
+      await until(tester, () => controller.toForumBBCode().contains('[attachimg]2001[/attachimg]'));
+      await tester.pump();
+      expect(titleFocus().hasPrimaryFocus, isTrue, reason: 'what is typed next goes into the title, not the post');
+      expect(focus.hasFocus, isFalse);
+      expect(tester.takeException(), isNull);
+      await _unpump(tester);
+    });
+
+    testWidgets('on a desktop a click in the editor while the picker is open still hands the focus back to it', (
+      tester,
+    ) async {
+      final focus = await pumpEditor(tester);
+      final controller = editor(tester);
+      final picker = (FilePicker.platform as _Picker)..gate = Completer<void>();
+      await clickGallery(tester);
+      await tester.tapAt(tester.getCenter(find.byType(RichEditor)), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      // The click itself may focus the editor: unfocused again, so that the focus seen is the one handed back.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      expect(focus.hasFocus, isFalse);
+
+      picker.gate!.complete();
+      await until(tester, () => controller.toForumBBCode().contains('[attachimg]2001[/attachimg]'));
+      await tester.pump();
+      expect(focus.hasPrimaryFocus, isTrue, reason: 'writing goes on in the post');
+      expect(tester.takeException(), isNull);
+      await _unpump(tester);
+    });
+
+    testWidgets('the image goes in without asking for the keyboard (on a phone it takes the focus back), on a line '
+        'of its own after what was selected meanwhile', (tester) async {
+      await pumpEditor(tester, held: true);
+      final controller = editor(tester)..insertTextAtCursor('Alice 寫的字');
+      await tester.pump();
+      await clickGallery(tester);
+      await until(tester, () => forum.uploads.isNotEmpty);
+      // A word selected while it goes up.
+      controller.updateSelection(const TextSelection(baseOffset: 0, extentOffset: 5), ChangeSource.local);
+      await tester.pump();
+
+      // What flutter_quill's editor does at each change of the document while the keyboard of a phone is down (a
+      // test takes the keyboard as up and asks for nothing): asks for the keyboard, unless the change ignores the
+      // focus or a skip is armed, which that one request uses up.
+      var requests = 0;
+      void phone() {
+        if (controller.ignoreFocusOnTextChange) return;
+        if (controller.skipRequestKeyboard) {
+          controller.skipRequestKeyboard = false;
+          return;
+        }
+        requests++;
+      }
+
+      controller.addListener(phone);
+      addTearDown(() => controller.removeListener(phone));
+      forum.uploadGate!.complete();
+      await until(tester, () => controller.toForumBBCode().contains('[attachimg]2001[/attachimg]'));
+      controller.removeListener(phone);
+      expect(requests, 0, reason: 'none of the changes of the insert asks for the keyboard');
+      expect(controller.skipRequestKeyboard, isFalse, reason: 'not left set for the next tap on the editor');
+      expect(controller.toForumBBCode(), 'Alice\n[attachimg]2001[/attachimg]\n 寫的字', reason: 'the word stays');
+      expect(tester.takeException(), isNull);
+      await _unpump(tester);
+    });
+  });
 }
 
 BuildContext context(WidgetTester tester) => tester.element(find.byType(PostEditPage));

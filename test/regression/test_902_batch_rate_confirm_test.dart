@@ -46,7 +46,7 @@ void main() {
       final c = _confirm('batchrate_confirm_range');
       expect(
         (c.uid, c.formHash, c.mode, c.fid, c.tid, c.floors),
-        (31, 'f1f2f3f4', BatchRateMode.range, 2, 1019, '2~4 7 9~'),
+        (1031, 'XXXXXXXX', BatchRateMode.range, 2, 1019, '2~4 7 9~'),
       );
       expect((c.total, c.apply, c.multSum, c.chunks, c.blocked), (5, 2, 2, 1, false));
       expect(c.credits.single.id, 6);
@@ -66,7 +66,7 @@ void main() {
       expect(c.items.where((i) => i.pending).length, c.apply);
       expect(c.submit.url, '$baseUrl/plugin.php?id=batchrate:rate');
       expect(c.submit.fields, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'brmode': '3',
         'fid': '2',
         'tid': '1019',
@@ -102,7 +102,7 @@ void main() {
         ..reason = ' x '
         ..conds[6] = '';
       expect(s.fields(c, submit: false), {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'brmode': '3',
         'fid': '2',
         'tid': '1019',
@@ -295,7 +295,7 @@ void main() {
           posted.add(data);
           return answers.removeAt(0);
         },
-        currentUid: () => 31,
+        currentUid: () => 1031,
       );
       await _pump(
         tester,
@@ -305,7 +305,7 @@ void main() {
           repository: repo,
         ),
       );
-      expect(posted.single, {'formhash': 'f1f2f3f4', 'brmode': '3', 'fid': '2', 'tid': '1019', 'floors': '2~4 7 9~'});
+      expect(posted.single, {'formhash': 'XXXXXXXX', 'brmode': '3', 'fid': '2', 'tid': '1019', 'floors': '2~4 7 9~'});
       final send = find.byKey(const ValueKey('batch-rate-send'));
       expect(tester.widget<FilledButton>(send).onPressed, isNull, reason: 'no score yet');
       expect(find.text('精灵'), findsWidgets);
@@ -341,7 +341,7 @@ void main() {
       expect(posted[2].containsKey('recalc'), isFalse);
       await tester.pumpAndSettle();
       // The batch made is run, then its result read.
-      expect(posted[3], {'formhash': 'f1f2f3f4', 'batchid': '52'});
+      expect(posted[3], {'formhash': 'XXXXXXXX', 'batchid': '52'});
       expect(gets.single, '$baseUrl/plugin.php?id=batchrate:rate&brmode=result&batchid=52');
       expect(find.byType(BatchRateRunPage), findsNothing);
       expect(find.text('Batch rating #51'), findsOneWidget);
@@ -363,7 +363,7 @@ void main() {
               posts++;
               return posts == 2 ? await pending.future : answers.removeAt(0);
             },
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -395,7 +395,7 @@ void main() {
               posts++;
               return posts == 1 ? _fixture('batchrate_confirm_range') : await pending.future;
             },
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -432,7 +432,7 @@ void main() {
               posted.add(data);
               return answers.removeAt(0);
             },
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -477,7 +477,7 @@ void main() {
               posted.add(data);
               return answers.isEmpty ? _fixture('batchrate_batch_made') : answers.removeAt(0);
             },
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -533,7 +533,7 @@ void main() {
             ask: (_) async => null,
             get: (_) async => null,
             post: (_, _) async => _fixture('batchrate_message_norate'),
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );
@@ -559,7 +559,7 @@ void main() {
               posts++;
               return answers.removeAt(0);
             },
-            currentUid: () => 31,
+            currentUid: () => 1031,
           ),
         ),
       );

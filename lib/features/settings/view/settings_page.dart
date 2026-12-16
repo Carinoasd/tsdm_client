@@ -87,6 +87,7 @@ import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
 import 'package:tsdm_client/utils/clipboard.dart';
 import 'package:tsdm_client/utils/desktop_tray_policy.dart';
 import 'package:tsdm_client/utils/html/post_typography.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/platform.dart';
 import 'package:tsdm_client/utils/show_bottom_sheet.dart';
 import 'package:tsdm_client/utils/show_dialog.dart';
@@ -234,7 +235,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
     final end = [
       const _BehaviorSection(),
       SettingsSelect(
-        select: (m) => (m.uploadImageMaxSide, m.uploadImageQuality, m.editImageBeforeUpload),
+        select: (m) => (m.uploadImageMaxSide, m.uploadImageQuality, m.editImageBeforeUpload, m.removeImageLocation),
         builder: (context, _) => UploadImageSettingsGroup(context.read<SettingsBloc>().state.settingsMap),
       ),
       const _NoticeSyncSection(),

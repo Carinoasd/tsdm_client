@@ -24,6 +24,7 @@ import 'package:tsdm_client/features/checkin/bloc/auto_checkin_bloc.dart';
 import 'package:tsdm_client/features/checkin/bloc/checkin_bloc.dart';
 import 'package:tsdm_client/features/checkin/repository/auto_checkin_repository.dart';
 import 'package:tsdm_client/features/checkin/repository/checkin_repository.dart';
+import 'package:tsdm_client/features/checkin/utils/auto_checkin_summary.dart';
 import 'package:tsdm_client/features/checkin/widgets/checkin_day_watcher.dart';
 import 'package:tsdm_client/features/favorite/repository/favorite_repository.dart';
 import 'package:tsdm_client/features/floor_bookmark/cubit/floor_bookmark_cubit.dart';
@@ -759,17 +760,23 @@ class _AppState extends State<App> with WindowListener, WidgetsBindingObserver, 
                       );
                       // The current account may be one of them: its button shows the recorded check-in.
                       context.read<CheckinBloc>().add(const CheckinStatusRequested());
+                      // A run started by the action that checks in the remaining accounts ends on the details page:
+                      // no action to open it again on top of itself.
+                      final onPage = context.read<RootLocationCubit>().currentPath == ScreenPaths.autoCheckinDetail;
                       showSnackBar(
                         context: context,
-                        message: tr.autoCheckinFinished,
-                        clearPrevious: true,
+                        message: autoCheckinSummary(context.t, state),
+                        // Without clearPrevious: the expired login hint of the same start may be showing, and it tells
+                        // how to fix a failure told here; this bar waits its turn.
                         // No close icon: with it the bar wrapped onto two rows on small screens (issue #4); swipe,
                         // the action and the timeout still dismiss it.
                         actionOverflowThreshold: 0.6,
-                        action: SnackBarAction(
-                          label: tr.viewDetail,
-                          onPressed: () async => router.pushNamed(ScreenPaths.autoCheckinDetail),
-                        ),
+                        action: onPage
+                            ? null
+                            : SnackBarAction(
+                                label: tr.viewDetail,
+                                onPressed: () async => router.pushNamed(ScreenPaths.autoCheckinDetail),
+                              ),
                       );
                     }
                   },

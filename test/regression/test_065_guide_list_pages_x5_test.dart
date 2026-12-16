@@ -108,7 +108,7 @@ void main() {
       expect(first.title, '部分用户无法登录的问题我说几句');
       expect(first.forumName, '若闲小阁');
       expect(first.forumUrl, '$baseUrl/forum.php?mod=forumdisplay&fid=4');
-      expect(first.latestReplyAuthor?.name, '白洲アズサ');
+      expect(first.latestReplyAuthor?.name, 'Nym017');
       expect(first.latestReplyTime, isNotNull);
       expect(first.replyCount, 4);
       expect(first.viewCount, 332);

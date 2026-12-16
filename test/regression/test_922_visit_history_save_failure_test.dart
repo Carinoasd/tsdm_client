@@ -18,7 +18,7 @@ import 'package:tsdm_client/shared/providers/storage_provider/models/database/da
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 
 ThreadVisitHistoryModel _visit(String title, DateTime time) => ThreadVisitHistoryModel(
-  uid: 31,
+  uid: 1031,
   username: 'tester',
   threadId: 1140,
   threadTitle: title,

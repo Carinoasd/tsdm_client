@@ -1,6 +1,7 @@
 /// The text of a reply typed in a notification that was not sent reaches the drafts while the editor of its floor (or
 /// conversation) is open: that editor offers it at once ("有未送出的草稿 — 恢复／舍弃"), as it offers a draft found when
-/// it opened, never in place of what the user is typing there.
+/// it opened, never in place of what the user is typing there. Offered aside of the draft of the target (newer), in
+/// place of it, something else typed there keeps that draft aside first.
 ///
 /// Synthetic accounts and texts only: nothing reaches a forum.
 library;
@@ -156,6 +157,32 @@ void main() {
     expect(bodies, containsAll(['早先的字，再加一句', '没送出的回复']));
     expect(e.saver.offer.value?.draft.body, '没送出的回复');
     expect(e.saver.offer.value?.draft.key.isBackup, isTrue);
+  });
+
+  test('the draft of the floor offered, a failed text arrives aside of it and is offered instead, something else '
+      'typed: the draft of the floor is kept aside first', () async {
+    // Written in the app after the reply failed: the failed text goes aside of it.
+    store.save(_uid, LocalDraft(key: _floorKey, body: '后来写的回复', updatedAt: now.add(const Duration(hours: 1))));
+    await store.pendingWrites;
+    final e = editor();
+    await open(e.saver);
+    expect(e.saver.offer.value?.draft.body, '后来写的回复');
+
+    await failThenCollect('没送出的回复');
+    final offered = e.saver.offer.value!;
+    expect(offered.draft.body, '没送出的回复');
+    expect(offered.draft.key.isBackup, isTrue, reason: 'offered in place of the draft of the floor');
+
+    // Neither restored nor discarded: something else typed takes the floor, the draft there is kept aside.
+    e.type('另外打的字');
+    e.saver.flush();
+    await store.pendingWrites;
+    final drafts = {for (final d in await store.list(_uid)) d.key.value: d.body};
+    expect(drafts, {
+      _floorKey.value: '另外打的字',
+      _floorKey.backupAt(now.add(const Duration(hours: 1)).millisecondsSinceEpoch).value: '后来写的回复',
+      offered.draft.key.value: '没送出的回复',
+    });
   });
 
   test('another floor, another conversation, another account: nothing offered', () async {

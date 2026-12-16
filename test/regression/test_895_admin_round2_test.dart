@@ -118,7 +118,7 @@ void main() {
       forum.session.keep(96, _token);
       await forum.repository().logout();
       final post = forum.of('admin', 'POST').single;
-      expect(post.data, {'op': 'logout', 'formhash': 'f1f2f3f4'});
+      expect(post.data, {'op': 'logout', 'formhash': 'XXXXXXXX'});
       expect(post.headers, {adminTokenHeader: _token});
       expect(forum.session.tokenFor(96), isNull);
     });
@@ -169,9 +169,9 @@ void main() {
 
   group('members as typed', () {
     test('UIDs and usernames apart; only digits alone are a UID', () {
-      final targets = adminTargetsOf('101、102；103;ag_low2\n12abc，Blue Bird, 101');
+      final targets = adminTargetsOf('101、102；103;Trudy\n12abc，Blue Bird, 101');
       expect(targets.uids, [101, 102, 103]);
-      expect(targets.usernames, ['ag_low2', '12abc', 'Blue Bird']);
+      expect(targets.usernames, ['Trudy', '12abc', 'Blue Bird']);
     });
 
     testWidgets('a credit change past what the forum stores: who and which credit', (tester) async {
@@ -262,7 +262,7 @@ void main() {
         'op': 'clear',
         'uid': '100',
         'cursor': adminClearStart,
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
       });
       expect(find.byKey(const ValueKey('admin-ban-resume')), findsNothing);
     });

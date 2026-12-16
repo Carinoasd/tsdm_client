@@ -3,12 +3,12 @@
 ///
 /// The forum limits another member's lists with `fid` (`source/app/home/child/space/thread.php`: `$vfid`, passed to
 /// both the thread and the reply query; its pagination keeps `fid`). Measured on the test forum on 2026-11-17 as uid
-/// 35 for uid 31: `type=thread&fid=2` answers 19 threads all in forum 2 (`fid: 2` at the top of the structured
+/// 1035 for uid 1031: `type=thread&fid=2` answers 19 threads all in forum 2 (`fid: 2` at the top of the structured
 /// answer), `fid=11` 20 all in forum 11, `type=reply&fid=11` one row in forum 11, and the web page's next page link is
 /// `…&fid=11&view=me&type=thread&order=dateline&page=2`.
 ///
-/// Fixtures: `test/data/author_threads/floors_api.json` is the test forum's answer to thread 9199196 asked as uid 35
-/// (`tsdmapp=json&nodoc=1`), cut to three floors: pid 3406 by uid 31, pid 3408 anonymous, pid 3409 by uid 35 (the
+/// Fixtures: `test/data/author_threads/floors_api.json` is the test forum's answer to thread 9199196 asked as uid 1035
+/// (`tsdmapp=json&nodoc=1`), cut to three floors: pid 3406 by uid 1031, pid 3408 anonymous, pid 3409 by uid 1035 (the
 /// viewer); `floors_web.html` the same three floors of the web page. The site's name and address replaced, the
 /// `formhash` and `time` set to the fake values of the other fixtures.
 library;
@@ -143,8 +143,8 @@ final class _OfflineAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-/// The fake forum of the member's lists: every request recorded, answered with the test forum's list of uid 31 as
-/// uid 35 sees it; [gate] holds the answers back until completed.
+/// The fake forum of the member's lists: every request recorded, answered with the test forum's list of uid 1031 as
+/// uid 1035 sees it; [gate] holds the answers back until completed.
 final class _Forum implements HttpClientAdapter {
   final requests = <Uri>[];
   Completer<void>? gate;
@@ -152,7 +152,7 @@ final class _Forum implements HttpClientAdapter {
   /// Answer the forum's login prompt of a guest instead.
   bool guest = false;
 
-  /// The member the lists are of, in place of uid 31: the viewer's own lists with 35.
+  /// The member the lists are of, in place of uid 1031: the viewer's own lists with 1035.
   int? ownerUid;
 
   @override
@@ -214,9 +214,9 @@ Future<void> _pumpSettled(WidgetTester tester) async {
 
 MemberThreadCubit _cubit({int? fid}) => MemberThreadCubit(
   repository: MyThreadRepository(),
-  uid: '31',
+  uid: '1031',
   fid: fid,
-  session: () => (uid: 35, generation: 1),
+  session: () => (uid: 1035, generation: 1),
 );
 
 String get _trOnlyViewAuthor => LocaleSettings.instance.currentTranslations.postCard.onlyViewAuthor;
@@ -239,39 +239,39 @@ void main() {
   group('1. the link of the lists', () {
     test('the forum filter is the `fid` of the page, left out without a forum', () {
       expect(
-        memberThreadUrl(MemberThreadTab.thread, uid: '31', fid: 11),
-        '$baseUrl/home.php?mod=space&uid=31&do=thread&view=me&type=thread&fid=11',
+        memberThreadUrl(MemberThreadTab.thread, uid: '1031', fid: 11),
+        '$baseUrl/home.php?mod=space&uid=1031&do=thread&view=me&type=thread&fid=11',
       );
       expect(
-        memberThreadUrl(MemberThreadTab.reply, uid: '31', fid: 11),
-        '$baseUrl/home.php?mod=space&uid=31&do=thread&view=me&type=reply&fid=11',
+        memberThreadUrl(MemberThreadTab.reply, uid: '1031', fid: 11),
+        '$baseUrl/home.php?mod=space&uid=1031&do=thread&view=me&type=reply&fid=11',
       );
       for (final fid in [null, 0, -1]) {
         expect(
-          memberThreadUrl(MemberThreadTab.thread, uid: '31', fid: fid),
-          '$baseUrl/home.php?mod=space&uid=31&do=thread&view=me&type=thread',
+          memberThreadUrl(MemberThreadTab.thread, uid: '1031', fid: fid),
+          '$baseUrl/home.php?mod=space&uid=1031&do=thread&view=me&type=thread',
         );
       }
       // The next page keeps the forum.
       expect(
-        Uri.parse(tsdmAppListPageUrl(memberThreadUrl(MemberThreadTab.thread, uid: '31', fid: 11), 2)).queryParameters,
+        Uri.parse(tsdmAppListPageUrl(memberThreadUrl(MemberThreadTab.thread, uid: '1031', fid: 11), 2)).queryParameters,
         containsPair('fid', '11'),
       );
     });
 
     test('the query of the route: the uid, else the name; the tab; the forum above 0', () {
-      expect(memberThreadQuery(uid: 31, username: 'ag_low', fid: 11), {'uid': '31', 'fid': '11'});
-      expect(memberThreadQuery(username: 'ag_low', tab: 'reply'), {'username': 'ag_low', 'tab': 'reply'});
-      expect(memberThreadQuery(uid: 0, username: 'ag_low', fid: 0), {'username': 'ag_low'});
+      expect(memberThreadQuery(uid: 1031, username: 'Carlos', fid: 11), {'uid': '1031', 'fid': '11'});
+      expect(memberThreadQuery(username: 'Carlos', tab: 'reply'), {'username': 'Carlos', 'tab': 'reply'});
+      expect(memberThreadQuery(uid: 0, username: 'Carlos', fid: 0), {'username': 'Carlos'});
     });
 
     test('the account in use: by the uid, by the name as the forum compares names without one', () {
-      expect(isAccountMember(uid: 35, username: 'x', accountUid: 35, accountName: 'ag_low2'), isTrue);
-      expect(isAccountMember(uid: 31, username: 'ag_low2', accountUid: 35, accountName: 'ag_low2'), isFalse);
-      expect(isAccountMember(uid: null, username: 'ＡＧ_low2 ', accountUid: 35, accountName: 'ag_low2'), isTrue);
-      expect(isAccountMember(uid: null, username: 'ag_low', accountUid: 35, accountName: 'ag_low2'), isFalse);
-      expect(isAccountMember(uid: null, username: '', accountUid: 35, accountName: 'ag_low2'), isFalse);
-      expect(isAccountMember(uid: 31, username: 'ag_low', accountUid: null, accountName: null), isFalse);
+      expect(isAccountMember(uid: 1035, username: 'x', accountUid: 1035, accountName: 'Trudy'), isTrue);
+      expect(isAccountMember(uid: 1031, username: 'Trudy', accountUid: 1035, accountName: 'Trudy'), isFalse);
+      expect(isAccountMember(uid: null, username: 'ＴＲＵdy ', accountUid: 1035, accountName: 'Trudy'), isTrue);
+      expect(isAccountMember(uid: null, username: 'Carlos', accountUid: 1035, accountName: 'Trudy'), isFalse);
+      expect(isAccountMember(uid: null, username: '', accountUid: 1035, accountName: 'Trudy'), isFalse);
+      expect(isAccountMember(uid: 1031, username: 'Carlos', accountUid: null, accountName: null), isFalse);
     });
   });
 
@@ -436,7 +436,7 @@ void main() {
             value: bloc,
             child: PostCard(_bare(_floors(web: web)['3406']!)),
           ),
-          auth: _Auth(35, name: 'ag_low2'),
+          auth: _Auth(1035, name: 'Trudy'),
           opened: opened,
         );
         await openMenu(tester);
@@ -456,7 +456,7 @@ void main() {
         await tester.tap(label);
         await tester.pumpAndSettle();
         expect(opened, [
-          {'uid': '31', 'fid': '12'},
+          {'uid': '1031', 'fid': '12'},
         ]);
       });
 
@@ -465,13 +465,13 @@ void main() {
         // The web page names the anonymous floor without a link (`div.authi` reads "匿名"): no uid, or no floor at all
         // where the page's parser leaves it out.
         expect(floors['3408']?.author.uid, isNull, reason: 'the anonymous floor names no uid');
-        expect(floors['3409']?.author.uid, '35');
+        expect(floors['3409']?.author.uid, '1035');
         for (final pid in ['3408', '3409']) {
           final floor = floors[pid];
           if (floor == null) {
             continue;
           }
-          await pump(tester, PostCard(_bare(floor)), auth: _Auth(35, name: 'ag_low2'));
+          await pump(tester, PostCard(_bare(floor)), auth: _Auth(1035, name: 'Trudy'));
           await openMenu(tester);
           expect(label, findsNothing, reason: 'pid $pid');
           await tester.pumpWidget(const SizedBox());
@@ -485,7 +485,7 @@ void main() {
       await pump(
         tester,
         BlocProvider<ThreadBloc>.value(value: bloc, child: PostCard(_bare(_floors(web: false)['3406']!))),
-        auth: _Auth(35),
+        auth: _Auth(1035),
       );
       await openMenu(tester);
       expect(find.text(_trOnlyViewAuthor), findsOneWidget, reason: 'the menu is open');
@@ -494,12 +494,12 @@ void main() {
 
     testWidgets('outside a thread page (a notice): the list of all of it, no forum', (tester) async {
       final opened = <Map<String, String>>[];
-      await pump(tester, PostCard(_bare(_floors(web: false)['3406']!)), auth: _Auth(35), opened: opened);
+      await pump(tester, PostCard(_bare(_floors(web: false)['3406']!)), auth: _Auth(1035), opened: opened);
       await openMenu(tester);
       await tester.tap(label);
       await tester.pumpAndSettle();
       expect(opened, [
-        {'uid': '31'},
+        {'uid': '1031'},
       ]);
     });
 
@@ -522,9 +522,9 @@ void main() {
           tester,
           SizedBox(
             height: 600,
-            child: MemberThreadPage(uid: '31', fid: fid, cubit: cubit),
+            child: MemberThreadPage(uid: '1031', fid: fid, cubit: cubit),
           ),
-          auth: _Auth(35),
+          auth: _Auth(1035),
         );
         await _pumpSettled(tester);
         final scope = find.byKey(const ValueKey('member-thread-scope'));
@@ -560,9 +560,9 @@ void main() {
         tester,
         SizedBox(
           height: 600,
-          child: MemberThreadPage(uid: '31', fid: 11, cubit: cubit),
+          child: MemberThreadPage(uid: '1031', fid: 11, cubit: cubit),
         ),
-        auth: _Auth(35),
+        auth: _Auth(1035),
       );
       await _pumpSettled(tester);
       expect(cubit.state.thread.status, MemberThreadStatus.needLogin);
@@ -580,9 +580,9 @@ void main() {
         tester,
         SizedBox(
           height: 600,
-          child: MemberThreadPage(uid: '31', fid: 11, cubit: cubit),
+          child: MemberThreadPage(uid: '1031', fid: 11, cubit: cubit),
         ),
-        auth: _Auth(35),
+        auth: _Auth(1035),
       );
       await _pumpSettled(tester);
       final scope = find.byKey(const ValueKey('member-thread-scope'));
@@ -609,14 +609,14 @@ void main() {
         tester,
         SizedBox(
           height: 600,
-          child: MemberThreadPage(uid: '31', fid: 11, cubit: cubit),
+          child: MemberThreadPage(uid: '1031', fid: 11, cubit: cubit),
         ),
-        auth: _Auth(35),
+        auth: _Auth(1035),
       );
       await _pumpSettled(tester);
       final scope = find.byKey(const ValueKey('member-thread-scope'));
       // As after a switch to the member's own account: the forum answers the viewer's own lists.
-      forum.ownerUid = 35;
+      forum.ownerUid = 1035;
       await tester.tap(scope);
       await _pumpSettled(tester);
       expect(cubit.state.ownerUid, cubit.state.viewerUid, reason: 'the own lists');

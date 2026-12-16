@@ -44,15 +44,15 @@ import 'package:tsdm_client/widgets/reply_bar/models/reply_types.dart';
 import 'package:tsdm_client/widgets/reply_bar/reply_bar.dart';
 import 'package:tsdm_client/widgets/reply_bar/repository/reply_repository.dart';
 
-const _alice = UserLoginInfo(username: 'Alice', uid: 31);
+const _alice = UserLoginInfo(username: 'Alice', uid: 1031);
 
 const _parameters = ReplyParameters(
   fid: '2',
   tid: '9600001',
   postTime: '1700000000',
-  formHash: 'f1f2f3f4',
+  formHash: 'XXXXXXXX',
   subject: '',
-  viewerUid: 31,
+  viewerUid: 1031,
 );
 
 const _floorAction = 'forum.php?mod=post&action=reply&fid=2&tid=9600001&repquote=9700002&extra=page%3D1&page=1';
@@ -151,7 +151,7 @@ void main() {
       ..physicalSize = const Size(420, 900)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    drafts.save(31, stored);
+    drafts.save(1031, stored);
     await _wait(tester, drafts.pendingWrites);
     auth = AuthenticationRepository(user: _alice);
     controller = ReplyBarController();
@@ -226,7 +226,7 @@ void main() {
   Future<String?> storedHint(WidgetTester tester) async {
     await tester.pump(const Duration(seconds: 3));
     await _io(tester);
-    return (await _wait(tester, drafts.load(31, _floorKey)))?.hint;
+    return (await _wait(tester, drafts.load(1031, _floorKey)))?.hint;
   }
 
   test('the hint of a floor is the one of its "回覆" button', () {

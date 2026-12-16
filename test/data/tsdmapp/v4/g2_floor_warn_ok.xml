@@ -8,7 +8,7 @@
 </span>
 </h3>
 <form id="topicadminform" method="post" autocomplete="off" action="forum.php?mod=topicadmin&amp;action=warn&amp;modsubmit=yes&amp;infloat=yes&amp;modclick=yes" onsubmit="ajaxpost('topicadminform', 'return_mods', 'return_mods', 'onerror');return false;">
-<input type="hidden" name="formhash" value="f1f2f3f4" />
+<input type="hidden" name="formhash" value="XXXXXXXX" />
 <input type="hidden" name="fid" value="2">
 <input type="hidden" name="tid" value="9202780">
 <input type="hidden" name="handlekey" value="mods" /><div class="c">

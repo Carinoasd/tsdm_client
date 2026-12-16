@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:tsdm_client/features/post_report/models/post_report.dart';
 import 'package:tsdm_client/features/post_report/repository/post_report_repository.dart';
 import 'package:tsdm_client/shared/models/models.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 
 /// Phases of one report dialog.
 enum PostReportPhase {
@@ -59,7 +60,7 @@ final class PostReportState {
 /// The generation changes on [invalidate] (account change, dialog closed): an answer or a confirmation of an older
 /// generation is dropped, also when the same account comes back (A → B → A). A report is sent at most once per
 /// confirmed [submit], never automatically again, and never after an unknown result.
-class PostReportCubit extends Cubit<PostReportState> {
+class PostReportCubit extends Cubit<PostReportState> with DropEmitAfterClose {
   /// Constructor.
   PostReportCubit({required this.target, required this.currentUid, required this.repository})
     : super(const PostReportState(PostReportPhase.loading));

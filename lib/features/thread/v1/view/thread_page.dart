@@ -71,6 +71,7 @@ import 'package:tsdm_client/features/thread/v1/tts/tts_engine.dart';
 import 'package:tsdm_client/features/thread/v1/utils/dialog.dart';
 import 'package:tsdm_client/features/thread/v1/utils/immersive_forums.dart';
 import 'package:tsdm_client/features/thread/v1/utils/replied_thread_seed.dart';
+import 'package:tsdm_client/features/thread/v1/utils/reply_landing.dart';
 import 'package:tsdm_client/features/thread/v1/utils/share_thread_action.dart';
 import 'package:tsdm_client/features/thread/v1/utils/thread_export_action.dart';
 import 'package:tsdm_client/features/thread/v1/utils/thread_search.dart';
@@ -126,6 +127,8 @@ class ThreadPage extends StatefulWidget {
     this.onlyVisibleUid,
     this.lastPost = false,
     this.replyPrefill,
+    this.placePid,
+    this.placePermille,
     super.key,
   }) : assert(threadID != null || findPostID != null, 'MUST provide threadID or findPostID');
 
@@ -151,6 +154,8 @@ class ThreadPage extends StatefulWidget {
       onlyVisibleUid: query['onlyVisibleUid'],
       lastPost: query['lastPost'] == '1',
       replyPrefill: replyPrefill,
+      placePid: query[placePidQuery],
+      placePermille: query[placePermilleQuery]?.parseToInt(),
     );
   }
 
@@ -224,9 +229,25 @@ class ThreadPage extends StatefulWidget {
   /// answers with its last page, scrolled to its last floor; [pageNumber] is not used.
   final bool lastPost;
 
+  /// The floor to show at the top of the list once [pageNumber] loaded, at [placePermille] inside it: where the thread
+  /// was read in the detail pane of a two-pane layout ([TwoPaneLayout]) before the window turned narrow. Not the
+  /// forum's `findpost` ([findPostID]): the page, the order and the author filter stay as asked, only the place on the
+  /// page comes back. A floor not on that page leaves the page shown from its start.
+  final String? placePid;
+
+  /// How far into the floor of [placePid] the top of the list is, in thousandths of its height
+  /// ([ReadingProgress.permille]).
+  final int? placePermille;
+
   @override
   State<ThreadPage> createState() => _ThreadPageState();
 }
+
+/// The query parameter of [ThreadPage.placePid].
+const placePidQuery = 'placePid';
+
+/// The query parameter of [ThreadPage.placePermille].
+const placePermilleQuery = 'placePermille';
 
 /// The page asked for to open a thread on its last floor ([ThreadPage.lastPost]): past the last page of any thread,
 /// the forum answers its last page and says which one it is.
@@ -257,10 +278,19 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   /// Where the reading stopped last time, gone on with right away (the "continue where I stopped" setting).
   ReadingProgress? _resumeAt;
 
-  /// Where the reading stopped last time while the page opened at the start of the thread (not gone on with right
-  /// away): kept as the reading position until the user scrolls, goes on with it or jumps to a floor, so a page opened
-  /// and left again does not put the bookmark back to the first floor.
+  /// Where the reading stopped last time, kept as the reading position until the user scrolls ([_onUserScroll]) or
+  /// jumps to a floor: while the page opened at the start of the thread (not gone on with right away), and once going on
+  /// with it landed on its floor ([_goingOnFrom]). A page opened and left again does not put the bookmark back to the
+  /// first floor, nor to the top of a floor whose place the list could not show.
   ReadingProgress? _heldPosition;
+
+  /// Where the reading stopped last time, gone on with by a jump to its floor: the place inside that floor is gone to
+  /// once the jump lands on that very floor ([_targetPlace]), not on the closest one.
+  ReadingProgress? _goingOnFrom;
+
+  /// The place inside the floor scrolled to last ([PostList.scrollTargetPermille]), see [_goingOnFrom]; gone with a
+  /// load that ends without a jump, so no list built for other floors takes it.
+  int? _targetPlace;
 
   /// Whether the user scrolled the list (not only the page doing it).
   bool _userScrolled = false;
@@ -378,6 +408,12 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   /// The floor at the top of the list, as it told last ([_onTopFloorChanged]): a new search starts from there.
   String? _topPid;
 
+  /// How far the top of the list is into the floor of [_topPid], as it told last ([ReadingProgress.permille]).
+  int? _topPermille;
+
+  /// Whether the list showed the start of the thread when it told last ([TopFloorCallback]).
+  var _topAtThreadTop = false;
+
   /// Reads the floors aloud; null until the first time it is asked for.
   ThreadTtsController? _tts;
 
@@ -408,6 +444,11 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   /// Floor to scroll to when the thread reloads after a reply or edit. Read by the next
   /// [PostList] in its `initState` and forgotten right after, so later reloads do not jump back to it.
   String? _scrollToPidOnReload;
+
+  /// The place inside the floor of [_scrollToPidOnReload] set by the reader's own refresh ([_refreshInPlace]): that
+  /// floor comes back where it was read. Only for that floor: the floors an edit, a moderation or a landing reloads at
+  /// show from their top. Forgotten with [_scrollToPidOnReload].
+  ({String pid, int permille})? _placeOnReload;
 
   /// Scroll to the last floor once the first load succeeds ([ThreadPage.lastPost]).
   late bool _landOnLastPost = widget.lastPost;
@@ -495,6 +536,9 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     if (!mounted || bloc == null || bloc.isClosed) {
       return;
     }
+    // Also under another page: the floor at the top still changes there (pictures loading), and is kept for the new
+    // account from now on.
+    _takeAccountProgress();
     if (!_onTop) {
       _reloadWhenShown = true;
       return;
@@ -509,6 +553,27 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     } else {
       bloc.add(_refreshEvent());
     }
+  }
+
+  /// The account changed ([_reloadForAccount]): where the previous account stopped reading is not the new one's, as
+  /// the reading position held, as the offer, as the floor and the place gone on with. Where the new account stopped
+  /// is held instead once read for it, and offered when the setting asks and the page reloads at the start of the
+  /// thread (an offer withdraws further on, see [_onTopFloorChanged]); the page is not moved there.
+  void _takeAccountProgress() {
+    _heldPosition = null;
+    _resumeOffer.value = null;
+    _goingOnFrom = null;
+    _targetPlace = null;
+    _userScrolled = false;
+    _whenProgressRead(() {
+      if (_savedProgress() case final progress? when !_userScrolled) {
+        _heldPosition = progress;
+        if (getIt.get<SettingsRepository>().currentSettings.openPosition == ThreadOpenPosition.ask &&
+            (_jumpPageCubit?.state.currentPage ?? 1) == 1) {
+          _resumeOffer.value = progress;
+        }
+      }
+    });
   }
 
   void _onTopChanged({required bool onTop}) {
@@ -955,11 +1020,13 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     return progress != null && progress.pastFirstScreen && progress.floor != null ? progress : null;
   }
 
-  /// The thread id when the page opens the thread from a list (no page, floor or author asked), else null.
+  /// The thread id when the page opens the thread from a list (no page, floor, place or author asked), else null. A
+  /// page opened at a place ([ThreadPage.placePid], even on the first page) goes on from there, nothing to offer.
   int? _opensFromList() {
     final tid = int.tryParse(widget.threadID ?? '');
     if (tid == null ||
         widget.findPostID != null ||
+        widget.placePid != null ||
         widget.lastPost ||
         widget.onlyVisibleUid != null ||
         (int.tryParse(widget.pageNumber) ?? 1) != 1) {
@@ -976,6 +1043,25 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     return cubit != null && uid != null && !(cubit.state.uid == uid && cubit.state.loaded);
   }
 
+  /// Run [then] once where the reading stopped is read for the account in use ([_progressLoading]), at once when it is;
+  /// a wait still running for an account before is dropped.
+  void _whenProgressRead(VoidCallback then) {
+    unawaited(_progressWait?.cancel());
+    _progressWait = null;
+    if (!_progressLoading()) {
+      then();
+      return;
+    }
+    _progressWait = _progressCubit?.stream.listen((_) {
+      if (!mounted || _progressLoading()) {
+        return;
+      }
+      unawaited(_progressWait?.cancel());
+      _progressWait = null;
+      then();
+    });
+  }
+
   /// Go with where the reading stopped ([progress]) as the setting says, as the page opens ([atOpen]) or once read.
   void _takeSavedProgress(ReadingProgress progress, {required bool atOpen}) {
     switch (getIt.get<SettingsRepository>().currentSettings.openPosition) {
@@ -985,6 +1071,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
         _resumeOffer.value = progress;
         _heldPosition = progress;
       case ThreadOpenPosition.resume:
+        _goingOnFrom = progress;
         if (atOpen) {
           _resumeAt = progress;
         } else {
@@ -1074,6 +1161,9 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
       _ttsRevealedPid = null;
     } else if (pid != _ttsRevealedPid) {
       _ttsRevealedPid = pid;
+      // The floor read aloud is where the reading is, as a search hit gone to ([_revealHit]); the list moving there is
+      // not the member's scroll, which would let the reading position held go ([_onUserScroll]).
+      _heldPosition = null;
       _postListKey.currentState?.revealPost(pid);
     }
   }
@@ -1122,15 +1212,17 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   /// Kept once the list stays still for a second, and when the page is left. Only for an account, for every author's
   /// floors (one author's floors are not where the thread is), floors from the forum (not an offline copy), and a
   /// thread whose visit is kept ([_mayKeepVisit]).
-  void _onTopFloorChanged(Post post, {required bool atThreadTop}) {
+  void _onTopFloorChanged(Post post, {required bool atThreadTop, int? permille}) {
     _topPid = post.postID;
+    _topPermille = permille;
+    _topAtThreadTop = atThreadTop;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _checkReadToEnd();
       }
     });
     final offer = _resumeOffer.value;
-    if (offer != null && (!atThreadTop || (post.shownFloor ?? 0) >= (offer.floor ?? 0))) {
+    if (offer != null && (!atThreadTop || offer.isReachedAt(floor: post.shownFloor, permille: permille))) {
       // Read on from the start, or got there: nothing to offer any more.
       _resumeOffer.value = null;
     }
@@ -1154,7 +1246,13 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     final ReadingProgress progress;
     if (_heldPosition case final held?) {
       // Not scrolled yet: where the reading stopped stays, the replies seen are the thread's now.
-      progress = ReadingProgress(page: held.page, pid: held.pid, floor: held.floor, seenReplies: seenReplies);
+      progress = ReadingProgress(
+        page: held.page,
+        pid: held.pid,
+        floor: held.floor,
+        seenReplies: seenReplies,
+        permille: held.permille,
+      );
     } else if (atThreadTop) {
       progress = ReadingProgress(page: 1, floor: 1, seenReplies: seenReplies);
     } else {
@@ -1169,6 +1267,8 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
         pid: int.tryParse(read.postID),
         floor: floor,
         seenReplies: seenReplies,
+        // Not the place inside a hot reply at the top: the floor read on to is another one.
+        permille: identical(read, post) ? permille : null,
       );
     }
     final pending = (uid: uid, tid: tid, progress: progress);
@@ -1188,6 +1288,54 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   ThreadRefreshRequested _refreshEvent() {
     _readOn.keepFrom(_threadBloc?.state.generation ?? 0);
     return ThreadRefreshRequested();
+  }
+
+  /// The reader's own refresh (the page menu, F5 or Ctrl+R, the app bar): the page in view again, with the floor at
+  /// the top of the list back at the top ([_scrollToPidOnReload]), at the place inside it the top of the list was at
+  /// ([_placeOnReload]: a long floor read half way is not shown from its top), as the reload for another account stays
+  /// on the page being read ([_reloadForAccount]).
+  ///
+  /// [_refreshEvent] alone loads the first page whatever page is read. From a later page that loses the place on
+  /// screen and, a second later, for the next visit too: the start of the thread is then kept as where the reading is
+  /// ([_onTopFloorChanged]). It is still the refresh of the first page, and of a thread not known by its id yet (opened
+  /// at a floor and not loaded: the forum finds the page from the floor): the start of the thread is shown, and where
+  /// the reading was is held as the reading position until the reader scrolls ([_heldPosition]). The floors are read
+  /// on from the start when the ones on screen were, as after that refresh.
+  ///
+  /// The page in view is the page of the floor at the top of the list, as the list tells it
+  /// ([PostListState.pageNumber]). The page indicator is not always that page: it starts over at the first page on
+  /// screen when a page arrives after a reload that failed. It is asked only while no list is on screen (the page loads
+  /// again: the key held), and is given the page reloaded for that. Neither counts when it is not among the pages the
+  /// bloc holds ([ThreadState.firstPage] to [ThreadState.currentPage]): a change of order starts those over at the
+  /// first page, and while it loads or after it failed the page read was a page of the other order. The refresh is then
+  /// the first page's.
+  void _refreshInPlace() {
+    final bloc = _threadBloc;
+    if (!mounted || bloc == null || bloc.isClosed) {
+      return;
+    }
+    final state = bloc.state;
+    final page = _postListKey.currentState?.pageNumber ?? _jumpPageCubit?.state.currentPage ?? 1;
+    if (page > 1 && state.tid != null && page >= state.firstPage && page <= state.currentPage) {
+      _readOn.keepFrom(state.generation);
+      _scrollToPidOnReload = _topPid;
+      _placeOnReload = switch ((_topPid, _topPermille)) {
+        (final pid?, final permille?) => (pid: pid, permille: permille),
+        _ => null,
+      };
+      _jumpPageCubit?.setPageInfo(currentPage: page);
+      bloc.add(ThreadJumpPageRequested(page));
+    } else {
+      // Where the reading was stays the reading position until the reader scrolls, as when the page opens at the
+      // start ([_heldPosition]): kept for the next visit, offered then.
+      final last = _pendingProgress ?? _keptProgress;
+      if (last != null &&
+          last.uid == context.read<AuthenticationRepository>().currentUser?.uid &&
+          '${last.tid}' == state.tid) {
+        _heldPosition ??= last.progress;
+      }
+      bloc.add(_refreshEvent());
+    }
   }
 
   /// The thread put aside from this page: it stays on the list until the page is opened again.
@@ -1242,8 +1390,22 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     if (pending == null || pending == _keptProgress) {
       return;
     }
+    final kept = _keptProgress;
     _keptProgress = pending;
-    unawaited(_progressCubit?.save(uid: pending.uid, tid: pending.tid, progress: pending.progress));
+    unawaited(
+      _progressCubit?.save(
+        uid: pending.uid,
+        tid: pending.tid,
+        progress: pending.progress,
+        // Only the place inside the floor moved: the record keeps the time it was written at, so a reading position
+        // written on another device meanwhile wins at the next sync and resets this place. Accepted, rather than the
+        // record written (and synced) again every time the list rests.
+        placeOnly:
+            kept != null &&
+            (kept.uid, kept.tid) == (pending.uid, pending.tid) &&
+            kept.progress.sameRecordAs(pending.progress),
+      ),
+    );
   }
 
   /// Show the title in the app bar when the title heading the floors is scrolled past (its end above the top of the
@@ -1289,10 +1451,16 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     if (notification is UserScrollNotification &&
         notification.direction != ScrollDirection.idle &&
         notification.metrics.axis == Axis.vertical) {
-      _heldPosition = null;
-      _userScrolled = true;
+      _onUserScroll();
     }
     return _appBarCollapser.onNotification(notification);
+  }
+
+  /// The member scrolled the list, by any means ([PostList.onUserScroll]: the keys too, which tell no direction): the
+  /// reading position held lets go ([_heldPosition]).
+  void _onUserScroll() {
+    _heldPosition = null;
+    _userScrolled = true;
   }
 
   /// Hide the bars for immersive reading ([hidden]), or show them again. Never hidden while searching: the search bar
@@ -1377,7 +1545,21 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     );
   }
 
+  /// The End key: the last floor, as the menu's "到底部" ([_toLastFloor]). Pressed again once there (the last floor at the
+  /// top of the view, or the list at its end), the very end of the list: a last floor taller than the view is read to
+  /// its end.
+  void _toEnd(BuildContext context) {
+    if (!context.read<ThreadBloc>().state.canLoadMore && (_postListKey.currentState?.lastFloorReached ?? false)) {
+      unawaited(_scrollToBottom(context));
+      return;
+    }
+    _toLastFloor(context);
+  }
+
   /// Scrolls to the end of what is loaded; the last page is opened when more follows.
+  ///
+  /// An animation to the end stops short of the last floor while the floors on the way are laid out (their heights
+  /// replace the ones the list guessed): the End key and the menu go to the last floor first ([_toEnd]).
   Future<void> _scrollToBottom(BuildContext context) async {
     _appBarCollapser.show();
     final bloc = context.read<ThreadBloc>();
@@ -1856,6 +2038,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     if (offer == null) {
       return;
     }
+    _goingOnFrom = offer;
     _readOn.continueFrom(_threadBloc?.state.generation ?? 0);
     _threadBloc?.add(ThreadJumpToFloorRequested(offer.floor ?? 1, pid: offer.pid?.toString(), page: offer.page));
   }
@@ -2075,9 +2258,14 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     final tr = context.t.threadPage;
     final swipePaging = context.select<SettingsBloc, bool>((bloc) => bloc.state.settingsMap.threadSwipePaging);
     final searchHits = {for (final post in hits) floorKeyOf(post)};
+    // The app's, not the floors' own ([_threadContentScaler]): for what floats over the floors.
+    final globalTextScaler = MediaQuery.textScalerOf(context);
     if (_scrollToPidOnReload != null) {
       // Consumed by the PostList created in this build.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToPidOnReload = null);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollToPidOnReload = null;
+        _placeOnReload = null;
+      });
     }
 
     // The posts keep the safe area; the soft close banner and the reply bar paint their background to the screen
@@ -2136,6 +2324,10 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                               pageNumber: context.read<JumpPageCubit>().state.currentPage,
                               initialPostID: (_scrollToPidOnReload ?? state.scrollTargetPid ?? widget.findPostID)
                                   ?.parseToInt(),
+                              initialPermille: switch (_placeOnReload) {
+                                (:final pid, :final permille) when pid == _scrollToPidOnReload => permille,
+                                _ => null,
+                              },
                               scrollController: _listScrollController,
                               // Posts of locally blocked users become placeholders in place, the floors keep their
                               // positions.
@@ -2198,7 +2390,9 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                               previousStatus: state.previousStatus,
                               scrollTargetPid: state.scrollTargetPid,
                               scrollTargetSerial: state.scrollTargetSerial,
+                              scrollTargetPermille: _targetPlace,
                               onTopFloorChanged: _onTopFloorChanged,
+                              onUserScroll: _onUserScroll,
                               newestFirst: state.shownNewestFirst,
                               endOfThread: ThreadEndCard(
                                 floors: _floorCountOf(state),
@@ -2230,6 +2424,8 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                                           constraints: const BoxConstraints(maxWidth: 560),
                                           child: _ResumeBanner(
                                             floor: offer.floor ?? 1,
+                                            permille: offer.permille,
+                                            textScaler: globalTextScaler,
                                             onResume: _resume,
                                             onClose: () => _resumeOffer.value = null,
                                           ),
@@ -2333,8 +2529,21 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
   /// The body of the page for [state], [hits] the hits of the search ([_searchHits]).
   Widget _buildBody(BuildContext context, ThreadState state, List<Post> hits) {
     Widget safe(Widget child) => SafeArea(bottom: false, child: child);
-    if (state.needLogin) {
-      return safe(
+    return switch (state.status) {
+      // Also over what the forum answered instead of the thread (its notice, its login prompt): a reload keeps that
+      // answer in the state until the forum answers again, and shown meanwhile it would be told (faded in and read
+      // out, F5 marking its view) as the answer of a reload that has none yet. Replaced like the floors, it is told
+      // again when the answer comes.
+      ThreadStatus.initial || ThreadStatus.loading => const CenteredCircularIndicator(),
+      // A failed reload keeps the previous posts (see ThreadBloc); only an empty page gets the retry button.
+      ThreadStatus.failure when state.postList.isNotEmpty => _buildContent(context, state, hits),
+      // The failure of the load of this page ([ThreadState.failure]), not the last failed request of the app; also
+      // when the page the forum had answered with a notice or its login prompt failed to load again: that answer is no
+      // answer of this load.
+      ThreadStatus.failure => safe(
+        FailureView(failure: state.failure, onRetry: () => context.read<ThreadBloc>().add(_retryLoad(state))),
+      ),
+      ThreadStatus.success when state.needLogin => safe(
         NeedLoginPage(
           backUri: GoRouterState.of(context).uri,
           needPop: true,
@@ -2345,23 +2554,11 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
             context.read<ThreadBloc>().add(_landOnLastPost ? _retryLoad(state) : _refreshEvent());
           },
         ),
-      );
-    } else if (!state.havePermission) {
-      if (state.permissionDeniedMessage case final message?) {
-        return safe(ThreadNoticeView(message));
-      } else {
-        return safe(AppStateView(icon: Icons.lock_outline, message: context.t.general.noPermission));
-      }
-    }
-
-    return switch (state.status) {
-      ThreadStatus.initial || ThreadStatus.loading => const CenteredCircularIndicator(),
-      // A failed reload keeps the previous posts (see ThreadBloc); only an empty page gets the retry button.
-      ThreadStatus.failure when state.postList.isNotEmpty => _buildContent(context, state, hits),
-      // The failure of the load of this page ([ThreadState.failure]), not the last failed request of the app.
-      ThreadStatus.failure => safe(
-        FailureView(failure: state.failure, onRetry: () => context.read<ThreadBloc>().add(_retryLoad(state))),
       ),
+      ThreadStatus.success when !state.havePermission => safe(switch (state.permissionDeniedMessage) {
+        final message? => ThreadNoticeView(message),
+        null => AppStateView(icon: Icons.lock_outline, message: context.t.general.noPermission),
+      }),
       ThreadStatus.success => _buildContent(context, state, hits),
     };
   }
@@ -2390,16 +2587,19 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     _readingAuth = context.read<AuthenticationRepository>();
     _readingTime.attach();
     _progressCubit = context.readOrNull<ReadingProgressCubit>();
+    // Opened again where it was read (the detail pane turned into a page of its own): the floor read comes back at the
+    // place inside it, as after the reader's own refresh ([_refreshInPlace]).
+    if (widget.placePid case final pid?) {
+      _scrollToPidOnReload = pid;
+      if (widget.placePermille case final permille?) {
+        _placeOnReload = (pid: pid, permille: permille);
+      }
+    }
     if (_savedProgress() case final progress?) {
       _takeSavedProgress(progress, atOpen: true);
     } else if (_opensFromList() != null && _progressLoading()) {
       // Read in a moment: offered (or gone on with) then, unless the user scrolled already.
-      _progressWait = _progressCubit?.stream.listen((_) {
-        if (!mounted || _progressLoading()) {
-          return;
-        }
-        unawaited(_progressWait?.cancel());
-        _progressWait = null;
+      _whenProgressRead(() {
         if (_savedProgress() case final progress? when !_userScrolled) {
           setState(() => _takeSavedProgress(progress, atOpen: false));
         }
@@ -2444,7 +2644,9 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
       return opened;
     }
     final tid = state.tid ?? widget.threadID;
-    final query = Map.of(opened);
+    final query = Map.of(opened)
+      ..remove(placePidQuery)
+      ..remove(placePermilleQuery);
     if (tid != null) {
       query
         ..['tid'] = tid
@@ -2453,6 +2655,28 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     }
     if (_jumpPageCubit?.state.currentPage case final page? when tid != null) {
       query['pageNumber'] = '$page';
+    }
+    // The floor at the top of the list and the place inside it: the page reopened starts there, not at the top of the
+    // page. Its page is the page reopened, as the reader's own refresh does ([_refreshInPlace]): the page indicator
+    // can be another page for a moment.
+    //
+    // Not at the start of the thread ([_topAtThreadTop]): the first page reopens as opened from the list, from its
+    // very top (the title above the first floor), and where the reading stopped elsewhere is still held and offered
+    // ([_opensFromList]). A place there would hide the title and, as a page opened at a place offers nothing, have the
+    // start of the thread kept over that bookmark.
+    //
+    // Whatever the status: floors kept on screen after a reload that failed are read as well; the floor is looked up
+    // among those of the state, so a place no floor holds is not given.
+    final top = _topPid;
+    if (tid != null && top != null && !_topAtThreadTop) {
+      if (state.postList.firstWhereOrNull((e) => e.postID == top) case final post?) {
+        query
+          ..['pageNumber'] = '${post.page}'
+          ..[placePidQuery] = top;
+        if (_topPermille case final permille?) {
+          query[placePermilleQuery] = '$permille';
+        }
+      }
     }
     if (state.status == ThreadStatus.success) {
       // The author filter as it is now (switched on this page), not as the thread was opened.
@@ -2485,6 +2709,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     _bottomBarController.dispose();
     _searchDebounce?.cancel();
     _searchController.dispose();
+    _replyBarController.disposeDraft();
     _multiQuote
       ..removeListener(_onMultiQuoteChanged)
       ..dispose();
@@ -2570,7 +2795,11 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                 // lands on the last floor.
                 if (_landOnLastPost && state.postList.isNotEmpty) {
                   _landOnLastPost = false;
-                  if (!state.newestFirst) {
+                  if (state.canLoadMore && !state.isOffline) {
+                    // Not the last page asked for: a load that took its place while it came (back to top, a refresh)
+                    // shows its page as asked. Read back offline, the last page saved may have pages after it.
+                    debug('another load took the place of the one landing on the last floor');
+                  } else if (!state.newestFirst) {
                     // Read by the post list built for this state, see [_scrollToPidOnReload].
                     _scrollToPidOnReload = state.postList.lastOrNull?.postID;
                   } else if (state.currentPage != 1) {
@@ -2597,10 +2826,33 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
             ),
           ),
           // A jump to a floor (asked, a hot reply going to its floor) goes from where the reading stopped: the floor
-          // jumped to is where it is now, not scrolled to by the user's own hand ([_heldPosition]).
+          // jumped to is where it is now, not scrolled to by the user's own hand ([_heldPosition]). Heard before the
+          // list is built with the jump: it takes the place inside the floor gone on with ([_goingOnFrom]).
           BlocListener<ThreadBloc, ThreadState>(
             listenWhen: (prev, curr) => prev.scrollTargetSerial != curr.scrollTargetSerial,
-            listener: (context, state) => _heldPosition = null,
+            listener: (context, state) {
+              final from = _goingOnFrom;
+              _goingOnFrom = null;
+              final landed = from?.pid != null && '${from!.pid}' == state.scrollTargetPid ? from : null;
+              // Landed on the floor gone on with: where the reading stopped stays the reading position until the member
+              // scrolls, also while the list cannot show the place inside the floor (a floor that fits the list: a tall
+              // window, pictures not loaded yet, a spoiler folded), as when the page opens at the start.
+              _heldPosition = landed;
+              _targetPlace = landed?.permille;
+            },
+          ),
+          // A load that ended without a jump: the jump gone on with failed (its retry loads the page on screen) or
+          // another load replaced it (a refresh, a reply landing). A later jump to that floor (a floor bookmark, "go to
+          // floor") goes to its top, and so does the list built for the floors loaded ([_targetPlace]).
+          BlocListener<ThreadBloc, ThreadState>(
+            listenWhen: (prev, curr) =>
+                prev.status == ThreadStatus.loading &&
+                curr.status != ThreadStatus.loading &&
+                prev.scrollTargetSerial == curr.scrollTargetSerial,
+            listener: (context, state) {
+              _goingOnFrom = null;
+              _targetPlace = null;
+            },
           ),
           // A jump to a floor the thread does not have went to the closest one.
           BlocListener<ThreadBloc, ThreadState>(
@@ -2632,21 +2884,21 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                 // Close the reply bar when sent success. Through the controller, never `context.pop()`: the reload
                 // below disposes the reply bar and its own close would then pop this page.
                 _replyBarController.closeEditor();
-                // Reload and land on the floor just posted. The success hook names the new post and its page;
-                // newest-first threads show it at the top of page 1, otherwise load that page (the page count held
-                // here is stale when the reply opened a new page) and scroll to the post.
+                // Reload and land on the floor whose hidden part the reply opened, else on the floor just posted
+                // ([replyLandingOf]).
                 final threadBloc = context.read<ThreadBloc>();
-                final threadState = threadBloc.state;
-                _scrollToPidOnReload = state.postedPid.isEmpty ? null : state.postedPid;
-                final newestFirst =
-                    threadState.exactOrder == 1 ||
-                    (threadState.exactOrder == null && (threadState.reverseOrder ?? false));
-                final page = state.postedPage > 0 ? state.postedPage : threadState.totalPages;
-                if (!newestFirst && page > 1) {
-                  threadBloc.add(ThreadJumpPageRequested(page));
-                } else {
-                  threadBloc.add(_refreshEvent());
-                }
+                final blocks = currentBlockList(context, listen: false);
+                final landing = replyLandingOf(
+                  threadBloc.state,
+                  postedPid: state.postedPid,
+                  postedPage: state.postedPage,
+                  hidden: (post) => blocks.hidesString(post.author.uid),
+                );
+                _scrollToPidOnReload = landing.pid;
+                threadBloc.add(switch (landing.page) {
+                  final page? => ThreadJumpPageRequested(page),
+                  null => _refreshEvent(),
+                });
               } else if (state.status == ReplyStatus.failure) {
                 final tr = context.t.threadPage;
                 showSnackBar(
@@ -2765,13 +3017,13 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                       context.read<JumpPageCubit>().markLoading();
                       context.read<ThreadBloc>().add(ThreadJumpPageRequested(pageNumber));
                     },
-                    onRefresh: () => context.read<ThreadBloc>().add(_refreshEvent()),
+                    onRefresh: _refreshInPlace,
                     onCopyUrl: () async => copyToClipboard(context, shortThreadUrl(threadUrl!)),
                     onOpenInBrowser: () async => context.dispatchAsUrl(threadUrl!, external: true),
                     onBackToTop: () async => _backToTop(context),
                     onReverseOrder: () => context.readOrNull<ThreadBloc>()?.add(const ThreadChangeViewOrderRequested()),
                     // Every item of the page, made when the menu opens (`thread_page_menu.dart`).
-                    pageMenuItems: (_) => _pageMenuItems(context, threadUrl!),
+                    pageMenuItems: (menuContext) => _pageMenuItems(context, threadUrl!, menuContext),
                   );
             _appBarCollapser.barHeight = appBar.preferredSize.height;
             // Read the body's MediaQuery after Scaffold has consumed the app bar's top inset.
@@ -2791,14 +3043,14 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
             // Back closes the search first. Not a `PopScope`: the page stays one that may be closed on its own
             // (`canCloseQuietly`), and the back swipe still closes it.
             return KeyboardPageActions(
-              onRefresh: () => context.read<ThreadBloc>().add(_refreshEvent()),
+              onRefresh: _refreshInPlace,
               onNextItem: () => _postListKey.currentState?.scrollByFloor(1),
               onPreviousItem: () => _postListKey.currentState?.scrollByFloor(-1),
               onNextPage: () => _swipePage(ThreadSwipe.next),
               onPreviousPage: () => _swipePage(ThreadSwipe.previous),
               onReply: _replyToThread,
               onScrollToStart: () => unawaited(_backToTop(context)),
-              onScrollToEnd: () => unawaited(_scrollToBottom(context)),
+              onScrollToEnd: () => _toEnd(context),
               onCopyLink: () => unawaited(copyToClipboard(context, shortThreadUrl(threadUrl!))),
               child: MentionSuggestionsScope(
                 suggestions: mentionSuggestions,

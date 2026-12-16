@@ -78,9 +78,6 @@ final class RateBloc extends Bloc<RateEvent, RateState> with LoggerMixin {
               error('failed to fetch rate info: $e');
               // Do NOT retry if server returns an error.
               emit(state.copyWith(status: RateStatus.failed, failedReason: e.message, shouldRetry: false));
-            } else if (e case RateInfoException()) {
-              error('failed to fetch rate info: $e');
-              emit(state.copyWith(status: RateStatus.failed, failedReason: e.toString()));
             } else {
               emit(state.copyWith(status: RateStatus.failed));
             }

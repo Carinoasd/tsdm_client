@@ -5,6 +5,7 @@ import 'package:dart_mappable/dart_mappable.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:tsdm_client/features/editor/repository/mention_repository.dart';
 import 'package:tsdm_client/features/friend/models/models.dart';
+import 'package:tsdm_client/utils/drop_emit_after_close.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 part 'user_mention_cubit.mapper.dart';
@@ -15,7 +16,7 @@ part 'user_mention_state.dart';
 ///
 /// Loads the candidates once through [MentionRepository] and filters them locally by keyword; a keyword change never
 /// touches the network.
-final class UserMentionCubit extends Cubit<UserMentionState> with LoggerMixin {
+final class UserMentionCubit extends Cubit<UserMentionState> with LoggerMixin, DropEmitAfterClose {
   /// Constructor.
   UserMentionCubit(this._repo, {required String? selfUid}) : _selfUid = selfUid, super(UserMentionState.empty());
 

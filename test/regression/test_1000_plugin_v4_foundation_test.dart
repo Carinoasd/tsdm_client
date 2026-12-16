@@ -89,7 +89,7 @@ void main() {
             'api': 1,
             'version': notifyVersion,
             'time': 1794534229,
-            'uid': 31,
+            'uid': 1031,
             'notices': <Object>[],
           }),
           _ => null,
@@ -121,8 +121,8 @@ void main() {
       expect(TsdmAppV4.announce || TsdmAppV4.notifyPaging || TsdmAppV4.achievement, isFalse);
     });
 
-    test('the version the app is written against is 4.6.0', () {
-      expect(expectedTsdmAppVersion, '4.6.0');
+    test('the version the app is written against is 4.7.0', () {
+      expect(expectedTsdmAppVersion, '4.7.0');
       expect(TsdmAppPluginInfo.fromAnswer(v4Status({'version': '3.9.0'}))!.olderThanExpected, isTrue);
       expect(TsdmAppPluginInfo.fromAnswer(v4Status())!.olderThanExpected, isTrue, reason: 'the recorded 4.0.0');
       expect(TsdmAppPluginInfo.fromAnswer(v4Status({'version': '4.1.0'}))!.olderThanExpected, isTrue);
@@ -130,7 +130,8 @@ void main() {
       expect(TsdmAppPluginInfo.fromAnswer(v4Status({'version': '4.3.0'}))!.olderThanExpected, isTrue);
       expect(TsdmAppPluginInfo.fromAnswer(v4Status({'version': '4.4.0'}))!.olderThanExpected, isTrue);
       expect(TsdmAppPluginInfo.fromAnswer(v4Status({'version': '4.5.0'}))!.olderThanExpected, isTrue);
-      expect(TsdmAppPluginInfo.fromAnswer(v4Status({'version': '4.6.0'}))!.olderThanExpected, isFalse);
+      expect(TsdmAppPluginInfo.fromAnswer(v4Status({'version': '4.6.0'}))!.olderThanExpected, isTrue);
+      expect(TsdmAppPluginInfo.fromAnswer(v4Status({'version': '4.7.0'}))!.olderThanExpected, isFalse);
     });
   });
 
@@ -233,7 +234,7 @@ void main() {
   group('tsdmAppV4AnswerOf', () {
     Map<String, dynamic> page([Map<String, Object?> more = const {}]) => {
       'ok': 1,
-      'uid': 31,
+      'uid': 1031,
       'type': 'ratings',
       'schema': 48,
       'timeoffset': 8,
@@ -257,7 +258,7 @@ void main() {
       const guest = {'ok': 0, 'error': 'message', 'message': '', 'login': 1, 'uid': 0};
       expect((tsdmAppV4AnswerOf(guest, type: 'x', schema: 1)! as TsdmAppV4Message).reason, isNotEmpty);
       final refused = tsdmAppV4AnswerOf(
-        const {'ok': 0, 'error': 'polloption', 'message': '', 'uid': 31},
+        const {'ok': 0, 'error': 'polloption', 'message': '', 'uid': 1031},
         type: 'poll_voters',
         schema: 49,
       );
@@ -273,7 +274,7 @@ void main() {
 
     test('nothing asked unless status said v4', () async {
       final forum = V4Forum((o) => V4Reply(v4Json('ratings_v48.json')));
-      final r = await fetchTsdmAppV4Page(v4Client(forum), url, type: 'ratings', schema: 48, uid: 31).run();
+      final r = await fetchTsdmAppV4Page(v4Client(forum), url, type: 'ratings', schema: 48, uid: 1031).run();
       expect(r, right<AppException, TsdmAppV4Answer?>(null));
       expect(forum.requests, isEmpty);
     });
@@ -281,7 +282,7 @@ void main() {
     test('the page served to the account; asked with tsdmv=4 and without inajax', () async {
       knowV4Status();
       final forum = V4Forum((o) => V4Reply(v4Json('ratings_v48.json')));
-      final r = await fetchTsdmAppV4Page(v4Client(forum), url, type: 'ratings', schema: 48, uid: 31).run();
+      final r = await fetchTsdmAppV4Page(v4Client(forum), url, type: 'ratings', schema: 48, uid: 1031).run();
       expect(r.getOrElse((e) => throw e), isA<TsdmAppV4Page>());
       final q = forum.requests.single.uri.queryParameters;
       expect(q['tsdmv'], '4');
@@ -292,22 +293,22 @@ void main() {
     test('another account: refused; the login prompt of a guest: the message', () async {
       knowV4Status();
       final forum = V4Forum((o) => V4Reply(v4Json('ratings_v48.json')));
-      final other = await fetchTsdmAppV4Page(v4Client(forum), url, type: 'ratings', schema: 48, uid: 35).run();
+      final other = await fetchTsdmAppV4Page(v4Client(forum), url, type: 'ratings', schema: 48, uid: 1035).run();
       expect(other.getLeft().toNullable(), isA<IdentityChangedException>());
       final guest = V4Forum(
         (o) => const V4Reply({'ok': 0, 'error': 'message', 'message': 'login', 'login': 1, 'uid': 0}),
       );
-      final r = await fetchTsdmAppV4Page(v4Client(guest), url, type: 'ratings', schema: 48, uid: 31).run();
+      final r = await fetchTsdmAppV4Page(v4Client(guest), url, type: 'ratings', schema: 48, uid: 1031).run();
       expect(r.getOrElse((e) => throw e), isA<TsdmAppV4Message>());
     });
 
     test('not the page: null (the caller reads the window); a failed request: the failure', () async {
       knowV4Status();
       final web = V4Forum((o) => const V4Reply('<?xml version="1.0"?><root><![CDATA[]]></root>'));
-      final r = await fetchTsdmAppV4Page(v4Client(web), url, type: 'ratings', schema: 48, uid: 31).run();
+      final r = await fetchTsdmAppV4Page(v4Client(web), url, type: 'ratings', schema: 48, uid: 1031).run();
       expect(r.getOrElse((e) => throw e), isNull);
       final down = V4Forum((o) => const V4Reply('error', status: 503));
-      final failed = await fetchTsdmAppV4Page(v4Client(down), url, type: 'ratings', schema: 48, uid: 31).run();
+      final failed = await fetchTsdmAppV4Page(v4Client(down), url, type: 'ratings', schema: 48, uid: 1031).run();
       expect(failed.isLeft(), isTrue);
     });
   });
@@ -321,11 +322,11 @@ void main() {
           'schema': 13,
           'kind': 'message',
           'message_key': 'admin_succeed',
-          'uid': 31,
+          'uid': 1031,
         }),
       );
       final data = await postTsdmAppV4(v4Client(forum), '$baseUrl/forum.php?mod=topicadmin&action=moderate', {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
       }).run();
       final outcome = tsdmAppV4WriteOutcomeOf(data.getOrElse((e) => throw e));
       expect((outcome as TsdmAppV4Written).result.messageKey, 'admin_succeed');
@@ -335,7 +336,7 @@ void main() {
       expect(request.extra[singleAttemptHttpRequestKey], isTrue);
 
       final redrawn = tsdmAppV4WriteOutcomeOf(
-        const {'ok': 1, 'uid': 31, 'type': 'modcp_ipban', 'schema': 44, 'message_key': ''},
+        const {'ok': 1, 'uid': 1031, 'type': 'modcp_ipban', 'schema': 44, 'message_key': ''},
         type: 'modcp_ipban',
         schema: 44,
       );
@@ -351,7 +352,7 @@ void main() {
           'schema': 13,
           'kind': 'message',
           'message_key': 'task_waiting',
-          'uid': 31,
+          'uid': 1031,
         }, status: 500),
       );
       final data = await getTsdmAppV4Write(
@@ -375,13 +376,13 @@ void main() {
     test('submit.lists: the repeated fields, numbered for a form of one value per name', () {
       final answer = smallFormAnswerOf({
         'ok': 1,
-        'uid': 31,
+        'uid': 1031,
         'type': 'form',
         'schema': 17,
         'form': 'moderate',
         'submit': {
           'url': 'forum.php?mod=topicadmin&action=moderate&optgroup=1&modsubmit=yes&infloat=yes',
-          'fields': {'formhash': 'f1f2f3f4', 'fid': '2'},
+          'fields': {'formhash': 'XXXXXXXX', 'fid': '2'},
           'lists': {
             'moderate[]': ['3', '4'],
             'single': ['x'],
@@ -394,7 +395,7 @@ void main() {
         'single': ['x'],
       });
       expect(form.submitListFields, {'moderate[0]': '3', 'moderate[1]': '4', 'single': 'x'});
-      expect(form.submitFields, {'formhash': 'f1f2f3f4', 'fid': '2'});
+      expect(form.submitFields, {'formhash': 'XXXXXXXX', 'fid': '2'});
     });
   });
 }

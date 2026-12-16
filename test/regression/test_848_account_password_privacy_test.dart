@@ -49,7 +49,7 @@ import 'package:tsdm_client/shared/providers/storage_provider/models/database/da
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/shared/repositories/fragments_repository/fragments_repository.dart';
 
-const _uid = 31;
+const _uid = 1031;
 const _dir = 'test/data/account';
 
 /// Typed into the forms of the tests; never in a sample, never in the log.
@@ -214,7 +214,7 @@ void main() {
   group('parsing', () {
     test('the account center lists the three ways the app handles, in the forum order', () {
       final overview = parseAccountOverview(_read('account_center_x5.html'), expectedUid: _uid)!;
-      expect(overview.formHash, 'f1f2f3f4');
+      expect(overview.formHash, 'XXXXXXXX');
       expect(overview.items.map((e) => e.method), [
         AccountMethod.password,
         AccountMethod.question,
@@ -226,7 +226,7 @@ void main() {
     });
 
     test('the account center of another account, or a guest page, is not taken', () {
-      expect(parseAccountOverview(_read('account_center_x5.html'), expectedUid: 32), isNull);
+      expect(parseAccountOverview(_read('account_center_x5.html'), expectedUid: 1032), isNull);
       expect(
         parseAccountOverview(
           '<html><body><form id="lsform"></form><div id="messagetext" class="alert_info"><p>请先登录</p></div></body></html>',
@@ -255,7 +255,7 @@ void main() {
       final form = (step as AccountStepForm).form;
       expect(form.action.host, baseHost);
       expect(form.action.queryParameters, containsPair('submit', 'yes'));
-      expect(form.hidden, containsAll([('formhash', 'f1f2f3f4'), ('submit', 'true')]));
+      expect(form.hidden, containsAll([('formhash', 'XXXXXXXX'), ('submit', 'true')]));
       expect(form.fields.map((e) => (e.name, e.label)), [('newpassword', '新密码'), ('renewpassword', '确认新密码')]);
       expect(form.fields.every((e) => e is AccountTextField && e.obscure), isTrue);
     });
@@ -326,7 +326,7 @@ void main() {
       expect(base.tabs.first.title, '个人隐私设置');
       final section = base.section!;
       expect(section.items.map((e) => e.label), ['好友列表', '留言板', '动态', '日志', '相册']);
-      expect(section.fixed, containsAll([('formhash', 'f1f2f3f4'), ('privacysubmit', 'true')]));
+      expect(section.fixed, containsAll([('formhash', 'XXXXXXXX'), ('privacysubmit', 'true')]));
       // "保密" only where the forum offers it.
       expect((section.items.first as PrivacyChoice).options.map((e) => e.$2), contains('保密'));
       expect((section.items[3] as PrivacyChoice).options.map((e) => e.$2), isNot(contains('保密')));
@@ -350,7 +350,7 @@ void main() {
 
     test('a tab is sent whole: every select, the checked boxes only', () {
       final feed = parsePrivacyPage(_read('privacy_feed_x5.html'), expectedUid: _uid, op: 'feed')!.section!;
-      expect(feed.pairs, [('formhash', 'f1f2f3f4'), ('privacysubmit', 'true'), ('privacy[feed][newthread]', '1')]);
+      expect(feed.pairs, [('formhash', 'XXXXXXXX'), ('privacysubmit', 'true'), ('privacy[feed][newthread]', '1')]);
     });
   });
 
@@ -358,7 +358,7 @@ void main() {
     test('without a check: opened, posted once with the forum fields, done', () async {
       final forum = _Forum();
       final repo = _repo(forum);
-      final open = await repo.open(_uid, AccountMethod.password, formHash: 'f1f2f3f4');
+      final open = await repo.open(_uid, AccountMethod.password, formHash: 'XXXXXXXX');
       final form = (open as AccountOpenForm).form;
       expect(forum.posts, isEmpty);
       final result = await repo.submit(_uid, form, {'newpassword': _new, 'renewpassword': _new});
@@ -369,7 +369,7 @@ void main() {
       expect(post.uri.queryParameters, containsPair('tsdmapp', 'json'));
       expect(post.uri.queryParameters, containsPair('sign', '0123456789abcdef'));
       expect(post.form, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'referer': 'https://forum.test/./',
         'submit': 'true',
         'newpassword': _new,
@@ -383,11 +383,11 @@ void main() {
       final forum = _Forum(asksPassword: true);
       final repo = _repo(forum);
       expect(
-        await repo.open(_uid, AccountMethod.password, formHash: 'f1f2f3f4'),
+        await repo.open(_uid, AccountMethod.password, formHash: 'XXXXXXXX'),
         isA<AccountOpenNeedsPassword>(),
       );
       expect(forum.posts, isEmpty);
-      final open = await repo.open(_uid, AccountMethod.password, formHash: 'f1f2f3f4', currentPassword: _current);
+      final open = await repo.open(_uid, AccountMethod.password, formHash: 'XXXXXXXX', currentPassword: _current);
       expect(open, isA<AccountOpenForm>());
       final check = forum.posts.single;
       expect(check.uri.queryParameters, containsPair('verify', 'password'));
@@ -401,7 +401,7 @@ void main() {
       final forum = _Forum(asksPassword: true)..verifyAnswer = 'verify_wrong_x5.xml';
       final open = await _repo(
         forum,
-      ).open(_uid, AccountMethod.password, formHash: 'f1f2f3f4', currentPassword: _current);
+      ).open(_uid, AccountMethod.password, formHash: 'XXXXXXXX', currentPassword: _current);
       expect(open, isA<AccountOpenFailed>().having((e) => e.message, 'message', '账号密码错误'));
     });
 
@@ -412,13 +412,13 @@ void main() {
           dio: Dio(BaseOptions(baseUrl: baseUrl))..httpClientAdapter = _EmailCheckOnly(forum),
         ),
       );
-      expect(await repo.open(_uid, AccountMethod.email, formHash: 'f1f2f3f4'), isA<AccountOpenOtherCheck>());
+      expect(await repo.open(_uid, AccountMethod.email, formHash: 'XXXXXXXX'), isA<AccountOpenOtherCheck>());
     });
 
     test('refusals carry the forum message; a lost answer is unknown, never a success', () async {
       final forum = _Forum()..submitAnswer = 'result_password_mismatch_v13.json';
       final repo = _repo(forum);
-      final form = ((await repo.open(_uid, AccountMethod.password, formHash: 'f1f2f3f4')) as AccountOpenForm).form;
+      final form = ((await repo.open(_uid, AccountMethod.password, formHash: 'XXXXXXXX')) as AccountOpenForm).form;
       expect(
         await repo.submit(_uid, form, {'newpassword': _new, 'renewpassword': _current}),
         isA<AccountSubmitRefused>().having((e) => e.message, 'message', '抱歉，请检查两次密码输入是否一致'),
@@ -430,13 +430,13 @@ void main() {
     test('the email refused with a plain page, the question changed without the plugin', () async {
       final forum = _Forum()..submitAnswer = 'result_email_invalid_v13.json';
       final repo = _repo(forum);
-      final email = ((await repo.open(_uid, AccountMethod.email, formHash: 'f1f2f3f4')) as AccountOpenForm).form;
+      final email = ((await repo.open(_uid, AccountMethod.email, formHash: 'XXXXXXXX')) as AccountOpenForm).form;
       expect(
         await repo.submit(_uid, email, {'email': 'bad'}),
         isA<AccountSubmitRefused>().having((e) => e.message, 'message', 'Email 地址无效'),
       );
       forum.submitAnswer = 'result_question_done_x5.xml';
-      final question = ((await repo.open(_uid, AccountMethod.question, formHash: 'f1f2f3f4')) as AccountOpenForm).form;
+      final question = ((await repo.open(_uid, AccountMethod.question, formHash: 'XXXXXXXX')) as AccountOpenForm).form;
       expect(await repo.submit(_uid, question, {'questionidnew': '', 'answernew': ''}), isA<AccountSubmitDone>());
       expect(forum.posts.last.form, containsPair('questionidnew', ''));
     });
@@ -447,7 +447,7 @@ void main() {
         repository: _repo(forum),
         uid: _uid,
         method: AccountMethod.password,
-        formHash: 'f1f2f3f4',
+        formHash: 'XXXXXXXX',
       );
       await cubit.open();
       expect(cubit.state.status, AccountFormStatus.needsPassword);
@@ -488,7 +488,7 @@ void main() {
       final post = forum.posts.single;
       expect(post.uri.queryParameters, containsPair('op', 'base'));
       expect(post.form, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'privacysubmit': 'true',
         'privacy[view][friend]': '2',
         'privacy[view][wall]': '0',

@@ -8,6 +8,8 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/authentication/utils/account_changes.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/task_center/cubit/task_center_cubit.dart';
 import 'package:tsdm_client/features/task_center/models/task_center.dart';
 import 'package:tsdm_client/features/task_center/repository/task_center_repository.dart';
@@ -76,6 +78,14 @@ class _TaskCenterPageState extends State<TaskCenterPage> with SingleTickerProvid
     _tabs.dispose();
     if (widget.controller == null) unawaited(_cubit.close());
     super.dispose();
+  }
+
+  /// The list of the tab shown again, as the app bar's refresh asks: nothing while that list loads or a task is being
+  /// sent.
+  void _refresh() {
+    final state = _cubit.state;
+    if (state.busyTaskId != null || state.tab(_tab).loading) return;
+    unawaited(_cubit.load(_tab));
   }
 
   Widget _result(TaskCenterState state, TranslationsTaskCenterEn tr) {
@@ -274,8 +284,11 @@ class _TaskCenterPageState extends State<TaskCenterPage> with SingleTickerProvid
     );
   }
 
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) => BlocBuilder<TaskCenterCubit, TaskCenterState>(
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) => BlocBuilder<TaskCenterCubit, TaskCenterState>(
     bloc: _cubit,
     builder: (context, state) {
       final tr = context.t.taskCenter;
@@ -286,7 +299,7 @@ class _TaskCenterPageState extends State<TaskCenterPage> with SingleTickerProvid
           message: tr.loginRequired,
           action: FilledButton.tonalIcon(
             onPressed: () async {
-              await context.pushNamed(ScreenPaths.login);
+              await pushLoginAgain(context);
               if (mounted) await _cubit.load(_tab);
             },
             icon: const Icon(Icons.login),
@@ -305,8 +318,13 @@ class _TaskCenterPageState extends State<TaskCenterPage> with SingleTickerProvid
           actions: [
             IconButton(
               tooltip: tr.refresh,
-              icon: const Icon(Icons.refresh),
-              onPressed: state.busyTaskId != null || state.tab(_tab).loading ? null : () => _cubit.load(_tab),
+              // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where the
+              // next Enter leaves the page. A press meanwhile does nothing (_refresh). The spinner shows the list
+              // loading again while it stays on screen; without a list the body has its own.
+              icon: state.tab(_tab).loading && state.tab(_tab).list != null
+                  ? sizedCircularProgressIndicator
+                  : const Icon(Icons.refresh),
+              onPressed: _refresh,
             ),
             IconButton(
               tooltip: tr.openBrowser,

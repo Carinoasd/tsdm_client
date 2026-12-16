@@ -10,7 +10,7 @@
 ///   that is not the form reads the window as before and forgets the stale flag; another account's answer is refused.
 /// * A window of the API is posted with `tsdmv=4`, its verdict told by `message_key`; one of the web page as before.
 ///
-/// Fixtures `test/data/tsdmapp/v4/g2_*`: a moderator of forum 2 (uid 70) and an administrator (uid 32) on the test
+/// Fixtures `test/data/tsdmapp/v4/g2_*`: a moderator of forum 2 (uid 1070) and an administrator (uid 1032) on the test
 /// forum, both ways (`.json` and `.xml`), cleaned.
 library;
 
@@ -29,8 +29,8 @@ import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 
 import 'tsdmapp_v4_fake.dart';
 
-const _mod = 70;
-const _admin = 32;
+const _mod = 1070;
+const _admin = 1032;
 const _fid = 2;
 const _tid = '9202952';
 
@@ -276,7 +276,7 @@ void main() {
         log,
         api: _fx('mod_1_stick.json'),
         web: _fx('mod_1_stick.xml'),
-        uid: 31,
+        uid: 1031,
       ).fetchWindow(ModerateOperation.stick, tid: _tid, fid: _fid).run();
       expect(window.getLeft().toNullable(), isA<IdentityChangedException>());
       expect(log.gets, hasLength(1));
@@ -688,7 +688,7 @@ void main() {
       final outcome = await repo(
         log,
         once: result(1, 'deleteattach_succeed'),
-      ).deleteAttachment(tid: tid, pid: pid, aid: 9, formHash: 'f1f2f3f4', formUid: _admin).run();
+      ).deleteAttachment(tid: tid, pid: pid, aid: 9, formHash: 'XXXXXXXX', formUid: _admin).run();
       expect(outcome.getOrElse((e) => throw StateError('$e')), isA<FloorOpSucceeded>());
       expect(Uri.parse(log.gets.single).queryParameters, containsPair('tsdmv', '4'));
 
@@ -699,12 +699,12 @@ void main() {
             tid: tid,
             pid: pid,
             aid: 9,
-            formHash: 'f1f2f3f4',
+            formHash: 'XXXXXXXX',
             formUid: _admin,
           )
           .run();
       expect(before.gets, [
-        withTsdmAppJsonWrite(deleteAttachmentUrl(tid: tid, pid: pid, aid: 9, formHash: 'f1f2f3f4')),
+        withTsdmAppJsonWrite(deleteAttachmentUrl(tid: tid, pid: pid, aid: 9, formHash: 'XXXXXXXX')),
       ]);
       expect(baseUrl, isNotEmpty);
     });

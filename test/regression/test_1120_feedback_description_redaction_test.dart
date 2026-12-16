@@ -47,7 +47,7 @@ const _prose =
     'Updated to 1.2.3.4, still the same; worked on 1.56.0.\n'
     'description: blank page\n'
     'subject=the thread title, text=hello\n'
-    'my uid: 35, the answer: no, hash: 9f3c\n'
+    'my uid: 1035, the answer: no, hash: 9f3c\n'
     'data: none';
 
 void main() {
@@ -67,12 +67,12 @@ void main() {
   group('secrets are still taken', () {
     const cases = {
       'Cookie: Ystv_2132_auth=a7Fk2QxAuthCookieZ; Ystv_2132_saltkey=Sk9Lm2Np': ['a7Fk2QxAuthCookieZ', 'Sk9Lm2Np'],
-      'the request: formhash=f1f2f3f4&password=PwSecret-41aa': ['f1f2f3f4', 'PwSecret-41aa'],
+      'the request: formhash=XXXXXXXX&password=PwSecret-41aa': ['XXXXXXXX', 'PwSecret-41aa'],
       'password: PwSecret-41aa': ['PwSecret-41aa'],
       '{"token":"tk-9a8b7c6d5e"}': ['tk-9a8b7c6d5e'],
       'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.abc': ['eyJhbGciOiJIUzI1NiJ9.abc'],
       'proxy https://user:ProxyPw77@proxy.example.org:8080': ['ProxyPw77'],
-      '<input type="hidden" name="formhash" value="f1f2f3f4">': ['f1f2f3f4'],
+      '<input type="hidden" name="formhash" value="XXXXXXXX">': ['XXXXXXXX'],
       'Ystv_2132_auth=a7Fk2QxAuthCookieZ': ['a7Fk2QxAuthCookieZ'],
       'mail me at alice.secret@example.org': ['alice.secret@example.org'],
       'newpassword2=Np-55x and secret: s3cr3t-value': ['Np-55x', 's3cr3t-value'],
@@ -103,7 +103,7 @@ void main() {
   test('both places give the same text (before the brackets of the reply)', () {
     const text =
         'note: blank page\n'
-        'formhash=f1f2f3f4 on 1.2.3.4\n'
+        'formhash=XXXXXXXX on 1.2.3.4\n'
         'mail alice.secret@example.org';
     final once = redactUserText(text);
     expect(_bundled(text), once);
@@ -120,7 +120,7 @@ void main() {
       'authors list empty',
       'cookies cleared, still blank',
       'auth: failed after the update',
-      'my cookies: none, authorid=31',
+      'my cookies: none, authorid=1031',
       'passport: none, the answer: no, seccode: shown twice',
     ]) {
       expect(redactUserText(text), text);

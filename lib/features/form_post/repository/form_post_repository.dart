@@ -25,11 +25,19 @@ final class FormPostAvailable extends FormPostProbe {
   final FormPostDefinition definition;
 }
 
-/// The forum has no form for the app: no plugin, one before 2.9.0, the plugin switched off; or the question could not
-/// be answered this time. The forum's own editor is used.
+/// The forum has no form for the app, and said so: no plugin, one before 2.9.0, the plugin switched off. The forum's
+/// own editor is used.
 final class FormPostAbsent extends FormPostProbe {
   /// Constructor.
   const FormPostAbsent();
+}
+
+/// The question was not answered this time: no network, a timeout, an error status, another page (a maintenance page,
+/// a sign-in page of a Wi-Fi), an answer that cannot be read. The forum may well have a form: the forum's own editor
+/// is used meanwhile, and the question may be asked again.
+final class FormPostUnanswered extends FormPostProbe {
+  /// Constructor.
+  const FormPostUnanswered();
 }
 
 /// The plugin refused the question (`ok` 0): [code] `login` (the session ended), `perm` (the member may not post
@@ -132,6 +140,10 @@ final class FormPostRepository {
   /// The account for which the forum is taken to have no form ([probe]), and until when, in this run of the app.
   static ({int? uid, DateTime until})? _absent;
 
+  /// The forums that refused a new thread of an account for lack of the form ([noteRequired]), in this run of the app:
+  /// the account and the forum.
+  static final _required = <(int?, String)>{};
+
   /// How long a forum without the form is not asked again.
   static const absentFor = Duration(hours: 1);
 
@@ -143,9 +155,25 @@ final class FormPostRepository {
   /// plugin is there.
   static void forgetAbsence() => _absent = null;
 
-  /// See [forgetAbsence].
+  /// See [forgetAbsence]; the forums that require the form ([noteRequired]) are forgotten too.
   @visibleForTesting
-  static void resetAbsence() => forgetAbsence();
+  static void resetAbsence() {
+    forgetAbsence();
+    _required.clear();
+  }
+
+  /// Forum [fid] refused a new thread of this account for lack of the form (`isFormPostRequiredRefusal`): the plugin
+  /// is there ([forgetAbsence]), and the forum takes no ordinary thread without the form until the plugin says
+  /// otherwise ([requiresForm]).
+  void noteRequired(String fid) {
+    forgetAbsence();
+    _required.add((_ownerUid, fid));
+  }
+
+  /// Whether forum [fid] refused a new thread of this account for lack of the form ([noteRequired]) and the plugin has
+  /// not said otherwise since: that it is not there ([FormPostAbsent]), or that the forum does not require its form
+  /// (`guard` 0). No answer says nothing.
+  bool requiresForm(String fid) => _required.contains((_ownerUid, fid));
 
   /// What the forum says when a plugin's page is not there (Simplified and Traditional Chinese, English): the plugin
   /// missing or off (`plugin_nonexistence`), or its file of the app's endpoint missing (`plugin_module_nonexistence`:
@@ -183,7 +211,7 @@ final class FormPostRepository {
   /// [pluginMissingTexts]; the 404 of the plugin's file), or the plugin says it is off (`code: off`); then it is not
   /// asked again for [absentFor] in this run, for this account. Anything else that is not the form (no answer, an
   /// error status, another page — a maintenance page, a sign-in page of a Wi-Fi —, a refusal without a code, an answer
-  /// that cannot be read) is [FormPostAbsent] this time only.
+  /// that cannot be read) is [FormPostUnanswered]: nothing is remembered, the next question is asked.
   ///
   /// Throws [IdentityChangedException] when the account changed meanwhile, or the form was served to another one.
   Future<FormPostProbe> probe(String fid, {bool en = false}) async {
@@ -201,7 +229,7 @@ final class FormPostRepository {
       throw IdentityChangedException();
     }
     if (answer == null) {
-      return const FormPostAbsent();
+      return const FormPostUnanswered();
     }
     final json = answer.status == 200 ? _json(answer.data) : null;
     if (json == null) {
@@ -210,31 +238,39 @@ final class FormPostRepository {
       final data = answer.data;
       if (answer.status == 404 || (data is String && pluginMissingTexts.any(data.contains))) {
         _markAbsent();
+        return const FormPostAbsent();
       }
-      return const FormPostAbsent();
+      return const FormPostUnanswered();
     }
     if (!formPostFlag(json['ok'])) {
       final code = formPostText(json['code']);
       if (code == 'off') {
         _markAbsent();
+        return const FormPostAbsent();
       }
-      return code.isEmpty || code == 'off'
-          ? const FormPostAbsent()
-          : FormPostRefused(code, formPostText(json['error']));
+      return code.isEmpty ? const FormPostUnanswered() : FormPostRefused(code, formPostText(json['error']));
     }
     final definition = FormPostDefinition.fromJson(json);
     if (definition == null) {
-      return const FormPostAbsent();
+      return const FormPostUnanswered();
     }
     if (definition.uid != _ownerUid) {
       throw IdentityChangedException();
+    }
+    if (!definition.guard) {
+      // The forum takes a thread without the form now, whatever it refused before.
+      _required.remove((_ownerUid, fid));
     }
     _formHash = definition.formHash;
     _fid = fid;
     return FormPostAvailable(definition);
   }
 
-  void _markAbsent() => _absent = (uid: _ownerUid, until: now().add(absentFor));
+  void _markAbsent() {
+    _absent = (uid: _ownerUid, until: now().add(absentFor));
+    // No plugin, no form to require: a member the forum refused before is not kept from sending.
+    _required.removeWhere((entry) => entry.$1 == _ownerUid);
+  }
 
   /// Post [body] (the form hash added) to [url] once; a stale form hash (the HTTP 503 page of the forum's own check,
   /// `_xss_check`, which answers before the plugin; the plugin's `code: stale`) asks the form again for a new one and

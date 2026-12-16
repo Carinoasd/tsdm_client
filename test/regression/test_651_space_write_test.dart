@@ -51,8 +51,8 @@ Map<String, dynamic> _result({
   'ok': ok,
   'api': 1,
   'time': 1700000000,
-  'uid': 31,
-  'formhash': 'f1f2f3f4',
+  'uid': 1031,
+  'formhash': 'XXXXXXXX',
   'type': 'result',
   'schema': 13,
   'kind': kind,
@@ -67,7 +67,7 @@ Map<String, dynamic> _result({
 
 /// A transport recording what goes out.
 final class _Transport {
-  _Transport({this.uid = 31});
+  _Transport({this.uid = 1031});
 
   int? uid;
   final gets = <String>[];
@@ -110,7 +110,7 @@ void main() {
       net.postAnswer = (_, _) => _result(
         kind: 'redirect',
         key: 'do_success',
-        url: 'home.php?mod=space&uid=31&do=blog&quickforward=1&id=16',
+        url: 'home.php?mod=space&uid=1031&do=blog&quickforward=1&id=16',
       );
       final result = await repo.postBlog(
         load.form!,
@@ -121,7 +121,7 @@ void main() {
       final (url, body) = net.posts.single;
       expect(url, SpaceWriteRepository.blogSubmitUrl);
       expect(body, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'blogsubmit': 'true',
         'subject': '标题',
         'message': 'a &lt;b&gt; &amp; c\nd',
@@ -134,7 +134,7 @@ void main() {
     });
 
     test('a category of the author, no password unless asked', () {
-      const form = BlogPostForm(uid: 31, formHash: 'f1f2f3f4', categories: [], privacy: []);
+      const form = BlogPostForm(uid: 1031, formHash: 'XXXXXXXX', categories: [], privacy: []);
       final body = SpaceWriteRepository.blogBody(
         form,
         const BlogDraft(subject: '', message: 'x', privacy: '0', category: '1'),
@@ -191,14 +191,14 @@ void main() {
 
     test('without the plugin: the redirect the forum answered, not followed', () async {
       final repo = SpaceWriteRepository.withTransport(
-        currentUid: () => 31,
+        currentUid: () => 1031,
         getPage: (url) async => right(_ok(_fixture('blog_form'), url)),
         sendForm: (url, body) async => left(
           HttpHandshakeFailedException(
             'redirect',
             statusCode: 302,
             headers: Headers.fromMap({
-              'location': ['home.php?mod=space&uid=31&do=blog&quickforward=1&id=17'],
+              'location': ['home.php?mod=space&uid=1031&do=blog&quickforward=1&id=17'],
             }),
           ),
         ),
@@ -211,17 +211,17 @@ void main() {
     });
 
     test('another account: the form is not used, nothing is posted', () async {
-      final served = _Transport(uid: 32)..page = _fixture('blog_form');
+      final served = _Transport(uid: 1032)..page = _fixture('blog_form');
       expect((await served.repository().loadBlogForm()).kind, SpaceFormLoadKind.identityChanged);
 
       final net = _Transport()..page = _fixture('blog_form');
       final repo = net.repository();
       final form = (await repo.loadBlogForm()).form!;
-      net.uid = 32;
+      net.uid = 1032;
       final result = await repo.postBlog(form, const BlogDraft(subject: '', message: 'x', privacy: '0'));
       expect(result.outcome, SpaceWriteOutcome.identityChanged);
       expect(net.posts, isEmpty);
-      net.uid = 31;
+      net.uid = 1031;
       repo.invalidate();
       expect(
         (await repo.postBlog(form, const BlogDraft(subject: '', message: 'x', privacy: '0'))).outcome,
@@ -252,7 +252,7 @@ void main() {
       expect(await repo.uploadPhoto(form, r'C:\x\b.JPG', fileSize: (_) => 1000), right<SpaceUploadRefusal, int>(2));
       final (url, fields, file) = net.files.first;
       expect(url, 'https://forum.test/misc.php?mod=swfupload&action=swfupload&operation=album');
-      expect(fields, {'uid': '31', 'hash': '0123456789abcdef0123456789abcdef'});
+      expect(fields, {'uid': '1031', 'hash': '0123456789abcdef0123456789abcdef'});
       expect(file.filename, 'a.png');
       expect(file.contentType, 'image/png');
       expect(net.files.last.$3.filename, 'b.JPG');
@@ -260,7 +260,7 @@ void main() {
       net.postAnswer = (_, _) => _result(
         kind: 'message',
         key: 'upload_images_completed',
-        url: 'home.php?mod=space&uid=31&do=album&quickforward=1&id=1',
+        url: 'home.php?mod=space&uid=1031&do=album&quickforward=1&id=1',
         message: '图片上传成功',
         alert: 'info',
       );
@@ -270,7 +270,7 @@ void main() {
       final (submit, body) = net.posts.single;
       expect(submit, SpaceWriteRepository.uploadSubmitUrl);
       expect(body, {
-        'formhash': 'f1f2f3f4',
+        'formhash': 'XXXXXXXX',
         'albumsubmit': 'true',
         'title[1]': '',
         'title[2]': '',
@@ -281,10 +281,10 @@ void main() {
 
     test('a new album', () {
       const form = AlbumUploadForm(
-        uid: 31,
-        formHash: 'f1f2f3f4',
+        uid: 1031,
+        formHash: 'XXXXXXXX',
         uploadUrl: 'u',
-        uploadUid: '31',
+        uploadUid: '1031',
         uploadHash: 'h',
         albums: [],
         privacy: [],
@@ -292,7 +292,7 @@ void main() {
       expect(
         SpaceWriteRepository.albumBody(form, [5], const AlbumTarget.create(' 新相册 ', privacy: '4', password: 'pw')),
         {
-          'formhash': 'f1f2f3f4',
+          'formhash': 'XXXXXXXX',
           'albumsubmit': 'true',
           'title[5]': '',
           'albumop': 'creatalbum',
@@ -330,10 +330,10 @@ void main() {
       final repo = net.repository();
       final form = (await repo.loadUploadForm()).form!;
       const other = AlbumUploadForm(
-        uid: 31,
-        formHash: 'f1f2f3f4',
+        uid: 1031,
+        formHash: 'XXXXXXXX',
         uploadUrl: 'u',
-        uploadUid: '32',
+        uploadUid: '1032',
         uploadHash: 'h',
         albums: [],
         privacy: [],
@@ -342,7 +342,7 @@ void main() {
         await repo.uploadPhoto(other, '/tmp/a.png', fileSize: (_) => 1),
         left<SpaceUploadRefusal, int>(SpaceUploadRefusal.identityChanged),
       );
-      net.uid = 32;
+      net.uid = 1032;
       expect(
         await repo.uploadPhoto(form, '/tmp/a.png', fileSize: (_) => 1),
         left<SpaceUploadRefusal, int>(SpaceUploadRefusal.identityChanged),
@@ -362,7 +362,7 @@ void main() {
         ..postAnswer = ((_, _) => _result(
           kind: 'message',
           key: 'upload_images_completed',
-          url: 'home.php?mod=space&uid=31&do=album&quickforward=1&id=1',
+          url: 'home.php?mod=space&uid=1031&do=album&quickforward=1&id=1',
           alert: 'info',
         ));
       final cubit = AlbumUploadCubit(net.repository(), fileSize: (_) => 1);
@@ -391,7 +391,7 @@ void main() {
             : _result(
                 kind: 'message',
                 key: 'upload_images_completed',
-                url: 'home.php?mod=space&uid=31&do=album&quickforward=1&id=2',
+                url: 'home.php?mod=space&uid=1031&do=album&quickforward=1&id=2',
                 alert: 'info',
               ));
       final cubit = AlbumUploadCubit(net.repository(), fileSize: (_) => 1);
@@ -436,18 +436,21 @@ void main() {
 
   group('links', () {
     test("a member's blogs and albums open in the app", () {
-      final blog = '$baseUrl/home.php?mod=space&uid=31&do=blog&id=5'.parseUrlToRoute()!;
+      final blog = '$baseUrl/home.php?mod=space&uid=1031&do=blog&id=5'.parseUrlToRoute()!;
       expect(blog.screenPath, ScreenPaths.spaceBlog);
-      expect(blog.queryParameters, {'uid': '31', 'blogId': '5'});
-      final album = '$baseUrl/home.php?mod=space&uid=31&do=album&id=-1'.parseUrlToRoute()!;
+      expect(blog.queryParameters, {'uid': '1031', 'blogId': '5'});
+      final album = '$baseUrl/home.php?mod=space&uid=1031&do=album&id=-1'.parseUrlToRoute()!;
       expect(album.screenPath, ScreenPaths.spaceAlbum);
-      expect(album.queryParameters, {'uid': '31', 'albumId': '-1'});
-      final list = '$baseUrl/home.php?mod=space&uid=31&do=album&view=me&from=space'.parseUrlToRoute()!;
+      expect(album.queryParameters, {'uid': '1031', 'albumId': '-1'});
+      final list = '$baseUrl/home.php?mod=space&uid=1031&do=album&view=me&from=space'.parseUrlToRoute()!;
       expect(list.screenPath, ScreenPaths.space);
-      expect(list.queryParameters, {'uid': '31', 'tab': 'album'});
-      expect('home.php?mod=space&uid=31&do=blog&view=me'.parseUrlToRoute()!.queryParameters['tab'], 'blog');
+      expect(list.queryParameters, {'uid': '1031', 'tab': 'album'});
+      expect('home.php?mod=space&uid=1031&do=blog&view=me'.parseUrlToRoute()!.queryParameters['tab'], 'blog');
       // A single picture, a list without a member: as before.
-      expect('$baseUrl/home.php?mod=space&uid=31&do=album&picid=2'.parseUrlToRoute()!.screenPath, ScreenPaths.profile);
+      expect(
+        '$baseUrl/home.php?mod=space&uid=1031&do=album&picid=2'.parseUrlToRoute()!.screenPath,
+        ScreenPaths.profile,
+      );
       expect('$baseUrl/home.php?mod=space&do=blog&view=all'.parseUrlToRoute()?.screenPath, isNot(ScreenPaths.space));
     });
   });

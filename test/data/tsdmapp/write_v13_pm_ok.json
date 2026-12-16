@@ -2,14 +2,14 @@
  "ok": 1,
  "api": 1,
  "time": 1792523417,
- "uid": 37,
- "formhash": "f1f2f3f4",
+ "uid": 1037,
+ "formhash": "XXXXXXXX",
  "type": "result",
  "schema": 13,
  "kind": "handle",
  "message": "操作成功",
  "message_key": "do_success",
- "url": "home.php?mod=space&do=pm&subop=view&touid=38",
+ "url": "home.php?mod=space&do=pm&subop=view&touid=1038",
  "handlekey": "pmsend",
  "values": {
   "pmid": "507326"

@@ -3,17 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
+import 'package:tsdm_client/features/authentication/utils/login_again.dart';
 import 'package:tsdm_client/features/bank/cubit/bank_cubit.dart';
 import 'package:tsdm_client/features/bank/models/bank_data.dart';
 import 'package:tsdm_client/features/bank/repository/bank_repository.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
-import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/themes/app_themes.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
@@ -80,6 +80,13 @@ class _BankPageState extends State<BankPage> {
     unawaited(_authSubscription?.cancel());
     if (widget.controller == null) unawaited(_cubit.close());
     super.dispose();
+  }
+
+  /// What is shown again, as the app bar's refresh asks: nothing while a request runs or a dialog is open, as the pull
+  /// to refresh.
+  void _refresh() {
+    if (_cubit.state.busy || _dialogOpen) return;
+    unawaited(_cubit.refresh());
   }
 
   Future<void> _transact(ForumBank bank, BankSavings savings, BankOperation operation) async {
@@ -514,8 +521,11 @@ class _BankPageState extends State<BankPage> {
     );
   }
 
+  // F5 and Ctrl+R do what the refresh button of the app bar does.
   @override
-  Widget build(BuildContext context) => BlocBuilder<BankCubit, BankState>(
+  Widget build(BuildContext context) => KeyboardPageActions(onRefresh: _refresh, child: _buildPage(context));
+
+  Widget _buildPage(BuildContext context) => BlocBuilder<BankCubit, BankState>(
     bloc: _cubit,
     builder: (context, state) {
       final tr = context.t.bank;
@@ -537,7 +547,10 @@ class _BankPageState extends State<BankPage> {
             actions: [
               IconButton(
                 tooltip: tr.refresh,
-                onPressed: disabled ? null : _cubit.refresh,
+                // Never turned off: a button turned off hands the keyboard focus to the one before it (Back), where
+                // the next Enter leaves the page. A press meanwhile does nothing (_refresh); the bar atop the list
+                // shows the request.
+                onPressed: _refresh,
                 icon: const Icon(Icons.refresh),
               ),
               IconButton(
@@ -606,7 +619,7 @@ class _BankPageState extends State<BankPage> {
                             onPressed: disabled
                                 ? null
                                 : () async {
-                                    await context.pushNamed(ScreenPaths.login);
+                                    await pushLoginAgain(context);
                                     if (mounted) await _cubit.load();
                                   },
                             icon: const Icon(Icons.login),

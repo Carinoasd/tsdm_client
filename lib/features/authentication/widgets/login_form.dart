@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/layout.dart';
@@ -12,11 +14,14 @@ import 'package:tsdm_client/features/local_notice/notification_permission_prompt
 import 'package:tsdm_client/features/notification/bloc/auto_notification_cubit.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/shared/providers/net_client_provider/site_check.dart';
 import 'package:tsdm_client/themes/app_themes.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
+import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
-import 'package:tsdm_client/widgets/debounce_buttons.dart';
+import 'package:tsdm_client/widgets/failure_view.dart';
 
 // TODO: Fetch login questions dynamically from web server.
 /// The forum's login security questions, in the order of their `questionid` (0 is none).
@@ -26,6 +31,10 @@ List<String> _loginQuestions(BuildContext context) {
 }
 
 /// Text telling why a login failed, for the [exception] the authentication bloc reports.
+///
+/// The login's own failures come first: the classifier of failed loads takes each of them for an unknown failure. A
+/// refusal the app does not map (a frozen account, an IP limit) is told in the forum's own words; a failed request (no
+/// network, a timeout, too many requests, the site's browser check) the way every failed load tells it.
 String loginErrorText(BuildContext context, Object? exception) => switch (exception) {
   LoginFormHashNotFoundException() => context.t.loginPage.hashValueNotFound,
   LoginInvalidFormHashException() => context.t.loginPage.failedToGetFormHash,
@@ -35,9 +44,17 @@ String loginErrorText(BuildContext context, Object? exception) => switch (except
   LoginIncorrectSecurityQuestionException() => context.t.loginPage.loginResultIncorrectQuestionOrAnswer,
   LoginAttemptLimitException() => context.t.loginPage.loginResultTooManyLoginAttempts,
   LoginUserInfoNotFoundException() => context.t.loginPage.loginFailed,
+  LoginOtherErrorException(:final message?) when message.trim().isNotEmpty => context.displayText(message.trim()),
   LoginOtherErrorException() => context.t.loginPage.loginResultOtherErrors,
+  final AppException e => failureReason(context, LoadFailure.of(e)),
   _ => context.t.general.failedToLoad,
 };
+
+/// Whether the system password manager reaches the form through Flutter's autofill: Android and iOS. The desktop
+/// engines do not implement `TextInput.finishAutofillContext`, which an [AutofillGroup] also calls when it goes away:
+/// there the call fails with an uncaught error, which the app records as an abnormal end of the run.
+bool get _platformAutofill =>
+    defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
 
 /// Form for user to fill login info.
 class LoginForm extends StatefulWidget {
@@ -88,8 +105,20 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
   late final FocusNode loginFieldFocus;
   late final FocusNode passwordFieldFocus;
 
+  /// What the last login sent to the forum: only that is offered to the password manager, once accepted.
+  UserCredential? _sent;
+
   Future<void> _login(BuildContext context, LoginField loginField, AuthenticationState state) async {
     if (state.status == AuthenticationStatus.failure) {
+      // A form the site's browser check refused is refused again until the check is passed, and none starts on its
+      // own for a while after one was closed: Retry shows it, as the failure view does. The form is loaded whatever
+      // the check came to: a site that asks the web view for no check any more ends it unpassed.
+      if (SiteCheck.canPass && LoadFailure.of(state.loginException).kind == LoadFailureKind.challenge) {
+        await SiteCheck.pass(byUser: true);
+        if (!context.mounted) {
+          return;
+        }
+      }
       context.read<AuthenticationBloc>().add(AuthenticationFetchLoginHashRequested());
       return;
     }
@@ -119,14 +148,21 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
       }
     }
     context.read<AutoNotificationCubit>().pause('login');
-    context.read<AuthenticationBloc>().add(AuthenticationLoginRequested(credential));
+    final bloc = context.read<AuthenticationBloc>();
+    // The bloc acts on a login only while it holds a form: of two logins that waited for the auto sync together, the
+    // one sent second is dropped, and must not replace what the password manager may be offered.
+    if (bloc.state.status == AuthenticationStatus.gotHash) {
+      _sent = credential;
+    }
+    bloc.add(AuthenticationLoginRequested(credential));
   }
 
   /// Leave the login page now that an account is logged in: back, or on to the page the login was asked for.
   void _leaveLoggedIn(BuildContext context) {
     if (widget.redirectPath == null) {
       debug('login success, redirect back');
-      Navigator.of(context).pop();
+      // True: the page that opened this one tells a login from a page left without one (`NeedLoginPage`).
+      Navigator.of(context).pop(true);
     } else {
       debug(
         'login success, redirect back to: path=${widget.redirectPath} '
@@ -195,10 +231,26 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
     );
   }
 
+  /// The account and password [fields] as one autofill context where the platform has one ([_platformAutofill]): the
+  /// password manager fills them together, and is asked to save them only once the forum accepted the login (the
+  /// listener in [build]). Leaving the page drops the context instead of committing it, so a refused password is never
+  /// offered for saving.
+  Widget _withAutofill(Widget fields) =>
+      _platformAutofill ? AutofillGroup(onDisposeAction: AutofillContextAction.cancel, child: fields) : fields;
+
   Widget _buildForm(BuildContext context, AuthenticationState state) {
     // Only allow to press login button when got hash but not logged in.
     final pending = state.status != AuthenticationStatus.gotHash && state.status != AuthenticationStatus.failure;
     final tr = context.t.loginPage;
+
+    // The action key of the keyboard (Enter on a desktop) does what the button does, and both do nothing while the
+    // form loads or a login is on its way (pending, the button's spinner): the bloc would drop a login sent while the
+    // form loads, after `_login` paused the auto sync for it.
+    Future<void> submit(String _) async {
+      if (!pending) {
+        await _login(context, loginField, state);
+      }
+    }
 
     // Not a lazy list: every field and the login / retry button stay built, so `validate` checks all the fields
     // (a lazy list skips the ones scrolled away) and the retry button can be reached at any text scale.
@@ -216,48 +268,72 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
               icon: Icons.account_circle_outlined,
               children: [
                 _buildLoginFieldChips(context),
-                TextFormField(
-                  autofocus: widget.username == null,
-                  focusNode: loginFieldFocus,
-                  controller: usernameController,
-                  decoration: appFieldDecoration(
-                    label: switch (loginField) {
-                      LoginField.username => tr.loginField.username,
-                      LoginField.uid => tr.loginField.uid,
-                      LoginField.email => tr.loginField.email,
-                    },
-                    icon: switch (loginField) {
-                      LoginField.username => Icons.person_outline,
-                      LoginField.uid => Icons.tag,
-                      LoginField.email => Icons.alternate_email_outlined,
-                    },
-                  ),
-                  validator: (v) => v!.trim().isNotEmpty ? null : tr.usernameEmpty,
-                ),
-                TextFormField(
-                  controller: passwordController,
-                  focusNode: passwordFieldFocus,
-                  decoration: appFieldDecoration(
-                    label: tr.password,
-                    icon: Icons.password,
-                    suffix: Focus(
-                      canRequestFocus: false,
-                      descendantsAreFocusable: false,
-                      child: IconButton(
-                        icon: _showPassword ? const Icon(Icons.visibility) : const Icon(Icons.visibility_off),
-                        tooltip: _showPassword ? tr.hidePassword : tr.showPassword,
-                        onPressed: () {
-                          setState(() {
-                            _showPassword = !_showPassword;
-                          });
+                _withAutofill(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextFormField(
+                        autofocus: widget.username == null,
+                        focusNode: loginFieldFocus,
+                        controller: usernameController,
+                        // A password manager keeps a username or an email; the UID is the forum's number for the
+                        // account, nothing it could fill.
+                        autofillHints: switch (loginField) {
+                          LoginField.username => const [AutofillHints.username],
+                          LoginField.uid => null,
+                          LoginField.email => const [AutofillHints.email],
                         },
+                        keyboardType: switch (loginField) {
+                          LoginField.username => TextInputType.text,
+                          LoginField.uid => TextInputType.number,
+                          LoginField.email => TextInputType.emailAddress,
+                        },
+                        textInputAction: TextInputAction.next,
+                        decoration: appFieldDecoration(
+                          label: switch (loginField) {
+                            LoginField.username => tr.loginField.username,
+                            LoginField.uid => tr.loginField.uid,
+                            LoginField.email => tr.loginField.email,
+                          },
+                          icon: switch (loginField) {
+                            LoginField.username => Icons.person_outline,
+                            LoginField.uid => Icons.tag,
+                            LoginField.email => Icons.alternate_email_outlined,
+                          },
+                        ),
+                        validator: (v) => v!.trim().isNotEmpty ? null : tr.usernameEmpty,
                       ),
-                    ),
+                      sizedBoxW12H12,
+                      TextFormField(
+                        controller: passwordController,
+                        focusNode: passwordFieldFocus,
+                        autofillHints: const [AutofillHints.password],
+                        decoration: appFieldDecoration(
+                          label: tr.password,
+                          icon: Icons.password,
+                          suffix: Focus(
+                            canRequestFocus: false,
+                            descendantsAreFocusable: false,
+                            child: IconButton(
+                              icon: _showPassword ? const Icon(Icons.visibility) : const Icon(Icons.visibility_off),
+                              tooltip: _showPassword ? tr.hidePassword : tr.showPassword,
+                              onPressed: () {
+                                setState(() {
+                                  _showPassword = !_showPassword;
+                                });
+                              },
+                            ),
+                          ),
+                        ),
+                        obscureText: !_showPassword,
+                        validator: (v) => v!.trim().isNotEmpty ? null : tr.passwordEmpty,
+                        onFieldSubmitted: submit,
+                      ),
+                    ],
                   ),
-                  obscureText: !_showPassword,
-                  validator: (v) => v!.trim().isNotEmpty ? null : tr.passwordEmpty,
                 ),
-                // Captcha is only required when the server says so.
+                // Captcha is only required when the server says so. It and the answer below stay out of autofill (the
+                // default of a TextFormField): a password manager has nothing to fill there.
                 if (state.loginHash?.needCaptcha ?? false)
                   Row(
                     children: [
@@ -266,6 +342,7 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
                           controller: verifyCodeController,
                           decoration: appFieldDecoration(label: tr.verifyCode, icon: Icons.pin),
                           validator: (v) => v!.trim().isNotEmpty ? null : tr.verifyCodeEmpty,
+                          onFieldSubmitted: submit,
                         ),
                       ),
                       sizedBoxW12H12,
@@ -320,18 +397,38 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
                     icon: Icons.question_answer_outlined,
                   ).copyWith(enabled: _question != 0),
                   validator: (v) => _question == 0 || v!.trim().isNotEmpty ? null : tr.answerEmpty,
+                  onFieldSubmitted: submit,
                 ),
               ],
             ),
-            if (state.status == AuthenticationStatus.failure) ...[
+            // Also under the form loaded again after a refused login, until the next attempt.
+            if (state.loginException != null) ...[
               const SizedBox(height: appSurfaceGap),
               AppNoticeBanner(message: loginErrorText(context, state.loginException), tone: AppNoticeTone.error),
             ],
             const SizedBox(height: 16),
-            DebounceFilledButton(
-              shouldDebounce: pending,
-              onPressed: () async => _login(context, loginField, state),
-              child: Text(state.status == AuthenticationStatus.failure ? context.t.general.retry : tr.login),
+            // Never turned off: a button turned off hands the keyboard focus to the control before it, where the next
+            // Enter does something else (opens the sign up page, for one). A press meanwhile does nothing (submit).
+            FilledButton(
+              onPressed: () async => submit(''),
+              child: pending
+                  // In the button's foreground colour: the spinner's own, the primary colour, does not show on the
+                  // primary fill of a button left on. Its label is what a screen reader says for the button meanwhile.
+                  ? Builder(
+                      builder: (context) => SizedBox.square(
+                        dimension: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: DefaultTextStyle.of(context).style.color,
+                          semanticsLabel: switch (state.status) {
+                            AuthenticationStatus.loggingIn ||
+                            AuthenticationStatus.success => context.t.general.pleaseWait,
+                            _ => tr.preparingLogin,
+                          },
+                        ),
+                      ),
+                    )
+                  : Text(state.status == AuthenticationStatus.failure ? context.t.general.retry : tr.login),
             ),
             sizedBoxW12H12,
             Row(
@@ -388,6 +485,18 @@ class _LoginFormState extends State<LoginForm> with LoggerMixin {
     return BlocListener<AuthenticationBloc, AuthenticationState>(
       listener: (context, state) async {
         if (state.status == AuthenticationStatus.success) {
+          // Offer the accepted login to the password manager before the page goes. Fields edited while the login was
+          // on its way hold what the forum never checked: their context is dropped instead.
+          if (_platformAutofill) {
+            final sent = _sent;
+            TextInput.finishAutofillContext(
+              shouldSave:
+                  sent != null &&
+                  sent.loginField == loginField &&
+                  sent.loginFieldValue == usernameController.text &&
+                  sent.password == passwordController.text,
+            );
+          }
           _leaveLoggedIn(context);
           // Same reason as the pause above: the auto sync resumes only when the holder that paused it resumes.
           context.read<AutoNotificationCubit>().resume('login');
