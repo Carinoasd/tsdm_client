@@ -3,8 +3,33 @@
 
 import 'dart:io';
 
+/// The comment, on the line before an `IconButton(`, of a button that needs no tooltip (one never shown).
+const noTooltipMarker = '// extra_lints: no-tooltip';
+
+/// Problems found so far.
+var _problems = 0;
+
 void report(String filePath, int lineNumber) {
+  _problems++;
   print('[lint]: missing tooltip at $filePath:$lineNumber');
+}
+
+/// Whether the parenthesis opened by the `IconButton(` at [start] closes on the same [line].
+///
+/// Parentheses inside string literals are counted too; a source line rarely has them next to an `IconButton`.
+bool _closesOnSameLine(String line, int start) {
+  var depth = 0;
+  for (var i = start; i < line.length; i++) {
+    if (line[i] == '(') {
+      depth++;
+    } else if (line[i] == ')') {
+      depth--;
+      if (depth == 0) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 Future<void> main(List<String> args) async {
@@ -16,6 +41,7 @@ Future<void> main(List<String> args) async {
   }
 
   final rootDir = args.first;
+  _problems = 0;
 
   for (final entry in Directory(rootDir).listSync(recursive: true)) {
     if (entry.statSync().type != FileSystemEntityType.file) {
@@ -32,9 +58,9 @@ Future<void> main(List<String> args) async {
     int? indent;
     bool? hasTooltip;
     for (final (lineNumber, line) in dartLines.indexed) {
-      if (line.contains('IconButton(')) {
-        // Single line.
-        if (line.endsWith(',') || line.endsWith(';')) {
+      if (line.contains('IconButton(') && (lineNumber == 0 || !dartLines[lineNumber - 1].contains(noTooltipMarker))) {
+        // Single line: the call closes on this line (`IconButton(...)` in a ternary ends the line with `)`, not `,`).
+        if (line.endsWith(',') || line.endsWith(';') || _closesOnSameLine(line, line.indexOf('IconButton('))) {
           if (!line.contains('tooltip:')) {
             report(entryPath, lineNumber + 1);
             targetLine = null;
@@ -72,5 +98,11 @@ Future<void> main(List<String> args) async {
         hasTooltip = false;
       }
     }
+  }
+
+  // A CI step runs this: a problem fails it, as only the exit code tells.
+  if (_problems > 0) {
+    print('[lint]: $_problems problem(s) found');
+    exitCode = 1;
   }
 }

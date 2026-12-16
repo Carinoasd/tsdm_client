@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/features/theme/cubit/theme_cubit.dart';
+import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/utils/html/html_muncher.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
@@ -21,6 +22,7 @@ class DebugShowcasePage extends StatelessWidget {
         title: const Text('SHOWCASE'),
         actions: [
           IconButton(
+            tooltip: context.t.settingsPage.appearanceSection.themeMode.title,
             icon: const Icon(Icons.dark_mode_outlined),
             selectedIcon: const Icon(Icons.dark_mode),
             isSelected: Theme.of(context).brightness == Brightness.dark,

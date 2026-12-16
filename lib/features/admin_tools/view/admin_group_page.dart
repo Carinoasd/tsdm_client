@@ -284,11 +284,13 @@ class _AdminGroupPageState extends State<AdminGroupPage> with AdminPageSession {
                 suffixIcon: draft.expiry.isEmpty
                     ? IconButton(
                         key: const ValueKey('admin-group-expiry-pick'),
+                        tooltip: tr.pickDate,
                         icon: const Icon(Icons.event_outlined),
                         onPressed: enabled ? () => _pickExpiry(draft) : null,
                       )
                     : IconButton(
                         key: const ValueKey('admin-group-expiry-clear'),
+                        tooltip: tr.clearDate,
                         icon: const Icon(Icons.close),
                         onPressed: enabled
                             ? () => _edit(draft.copyWith(expiry: '', expGroupId: 0, expAdminId: 0))
@@ -366,6 +368,7 @@ class _AdminGroupPageState extends State<AdminGroupPage> with AdminPageSession {
                         ),
                         if ((draft.extExpiry[g.groupId] ?? '').isNotEmpty)
                           IconButton(
+                            tooltip: context.t.adminTools.clearDate,
                             icon: const Icon(Icons.close, size: 18),
                             onPressed: enabled && g.allowed
                                 ? () => _edit(draft.copyWith(extExpiry: {...draft.extExpiry}..remove(g.groupId)))

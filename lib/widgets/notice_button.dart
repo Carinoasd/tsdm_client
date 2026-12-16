@@ -31,7 +31,7 @@ class _NoticeButtonState extends State<NoticeButton> {
     final unreadNoticeCount = context.select<NotificationStateCubit, int>((cubit) => cubit.state.total);
 
     if (!isLogin) {
-      return const IconButton(icon: iconData, onPressed: null);
+      return IconButton(icon: iconData, tooltip: context.t.noticePage.title, onPressed: null);
     }
 
     final Widget noticeIcon;
@@ -77,7 +77,7 @@ class _NoticeIconState extends State<NoticeIcon> {
     final unreadNoticeCount = context.select<NotificationStateCubit, int>((cubit) => cubit.state.total);
 
     if (!isLogin) {
-      return const IconButton(icon: iconData, onPressed: null);
+      return IconButton(icon: iconData, tooltip: context.t.noticePage.title, onPressed: null);
     }
 
     final Widget noticeIcon;

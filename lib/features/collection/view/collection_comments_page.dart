@@ -90,6 +90,9 @@ class _CollectionCommentsPageState extends State<CollectionCommentsPage> {
                   IconButton(
                     key: ValueKey('collection-rate-$i'),
                     visualDensity: VisualDensity.compact,
+                    // Named by its count of stars; the chosen one is selected, so a screen reader tells the rate.
+                    tooltip: tr.rateStars(rate: i),
+                    isSelected: _rate == i,
                     icon: Icon((_rate ?? 0) >= i ? Icons.star : Icons.star_border),
                     color: Theme.of(context).colorScheme.tertiary,
                     onPressed: _sending ? null : () => setState(() => _rate = _rate == i ? null : i),

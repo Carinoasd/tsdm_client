@@ -119,6 +119,9 @@ class _MiniPlayerBar extends StatelessWidget {
                         label: tr.close,
                         onTap: controller.dismiss,
                         excludeSemantics: true,
+                        // Named by the Semantics above, not a tooltip: the player is built above the navigator
+                        // (MaterialApp.builder), where no Overlay exists for a Tooltip to show in.
+                        // extra_lints: no-tooltip
                         child: IconButton(icon: const Icon(Icons.close), onPressed: controller.dismiss),
                       ),
                     ],
