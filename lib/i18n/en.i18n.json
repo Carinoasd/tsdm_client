@@ -347,6 +347,7 @@
     "forumActivity": "Forum activity",
     "guideTitle": "Forum guide",
     "tools": "My tools",
+    "dailyRedPacketCheckFailed": "Could not check the daily red packet: ${reason}",
     "supportNote": "Entirely optional: every feature stays available without it",
     "guest": {
       "title": "Log in to see more",

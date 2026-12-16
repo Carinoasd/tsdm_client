@@ -347,6 +347,7 @@
     "forumActivity": "論壇動態",
     "guideTitle": "論壇導讀",
     "tools": "我的工具",
+    "dailyRedPacketCheckFailed": "檢查今日紅包失敗：${reason}",
     "supportNote": "完全自願，不支持也能使用全部功能",
     "guest": {
       "title": "登入看更多",

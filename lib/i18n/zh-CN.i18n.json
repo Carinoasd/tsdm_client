@@ -347,6 +347,7 @@
     "forumActivity": "论坛动态",
     "guideTitle": "论坛导读",
     "tools": "我的工具",
+    "dailyRedPacketCheckFailed": "检查今日红包失败：${reason}",
     "supportNote": "完全自愿，不支持也能使用全部功能",
     "guest": {
       "title": "登录看更多",

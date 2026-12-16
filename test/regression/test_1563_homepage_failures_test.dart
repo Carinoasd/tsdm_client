@@ -1,7 +1,9 @@
 /// How the homepage tells and survives the failures around it.
 ///
 /// 1. the avatar request (the profile page) failing does not fail the homepage: the page shows with the avatar the
-///    answer names; a refresh asks the page and the profile together, not one after the other.
+///    answer names; a refresh asks the page and the profile together, not one after the other;
+/// 2. a failed check of the daily red packet alone is told (a one-off failure the page shows with a retry), not taken
+///    for the forum offering none.
 library;
 
 import 'dart:async';
@@ -30,6 +32,7 @@ import 'package:tsdm_client/shared/providers/providers.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/shared/repositories/forum_home_repository/forum_home_repository.dart';
+import 'package:tsdm_client/utils/load_failure.dart';
 
 /// A fixture answer, its member renamed ([_neutral]).
 Map<String, dynamic> _json(String name) =>
@@ -61,6 +64,7 @@ const _profileAvatar = 'https://example.com/avatar/profile.png';
 /// [profileFails], and either answer held while its completer is pending.
 final class _Forum implements HttpClientAdapter {
   bool profileFails = false;
+  bool homepageFails = false;
   Completer<void>? holdHomepage;
   Completer<void>? holdProfile;
   final requests = <Uri>[];
@@ -80,6 +84,9 @@ final class _Forum implements HttpClientAdapter {
     var status = 200;
     if (uri.path == '/forum.php' && uri.queryParameters['mod'] == null) {
       await holdHomepage?.future;
+      if (homepageFails) {
+        return ResponseBody.fromString('server error', 500);
+      }
       final json = _json('index_v5_member.json')..remove('document');
       body = {
         ...json,
@@ -231,6 +238,33 @@ void main() {
       final shown = await settled(bloc);
       expect(shown.status, HomepageStatus.success);
       expect(shown.loggedUserInfo?.avatarUrl, _profileAvatar);
+    });
+  });
+
+  group('2. the daily red packet check', () {
+    test('a failed check is told once, a new check clears it', () async {
+      final bloc = homepage()..add(HomepageLoadRequested());
+      final shown = await settled(bloc);
+      expect(shown.status, HomepageStatus.success);
+      expect(shown.dailyRedPacketCheckFailure, isNull);
+
+      forum.homepageFails = true;
+      bloc.add(const HomepageDailyRedPacketCheckRequested());
+      final failed = await bloc.stream
+          .firstWhere((s) => !s.checkingDailyRedPacket)
+          .timeout(const Duration(seconds: 10));
+      expect(failed.status, HomepageStatus.success, reason: 'the page stays');
+      expect(failed.dailyRedPacketCheckFailure?.kind, LoadFailureKind.server);
+      expect(failed.dailyRedPacketCheckFailure?.statusCode, 500);
+
+      // Checking again starts from no failure; a check that works shows none.
+      forum.homepageFails = false;
+      bloc.add(const HomepageDailyRedPacketCheckRequested());
+      final checking = await bloc.stream.firstWhere((s) => s.checkingDailyRedPacket);
+      expect(checking.dailyRedPacketCheckFailure, isNull);
+      final done = await bloc.stream.firstWhere((s) => !s.checkingDailyRedPacket).timeout(const Duration(seconds: 10));
+      expect(done.dailyRedPacketCheckFailure, isNull);
+      expect(done.status, HomepageStatus.success);
     });
   });
 }

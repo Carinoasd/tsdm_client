@@ -434,7 +434,7 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
         state.status == HomepageStatus.success &&
         _authenticationRepository.currentUser?.uid == uid;
 
-    emit(state.copyWith(checkingDailyRedPacket: true));
+    emit(state.copyWith(checkingDailyRedPacket: true, dailyRedPacketCheckFailure: null));
     final result = await _forumHomeRepository.fetchHomePage(force: true).run();
     if (!stillCurrent()) {
       debug(
@@ -448,7 +448,7 @@ class HomepageBloc extends Bloc<HomepageEvent, HomepageState> with LoggerMixin {
     switch (result) {
       case Left(:final value):
         handle(value);
-        emit(state.copyWith(checkingDailyRedPacket: false));
+        emit(state.copyWith(checkingDailyRedPacket: false, dailyRedPacketCheckFailure: LoadFailure.of(value)));
       case Right(:final value) when value.servedUid != uid:
         debug('drop the daily red packet check for uid ${"$uid".obscured(4)}: the page belongs to another account');
         emit(state.copyWith(checkingDailyRedPacket: false));
