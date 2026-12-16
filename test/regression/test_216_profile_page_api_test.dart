@@ -746,6 +746,16 @@ void main() {
       expect(_right(await buildProfilePage(page).run()).uid, '1033');
     });
 
+    test('a name holding + and # is sent encoded, not cut at # or read as a space', () async {
+      for (final name in ['C#Fan', 'A+B', 'x?y=z']) {
+        final (repo, forum) = _repository(_raw('profile_v4_username.json'));
+        _right(await repo.fetchProfile(username: name).run());
+        expect(forum.requests.single.uri.queryParameters['username'], name);
+        expect(forum.requests.single.uri.fragment, isEmpty);
+        await getIt.unregister<NetClientProvider>();
+      }
+    });
+
     test('the messages of plugin 2.2.0 are pages: the guest, the unknown user', () async {
       final (guestRepo, _) = _repository(_raw('profile_v4_guest.json'));
       final guest = _right(await guestRepo.fetchProfile(uid: '1032').run());

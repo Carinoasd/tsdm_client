@@ -329,7 +329,9 @@ class _RichEditorState extends State<RichEditor> {
       // TODO: Implement imageBuilder in editor package.
       // imageBuilder: (String url) => CachedImageProvider(url, context),
       urlLauncher: (url) async => context.dispatchAsUrl(url),
-      userMentionHandler: (username) => context.dispatchAsUrl('$usernameProfilePage$username'),
+      // A forum name may hold `+`, `#`, `?` or `=`: unencoded, `#` starts the fragment and `+` reads as a space.
+      userMentionHandler: (username) =>
+          context.dispatchAsUrl('$usernameProfilePage${Uri.encodeQueryComponent(username)}'),
       emojiPicker: (context) async => showEmojiPicker(context),
       colorPicker: (context, initialColor) async => showColorPicker(context, initialColor, PickerType.foreground),
       backgroundColorPicker: (context, initialColor) async =>

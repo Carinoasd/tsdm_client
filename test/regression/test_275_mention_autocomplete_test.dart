@@ -26,6 +26,7 @@ import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
 // ignore: depend_on_referenced_packages
 import 'package:flutter_quill/flutter_quill.dart' show ChangeSource;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/extensions/bbcode_editor_controller.dart';
 import 'package:tsdm_client/features/editor/utils/mention.dart';
@@ -36,6 +37,7 @@ import 'package:tsdm_client/features/editor/widgets/mention_suggestion_bar.dart'
 import 'package:tsdm_client/features/editor/widgets/rich_editor.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/image_cache_provider/image_cache_provider.dart';
@@ -417,6 +419,44 @@ void main() {
       expect(controller.toForumBBCode(), 'hi [@]carol_x[/@] ');
       expect(node.hasFocus, isTrue, reason: 'the tap on the bar is not a tap outside the editor');
 
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a tap on a mention chip opens the profile of the whole name: + and # encoded', (tester) async {
+      final opened = <Map<String, String>>[];
+      final controller = buildBBCodeEditorController();
+      addTearDown(controller.dispose);
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => Scaffold(
+              body: RichEditor(controller: controller, editorFocusNode: node),
+            ),
+          ),
+          GoRoute(
+            path: ScreenPaths.profile,
+            name: ScreenPaths.profile,
+            builder: (_, state) {
+              opened.add(state.uri.queryParameters);
+              return const Scaffold(body: Text('profile'));
+            },
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pump();
+
+      final handler = tester.widget<BBCodeEditor>(find.byType(BBCodeEditor)).userMentionHandler!;
+      for (final name in ['C#Fan', 'A+B']) {
+        unawaited(Future.sync(() => handler(name)));
+        await tester.pump();
+        expect(opened.last, {'username': name});
+        router.pop();
+        await tester.pump();
+      }
+      expect(opened, hasLength(2));
       await tester.pumpWidget(const SizedBox());
     });
 
