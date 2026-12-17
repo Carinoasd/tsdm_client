@@ -76,8 +76,9 @@ void addTsdmAppClientHeader(RequestOptions options) {
 /// for; the marker goes with the session then, being one of the app's `X-Tsdmapp-*` headers. It is no part of the
 /// session though: a redirect between the forum's hosts (`www.` to `img.`) without it would be taken for a browser
 /// by the site, and a redirect that left the forum's hosts and came back as well. Called for every hop by the
-/// transport that follows the redirects itself (`PlainTransportGuard`); the Kotlin client of Android follows them on
-/// its own and keeps the app's headers on the host asked for only.
+/// transport that follows the redirects itself (`PlainTransportGuard`): over dart:io, and for the Kotlin client of
+/// Android, whose requests to the forum are followed there hop by hop as well (each hop is signed for its own url,
+/// `RequestSignTransport`).
 void markTsdmAppClientHop(RequestOptions hop) {
   final uri = hop.uri;
   if (uri.scheme == 'https' && isTsdmAppClientHost(uri.host)) {

@@ -408,4 +408,52 @@ class HttpClientTest {
             assertEquals(5, server.requestCount)
         }
     }
+
+    // The Dart side signs each request for its own url (`RequestSignTransport`) and follows the redirects itself: a
+    // post asked for no redirect answers it as it is, whatever kind, and is still an ordinary one (a 503 that asks
+    // for an immediate retry is sent again).
+    @Test fun aPostFollowingNoRedirectAnswersEveryKindOfRedirectAsItIs() = runBlocking {
+        MockWebServer().use { server ->
+            val codes = listOf(301, 302, 303, 307, 308)
+            repeat(3) { for (code in codes) server.enqueue(MockResponse.Builder().code(code).addHeader("Location", "/next").build()) }
+            server.start()
+            val url = server.url("/forum.php?mod=post").toString()
+            for (code in codes) {
+                HttpClient.postForm(url, hashMapOf(), hashMapOf("field" to "value"), followRedirects = false).use {
+                    assertEquals(code, it.code)
+                }
+            }
+            for (code in codes) {
+                HttpClient.postMultipart(url, hashMapOf(), hashMapOf("field" to "value"), followRedirects = false).use {
+                    assertEquals(code, it.code)
+                }
+            }
+            for (code in codes) {
+                HttpClient.postJson(url, hashMapOf(), "{}", followRedirects = false).use { assertEquals(code, it.code) }
+            }
+            assertEquals(15, server.requestCount)
+        }
+    }
+
+    @Test fun aPostFollowingNoRedirectKeepsThe503RetryOfAnOrdinaryForm() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse.Builder().code(503).addHeader("Retry-After", "0").build())
+            server.enqueue(MockResponse(body = "done"))
+            server.start()
+            HttpClient.postForm(server.url("/forum.php").toString(), hashMapOf(), hashMapOf("a" to "b"), followRedirects = false).use {
+                assertEquals(200, it.code)
+            }
+            assertEquals(2, server.requestCount)
+        }
+    }
+
+    @Test fun theProductReadAndASingleAttemptFollowNoRedirectEitherWay() {
+        val fetch = "https://forum.example/plugin.php?id=formpost:fetch"
+        assertSame(HttpClient.postFormClient(fetch, false), HttpClient.postFormClient(fetch, false, followRedirects = false))
+        val form = "https://forum.example/forum.php"
+        assertSame(HttpClient.postFormClient(form, true), HttpClient.postFormClient(form, true, followRedirects = false))
+        assertNotSame(HttpClient.postFormClient(form, false), HttpClient.postFormClient(form, false, followRedirects = false))
+        assertFalse(HttpClient.postFormClient(form, false, followRedirects = false).followRedirects)
+        assertTrue(HttpClient.postFormClient(form, false, followRedirects = false).retryOnConnectionFailure)
+    }
 }

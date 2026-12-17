@@ -13,6 +13,11 @@ import 'package:tsdm_client/shared/providers/net_client_provider/response_size_l
 /// Internal Dio metadata; never transmitted in an HTTP header or form body.
 const singleAttemptHttpRequestKey = 'tsdm_single_attempt';
 
+/// Internal Dio metadata: a POST of the Kotlin client of Android that answers a redirect as it is, set by
+/// `PlainTransportGuard` on the hops of a request whose redirects it follows itself (each hop signed for its own url,
+/// `RequestSignTransport`). A GET says so with [RequestOptions.followRedirects].
+const kotlinNoRedirectKey = 'tsdm_kotlin_no_redirect';
+
 /// The host of a request was not reached at all: no network, the name not resolved, the connection refused or timed out
 /// while connecting (`KT_HTTP_UNREACHABLE` of the Android channel, see `HttpClient.errorCode` in `HttpClient.kt`).
 ///
@@ -190,6 +195,7 @@ abstract class _AndroidHttpMethodChannel {
     required Map<String, String> headers,
     required Map<String, String> body,
     bool singleAttempt = false,
+    bool followRedirects = true,
   }) async {
     try {
       final resp = await _httpChannel.invokeMethod<Map<Object?, Object?>>(_methodPost, {
@@ -197,6 +203,9 @@ abstract class _AndroidHttpMethodChannel {
         'headers': headers,
         'body': body,
         'singleAttempt': singleAttempt,
+        // A redirect answered as it is, for the caller to follow hop by hop (`PlainTransportGuard`); a single attempt
+        // follows none either way.
+        if (!followRedirects) 'followRedirects': false,
       });
       if (resp == null) {
         return null;
@@ -217,6 +226,7 @@ abstract class _AndroidHttpMethodChannel {
     required Map<String, String> headers,
     required Map<String, Object?> body,
     bool singleAttempt = false,
+    bool followRedirects = true,
   }) async {
     try {
       final resp = await _httpChannel.invokeMethod<Map<Object?, Object?>>(_methodPostMultipart, {
@@ -224,6 +234,7 @@ abstract class _AndroidHttpMethodChannel {
         'headers': headers,
         'body': body,
         'singleAttempt': singleAttempt,
+        if (!followRedirects) 'followRedirects': false,
       });
       if (resp == null) {
         return null;
@@ -244,6 +255,7 @@ abstract class _AndroidHttpMethodChannel {
     required Map<String, String> headers,
     required String body,
     required bool singleAttempt,
+    bool followRedirects = true,
   }) async {
     try {
       final resp = await _httpChannel.invokeMethod<Map<Object?, Object?>>(_methodPostJson, {
@@ -251,6 +263,7 @@ abstract class _AndroidHttpMethodChannel {
         'headers': headers,
         'body': body,
         'singleAttempt': singleAttempt,
+        if (!followRedirects) 'followRedirects': false,
       });
       if (resp == null) {
         return null;
@@ -351,6 +364,7 @@ final class KotlinHttpClient {
     Map<String, String>? headers,
     Object? body,
     bool singleAttempt = false,
+    bool followRedirects = true,
   }) async {
     if (!_android) {
       throw http.ClientException('Only available on Android');
@@ -374,18 +388,21 @@ final class KotlinHttpClient {
         headers: headers ?? {},
         body: body as Map<String, String>,
         singleAttempt: singleAttempt,
+        followRedirects: followRedirects,
       ),
       'multipart/form-data' => await _AndroidHttpMethodChannel._postMultipart(
         url: url.toString(),
         headers: headers ?? {},
         body: body as Map<String, Object?>,
         singleAttempt: singleAttempt,
+        followRedirects: followRedirects,
       ),
       'application/json' => await _AndroidHttpMethodChannel._postJson(
         url: url.toString(),
         headers: headers ?? {},
         body: body as String,
         singleAttempt: singleAttempt,
+        followRedirects: followRedirects,
       ),
       final v => throw UnsupportedError('unsupported content type: $v'),
     };
@@ -421,7 +438,6 @@ class KotlinHttpClientAdapter implements HttpClientAdapter {
         headers: Map.from(options.headers.filter((v) => v is String))
           ..removeWhere((k, v) => k.toLowerCase() == HttpHeaders.acceptEncodingHeader),
         singleAttempt: options.extra[singleAttemptHttpRequestKey] == true,
-        // Read for a GET only: a POST that is not a single attempt follows redirects in Kotlin whatever it says.
         followRedirects: options.followRedirects,
         // The body arrives here at once, dio would only tell its progress at the end: Kotlin tells it while it loads.
         onProgress: options.onReceiveProgress,
@@ -433,6 +449,9 @@ class KotlinHttpClientAdapter implements HttpClientAdapter {
           ..removeWhere((k, v) => k.toLowerCase() == HttpHeaders.acceptEncodingHeader),
         body: options.data,
         singleAttempt: options.extra[singleAttemptHttpRequestKey] == true,
+        // Only what `PlainTransportGuard` asks while it follows the redirects of a request hop by hop: a POST that
+        // says so itself was followed in Kotlin whatever it said, and still is.
+        followRedirects: options.extra[kotlinNoRedirectKey] != true,
       ),
       final v => throw UnsupportedError('unsupported http method $v'),
     };

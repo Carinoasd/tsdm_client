@@ -1,6 +1,7 @@
-/// The app's request signature for the forum's plugin 4.6.0 (`X-Tsdmapp-Sign`) and the update it may require:
+/// The app's request signature for the forum's plugin (`X-Tsdmapp-Sign`, 4.6.0; since 4.8.0 in format 2, whose own
+/// tests are `test_1499_request_sign_v2_test.dart`) and the update it may require:
 ///
-/// 1. the signature and the derived key are those of the plugin's test vector; the key comes as it is or masked;
+/// 1. the derived key is that of the plugin's test vector; the key comes as it is or masked;
 /// 2. a build without the key sends no signature; one with it signs the forum's scripts and nothing else;
 /// 3. the forum's time is learned from its answers; a signature refused for the time is sent again once with it
 ///    (an API request whatever it is, a page in the JSON mode only when it reads);
@@ -33,7 +34,15 @@ import 'tsdmapp_v4_fake.dart';
 const _master = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 const _key188 = '456cfa02a7a29ad5420cb9d464ea25077961d5e183d5056569c10c44eef951a0';
 const _ts = 1796880000;
-const _sig = '5625aae7c652a30e2d0d7e4d0b3a96e00ae24b9f8fcfe85a67d00c297487dded';
+
+/// The signature header of [signer] for one fixed request: the same from two signers means the same key.
+String _probe(RequestSigner signer) => signer.header(
+  method: 'GET',
+  uri: Uri.parse('$baseUrl/plugin.php?id=tsdmapp:api&action=notify'),
+  body: RequestSigner.bodyOfBytes(null, const []),
+  serverSeconds: _ts,
+  nonce: '0123456789abcdef',
+);
 
 List<int> _bytes(String hex) => [for (var i = 0; i < hex.length; i += 2) int.parse(hex.substring(i, i + 2), radix: 16)];
 
@@ -87,7 +96,7 @@ final class _Forum implements HttpClientAdapter {
 Dio _dio(_Forum forum) {
   final dio = Dio(BaseOptions(baseUrl: baseUrl));
   return dio
-    ..httpClientAdapter = forum
+    ..httpClientAdapter = RequestSignTransport(forum)
     ..interceptors.add(RequestSignInterceptor(dio));
 }
 
@@ -99,6 +108,9 @@ String _httpDate(int seconds) => HttpDate.format(DateTime.fromMillisecondsSinceE
 
 /// The `ts` of a signature header.
 int _tsOf(String header) => int.parse(header.split('.')[2]);
+
+/// The nonce of a signature header.
+String _nonceOf(String header) => header.split('.')[3];
 
 void main() {
   setUpAll(registerV4TestServices);
@@ -124,19 +136,18 @@ void main() {
   });
 
   group('the signature', () {
-    test("is the plugin's test vector", () {
+    test("the key of a build is derived as the plugin's test vector", () {
       expect(_hex(RequestSigner.deriveKey(_bytes(_master), 188)), _key188);
-      expect(signer.signatureAt(_ts), _sig);
-      expect(signer.headerAt(_ts), '1.188.$_ts.$_sig');
-      expect(signer.headerAt(_ts), matches(RegExp(r'^1\.[1-9][0-9]{0,8}\.[0-9]{1,12}\.[0-9a-f]{64}$')));
+      expect(_probe(signer), matches(RegExp(r'^2\.188\.[0-9]{1,12}\.[0-9a-f]{16}\.[0-9a-f]{64}$')));
     });
 
     test('the key comes as it is or masked, either case; anything else is no key', () {
       final mask = List<int>.generate(32, (i) => (i * 37 + 11) & 0xff);
       final masked = _hex([...mask, for (var i = 0; i < 32; i++) _bytes(_key188)[i] ^ mask[i]]);
-      expect(RequestSigner.parse('188', _key188)!.headerAt(_ts), '1.188.$_ts.$_sig');
-      expect(RequestSigner.parse('188', masked)!.headerAt(_ts), '1.188.$_ts.$_sig');
-      expect(RequestSigner.parse('188', _key188.toUpperCase())!.signatureAt(_ts), _sig);
+      expect(_probe(RequestSigner.parse('188', _key188)!), _probe(signer));
+      expect(_probe(RequestSigner.parse('188', masked)!), _probe(signer));
+      expect(_probe(RequestSigner.parse('188', _key188.toUpperCase())!), _probe(signer));
+      expect(_probe(RequestSigner.parse('189', _key188)!), isNot(_probe(signer)));
       for (final (kid, key) in [
         ('', _key188),
         ('0', _key188),
@@ -157,7 +168,7 @@ void main() {
       if (const String.fromEnvironment('TSDMAPP_SIGN_KID').isEmpty) {
         expect(RequestSigner.fromEnvironment(), isNull);
       } else {
-        expect(RequestSigner.fromEnvironment()!.headerAt(_ts), '1.188.$_ts.$_sig');
+        expect(_probe(RequestSigner.fromEnvironment()!), _probe(signer));
       }
     });
   });
@@ -225,6 +236,7 @@ void main() {
       expect(forum.sent, hasLength(2));
       expect(_tsOf(forum.signatures[0]!), _ts - 1000);
       expect(_tsOf(forum.signatures[1]!), _ts);
+      expect(_nonceOf(forum.signatures[1]!), isNot(_nonceOf(forum.signatures[0]!)), reason: 'signed anew');
     });
 
     test('a POST of the API refused for the time is sent again as well: refused before the action ran', () async {

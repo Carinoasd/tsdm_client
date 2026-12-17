@@ -709,9 +709,10 @@ class MainActivityImpl: AudioServiceFragmentActivity() {
                 val headers = call.argument<HashMap<String, String>>("headers")!!
                 val body = call.argument<HashMap<String, String>>("body")!!
                 val singleAttempt = call.argument<Boolean>("singleAttempt") ?: false
+                val followRedirects = call.argument<Boolean>("followRedirects") ?: true
                 CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
                     try {
-                        val resp = HttpClient.postForm(url, headers, body, singleAttempt = singleAttempt)
+                        val resp = HttpClient.postForm(url, headers, body, singleAttempt = singleAttempt, followRedirects = followRedirects)
                         val statusCode = resp.code
                         val headers = HashMap(resp.headers.toMultimap())
                         val body = resp.body.bytes()
@@ -729,9 +730,10 @@ class MainActivityImpl: AudioServiceFragmentActivity() {
                 // Strings, and maps describing a file part (see HttpClient.postMultipart).
                 val body = call.argument<HashMap<String, Any?>>("body")!!
                 val singleAttempt = call.argument<Boolean>("singleAttempt") ?: false
+                val followRedirects = call.argument<Boolean>("followRedirects") ?: true
                 CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
                     try {
-                        val resp = HttpClient.postMultipart(url, headers, body, singleAttempt = singleAttempt)
+                        val resp = HttpClient.postMultipart(url, headers, body, singleAttempt = singleAttempt, followRedirects = followRedirects)
                         val statusCode = resp.code
                         val headers = HashMap(resp.headers.toMultimap())
                         val body = resp.body.bytes()
@@ -749,9 +751,10 @@ class MainActivityImpl: AudioServiceFragmentActivity() {
                 val headers = call.argument<HashMap<String, String>>("headers")!!
                 val body = call.argument<String>("body")!!
                 val singleAttempt = call.argument<Boolean>("singleAttempt") ?: false
+                val followRedirects = call.argument<Boolean>("followRedirects") ?: true
                 CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
                     try {
-                        val resp = HttpClient.postJson(url, headers, body, singleAttempt = singleAttempt)
+                        val resp = HttpClient.postJson(url, headers, body, singleAttempt = singleAttempt, followRedirects = followRedirects)
                         val statusCode = resp.code
                         val headers = HashMap(resp.headers.toMultimap())
                         val body = resp.body.bytes()

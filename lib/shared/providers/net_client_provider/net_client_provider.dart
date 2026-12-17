@@ -26,6 +26,7 @@ import 'package:tsdm_client/shared/providers/net_client_provider/antitheft_inter
 import 'package:tsdm_client/shared/providers/net_client_provider/client_marker.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider_android.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver.dart';
+import 'package:tsdm_client/shared/providers/net_client_provider/request_sign.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/response_size_limit.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/site_check.dart';
 import 'package:tsdm_client/shared/providers/providers.dart';
@@ -692,10 +693,12 @@ final class _IdentityGuard extends Interceptor with LoggerMixin {
 /// * To the forum's hosts it goes with what the web view got by passing the browser check of the site in front of the
 ///   forum, when it passed one ([SiteCheck.apply]): the cookie of the site and the User-Agent it was given to.
 /// * To any other host it goes without `Cookie` and without the app's `X-Tsdmapp-*` headers.
-/// * A redirect dart:io would follow is followed here one hop at a time ([_fetchFollowing]): a hop to another host,
-///   or from https to http, goes without the session headers ([keepsSession]), as on Android. The marker of the app's
-///   requests (`X-Tsdmapp-Client`) is set for each hop by where it goes ([markTsdmAppClientHop]): it stays between
-///   the forum's own hosts, where the session does not.
+/// * A redirect the platform's transport would follow is followed here one hop at a time ([_fetchFollowing]), by the
+///   rules of that transport ([_RedirectRules]): a hop to another host, or from https to http, goes without the
+///   session headers. The marker of the app's requests (`X-Tsdmapp-Client`) is set for each hop by where it goes
+///   ([markTsdmAppClientHop]): it stays between the forum's own hosts, where the session does not. And each hop is
+///   signed for its own url ([RequestSignTransport], the transport under this one): the Kotlin client of Android,
+///   following a redirect itself, sent the signature of the first url with every hop.
 ///
 /// The entries that fetch with the session (attachments, images, audio) already ask for the canonical https url; this
 /// catches whatever still names `http`. The answer is held to the size the request takes, when it says one ([responseMaxBytesKey]). An adapter, not one more interceptor: each interceptor is one more turn of the
@@ -715,8 +718,9 @@ final class PlainTransportGuard implements HttpClientAdapter {
     guard(options);
     // Before the redirects are looked at: with the cookie of the site the request is followed hop by hop.
     SiteCheck.apply(options);
-    final body = options.followRedirects && _inner is IOHttpClientAdapter && options.headers.keys.any(_isSessionHeader)
-        ? await _fetchFollowing(options, requestStream, cancelFuture)
+    final rules = _rulesFor(options);
+    final body = rules != null
+        ? await _fetchFollowing(options, requestStream, cancelFuture, rules)
         : await _inner.fetch(options, requestStream, cancelFuture);
     // Held to the size the request takes (an image), on every platform.
     return limitResponseBody(options, body);
@@ -733,35 +737,79 @@ final class PlainTransportGuard implements HttpClientAdapter {
     return k == 'cookie' || k == 'authorization' || k.startsWith('x-tsdmapp-');
   }
 
+  /// The rules the redirects of [options] are followed by here, null when they are not followed here: a request that
+  /// follows none, one without a session header (the platform's transport follows its redirects, nothing to keep
+  /// from another host), a transport that is neither dart:io's nor the Kotlin client (a test's).
+  ///
+  /// The Kotlin client never followed the redirect of a single attempt, whatever the request said: neither is it
+  /// followed here.
+  _RedirectRules? _rulesFor(RequestOptions options) {
+    if (!options.followRedirects || !options.headers.keys.any(_isSessionHeader)) {
+      return null;
+    }
+    final inner = _inner;
+    return switch (inner is RequestSignTransport ? inner.inner : inner) {
+      IOHttpClientAdapter() => _RedirectRules.dartIo,
+      // The Kotlin client sends the headers that are strings: a cookie header left empty (null) is no session.
+      KotlinHttpClientAdapter() =>
+        options.extra[singleAttemptHttpRequestKey] == true ||
+                !options.headers.entries.any((e) => e.value is String && _isSessionHeader(e.key))
+            ? null
+            : _RedirectRules.okHttp,
+      _ => null,
+    };
+  }
+
   /// Whether a hop to [hop] of a request asked for [origin] may carry the session headers: the same port, on the same
   /// host or on the forum's hosts both ([UriOriginExt.isForumHost], `www` or not), and not https turned into http. The
-  /// rule of the Kotlin client of Android (`HttpClient.keepsSession`), which does not look at the port and strips them
-  /// between the forum's two hosts too.
+  /// rule of the Kotlin client of Android (`HttpClient.keepsSession`, [keepsSessionOnAndroid]), which does not look
+  /// at the port and strips them between the forum's two hosts too.
   @visibleForTesting
   static bool keepsSession(Uri origin, Uri hop) =>
       origin.port == hop.port &&
       (origin.host.toLowerCase() == hop.host.toLowerCase() || (origin.isForumHost && hop.isForumHost)) &&
       (hop.scheme == 'https' || origin.scheme != 'https');
 
-  /// Fetch [options] following its redirects one hop at a time, the way dart:io follows them itself (a GET or HEAD
-  /// on 301, 302, 303, 307 and 308; a POST only on 303, read with a GET; at most [RequestOptions.maxRedirects] hops),
-  /// but a hop that [keepsSession] refuses, and every hop after it, goes without the session headers and the
-  /// `Set-Cookie` of its answer is dropped.
+  /// [keepsSession] as the Kotlin client of Android judged it while it followed the redirects itself
+  /// (`HttpClient.keepsSession`): the same host, and not https turned into http.
+  @visibleForTesting
+  static bool keepsSessionOnAndroid(Uri origin, Uri hop) =>
+      origin.host.toLowerCase() == hop.host.toLowerCase() && (hop.scheme == 'https' || origin.scheme != 'https');
+
+  /// Fetch [options] following its redirects one hop at a time, the way the platform's transport follows them itself
+  /// ([rules]), but a hop that [keepsSession] refuses, and every hop after it, goes without the session headers and
+  /// the `Set-Cookie` of its answer is dropped.
   ///
-  /// dart:io copies every header to the next hop, `Cookie` and `Authorization` only to the same host (or a parent
-  /// domain of it) on the same scheme and port: the app's `X-Tsdmapp-*` went to any host a redirect named, in clear
-  /// text over http too. Nothing is sent twice: the body only goes with the first hop, a POST answered otherwise than
-  /// 303 is the answer, and a request that must not be repeated follows no redirect at all.
+  /// * dart:io ([_RedirectRules.dartIo]): a GET or HEAD on 301, 302, 303, 307 and 308; a POST only on 303, read with
+  ///   a GET; at most [RequestOptions.maxRedirects] hops. It copies every header to the next hop, `Cookie` and
+  ///   `Authorization` only to the same host (or a parent domain of it) on the same scheme and port: the app's
+  ///   `X-Tsdmapp-*` went to any host a redirect named, in clear text over http too.
+  /// * OkHttp, the Kotlin client of Android ([_RedirectRules.okHttp]): a GET on 300 to 303, 307 and 308; a POST on
+  ///   300 to 303 read with a GET, without its body and its `Content-Type`, on 307 and 308 posted again as it is; at
+  ///   most 20 hops; a redirect without a `Location` is the answer. The Kotlin client is asked for no redirect
+  ///   (`followRedirects` of the channel) and each hop goes through it as a request of its own: it kept the session
+  ///   headers on the host asked for only ([keepsSessionOnAndroid]), which holds here.
   ///
-  /// The time limits of [options] hold for each hop, where dart:io held them for the whole chain.
+  /// Nothing is sent twice but the POST a 307 or 308 asks again on Android, as OkHttp sent it: the body only goes
+  /// with the first hop otherwise, and a request that must not be repeated follows no redirect at all.
+  ///
+  /// Each hop leaves through the transport under this one, which signs it for its own url and time
+  /// ([RequestSignTransport]). The time limits of [options] hold for each hop, where dart:io held them for the whole
+  /// chain.
   Future<ResponseBody> _fetchFollowing(
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
+    _RedirectRules rules,
   ) async {
+    final okHttp = rules == _RedirectRules.okHttp;
     final origin = options.uri;
     final redirects = <RedirectRecord>[];
-    var hop = options.copyWith(followRedirects: false);
+    final maxRedirects = okHttp ? _okHttpMaxFollowUps : options.maxRedirects;
+    var hop = options.copyWith(
+      followRedirects: false,
+      extra: {...options.extra, if (okHttp) kotlinNoRedirectKey: true},
+    );
     var stream = requestStream;
     var keeps = true;
     while (true) {
@@ -773,14 +821,22 @@ final class PlainTransportGuard implements HttpClientAdapter {
       final method = hop.method.toUpperCase();
       final location = body.headers[HttpHeaders.locationHeader]?.firstOrNull;
       final follows = switch (method) {
-        'GET' || 'HEAD' => const {301, 302, 303, 307, 308}.contains(status),
-        'POST' => status == HttpStatus.seeOther,
+        'GET' || 'HEAD' => (okHttp ? const {300, 301, 302, 303, 307, 308} : const {301, 302, 303, 307, 308}).contains(
+          status,
+        ),
+        'POST' => okHttp ? const {300, 301, 302, 303, 307, 308}.contains(status) : status == HttpStatus.seeOther,
         _ => false,
       };
       if (!keeps) {
         body.headers.remove(HttpHeaders.setCookieHeader);
       }
-      if (!follows) {
+      // OkHttp answers a redirect it cannot follow (no `Location`, not a url of http or https) as it is.
+      final target = location == null
+          ? null
+          : okHttp
+          ? _resolve(hop.uri, location)
+          : hop.uri.resolve(location);
+      if (!follows || (okHttp && target == null)) {
         return ResponseBody(
           body.stream,
           status,
@@ -790,32 +846,40 @@ final class PlainTransportGuard implements HttpClientAdapter {
           redirects: redirects,
         );
       }
-      if (location == null) {
+      if (target == null) {
         unawaited(body.stream.listen(null, onError: (_) {}, cancelOnError: true).cancel());
         throw RedirectException('Server response has no Location header for redirect', [
           for (final r in redirects) _Redirect(r),
         ]);
       }
       await _drain(body, hop, cancelFuture);
-      final target = hop.uri.resolve(location);
-      final nextMethod = status == HttpStatus.seeOther && method == 'POST' ? 'GET' : method;
-      if (redirects.length >= options.maxRedirects) {
+      // OkHttp posts again on 307 and 308; anything else a POST is redirected by is read with a GET.
+      final keepsBody = okHttp && method == 'POST' && (status == 307 || status == 308);
+      final nextMethod = method == 'POST' && !keepsBody ? 'GET' : method;
+      if (redirects.length >= maxRedirects) {
         throw RedirectException('Redirect limit exceeded', [for (final r in redirects) _Redirect(r)]);
       }
       hop = hop.copyWith(path: '$target', method: nextMethod, queryParameters: <String, dynamic>{});
-      // No body goes with a later hop, as dart:io sends it (`contentLength = 0`): a length left here would have the
-      // server wait for a body that never comes.
-      hop.headers.removeWhere((key, _) {
-        final k = key.toLowerCase();
-        return k == HttpHeaders.contentLengthHeader || k == HttpHeaders.transferEncodingHeader;
-      });
+      if (!keepsBody) {
+        // No body goes with a later hop, as dart:io sends it (`contentLength = 0`): a length left here would have the
+        // server wait for a body that never comes. OkHttp drops the type of the body with it.
+        hop.headers.removeWhere((key, _) {
+          final k = key.toLowerCase();
+          return k == HttpHeaders.contentLengthHeader ||
+              k == HttpHeaders.transferEncodingHeader ||
+              (okHttp && method == 'POST' && k == HttpHeaders.contentTypeHeader);
+        });
+        if (okHttp && method == 'POST') {
+          hop.data = null;
+        }
+      }
       stream = null;
       // The forum over http goes over https here too: the session is judged on the url sent.
       guard(hop);
       if (redirects.any((r) => r.location == hop.uri)) {
         throw RedirectException('Redirect loop detected', [for (final r in redirects) _Redirect(r)]);
       }
-      keeps = keeps && keepsSession(origin, hop.uri);
+      keeps = keeps && (okHttp ? keepsSessionOnAndroid(origin, hop.uri) : keepsSession(origin, hop.uri));
       if (!keeps) {
         hop.headers.removeWhere((key, _) => _isSessionHeader(key));
       }
@@ -823,6 +887,19 @@ final class PlainTransportGuard implements HttpClientAdapter {
       // (`www.` to `img.`, or back from another host), which the site would take for a browser's otherwise.
       markTsdmAppClientHop(hop);
       redirects.add(RedirectRecord(status, nextMethod, hop.uri));
+    }
+  }
+
+  /// How many redirects OkHttp follows for one call.
+  static const _okHttpMaxFollowUps = 20;
+
+  /// Where a redirect of [from] to [location] goes; null when [location] is no url of http or https.
+  static Uri? _resolve(Uri from, String location) {
+    try {
+      final target = from.resolve(location);
+      return target.scheme == 'http' || target.scheme == 'https' ? target : null;
+    } on FormatException {
+      return null;
     }
   }
 
@@ -882,6 +959,16 @@ final class PlainTransportGuard implements HttpClientAdapter {
       return k == 'cookie' || k.startsWith('x-tsdmapp-');
     });
   }
+}
+
+/// Whose rules [PlainTransportGuard] follows the redirects of a request by: those of the transport that would
+/// follow them otherwise.
+enum _RedirectRules {
+  /// dart:io's `HttpClient`.
+  dartIo,
+
+  /// OkHttp's, the Kotlin client of Android.
+  okHttp,
 }
 
 /// A hop of [RedirectException] ([PlainTransportGuard]), as dart:io names its hops.
