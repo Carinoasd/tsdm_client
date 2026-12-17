@@ -2,7 +2,8 @@
 /// them in the browser (app.js `store('sort')`, `store('editing')`):
 ///
 /// - Chosen on a wall, they come back at the next run for the same account; another account gets the defaults, also
-///   when it logs in during the run; R18 covers start blurred at every run.
+///   when it logs in during the run (also on a work page, whose toggle is then kept for the new account); R18 covers
+///   start blurred at every run.
 /// - The store: a file per account, never read for another; a file that does not parse, of another format or
 ///   account, or with an order it does not know gives the defaults; a guest keeps nothing.
 library;
@@ -27,6 +28,10 @@ import 'fixtures/bgmindex_pages.dart';
 Finder _poster(Object sid) => find.byKey(ValueKey('bgmindex-poster-$sid'));
 
 const _editor = ValueKey<String>('bgmindex-wall-editor');
+
+const _workManage = ValueKey<String>('bgmindex-work-manage');
+
+bool? _isSelected(WidgetTester tester, Key key) => tester.widget<IconButton>(find.byKey(key)).isSelected;
 
 void main() {
   setUpAll(() async {
@@ -124,6 +129,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(byScore(tester), isTrue);
     expect(find.byKey(_editor), findsOneWidget);
+  });
+
+  testWidgets('an account change on a work page: its manage mode is the new account\'s, and kept for it', (
+    tester,
+  ) async {
+    final forum = BgmFakeForum(wall: bgmEditorWall);
+    final app = BgmTestApp(forum);
+    await app.pump(
+      tester,
+      (repo) => BgmIndexWallPage(
+        fid: 10,
+        repository: repo,
+        dataSaver: DataSaverMode.always,
+        currentUid: () => forum.uid,
+      ),
+      currentUid: () => forum.uid,
+    );
+    await tester.tap(find.byKey(const ValueKey('bgmindex-wall-manage')));
+    await tester.pumpAndSettle();
+    await tester.tap(_poster(5001));
+    await tester.pumpAndSettle();
+    expect(_isSelected(tester, _workManage), isTrue);
+
+    // 1001 logs in on the work page (the wall under it starts over only once it shows again).
+    app.auth.switchTo(1001);
+    await tester.pumpAndSettle();
+    expect(_isSelected(tester, _workManage), isFalse, reason: "1001's default, not 1000's choice");
+
+    await tester.tap(find.byKey(_workManage));
+    await tester.pumpAndSettle();
+    await store.pending;
+    expect((await store.load(1001))?.manage, isTrue, reason: "kept for 1001");
+    expect((await store.load(1000))?.manage, isTrue, reason: "1000's choice untouched");
   });
 
   test('a choice made while the kept ones are read is not undone', () async {

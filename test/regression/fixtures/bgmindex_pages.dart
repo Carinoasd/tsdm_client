@@ -141,11 +141,13 @@ final class BgmTestApp {
 
   /// Show [home] (built with what makes the forum's repository of the account logged in, and no picture loaded), forum
   /// text in the script [chineseDisplay] (its dictionary set by the test with `ChineseDisplay.instance.useConverters`).
+  /// The pages the router builds take the account of their wall choices from [currentUid] (the app's otherwise).
   Future<void> pump(
     WidgetTester tester,
     Widget Function(BgmIndexRepository Function() repo) home, {
     AppLocale locale = AppLocale.zhCn,
     ChineseDisplayMode chineseDisplay = ChineseDisplayMode.off,
+    int Function()? currentUid,
   }) async {
     LocaleSettings.setLocaleSync(locale);
     tester.view.physicalSize = const Size(800, 2400);
@@ -164,6 +166,7 @@ final class BgmTestApp {
             initialData: state.extra,
             repository: repo,
             dataSaver: DataSaverMode.always,
+            currentUid: currentUid,
           ),
         ),
         GoRoute(
@@ -174,6 +177,7 @@ final class BgmTestApp {
             initialFilter: state.extra,
             repository: repo,
             dataSaver: DataSaverMode.always,
+            currentUid: currentUid,
           ),
         ),
         for (final path in [

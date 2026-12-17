@@ -14,6 +14,7 @@ import 'package:tsdm_client/features/bgmindex/widgets/wall_cover.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_labels.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/work_sections.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/work_summary.dart';
+import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
@@ -40,6 +41,7 @@ class BgmIndexWorkPage extends StatefulWidget {
     this.initialData,
     this.repository,
     this.dataSaver,
+    this.currentUid,
     super.key,
   });
 
@@ -58,6 +60,10 @@ class BgmIndexWorkPage extends StatefulWidget {
 
   /// Injected for tests; the setting otherwise.
   final DataSaverMode? dataSaver;
+
+  /// Injected for tests: the account whose manage mode is brought back ([BgmIndexWallMemory.restore]); the account
+  /// logged in otherwise.
+  final int Function()? currentUid;
 
   @override
   State<BgmIndexWorkPage> createState() => _BgmIndexWorkPageState();
@@ -160,6 +166,15 @@ class _BgmIndexWorkState extends State<_BgmIndexWork> {
   @override
   void initState() {
     super.initState();
+    // The manage mode is the account's, as on the wall: after an account change the wall under this page starts over
+    // only once it shows again, so this page brings back the new account's choices itself (once per account: the page
+    // is made anew for each), or its toggle would be kept for the account before. The account before's are set back
+    // at once, before the first frame.
+    unawaited(
+      BgmIndexWallMemory.restore(page.currentUid?.call() ?? currentLoginUid()).then((changed) {
+        if (changed && mounted) setState(() {});
+      }),
+    );
     final data = page.initialData;
     if (data case BgmIndexWorkData(:final type, :final readAt)) {
       _type = type;
