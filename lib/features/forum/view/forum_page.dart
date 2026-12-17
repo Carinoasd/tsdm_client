@@ -15,6 +15,7 @@ import 'package:tsdm_client/features/authentication/widgets/account_reload_scope
 import 'package:tsdm_client/features/batch_rate/models/batch_rate.dart';
 import 'package:tsdm_client/features/batch_rate/utils/batch_rate_access.dart';
 import 'package:tsdm_client/features/batch_rate/view/batch_rate_confirm_page.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/wall_forum_entry.dart';
 import 'package:tsdm_client/features/blocking/utils/block_filter.dart';
 import 'package:tsdm_client/features/favorite/utils/forum_favorite_action.dart';
 import 'package:tsdm_client/features/forum/bloc/forum_bloc.dart';
@@ -144,6 +145,9 @@ class _ForumPageState extends State<ForumPage> with SingleTickerProviderStateMix
   /// The account logged in moderates this forum, as the forum says: its moderation queue is offered, and the threads
   /// can be picked to be managed together.
   bool _moderates = false;
+
+  /// Whether the forum has a poster wall of the Bangumi index plugin, asked once the forum loaded.
+  final _bgmIndex = BgmIndexForumEntry();
 
   /// The threads picked in the thread tab (tids), null when not picking.
   Set<String>? _picked;
@@ -601,6 +605,7 @@ class _ForumPageState extends State<ForumPage> with SingleTickerProviderStateMix
           description: context.t.forumPage.copyFid(fid: widget.fid),
           onSelected: () async => copyToClipboard(context, widget.fid),
         ),
+        ?bgmIndexMenuItem(context, fid: int.tryParse(widget.fid) ?? 0, access: _bgmIndex.access),
         if (_moderates)
           MenuCustomItem(
             icon: Icons.fact_check_outlined,
@@ -1159,6 +1164,14 @@ class _ForumPageState extends State<ForumPage> with SingleTickerProviderStateMix
           BlocListener<ForumBloc, ForumState>(
             listenWhen: (prev, curr) => prev.status != curr.status && curr.status == ForumStatus.success,
             listener: (context, state) => _askModerator(context),
+          ),
+          // The poster wall is offered when the index plugin answers that the forum is indexed. Not awaited: the page
+          // never waits for it.
+          BlocListener<ForumBloc, ForumState>(
+            listenWhen: (prev, curr) => prev.status != curr.status && curr.status == ForumStatus.success,
+            listener: (context, state) => _bgmIndex.ask(widget.fid).then((changed) {
+              if (changed && mounted) setState(() {});
+            }).ignore(),
           ),
           // A refresh that failed keeps the threads on screen and says so.
           BlocListener<ForumBloc, ForumState>(

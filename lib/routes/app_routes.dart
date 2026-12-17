@@ -488,6 +488,7 @@ final List<RouteBase> _appRoutes = [
     builder: (state) => BgmIndexWallPage(
       fid: int.tryParse(state.pathParameters['fid'] ?? '') ?? 0,
       typeId: int.tryParse(state.uri.queryParameters['typeid'] ?? ''),
+      initialFilter: state.extra,
     ),
   ),
   AppRoute(
