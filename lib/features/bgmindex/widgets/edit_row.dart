@@ -88,11 +88,17 @@ class BgmIndexEditSubjectChip extends StatelessWidget {
   }
 }
 
+/// From this width on the rows show their check boxes at all times, as the web page's rows do (a window with a mouse,
+/// where a long press is no habit); narrower, selecting starts with a long press.
+const double bgmIndexEditAlwaysCheckWidth = 1000;
+
 /// A thread of a tab of the editor, as the web page's `L.row` shows it: its title (opening the thread), id, forum,
 /// author and date, the names the plugin read from the title, why the plugin doubts it, its subjects or best
 /// candidate, and the actions of its tab.
 ///
-/// A long press starts selecting; while selecting a tap selects.
+/// A long press starts selecting (its hint says so to a screen reader); while selecting a tap selects. With
+/// [alwaysCheck] the check box shows before selecting too, and checking it starts selecting. The row the keyboard
+/// points at ([current]) is marked with a bar on its start edge, as the web page's `.m-row.cur`.
 class BgmIndexEditRow extends StatelessWidget {
   /// Constructor.
   const BgmIndexEditRow({
@@ -109,6 +115,7 @@ class BgmIndexEditRow extends StatelessWidget {
     required this.onConfirm,
     required this.onExclude,
     required this.onRequeue,
+    this.alwaysCheck = false,
     super.key,
   });
 
@@ -129,6 +136,9 @@ class BgmIndexEditRow extends StatelessWidget {
 
   /// The keyboard points at it.
   final bool current;
+
+  /// Show the check box before selecting too (a wide window).
+  final bool alwaysCheck;
 
   /// Select it or not.
   final VoidCallback onToggle;
@@ -193,105 +203,126 @@ class BgmIndexEditRow extends StatelessWidget {
           : current
           ? colorScheme.surfaceContainerHigh
           : colorScheme.surface,
-      child: InkWell(
-        onLongPress: onToggle,
-        onTap: selecting ? onToggle : null,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (selecting)
-                Checkbox(
-                  key: ValueKey('bgm-edit-check-${row.tid}'),
-                  value: selected,
-                  semanticLabel: subject,
-                  onChanged: (_) => onToggle(),
-                ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      link: true,
-                      child: InkWell(
-                        key: ValueKey('bgm-edit-title-${row.tid}'),
-                        onTap: selecting ? onToggle : onOpenThread,
-                        child: Text(subject, style: textTheme.titleSmall?.copyWith(color: colorScheme.primary)),
-                      ),
+      child: Semantics(
+        onLongPressHint: tr.select,
+        child: InkWell(
+          onLongPress: onToggle,
+          onTap: selecting ? onToggle : null,
+          child: _cursorBar(
+            context,
+            Padding(
+              // The cursor's bar takes its width from the start padding: the row does not shift under it.
+              padding: EdgeInsetsDirectional.fromSTEB(current && !selected ? 9 : 12, 8, 12, 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (selecting || alwaysCheck)
+                    Checkbox(
+                      key: ValueKey('bgm-edit-check-${row.tid}'),
+                      value: selected,
+                      semanticLabel: subject,
+                      onChanged: (_) => onToggle(),
                     ),
-                    const SizedBox(height: 2),
-                    Text(meta, style: textTheme.bodySmall),
-                    if (parsed != null) Text(parsed, style: textTheme.bodySmall),
-                    if (row.doubts.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: [
-                          for (final doubt in row.doubts)
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: colorScheme.errorContainer,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                child: Text(
-                                  context.displayText(doubt),
-                                  style: textTheme.labelSmall?.copyWith(color: colorScheme.onErrorContainer),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                    if (subjects.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: subjects,
-                      ),
-                    ],
-                    // While selecting, the bar at the bottom acts on the selection: the row's own actions step aside.
-                    if (!selecting)
-                      Wrap(
-                        spacing: 4,
-                        children: [
-                          TextButton(
-                            key: ValueKey('bgm-edit-assign-${row.tid}'),
-                            onPressed: onAssign,
-                            child: Text(tr.assignRow),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // While selecting a tap on the title selects: no link to a screen reader then.
+                        Semantics(
+                          link: !selecting,
+                          child: InkWell(
+                            key: ValueKey('bgm-edit-title-${row.tid}'),
+                            onTap: selecting ? onToggle : onOpenThread,
+                            child: Text(subject, style: textTheme.titleSmall?.copyWith(color: colorScheme.primary)),
                           ),
-                          if (tab == BgmIndexEditTab.doubt)
-                            TextButton(
-                              key: ValueKey('bgm-edit-confirm-${row.tid}'),
-                              onPressed: onConfirm,
-                              child: Text(tr.confirmRow),
-                            ),
-                          if (tab == BgmIndexEditTab.excluded)
-                            TextButton(
-                              key: ValueKey('bgm-edit-requeue-${row.tid}'),
-                              onPressed: onRequeue,
-                              child: Text(tr.restoreRow),
-                            )
-                          else
-                            TextButton(
-                              key: ValueKey('bgm-edit-exclude-${row.tid}'),
-                              onPressed: onExclude,
-                              child: Text(t.actions.exclude),
-                            ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(meta, style: textTheme.bodySmall),
+                        if (parsed != null) Text(parsed, style: textTheme.bodySmall),
+                        if (row.doubts.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: [
+                              for (final doubt in row.doubts)
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.errorContainer,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                    child: Text(
+                                      context.displayText(doubt),
+                                      style: textTheme.labelSmall?.copyWith(color: colorScheme.onErrorContainer),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ],
-                      ),
-                  ],
-                ),
+                        if (subjects.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: subjects,
+                          ),
+                        ],
+                        // While selecting, the bar at the bottom acts on the selection: the row's own actions step aside.
+                        if (!selecting)
+                          Wrap(
+                            spacing: 4,
+                            children: [
+                              TextButton(
+                                key: ValueKey('bgm-edit-assign-${row.tid}'),
+                                onPressed: onAssign,
+                                child: Text(tr.assignRow),
+                              ),
+                              if (tab == BgmIndexEditTab.doubt)
+                                TextButton(
+                                  key: ValueKey('bgm-edit-confirm-${row.tid}'),
+                                  onPressed: onConfirm,
+                                  child: Text(tr.confirmRow),
+                                ),
+                              if (tab == BgmIndexEditTab.excluded)
+                                TextButton(
+                                  key: ValueKey('bgm-edit-requeue-${row.tid}'),
+                                  onPressed: onRequeue,
+                                  child: Text(tr.restoreRow),
+                                )
+                              else
+                                TextButton(
+                                  key: ValueKey('bgm-edit-exclude-${row.tid}'),
+                                  onPressed: onExclude,
+                                  child: Text(t.actions.exclude),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  /// [child] with the bar of the keyboard's cursor on its start edge while the row is [current] (and not selected,
+  /// whose own colour says more).
+  Widget _cursorBar(BuildContext context, Widget child) {
+    if (!current || selected) return child;
+    return DecoratedBox(
+      key: ValueKey('bgm-edit-cursor-${row.tid}'),
+      decoration: BoxDecoration(
+        border: BorderDirectional(start: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3)),
+      ),
+      child: child,
     );
   }
 }

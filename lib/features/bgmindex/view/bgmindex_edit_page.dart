@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
@@ -13,6 +14,7 @@ import 'package:tsdm_client/features/bgmindex/widgets/edit_log.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/edit_row.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/edit_scope.dart';
 import 'package:tsdm_client/features/keyboard/utils/focus_through_reload.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
 import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -63,6 +65,12 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
   final FocusNode _keys = FocusNode(debugLabel: 'BgmIndexEditPage.keys');
   final FocusNode _previous = FocusNode(debugLabel: 'BgmIndexEditPage.previous');
   final FocusNode _next = FocusNode(debugLabel: 'BgmIndexEditPage.next');
+
+  /// Holds the selection bar: whether one of its buttons has the focus.
+  final FocusNode _bar = FocusNode(debugLabel: 'BgmIndexEditPage.bar', canRequestFocus: false, skipTraversal: true);
+
+  /// The list of the tab: another page starts at its top.
+  final ScrollController _listScroll = ScrollController();
   final Map<int, GlobalKey> _rowKeys = {};
 
   /// Batches of the log being undone: a second press of the same undo is ignored.
@@ -84,6 +92,8 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
     _keys.dispose();
     _previous.dispose();
     _next.dispose();
+    _bar.dispose();
+    _listScroll.dispose();
     _scope.dispose();
     super.dispose();
   }
@@ -95,19 +105,46 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
     }
   }
 
-  /// Load the tab again after a write; the focus of a control the new rows may take away falls to the page.
+  /// Load the tab again after a write; the focus of a control the new rows may take away falls to the page's keys.
   Future<void> _reload() async {
     if (_scope.disposed) return;
     forgetEarlierFocus();
     await _scope.load(changed: true);
+    _keepKeys();
+  }
+
+  /// Once the frame is built, give the page's keys the focus if it fell above them: a pressed button that went with
+  /// its row, its selection bar or its log entry leaves the focus on the route (or the page's actions), where the web
+  /// page's keys (j/k, x, e, …) no longer reach [_onKey] (`mod.js` listens on the document: they always work there).
+  void _keepKeys() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => scheduleMicrotask(() {
+        if (!mounted) return;
+        final focus = FocusManager.instance.primaryFocus;
+        if (focus == null || _keys.ancestors.contains(focus)) _keys.requestFocus();
+      }),
+    );
+  }
+
+  /// Show page [page] of the tab from its top (the web page scrolls to the list's top): the pager sits under the
+  /// rows, and the new page's first rows would be out of view. A reload of the same page keeps its place.
+  Future<void> _turnPage(int page) async {
+    await _scope.setPage(page);
+    if (mounted && _listScroll.hasClients) _listScroll.jumpTo(0);
   }
 
   /// Send [write] for threads [tids] once, tell what it came to with its undo, and read the tab again.
   Future<void> _write(_Write write, List<int> tids) async {
     final scope = _scope;
-    if (scope.writing || tids.isEmpty) return;
-    scope.writing = true;
+    if (tids.isEmpty) return;
     final t = context.t;
+    if (scope.writing) {
+      // One write at a time: a second swipe or press springs back; say so, or it looks done.
+      bgmIndexTell(t.bgmIndex.edit.busyWriting);
+      return;
+    }
+    scope.writing = true;
     final label = switch (write) {
       _Write.best => t.bgmIndex.actions.best,
       _Write.exclude => t.bgmIndex.actions.exclude,
@@ -123,7 +160,11 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
         _Write.requeue => repository.requeue(tids),
         _Write.confirm => repository.confirm(tids),
       };
-      if (!scope.disposed) scope.cancelSelection();
+      if (!scope.disposed) {
+        // The bar goes with the selection: a focused button of it hands the focus to the page's keys first.
+        if (_bar.hasFocus) _keys.requestFocus();
+        scope.cancelSelection();
+      }
       bgmIndexTellWrite(
         t: t,
         message: t.bgmIndex.edit.done(action: label, n: result.count),
@@ -255,7 +296,12 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
     _keys.requestFocus();
     final rows = _scope.rows;
     if (_scope.cursor < 0 || _scope.cursor >= rows.length) return;
-    final rowContext = _rowKeys[rows[_scope.cursor].tid]?.currentContext;
+    final row = rows[_scope.cursor];
+    // The focus stays on the page's keys: a screen reader hears which thread the cursor is on from this.
+    unawaited(
+      SemanticsService.sendAnnouncement(View.of(context), context.displayText(row.subject), Directionality.of(context)),
+    );
+    final rowContext = _rowKeys[row.tid]?.currentContext;
     if (rowContext != null) {
       unawaited(Scrollable.ensureVisible(rowContext, alignment: 0.5, duration: const Duration(milliseconds: 120)));
     }
@@ -298,8 +344,16 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
                 )
               : null,
         ),
-        // Focused first, so the keys work from the start; a tap on a control takes the focus from it as usual.
-        body: Focus(focusNode: _keys, autofocus: true, onKeyEvent: _onKey, child: _body(context)),
+        // The app's page keys: F5 and Ctrl+R read the tab again, N and P turn its page. The web page's own keys (j/k,
+        // space, e, Enter, x) are the page's [_onKey], below them, so they come first.
+        body: KeyboardPageActions(
+          active: ready,
+          onRefresh: () => unawaited(scope.load()),
+          onNextPage: () => unawaited(_turnPage(scope.page + 1)),
+          onPreviousPage: () => unawaited(_turnPage(scope.page - 1)),
+          // Focused first, so the keys work from the start; a tap on a control takes the focus from it as usual.
+          child: Focus(focusNode: _keys, autofocus: true, onKeyEvent: _onKey, child: _body(context)),
+        ),
         bottomNavigationBar: ready && scope.selecting && scope.tab != BgmIndexEditTab.log
             ? _selectionBar(context)
             : null,
@@ -366,7 +420,7 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
     return Column(
       children: [
         _toolbar(context),
-        SizedBox(height: 2, child: scope.loading ? const LinearProgressIndicator() : null),
+        SizedBox(height: 2, child: scope.loading || scope.writing ? const LinearProgressIndicator() : null),
         Expanded(child: _content(context)),
       ],
     );
@@ -461,17 +515,27 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
         children.add(_row(context, row, index));
       }
     }
+    final pager = _pager(context);
     if (children.isEmpty) {
       return RefreshIndicator(
         onRefresh: scope.load,
-        child: AppStateView(message: isLog ? tr.emptyLog : tr.empty),
+        child: pager == null
+            ? AppStateView(message: isLog ? tr.emptyLog : tr.empty)
+            // An empty page of several (another editor shrank the list meanwhile): the pager stays to leave it.
+            : ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  AppStateView(message: isLog ? tr.emptyLog : tr.empty, scrollable: false),
+                  pager,
+                ],
+              ),
       );
     }
-    final pager = _pager(context);
     return RefreshIndicator(
       onRefresh: scope.load,
       child: ListView(
         key: PageStorageKey('bgm-edit-list-${scope.tab.name}'),
+        controller: _listScroll,
         physics: const AlwaysScrollableScrollPhysics(),
         children: [...children, ?pager],
       ),
@@ -527,6 +591,7 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
               selecting: scope.selecting,
               selected: scope.selected.contains(row.tid),
               current: scope.cursor == index,
+              alwaysCheck: MediaQuery.sizeOf(context).width >= bgmIndexEditAlwaysCheckWidth,
               onToggle: () => scope.toggle(row.tid),
               onOpenThread: () => unawaited(_openThread(row.tid)),
               onOpenSubject: (sid) => unawaited(_openSubject(sid)),
@@ -562,7 +627,7 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
               tooltip: tr.previousPage,
               icon: const Icon(Icons.chevron_left),
               onPressed: () => unawaited(
-                turnPageFromPager(pressed: _previous, other: _next, load: () => scope.setPage(scope.page - 1)),
+                turnPageFromPager(pressed: _previous, other: _next, load: () => _turnPage(scope.page - 1)),
               ),
             ),
             Text(tr.pageOf(page: scope.page, pages: pages)),
@@ -572,7 +637,7 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
               tooltip: tr.nextPage,
               icon: const Icon(Icons.chevron_right),
               onPressed: () => unawaited(
-                turnPageFromPager(pressed: _next, other: _previous, load: () => scope.setPage(scope.page + 1)),
+                turnPageFromPager(pressed: _next, other: _previous, load: () => _turnPage(scope.page + 1)),
               ),
             ),
             const SizedBox(width: 12),
@@ -596,67 +661,70 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
         if (r.best != null && r.links.isEmpty) r.tid,
     ];
     // Not a BottomAppBar: its fixed height would cut the second line the actions take on a narrow phone.
-    return Material(
-      key: const ValueKey('bgm-edit-selection-bar'),
-      elevation: 3,
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              IconButton(
-                key: const ValueKey('bgm-edit-cancel-selection'),
-                tooltip: tr.cancelSelection,
-                icon: const Icon(Icons.close),
-                onPressed: _endSelection,
-              ),
-              Text(tr.selected(n: tids.length), key: const ValueKey('bgm-edit-selected')),
-              IconButton(
-                key: const ValueKey('bgm-edit-select-all'),
-                tooltip: tr.selectAll,
-                icon: const Icon(Icons.select_all),
-                onPressed: () {
-                  // Every row already selected: this takes them all off and the bar goes, this button with it.
-                  if (scope.rows.every((r) => scope.selected.contains(r.tid))) _keys.requestFocus();
-                  scope.toggleAll();
-                },
-              ),
-              // The web page's first action on a selection, on every tab.
-              FilledButton(
-                key: const ValueKey('bgm-edit-batch-assign'),
-                onPressed: () => unawaited(_assignSelected(selected)),
-                child: Text(tr.assignBatch),
-              ),
-              if ((tab == BgmIndexEditTab.unmatched || tab == BgmIndexEditTab.pending) && bestTids.isNotEmpty)
-                FilledButton.tonal(
-                  key: const ValueKey('bgm-edit-batch-best'),
-                  onPressed: () => unawaited(_write(_Write.best, bestTids)),
-                  child: Text(t.actions.best),
+    return Focus(
+      focusNode: _bar,
+      child: Material(
+        key: const ValueKey('bgm-edit-selection-bar'),
+        elevation: 3,
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                IconButton(
+                  key: const ValueKey('bgm-edit-cancel-selection'),
+                  tooltip: tr.cancelSelection,
+                  icon: const Icon(Icons.close),
+                  onPressed: _endSelection,
                 ),
-              if (tab == BgmIndexEditTab.doubt)
-                FilledButton.tonal(
-                  key: const ValueKey('bgm-edit-batch-confirm'),
-                  onPressed: () => unawaited(_write(_Write.confirm, tids)),
-                  child: Text(t.actions.confirm),
+                Text(tr.selected(n: tids.length), key: const ValueKey('bgm-edit-selected')),
+                IconButton(
+                  key: const ValueKey('bgm-edit-select-all'),
+                  tooltip: tr.selectAll,
+                  icon: const Icon(Icons.select_all),
+                  onPressed: () {
+                    // Every row already selected: this takes them all off and the bar goes, this button with it.
+                    if (scope.rows.every((r) => scope.selected.contains(r.tid))) _keys.requestFocus();
+                    scope.toggleAll();
+                  },
                 ),
-              if (tab == BgmIndexEditTab.excluded)
-                FilledButton.tonal(
-                  key: const ValueKey('bgm-edit-batch-requeue'),
-                  onPressed: () => unawaited(_write(_Write.requeue, tids)),
-                  child: Text(tr.restoreBatch),
-                )
-              else
-                FilledButton.tonal(
-                  key: const ValueKey('bgm-edit-batch-exclude'),
-                  onPressed: () => unawaited(_write(_Write.exclude, tids)),
-                  child: Text(t.actions.exclude),
+                // The web page's first action on a selection, on every tab.
+                FilledButton(
+                  key: const ValueKey('bgm-edit-batch-assign'),
+                  onPressed: () => unawaited(_assignSelected(selected)),
+                  child: Text(tr.assignBatch),
                 ),
-            ],
+                if ((tab == BgmIndexEditTab.unmatched || tab == BgmIndexEditTab.pending) && bestTids.isNotEmpty)
+                  FilledButton.tonal(
+                    key: const ValueKey('bgm-edit-batch-best'),
+                    onPressed: () => unawaited(_write(_Write.best, bestTids)),
+                    child: Text(t.actions.best),
+                  ),
+                if (tab == BgmIndexEditTab.doubt)
+                  FilledButton.tonal(
+                    key: const ValueKey('bgm-edit-batch-confirm'),
+                    onPressed: () => unawaited(_write(_Write.confirm, tids)),
+                    child: Text(t.actions.confirm),
+                  ),
+                if (tab == BgmIndexEditTab.excluded)
+                  FilledButton.tonal(
+                    key: const ValueKey('bgm-edit-batch-requeue'),
+                    onPressed: () => unawaited(_write(_Write.requeue, tids)),
+                    child: Text(tr.restoreBatch),
+                  )
+                else
+                  FilledButton.tonal(
+                    key: const ValueKey('bgm-edit-batch-exclude'),
+                    onPressed: () => unawaited(_write(_Write.exclude, tids)),
+                    child: Text(t.actions.exclude),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

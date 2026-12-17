@@ -101,8 +101,16 @@ final class BgmIndexEditScope extends ChangeNotifier {
   /// The row the keyboard points at, -1 for none.
   int cursor = -1;
 
-  /// A write is on its way: a second one is ignored meanwhile (buttons stay on, so a focused one keeps its focus).
-  bool writing = false;
+  /// A write is on its way: a second one is ignored meanwhile (buttons stay on, so a focused one keeps its focus), and
+  /// the page shows it is busy.
+  bool get writing => _writing;
+  set writing(bool value) {
+    if (_writing == value) return;
+    _writing = value;
+    _notify();
+  }
+
+  bool _writing = false;
 
   int _generation = 0;
 
@@ -180,7 +188,16 @@ final class BgmIndexEditScope extends ChangeNotifier {
 
   /// Read the shown tab's page again, keeping what is shown until the answer comes. [changed] after a write: a doubt
   /// count read before it is dropped then.
-  Future<void> load({bool changed = false}) async {
+  ///
+  /// A page past the end (the writes emptied the last page, or another editor shrank the list) is read again as the
+  /// last page there is, once: else the tab would say it has no threads while its count says otherwise, with no pager
+  /// to leave it (the plugin answers such a page with no rows and the smaller total).
+  Future<void> load({bool changed = false}) => _load(changed: changed, clamped: false);
+
+  /// The last page of [total] items by [perPage], from 1.
+  static int _lastPage(int total, int perPage) => perPage <= 0 || total <= 0 ? 1 : (total + perPage - 1) ~/ perPage;
+
+  Future<void> _load({required bool changed, required bool clamped}) async {
     if (conf == null) {
       return start();
     }
@@ -197,6 +214,10 @@ final class BgmIndexEditScope extends ChangeNotifier {
           kw: keyword.isEmpty ? null : keyword,
         );
         if (_disposed || generation != _generation) return;
+        if (read.rows.isEmpty && !clamped && page > _lastPage(read.total, read.perPage)) {
+          page = _lastPage(read.total, read.perPage);
+          return _load(changed: changed, clamped: true);
+        }
         list = read;
         log = null;
         // The plugin does not count the doubtful matches; the doubt tab's total is their number. Elsewhere the last
@@ -219,6 +240,10 @@ final class BgmIndexEditScope extends ChangeNotifier {
       } else {
         final read = await repository.log(page: page);
         if (_disposed || generation != _generation) return;
+        if (read.rows.isEmpty && !clamped && page > _lastPage(read.total, read.perPage)) {
+          page = _lastPage(read.total, read.perPage);
+          return _load(changed: changed, clamped: true);
+        }
         log = read;
         list = null;
         selected.clear();

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
@@ -12,6 +13,7 @@ import 'package:tsdm_client/features/bgmindex/widgets/assign_preview.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_scope.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
 import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
@@ -143,6 +145,11 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
   );
   final TextEditingController _query = TextEditingController();
 
+  /// The page itself, focused when it opens: Enter saves while it has the focus (`mod.js`: Enter outside the inputs and
+  /// buttons), Escape leaves. A scope, so a control letting the focus go (the search box on Escape, a button that
+  /// went) leaves it here, where the keys still work, rather than on the route.
+  final FocusScopeNode _keys = FocusScopeNode(debugLabel: 'BgmIndexAssignPage.keys');
+
   /// Something was written for a thread shown before this one (the page went on through the list).
   bool _changedBefore = false;
 
@@ -166,6 +173,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
   @override
   void dispose() {
     _query.dispose();
+    _keys.dispose();
     _scope.dispose();
     super.dispose();
   }
@@ -419,6 +427,22 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
 
   void _search() => unawaited(_scope.search(_query.text));
 
+  /// The web page dialog's keys: Escape leaves (as Back does), Enter saves while no input or button has the focus
+  /// (the page itself has it: as opened, or after the focused control went).
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent || !keyboardShortcutsEnabled) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      unawaited(Navigator.of(context).maybePop());
+      return KeyEventResult.handled;
+    }
+    if ((key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) && _keys.hasPrimaryFocus) {
+      unawaited(_save());
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -433,49 +457,54 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop && !_scope.writing) _close();
         },
-        child: Scaffold(
-          appBar: AppBar(
-            title: Text(_batch ? tr.batchTitle(n: _tids.length) : tr.title),
-            actions: [
-              // Several threads: no one thread to open, and the plugin matches one thread again at a time.
-              if (!_batch)
-                IconButton(
-                  key: const ValueKey('bgm-assign-open-thread'),
-                  tooltip: tr.openThread,
-                  icon: const Icon(Icons.article_outlined),
-                  onPressed: () async => context.pushNamed(ScreenPaths.threadV1, queryParameters: {'tid': '$_tid'}),
-                ),
-              PopupMenuButton<_MenuAction>(
-                key: const ValueKey('bgm-assign-menu'),
-                tooltip: tr.more,
-                onSelected: (action) => unawaited(switch (action) {
-                  _MenuAction.rematch => _rematch(),
-                  _MenuAction.exclude => _exclude(),
-                }),
-                itemBuilder: (context) => [
-                  if (!_batch)
+        child: FocusScope(
+          node: _keys,
+          autofocus: true,
+          onKeyEvent: _onKey,
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(_batch ? tr.batchTitle(n: _tids.length) : tr.title),
+              actions: [
+                // Several threads: no one thread to open, and the plugin matches one thread again at a time.
+                if (!_batch)
+                  IconButton(
+                    key: const ValueKey('bgm-assign-open-thread'),
+                    tooltip: tr.openThread,
+                    icon: const Icon(Icons.article_outlined),
+                    onPressed: () async => context.pushNamed(ScreenPaths.threadV1, queryParameters: {'tid': '$_tid'}),
+                  ),
+                PopupMenuButton<_MenuAction>(
+                  key: const ValueKey('bgm-assign-menu'),
+                  tooltip: tr.more,
+                  onSelected: (action) => unawaited(switch (action) {
+                    _MenuAction.rematch => _rematch(),
+                    _MenuAction.exclude => _exclude(),
+                  }),
+                  itemBuilder: (context) => [
+                    if (!_batch)
+                      PopupMenuItem(
+                        key: const ValueKey('bgm-assign-rematch'),
+                        value: _MenuAction.rematch,
+                        child: ListTile(
+                          leading: const Icon(Icons.auto_fix_high_outlined),
+                          title: Text(t.bgmIndex.actions.rematch),
+                        ),
+                      ),
                     PopupMenuItem(
-                      key: const ValueKey('bgm-assign-rematch'),
-                      value: _MenuAction.rematch,
+                      key: const ValueKey('bgm-assign-exclude'),
+                      value: _MenuAction.exclude,
                       child: ListTile(
-                        leading: const Icon(Icons.auto_fix_high_outlined),
-                        title: Text(t.bgmIndex.actions.rematch),
+                        leading: const Icon(Icons.block_outlined),
+                        title: Text(_batch ? tr.excludeBatch(n: _tids.length) : tr.excludeThread),
                       ),
                     ),
-                  PopupMenuItem(
-                    key: const ValueKey('bgm-assign-exclude'),
-                    value: _MenuAction.exclude,
-                    child: ListTile(
-                      leading: const Icon(Icons.block_outlined),
-                      title: Text(_batch ? tr.excludeBatch(n: _tids.length) : tr.excludeThread),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
+            body: _body(context),
+            bottomNavigationBar: _scope.thread == null && !_batch && _tid == widget.tid ? null : _saveBar(context),
           ),
-          body: _body(context),
-          bottomNavigationBar: _scope.thread == null && !_batch && _tid == widget.tid ? null : _saveBar(context),
         ),
       ),
     );
@@ -680,6 +709,9 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(hintText: tr.searchHint, isDense: true, border: const OutlineInputBorder()),
               onSubmitted: (_) => _search(),
+              // The box keeps the focus after a search, as the web page's does: the next Enter searches again
+              // rather than falling to the page, where it would save.
+              onEditingComplete: () {},
             ),
           ),
           const SizedBox(width: 8),

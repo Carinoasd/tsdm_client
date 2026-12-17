@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_assign_page.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_edit_page.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
@@ -89,7 +90,10 @@ Map<String, Object?> bgmList(
 /// The fake forum.
 final class BgmEditForum {
   /// [page] the editor's page; [answer] the answer of each `op` (null: none came), a list of threads by default.
-  BgmEditForum({String? page, this.answer}) : page = page ?? bgmEditorPage(bgmConf());
+  BgmEditForum({String? page, this.answer, this.hold}) : page = page ?? bgmEditorPage(bgmConf());
+
+  /// Holds the answer of an `op` back until the future it returns completes; null answers at once.
+  Future<void>? Function(String op)? hold;
 
   /// The editor's page.
   String page;
@@ -122,6 +126,8 @@ final class BgmEditForum {
     post: (url, body) async {
       final op = url.substring('${BgmIndexRepository.modUrl}&op='.length);
       posts.add((op, body));
+      final held = hold?.call(op);
+      if (held != null) await held;
       final handler = answer ?? defaultAnswer;
       // As the forum sends it: a text, decoded by the repository.
       return switch (handler(op, body)) {
@@ -147,7 +153,8 @@ final class BgmEditForum {
   };
 }
 
-/// Pump the editor's page of [forum] (route [fid] and [tab]) in an app with the messenger of the snack bars.
+/// Pump the editor's page of [forum] (route [fid] and [tab]) in an app with the messenger of the snack bars; with
+/// [shortcuts], under the app's keyboard shortcuts.
 Future<void> pumpBgmEdit(
   WidgetTester tester,
   BgmEditForum forum, {
@@ -155,6 +162,7 @@ Future<void> pumpBgmEdit(
   String? tab,
   Size size = const Size(900, 1800),
   ChineseDisplayMode chineseDisplay = ChineseDisplayMode.off,
+  bool shortcuts = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -165,6 +173,10 @@ Future<void> pumpBgmEdit(
         mode: chineseDisplay,
         child: MaterialApp(
           scaffoldMessengerKey: snackbarKey,
+          // The app's keys (F5, N, P, …), as the app puts them around every page.
+          builder: shortcuts
+              ? (context, child) => KeyboardShortcutsHost(onSearch: () {}, onSettings: () {}, child: child!)
+              : null,
           home: BgmIndexEditPage(key: UniqueKey(), fid: fid, tab: tab, repository: forum.repository()),
         ),
       ),
