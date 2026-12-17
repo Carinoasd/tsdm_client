@@ -8,7 +8,6 @@ import 'package:tsdm_client/features/authentication/widgets/account_reload_scope
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
-import 'package:tsdm_client/features/bgmindex/view/bgmindex_wall_page.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_controller.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_cover.dart';

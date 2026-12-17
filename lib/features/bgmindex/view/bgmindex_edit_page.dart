@@ -18,11 +18,8 @@ import 'package:tsdm_client/features/bgmindex/widgets/edit_scope.dart';
 import 'package:tsdm_client/features/keyboard/utils/focus_through_reload.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
-import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
-import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
-import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 
@@ -103,9 +100,7 @@ class _BgmIndexEditBody extends StatefulWidget {
 
 class _BgmIndexEditBodyState extends State<_BgmIndexEditBody> with SingleTickerProviderStateMixin {
   late final BgmIndexEditScope _scope = BgmIndexEditScope(
-    repository:
-        widget.page.repository?.call() ??
-        BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid),
+    repository: bgmIndexRepositoryOf(widget.page.repository),
     tab: BgmIndexEditTab.byName(widget.shown.tab) ?? BgmIndexEditTab.unmatched,
     fid: widget.shown.fid,
     keyword: widget.shown.keyword,

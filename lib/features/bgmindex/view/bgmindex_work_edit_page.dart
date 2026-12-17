@@ -11,10 +11,7 @@ import 'package:tsdm_client/features/bgmindex/widgets/assign_item_tile.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/work_edit_move.dart';
-import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
-import 'package:tsdm_client/instance.dart';
-import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 
 /// The names and summaries an editor may set for a work, by the plugin's keys (`bgmindex_manage::OVERRIDE_KEYS`), in
 /// the order of the web page's form.
@@ -73,9 +70,7 @@ class _BgmIndexWorkEditBody extends StatefulWidget {
 }
 
 class _BgmIndexWorkEditBodyState extends State<_BgmIndexWorkEditBody> {
-  late final BgmIndexRepository _repository =
-      widget.page.repository?.call() ??
-      BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid);
+  late final BgmIndexRepository _repository = bgmIndexRepositoryOf(widget.page.repository);
   final Map<String, TextEditingController> _fields = {
     for (final key in workEditOverrideKeys) key: TextEditingController(),
   };

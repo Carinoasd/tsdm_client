@@ -6,7 +6,6 @@ import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dar
 import 'package:tsdm_client/features/bgmindex/widgets/assign_item_tile.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_preview.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_scope.dart';
-import 'package:tsdm_client/features/bgmindex/widgets/assign_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 
@@ -120,7 +119,7 @@ class _WorkEditMovePageState extends State<WorkEditMovePage> {
                             value: scope.limit,
                             underline: const SizedBox.shrink(),
                             items: [
-                              for (final n in assignLimits)
+                              for (final n in BgmIndexRepository.searchLimits)
                                 DropdownMenuItem(
                                   value: n,
                                   child: Text(atr.limitValue(n: n)),

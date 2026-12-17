@@ -4,12 +4,25 @@ import 'package:flutter/material.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
+import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
+import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/shared/models/data_saver_mode.dart';
+import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/failure_view.dart';
+
+/// The data saver setting, off without settings (the tests).
+DataSaverMode bgmIndexDataSaver() => getIt.isRegistered<SettingsRepository>()
+    ? DataSaverMode.fromIndex(getIt.get<SettingsRepository>().currentSettings.dataSaverMode)
+    : DataSaverMode.off;
+
+/// A repository of the account logged in now: [inject] (the tests'), else the account's network client.
+BgmIndexRepository bgmIndexRepositoryOf(BgmIndexRepository Function()? inject) =>
+    inject?.call() ?? BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid);
 
 /// How long the message of a write stays with its undo button (the web page's toast with an undo: 9 seconds).
 const Duration bgmIndexUndoShown = Duration(seconds: 9);

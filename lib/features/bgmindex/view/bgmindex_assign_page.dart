@@ -8,19 +8,15 @@ import 'package:tsdm_client/features/authentication/widgets/account_reload_scope
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
-import 'package:tsdm_client/features/bgmindex/view/bgmindex_wall_page.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_item_tile.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_preview.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_scope.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
-import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
-import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
-import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
 /// Assigning thread [tid] to works, the web page's assignment dialog (`mod.js` `D`) made for touch: the first floor
@@ -169,9 +165,7 @@ class _BgmIndexAssignBodyState extends State<_BgmIndexAssignBody> {
   late final List<int> _next = [...widget.shown.next];
 
   late AssignScope _scope = AssignScope(
-    repository:
-        widget.page.repository?.call() ??
-        BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid),
+    repository: bgmIndexRepositoryOf(widget.page.repository),
     tid: _tid,
   );
   final TextEditingController _query = TextEditingController();
@@ -759,7 +753,7 @@ class _BgmIndexAssignBodyState extends State<_BgmIndexAssignBody> {
               value: scope.limit,
               underline: const SizedBox.shrink(),
               items: [
-                for (final n in assignLimits)
+                for (final n in BgmIndexRepository.searchLimits)
                   DropdownMenuItem(
                     value: n,
                     child: Text(tr.limitValue(n: n)),

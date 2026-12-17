@@ -595,7 +595,7 @@ final class BgmIndexRepository with LoggerMixin {
   Future<BgmIndexModThread> thread(int tid) async =>
       BgmIndexModThread.fromJson(await _mod('thread', {'tid': tid}, write: false));
 
-  /// The limits of [search].
+  /// The limits of [search] (manage.php), in the order the web page offers them (mod.js); the pages list these.
   static const searchLimits = {10, 25, 50, 100};
 
   /// The subjects Bangumi finds for [kw] (`op=search`: a name, a subject id, or a link of a subject), [limit] of

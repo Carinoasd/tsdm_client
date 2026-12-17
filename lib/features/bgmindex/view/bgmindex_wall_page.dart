@@ -11,13 +11,10 @@ import 'package:tsdm_client/features/bgmindex/widgets/wall_controller.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_filter_sheet.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_labels.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_poster.dart';
-import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
-import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
-import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/widgets/failure_view.dart';
 
@@ -72,15 +69,6 @@ class BgmIndexWallPage extends StatefulWidget {
   @override
   State<BgmIndexWallPage> createState() => _BgmIndexWallPageState();
 }
-
-/// The data saver setting, off without settings (the tests).
-DataSaverMode bgmIndexDataSaver() => getIt.isRegistered<SettingsRepository>()
-    ? DataSaverMode.fromIndex(getIt.get<SettingsRepository>().currentSettings.dataSaverMode)
-    : DataSaverMode.off;
-
-/// A repository of the account logged in now: [inject] (the tests'), else the account's network client.
-BgmIndexRepository bgmIndexRepositoryOf(BgmIndexRepository Function()? inject) =>
-    inject?.call() ?? BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid);
 
 class _BgmIndexWallPageState extends State<BgmIndexWallPage> {
   /// The filters, kept when the wall starts over for another account.

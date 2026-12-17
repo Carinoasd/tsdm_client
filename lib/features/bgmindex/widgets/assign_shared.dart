@@ -6,10 +6,7 @@ import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
-/// The search limits the web page offers, its default first in [assignDefaultLimit].
-const List<int> assignLimits = [10, 25, 50, 100];
-
-/// The web page's default search limit (`mod.js`: 25 selected).
+/// The web page's default search limit (`mod.js`: 25 selected), one of [BgmIndexRepository.searchLimits].
 const int assignDefaultLimit = 25;
 
 /// The url of a picture the plugin gives: a Bangumi cover is absolute; an attachment of the first post may be a path

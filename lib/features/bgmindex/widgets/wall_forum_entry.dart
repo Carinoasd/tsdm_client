@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
@@ -41,11 +42,7 @@ final class BgmIndexForumEntry {
   /// asked; neither is anything without a network client (a test of another page).
   Future<bool> ask(String fid) async {
     final id = int.tryParse(fid);
-    final factory =
-        _repository ??
-        (getIt.isRegistered<NetClientProvider>()
-            ? () => BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid)
-            : null);
+    final factory = _repository ?? (getIt.isRegistered<NetClientProvider>() ? () => bgmIndexRepositoryOf(null) : null);
     if (id == null || id <= 0 || factory == null) {
       return false;
     }
