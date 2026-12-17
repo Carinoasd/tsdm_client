@@ -179,6 +179,37 @@ void main() {
       expect(facets.typeAll, 2);
     });
 
+    group('each filter counts its own options without itself', () {
+      // One more work: no date (no year to count, not even an empty one), two threads of the same type (counted once
+      // for the work, as app.js keeps a set of types per work), its own source and audience.
+      final more = _index(
+        [
+          ...subjects,
+          _s(6, cn: '戊', gn: ['原创', '青年向']),
+        ],
+        [
+          ...threads,
+          _t(106, [6], type: 1, lp: 20),
+          _t(107, [6], type: 1, lp: 30),
+        ],
+      );
+      for (final (name, filter, own, expected, kindAll)
+          in <(String, BgmIndexFilter, Object Function(BgmIndexFacets), Object, int)>[
+            // The works of type 2 are 1, 3 and 4; every work still counts for type 1 and type 2.
+            ('type', const BgmIndexFilter(type: 2), (f) => f.types, {1: 3, 2: 3}, 3),
+            ('year', const BgmIndexFilter(year: '2023'), (f) => f.years, {'2021': 1, '2022': 1, '2023': 2}, 2),
+            ('source', const BgmIndexFilter(source: '原创'), (f) => f.sources, {'漫画改': 2, '原创': 2}, 2),
+            ('audience', const BgmIndexFilter(audience: '青年向'), (f) => f.audiences, {'少年向': 1, '青年向': 1}, 1),
+          ]) {
+        test(name, () {
+          final facets = more.facets(filter, titleOf: _title);
+          expect(own(facets), expected);
+          // The other counts follow the filter.
+          expect(facets.kindAll, kindAll);
+        });
+      }
+    });
+
     test('the thread type keeps the works with threads of it, and only those threads', () {
       final cards = index.cards(const BgmIndexFilter(type: 2), BgmIndexSort.recent, titleOf: _title, nameKey: _title);
       expect(_ids(cards), [1, 3, 4]);
