@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
+import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
+import 'package:tsdm_client/features/bgmindex/view/bgmindex_wall_page.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_item_tile.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_preview.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_scope.dart';
@@ -14,6 +16,7 @@ import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/shared/models/data_saver_mode.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
@@ -32,7 +35,7 @@ import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 /// pressed after it closed ticks [BgmIndexAssignPage.undoneAfterClose].
 class BgmIndexAssignPage extends StatefulWidget {
   /// Constructor.
-  const BgmIndexAssignPage({required this.tid, this.fid, this.repository, super.key});
+  const BgmIndexAssignPage({required this.tid, this.fid, this.repository, this.dataSaver, super.key});
 
   /// The thread.
   final int tid;
@@ -43,6 +46,9 @@ class BgmIndexAssignPage extends StatefulWidget {
 
   /// Injected for tests; the account's network client otherwise.
   final BgmIndexRepository? repository;
+
+  /// When the picture of the first floor is held back; the app's setting when null (tests set it).
+  final DataSaverMode? dataSaver;
 
   /// Ticks when an undo of a write of this page was sent after the page closed, whatever it came to: a page showing
   /// the index may read it again.
@@ -96,15 +102,10 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     }
   }
 
-  String Function(BgmIndexUndoResult) _undoneText(Translations t) =>
-      (r) => r.skipped > 0
-      ? t.bgmIndex.assign.undoneSkipped(n: r.count, skipped: r.skipped)
-      : t.bgmIndex.assign.undone(n: r.count);
-
   /// A write failed with [e]: tell why; when it may have been carried out all the same, read the thread again (never
   /// send it again) and let the page close with a result.
   void _writeFailed(Translations t, BgmIndexException e) {
-    assignTell(bgmIndexFailureText(t, e, write: true));
+    bgmIndexTell(bgmIndexFailureText(t, e, write: true));
     if (bgmIndexOutcomeUnknown(e)) {
       _scope.changed = true;
       if (mounted) unawaited(_load());
@@ -149,12 +150,11 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
         sameTids = await _askSame(message, same);
         scope.markWriting(value: true);
       }
-      assignTellWrite(
+      bgmIndexTellWrite(
         t: t,
         message: message,
         batch: result.batch,
         repository: _repository,
-        undoneText: _undoneText(t),
         onUndone: _undone,
       );
       if (sameTids != null && sameTids.isNotEmpty) {
@@ -227,12 +227,11 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
               note: tr.partial,
             )
           : tr.assigned(n: result.count);
-      assignTellWrite(
+      bgmIndexTellWrite(
         t: t,
         message: message,
         batch: result.batch,
         repository: _repository,
-        undoneText: _undoneText(t),
         onUndone: _undone,
         queue: true,
       );
@@ -240,7 +239,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
       return;
     } on BgmIndexException catch (e) {
       // The page closes anyway; the page under it reads its list again and shows what happened.
-      assignTell(bgmIndexFailureText(t, e, write: true), queue: true);
+      bgmIndexTell(bgmIndexFailureText(t, e, write: true), queue: true);
     }
   }
 
@@ -253,12 +252,11 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     try {
       final result = await _repository.assign([widget.tid], const []);
       scope.changed = true;
-      assignTellWrite(
+      bgmIndexTellWrite(
         t: t,
         message: t.bgmIndex.assign.excluded(n: result.count),
         batch: result.batch,
         repository: _repository,
-        undoneText: _undoneText(t),
         onUndone: _undone,
       );
       _close();
@@ -284,12 +282,11 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
       final text = result.sids.isEmpty
           ? tr.rematchedNone
           : tr.rematched(n: result.sids.length, score: (result.score ?? 0).toStringAsFixed(2));
-      assignTellWrite(
+      bgmIndexTellWrite(
         t: t,
         message: result.limited ? t.general.withNote(text: text, note: t.bgmIndex.errors.limited) : text,
         batch: result.batch,
         repository: _repository,
-        undoneText: _undoneText(t),
         onUndone: _undone,
       );
       if (mounted) unawaited(_load());
@@ -388,7 +385,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     final scope = _scope;
     final thread = scope.thread;
     if (thread == null) {
-      if (scope.loadError case final error?) return assignFailureView(context, error, _retryLoad);
+      if (scope.loadError case final error?) return bgmIndexFailureView(context, error, _retryLoad);
       return const Center(child: CircularProgressIndicator());
     }
     final t = context.t;
@@ -418,7 +415,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
                 busy: scope.loading,
               ),
             if (thread.limited) _note(context, t.bgmIndex.errors.limited, key: 'bgm-assign-limited'),
-            AssignThreadCard(preview: thread.preview),
+            AssignThreadCard(preview: thread.preview, dataSaver: widget.dataSaver ?? bgmIndexDataSaver()),
             label(tr.current),
             if (thread.links.isEmpty)
               Text(tr.currentNone)
@@ -430,7 +427,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
                   for (final l in thread.links)
                     Chip(
                       key: ValueKey('bgm-assign-link-${l.sid}'),
-                      label: Text(context.displayText(assignTitleOf(l))),
+                      label: Text(bgmIndexItemTitle(context, l)),
                     ),
                 ],
               ),
@@ -466,11 +463,11 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
                       key: ValueKey('bgm-assign-chosen-${c.sid}'),
                       label: Text(
                         [
-                          context.displayText(assignTitleOf(c)),
-                          if (c.date.isNotEmpty) '(${assignYearOf(c.date)})',
+                          bgmIndexItemTitle(context, c),
+                          if (c.date.isNotEmpty) '(${bgmIndexYear(c.date)})',
                         ].join(' '),
                       ),
-                      deleteButtonTooltipMessage: tr.remove(name: context.displayText(assignTitleOf(c))),
+                      deleteButtonTooltipMessage: tr.remove(name: bgmIndexItemTitle(context, c)),
                       onDeleted: () => scope.toggle(c),
                     ),
                 ],
@@ -593,7 +590,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     final head = <Widget>[
       if (scope.source == AssignSource.related)
         if (scope.relatedOf case final of?)
-          line(tr.relatedOf(name: context.displayText(assignTitleOf(of))), 'bgm-assign-related-of')
+          line(tr.relatedOf(name: bgmIndexItemTitle(context, of)), 'bgm-assign-related-of')
         else
           line(tr.pickFirst, 'bgm-assign-pick-first'),
       if (scope.itemsLimited) _note(context, t.bgmIndex.errors.limited, key: 'bgm-assign-items-limited'),

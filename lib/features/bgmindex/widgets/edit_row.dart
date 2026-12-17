@@ -1,21 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
+import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/edit_scope.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/widgets/cached_image/cached_image.dart';
-
-/// The name of [kind] in the user's language; [platform], Bangumi's own word, for a kind the app does not name.
-String bgmIndexEditKindText(BuildContext context, BgmIndexKind kind, String platform) {
-  final tr = context.t.bgmIndex.kinds;
-  return switch (kind) {
-    BgmIndexKind.tv => tr.tv,
-    BgmIndexKind.web => tr.web,
-    BgmIndexKind.movie => tr.movie,
-    BgmIndexKind.ova => tr.ova,
-    BgmIndexKind.other => platform.isEmpty ? '' : context.displayText(platform),
-  };
-}
 
 /// A Bangumi subject as the web page's `chip()` shows it: the cover, the title (the Chinese one when there is one),
 /// the kind and the year; it opens the subject on Bangumi. A candidate's score is shown after it.
@@ -36,10 +26,9 @@ class BgmIndexEditSubjectChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final tr = context.t.bgmIndex.edit;
     final textTheme = Theme.of(context).textTheme;
-    // The original name is Japanese: the Chinese script setting must not touch it.
-    final title = item.cn.isNotEmpty ? context.displayText(item.cn) : item.name;
-    final kind = bgmIndexEditKindText(context, item.kind, item.platform);
-    final year = item.date.length >= 4 ? item.date.substring(0, 4) : '';
+    final title = bgmIndexItemTitle(context, item);
+    final kind = bgmIndexKindText(context, item);
+    final year = bgmIndexYear(item.date);
     final caption = [kind, year].where((e) => e.isNotEmpty).join(' · ');
     final score = item.score;
     return Opacity(
@@ -61,7 +50,15 @@ class BgmIndexEditSubjectChip extends StatelessWidget {
                     height: 48,
                     child: item.image.isEmpty
                         ? ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest)
-                        : CachedImage(item.image, width: 34, height: 48, fit: BoxFit.cover),
+                        : CachedImage(
+                            item.image,
+                            width: 34,
+                            height: 48,
+                            fit: BoxFit.cover,
+                            // A cover that fails to load leaves the empty box, as the web page drops a broken one.
+                            errorBuilder: (_, _, _) =>
+                                ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest),
+                          ),
                   ),
                 ),
                 const SizedBox(width: 8),

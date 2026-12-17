@@ -39,7 +39,7 @@ void main() {
     await tester.tap(find.text(t.actions.undo));
     await tester.pumpAndSettle();
     expect(forum.bodiesOf('undo').single['batch'], '7');
-    expect(assignSnackText(tester), t.assign.undone(n: 1));
+    expect(assignSnackText(tester), t.edit.undone(n: 1));
   });
 
   testWidgets('an undo that left items tells them', (tester) async {
@@ -52,6 +52,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(t.actions.undo));
     await tester.pumpAndSettle();
-    expect(assignSnackText(tester), t.assign.undoneSkipped(n: 0, skipped: 1));
+    expect(assignSnackText(tester), t.edit.undoneSkipped(n: 0, skipped: 1));
   });
 }

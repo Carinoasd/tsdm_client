@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
 /// The translations of the locale the tests set.
 Translations get assignTr => LocaleSettings.instance.currentTranslations;
@@ -154,24 +156,28 @@ Future<void> pumpAssignPage(
   Widget page, {
   List<Object?>? results,
   Size size = const Size(900, 2400),
+  ChineseDisplayMode chineseDisplay = ChineseDisplayMode.off,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     TranslationProvider(
-      child: MaterialApp(
-        scaffoldMessengerKey: snackbarKey,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                key: const ValueKey('opener'),
-                onPressed: () async {
-                  final result = await Navigator.of(context).push<Object?>(MaterialPageRoute(builder: (_) => page));
-                  results?.add(result);
-                },
-                child: const Text('open'),
+      child: ChineseDisplayHost(
+        mode: chineseDisplay,
+        child: MaterialApp(
+          scaffoldMessengerKey: snackbarKey,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  key: const ValueKey('opener'),
+                  onPressed: () async {
+                    final result = await Navigator.of(context).push<Object?>(MaterialPageRoute(builder: (_) => page));
+                    results?.add(result);
+                  },
+                  child: const Text('open'),
+                ),
               ),
             ),
           ),

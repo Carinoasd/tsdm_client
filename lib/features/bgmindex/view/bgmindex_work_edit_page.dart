@@ -13,7 +13,6 @@ import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
-import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
 /// The names and summaries an editor may set for a work, by the plugin's keys (`bgmindex_manage::OVERRIDE_KEYS`), in
 /// the order of the web page's form.
@@ -140,11 +139,6 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
     if (mounted) unawaited(_load());
   }
 
-  String Function(BgmIndexUndoResult) _undoneText(Translations t) =>
-      (r) => r.skipped > 0
-      ? t.bgmIndex.workEdit.undoneSkipped(n: r.count, skipped: r.skipped)
-      : t.bgmIndex.workEdit.undone(n: r.count);
-
   /// Run write [run] once, unless one is on its way; a failure is told, and when its outcome is unknown the work is
   /// read again (never sent again).
   Future<void> _write(Future<void> Function(Translations t) run) async {
@@ -156,7 +150,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
     } on IdentityChangedException {
       return;
     } on BgmIndexException catch (e) {
-      assignTell(bgmIndexFailureText(t, e, write: true));
+      bgmIndexTell(bgmIndexFailureText(t, e, write: true));
       if (bgmIndexOutcomeUnknown(e)) {
         _changed = true;
         if (mounted) unawaited(_load());
@@ -169,19 +163,18 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
   Future<void> _save() => _write((t) async {
     final tr = t.bgmIndex.workEdit;
     if (!_dirty) {
-      assignTell(tr.unchanged);
+      bgmIndexTell(tr.unchanged);
       return;
     }
     // Every field, as the web page sends them: an empty one drops what was set.
     final ov = {for (final key in workEditOverrideKeys) key: _fields[key]!.text.trim()};
     final result = await _repository.override(widget.sid, ov);
     _changed = true;
-    assignTellWrite(
+    bgmIndexTellWrite(
       t: t,
       message: tr.saved,
       batch: result.batch,
       repository: _repository,
-      undoneText: _undoneText(t),
       onUndone: _undone,
     );
     // What was set now is what the form shows: read it so the form is clean again.
@@ -214,7 +207,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
         : result.limited
         ? tr.refreshLimited
         : tr.refreshed;
-    assignTell(text);
+    bgmIndexTell(text);
     if (mounted) unawaited(_load());
   });
 
@@ -234,13 +227,13 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
     ];
     if (to.isEmpty) return;
     final tr = context.t.bgmIndex.workEdit;
-    final names = [for (final e in to) context.displayText(assignTitleOf(e))].join(context.t.general.listSeparator);
+    final names = [for (final e in to) bgmIndexItemTitle(context, e)].join(context.t.general.listSeparator);
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         key: const ValueKey('bgm-work-move-confirm'),
         title: Text(tr.moveConfirmTitle(n: info.threads)),
-        content: Text(tr.moveConfirmBody(from: context.displayText(assignTitleOf(item)), to: names)),
+        content: Text(tr.moveConfirmBody(from: bgmIndexItemTitle(context, item), to: names)),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(context.t.general.cancel)),
           FilledButton(
@@ -255,12 +248,11 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
     await _write((t) async {
       final result = await _repository.move(widget.sid, [for (final e in to) e.sid]);
       _changed = true;
-      assignTellWrite(
+      bgmIndexTellWrite(
         t: t,
         message: t.bgmIndex.workEdit.moved(n: result.count),
         batch: result.batch,
         repository: _repository,
-        undoneText: _undoneText(t),
         onUndone: _undone,
       );
       if (mounted) unawaited(_load());
@@ -339,7 +331,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
   Widget _body(BuildContext context) {
     final info = _info;
     if (info == null) {
-      if (_loadError case final error?) return assignFailureView(context, error, () => unawaited(_load()));
+      if (_loadError case final error?) return bgmIndexFailureView(context, error, () => unawaited(_load()));
       return const Center(child: CircularProgressIndicator());
     }
     final t = context.t;
@@ -384,7 +376,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SelectableText(
-                        item == null ? '#${widget.sid}' : context.displayText(assignTitleOf(item)),
+                        item == null ? '#${widget.sid}' : bgmIndexItemTitle(context, item),
                         style: theme.textTheme.titleMedium,
                       ),
                       if (item != null && item.cn.isNotEmpty && item.cn != item.name)

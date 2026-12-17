@@ -5405,7 +5405,6 @@
       "pickFirst": "先選一個條目",
       "relatedOf": "${name} 的同系列與關聯作品",
       "noResults": "沒有結果",
-      "score": "匹配度 ${score}",
       "episodes": "${n} 話",
       "showRelated": "${name} 的同系列",
       "openBangumi": "在 Bangumi 開啟 ${name}",
@@ -5420,8 +5419,6 @@
       "sameSkip": "略過",
       "rematched": "重新匹配：${n} 個條目，匹配度 ${score}",
       "rematchedNone": "重新匹配：沒有找到條目",
-      "undone": "已復原 ${n} 項",
-      "undoneSkipped": "已復原 ${n} 項，${skipped} 項之後又被改過或沒有權限，未復原",
       "reloadFailed": "無法重新讀取帖子，顯示的內容可能不是最新的"
     },
     "workEdit": {
@@ -5462,8 +5459,6 @@
       "moveConfirmBody": "${from} 的所有帖子都會改掛到 ${to}。這些帖子的其他條目不變。",
       "moveConfirm": "搬移",
       "moved": "已搬移 ${n} 帖",
-      "undone": "已復原 ${n} 項",
-      "undoneSkipped": "已復原 ${n} 項，${skipped} 項之後又被改過或沒有權限，未復原",
       "reloadFailed": "無法重新讀取作品，顯示的內容可能不是最新的"
     }
   }

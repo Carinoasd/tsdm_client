@@ -11,6 +11,8 @@ import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dar
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_edit_page.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
 /// The translations of the locale the tests set.
 Translations get bgmTr => LocaleSettings.instance.currentTranslations;
@@ -149,15 +151,19 @@ Future<void> pumpBgmEdit(
   int? fid,
   String? tab,
   Size size = const Size(900, 1800),
+  ChineseDisplayMode chineseDisplay = ChineseDisplayMode.off,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     TranslationProvider(
-      child: MaterialApp(
-        scaffoldMessengerKey: snackbarKey,
-        home: BgmIndexEditPage(key: UniqueKey(), fid: fid, tab: tab, repository: forum.repository()),
+      child: ChineseDisplayHost(
+        mode: chineseDisplay,
+        child: MaterialApp(
+          scaffoldMessengerKey: snackbarKey,
+          home: BgmIndexEditPage(key: UniqueKey(), fid: fid, tab: tab, repository: forum.repository()),
+        ),
       ),
     ),
   );

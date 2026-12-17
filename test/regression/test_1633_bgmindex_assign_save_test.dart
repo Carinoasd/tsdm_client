@@ -97,7 +97,7 @@ void main() {
     await tester.tap(find.text(t.bgmIndex.actions.undo));
     await tester.pumpAndSettle();
     expect(forum.bodiesOf('undo').single['batch'], '21');
-    expect(assignSnackText(tester), tr.undone(n: 1));
+    expect(assignSnackText(tester), assignTr.bgmIndex.edit.undone(n: 1));
     expect(BgmIndexAssignPage.undoneAfterClose.value, greaterThan(0));
   });
 

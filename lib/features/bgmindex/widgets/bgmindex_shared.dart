@@ -1,5 +1,15 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:tsdm_client/exceptions/exceptions.dart';
+import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
+import 'package:tsdm_client/utils/load_failure.dart';
+import 'package:tsdm_client/utils/show_toast.dart';
+import 'package:tsdm_client/widgets/failure_view.dart';
 
 /// How long the message of a write stays with its undo button (the web page's toast with an undo: 9 seconds).
 const Duration bgmIndexUndoShown = Duration(seconds: 9);
@@ -49,4 +59,115 @@ final class BgmIndexFromWall {
 
   /// The forum of the wall the editor was opened from.
   final int fid;
+}
+
+/// The name the editor shows for [item] (`mod.js` `title()`): the Chinese name in the member's script, else the
+/// original name as it is (Japanese: the Chinese script setting must not touch its kanji).
+String bgmIndexItemTitle(BuildContext context, BgmIndexItem item) =>
+    item.cn.isNotEmpty ? context.displayText(item.cn) : item.name;
+
+/// The kind of [item] in the member's words, as the editor's `meta()` and `chip()` print it: a known kind by its name,
+/// any other platform as Bangumi wrote it (empty for none). The poster wall names kinds its own way (`app.js`
+/// `pfLabel`).
+String bgmIndexKindText(BuildContext context, BgmIndexItem item) {
+  final kinds = context.t.bgmIndex.kinds;
+  return switch (item.kind) {
+    BgmIndexKind.tv => kinds.tv,
+    BgmIndexKind.web => kinds.web,
+    BgmIndexKind.movie => kinds.movie,
+    BgmIndexKind.ova => kinds.ova,
+    BgmIndexKind.other => item.platform.isEmpty ? '' : context.displayText(item.platform),
+  };
+}
+
+/// The view of a load of an editor's page that failed with [error], with a retry ([onRetry]).
+Widget bgmIndexFailureView(BuildContext context, Object error, VoidCallback onRetry) => switch (error) {
+  // No answer at all: the network's own failure tells best (no network, a timeout).
+  BgmIndexException(kind: BgmIndexFailure.noAnswer) => FailureView(
+    failure: LoadFailure.lastRequest(),
+    onRetry: onRetry,
+  ),
+  final BgmIndexException e => FailureView(
+    failure: LoadFailure(LoadFailureKind.unknown),
+    message: Text(bgmIndexFailureText(context.t, e)),
+    onRetry: onRetry,
+  ),
+  final AppException e => FailureView(failure: LoadFailure.of(e), onRetry: onRetry),
+  _ => FailureView(failure: LoadFailure(LoadFailureKind.unknown), onRetry: onRetry),
+};
+
+/// Show [message] on the app's messenger, which outlives the page: a write's message may come after the page
+/// closed. [queue] keeps the bars shown before (a second write's message waits for the first one's undo).
+void bgmIndexTell(String message, {SnackBarAction? action, bool queue = false}) {
+  final context = snackbarKey.currentContext;
+  if (context == null) return;
+  showSnackBar(
+    context: context,
+    message: message,
+    action: action,
+    clearPrevious: !queue,
+    duration: action == null ? null : bgmIndexUndoShown,
+  );
+}
+
+/// A write was cut short because the account changed ([IdentityChangedException]): say so instead of nothing.
+/// [changesBefore] is [BgmIndexRepository.changes] before the write was sent: when it moved, the request went out
+/// before the change was noticed and may have been carried out, so its outcome is unknown; otherwise nothing was
+/// sent (or the plugin refused it) and the page must be opened again for the new account.
+void bgmIndexTellAccountChanged(Translations t, {required int changesBefore}) => bgmIndexTell(
+  BgmIndexRepository.changes.value != changesBefore ? t.bgmIndex.errors.unknownOutcome : t.general.accountChangedRetry,
+);
+
+/// Undo [batch] through [repository] and tell what it came to, also after the page that did the write closed. [onUndone]
+/// runs when the undo may have changed the index (carried out, or without a readable answer): the page reads again
+/// what it shows. A refusal changed nothing, and another account's page is not this one's business.
+Future<void> bgmIndexUndo({
+  required Translations t,
+  required BgmIndexRepository repository,
+  required int batch,
+  VoidCallback? onUndone,
+}) async {
+  final before = BgmIndexRepository.changes.value;
+  try {
+    final result = await repository.undo(batch);
+    final tr = t.bgmIndex.edit;
+    bgmIndexTell(
+      result.skipped > 0 ? tr.undoneSkipped(n: result.count, skipped: result.skipped) : tr.undone(n: result.count),
+    );
+  } on IdentityChangedException {
+    // Another account now: the page is built again for it, and this undo is not its business any more.
+    bgmIndexTellAccountChanged(t, changesBefore: before);
+    return;
+  } on BgmIndexException catch (e) {
+    bgmIndexTell(bgmIndexFailureText(t, e, write: true));
+    if (!bgmIndexOutcomeUnknown(e)) return;
+  }
+  onUndone?.call();
+}
+
+/// Tell [message] of a write with an undo of its [batch] (none for batch 0) for [bgmIndexUndoShown], as the web page's
+/// toast does; the undo is [bgmIndexUndo].
+///
+/// The undo is sent once: a button of a snack bar takes one press, and an undo without an answer is not sent again
+/// either (its outcome is told as unknown).
+void bgmIndexTellWrite({
+  required Translations t,
+  required String message,
+  required int batch,
+  required BgmIndexRepository repository,
+  VoidCallback? onUndone,
+  bool queue = false,
+}) {
+  if (batch <= 0) {
+    bgmIndexTell(message, queue: queue);
+    return;
+  }
+  bgmIndexTell(
+    message,
+    queue: queue,
+    action: SnackBarAction(
+      label: t.bgmIndex.actions.undo,
+      onPressed: () => unawaited(bgmIndexUndo(t: t, repository: repository, batch: batch, onUndone: onUndone)),
+    ),
+  );
 }

@@ -5405,7 +5405,6 @@
       "pickFirst": "Choose a work first",
       "relatedOf": "Related to ${name}",
       "noResults": "No results",
-      "score": "match ${score}",
       "episodes": "${n} eps",
       "showRelated": "Same series as ${name}",
       "openBangumi": "Open ${name} on Bangumi",
@@ -5420,8 +5419,6 @@
       "sameSkip": "Skip",
       "rematched": "Matched again: ${n} work(s), match ${score}",
       "rematchedNone": "Matched again: no work found",
-      "undone": "Undid ${n} item(s)",
-      "undoneSkipped": "Undid ${n} item(s); ${skipped} were changed again since, or are not yours, and were left as they are",
       "reloadFailed": "Could not read the thread again, so what shows may be out of date"
     },
     "workEdit": {
@@ -5462,8 +5459,6 @@
       "moveConfirmBody": "Every thread of ${from} will be linked to ${to} instead. The other works of those threads stay.",
       "moveConfirm": "Move",
       "moved": "Moved ${n} thread(s)",
-      "undone": "Undid ${n} item(s)",
-      "undoneSkipped": "Undid ${n} item(s); ${skipped} were changed again since, or are not yours, and were left as they are",
       "reloadFailed": "Could not read the work again, so what shows may be out of date"
     }
   }

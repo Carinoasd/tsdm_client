@@ -51,8 +51,8 @@ void main() {
     // The candidates, with their match and summary; the first is checked.
     expect(find.byKey(const ValueKey('bgm-assign-item-5001')), findsOneWidget);
     expect(find.byKey(const ValueKey('bgm-assign-item-5002')), findsOneWidget);
-    expect(find.text(tr.score(score: '0.88')), findsOneWidget);
-    expect(find.text(tr.score(score: '0.75')), findsOneWidget);
+    expect(find.text(assignTr.bgmIndex.edit.score(score: '0.88')), findsOneWidget);
+    expect(find.text(assignTr.bgmIndex.edit.score(score: '0.75')), findsOneWidget);
     expect(find.text('另一段简介…'), findsOneWidget);
     expect(tester.widget<Checkbox>(find.byKey(const ValueKey('bgm-assign-check-5001'))).value, isTrue);
     expect(tester.widget<Checkbox>(find.byKey(const ValueKey('bgm-assign-check-5002'))).value, isFalse);

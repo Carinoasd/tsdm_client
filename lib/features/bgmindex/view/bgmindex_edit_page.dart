@@ -19,10 +19,7 @@ import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
-import 'package:tsdm_client/utils/load_failure.dart';
-import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
-import 'package:tsdm_client/widgets/failure_view.dart';
 
 /// The writes of the editor's list.
 enum _Write { best, exclude, requeue, confirm }
@@ -67,7 +64,7 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
   final FocusNode _next = FocusNode(debugLabel: 'BgmIndexEditPage.next');
   final Map<int, GlobalKey> _rowKeys = {};
 
-  /// Batches being undone: a second press of the same undo is ignored.
+  /// Batches of the log being undone: a second press of the same undo is ignored.
   final Set<int> _undoing = {};
 
   @override
@@ -95,22 +92,6 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
     if (next != _scope.tab) {
       unawaited(_scope.setTab(next));
     }
-  }
-
-  /// Tell [message] on the app's messenger, with an undo of [batch] when given. The messenger's own context is used:
-  /// an answer may come after this page closed, and its undo still works then.
-  void _tell(Translations t, String message, {int? batch}) {
-    final messenger = snackbarKey.currentContext;
-    if (messenger == null) return;
-    showSnackBar(
-      context: messenger,
-      message: message,
-      clearPrevious: true,
-      duration: batch == null ? null : bgmIndexUndoShown,
-      action: batch == null
-          ? null
-          : SnackBarAction(label: t.bgmIndex.actions.undo, onPressed: () => unawaited(_undo(t, batch))),
-    );
   }
 
   /// Load the tab again after a write; the focus of a control the new rows may take away falls to the page.
@@ -142,44 +123,34 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
         _Write.confirm => repository.confirm(tids),
       };
       if (!scope.disposed) scope.cancelSelection();
-      _tell(
-        t,
-        t.bgmIndex.edit.done(action: label, n: result.count),
-        batch: result.batch > 0 ? result.batch : null,
+      bgmIndexTellWrite(
+        t: t,
+        message: t.bgmIndex.edit.done(action: label, n: result.count),
+        batch: result.batch,
+        repository: repository,
+        onUndone: () => unawaited(_reload()),
       );
     } on IdentityChangedException {
       reload = false;
     } on BgmIndexException catch (e) {
-      _tell(t, bgmIndexFailureText(t, e, write: true));
+      bgmIndexTell(bgmIndexFailureText(t, e, write: true));
       // Refused: nothing changed. Without an answer it may have: the list shows what is there now.
-      reload = e.kind == BgmIndexFailure.outcomeUnknown || e.kind == BgmIndexFailure.unreadable;
+      reload = bgmIndexOutcomeUnknown(e);
     } finally {
       scope.writing = false;
     }
     if (reload) await _reload();
   }
 
-  /// Undo [batch] once, tell how many items came back and how many were left, and read the tab again.
+  /// Undo [batch] of the log once (a second press while it is on its way is ignored), tell what it came to, and read
+  /// the tab again.
   Future<void> _undo(Translations t, int batch) async {
     if (!_undoing.add(batch)) return;
-    final scope = _scope;
-    var reload = true;
     try {
-      final result = await scope.repository.undo(batch);
-      final tr = t.bgmIndex.edit;
-      _tell(
-        t,
-        result.skipped > 0 ? tr.undoneSkipped(n: result.count, skipped: result.skipped) : tr.undone(n: result.count),
-      );
-    } on IdentityChangedException {
-      reload = false;
-    } on BgmIndexException catch (e) {
-      _tell(t, bgmIndexFailureText(t, e, write: true));
-      reload = e.kind == BgmIndexFailure.outcomeUnknown || e.kind == BgmIndexFailure.unreadable;
+      await bgmIndexUndo(t: t, repository: _scope.repository, batch: batch, onUndone: () => unawaited(_reload()));
     } finally {
       _undoing.remove(batch);
     }
-    if (reload) await _reload();
   }
 
   /// End selecting from the bar: the bar goes with the button that has the focus, so the page takes it first (else
@@ -361,7 +332,7 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
     }
     if (scope.conf == null) {
       if (scope.failure case final failure?) {
-        return _failure(context, failure, scope.start);
+        return bgmIndexFailureView(context, failure, () => unawaited(scope.start()));
       }
       return const Center(child: CircularProgressIndicator());
     }
@@ -372,24 +343,6 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
         Expanded(child: _content(context)),
       ],
     );
-  }
-
-  Widget _failure(BuildContext context, Object failure, Future<void> Function() retry) {
-    final t = context.t;
-    void onRetry() => unawaited(retry());
-    return switch (failure) {
-      BgmIndexException(kind: BgmIndexFailure.noAnswer) => FailureView(
-        failure: LoadFailure.lastRequest(),
-        onRetry: onRetry,
-      ),
-      final BgmIndexException e => FailureView(
-        failure: LoadFailure(LoadFailureKind.unknown),
-        message: Text(bgmIndexFailureText(t, e)),
-        onRetry: onRetry,
-      ),
-      final AppException e => FailureView(failure: LoadFailure.of(e), onRetry: onRetry),
-      _ => FailureView(failure: LoadFailure(LoadFailureKind.unknown), onRetry: onRetry),
-    };
   }
 
   Widget _toolbar(BuildContext context) {
@@ -453,7 +406,7 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
     final tr = context.t.bgmIndex.edit;
     final scope = _scope;
     if (scope.failure case final failure?) {
-      return _failure(context, failure, scope.load);
+      return bgmIndexFailureView(context, failure, () => unawaited(scope.load()));
     }
     final isLog = scope.tab == BgmIndexEditTab.log;
     if ((isLog ? scope.log : scope.list) == null) {

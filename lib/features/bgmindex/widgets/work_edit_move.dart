@@ -9,7 +9,6 @@ import 'package:tsdm_client/features/bgmindex/widgets/assign_scope.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
-import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
 /// Choosing where every thread of work [item] moves (the web page's dialog in its move mode, `D.open({move})`): a
 /// search of Bangumi, started with the work's own name, and the series of a work; the work itself is listed but
@@ -31,7 +30,10 @@ class WorkEditMovePage extends StatefulWidget {
 class _WorkEditMovePageState extends State<WorkEditMovePage> {
   // The assignment's lists without a thread: the search, the related works and the choice are the same.
   late final AssignScope _scope = AssignScope(repository: widget.repository, tid: 0)..source = AssignSource.search;
-  late final TextEditingController _query = TextEditingController(text: assignTitleOf(widget.item));
+  late final TextEditingController _query = TextEditingController(
+    // The stored name, not the one in the member's script: Bangumi is searched as it names the work.
+    text: widget.item.cn.isNotEmpty ? widget.item.cn : widget.item.name,
+  );
 
   @override
   void initState() {
@@ -74,7 +76,7 @@ class _WorkEditMovePageState extends State<WorkEditMovePage> {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: AssignCover(url: widget.item.image, width: 40, height: 56),
-                    title: Text(context.displayText(assignTitleOf(widget.item))),
+                    title: Text(bgmIndexItemTitle(context, widget.item)),
                     subtitle: Text(tr.moveHint),
                   ),
                   Text(tr.moveChoose, style: Theme.of(context).textTheme.titleSmall),
@@ -86,8 +88,8 @@ class _WorkEditMovePageState extends State<WorkEditMovePage> {
                       for (final c in targets)
                         InputChip(
                           key: ValueKey('bgm-move-chosen-${c.sid}'),
-                          label: Text(context.displayText(assignTitleOf(c))),
-                          deleteButtonTooltipMessage: atr.remove(name: context.displayText(assignTitleOf(c))),
+                          label: Text(bgmIndexItemTitle(context, c)),
+                          deleteButtonTooltipMessage: atr.remove(name: bgmIndexItemTitle(context, c)),
                           onDeleted: () => scope.toggle(c),
                         ),
                     ],
@@ -143,7 +145,7 @@ class _WorkEditMovePageState extends State<WorkEditMovePage> {
                   if (scope.source == AssignSource.related && scope.relatedOf != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
-                      child: Text(atr.relatedOf(name: context.displayText(assignTitleOf(scope.relatedOf!)))),
+                      child: Text(atr.relatedOf(name: bgmIndexItemTitle(context, scope.relatedOf!))),
                     ),
                   if (scope.itemsLimited)
                     Padding(

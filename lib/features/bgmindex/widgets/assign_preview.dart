@@ -1,19 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
+import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_item_tile.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_shared.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/shared/models/data_saver_mode.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/widgets/cached_image/cached_image.dart';
 
 /// The first floor of a thread to judge it by (`op=thread`'s `preview`, the web page's `D.threadDraw`): its title,
 /// author, date, replies and views, its first picture and the start of its text, which folds after a few lines.
+///
+/// The picture is an attachment of the post, like the pictures of a thread: the data saver ([dataSaver]) holds it back
+/// behind a button that loads it.
 class AssignThreadCard extends StatefulWidget {
   /// Constructor.
-  const AssignThreadCard({required this.preview, super.key});
+  const AssignThreadCard({required this.preview, required this.dataSaver, super.key});
 
   /// The first floor.
   final BgmIndexThreadPreview preview;
+
+  /// When the picture is held back.
+  final DataSaverMode dataSaver;
 
   @override
   State<AssignThreadCard> createState() => _AssignThreadCardState();
@@ -21,6 +30,18 @@ class AssignThreadCard extends StatefulWidget {
 
 class _AssignThreadCardState extends State<AssignThreadCard> {
   bool _open = false;
+
+  /// The member asked for the picture the data saver held back.
+  bool _asked = false;
+
+  /// Takes the focus of the load button, which goes once pressed; skipped by the traversal.
+  final _imageFocus = FocusNode(debugLabel: 'bgmindex thread picture');
+
+  @override
+  void dispose() {
+    _imageFocus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,16 +69,30 @@ class _AssignThreadCardState extends State<AssignThreadCard> {
             if (image.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: ExcludeSemantics(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: CachedImage(
-                      image,
-                      maxHeight: 220,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                  ),
+                child: Focus(
+                  focusNode: _imageFocus,
+                  skipTraversal: true,
+                  child: !_asked && (DataSaver.holdsBack(context, widget.dataSaver) ?? true)
+                      ? OutlinedButton.icon(
+                          key: const ValueKey('bgm-assign-thread-image-load'),
+                          icon: const Icon(Icons.image_outlined),
+                          label: Text(context.t.imageGallery.tapToLoad),
+                          onPressed: () {
+                            _imageFocus.requestFocus();
+                            setState(() => _asked = true);
+                          },
+                        )
+                      : ExcludeSemantics(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: CachedImage(
+                              image,
+                              maxHeight: 220,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                            ),
+                          ),
+                        ),
                 ),
               ),
             if (text.isNotEmpty) ...[
@@ -116,7 +151,7 @@ class AssignSeasonRow extends StatelessWidget {
             itemBuilder: (context, i) {
               final s = seasons[i];
               final on = isChosen(s.sid);
-              final name = context.displayText(assignTitleOf(s));
+              final name = bgmIndexItemTitle(context, s);
               final badge = on ? '${s.threads}+' : '${s.threads}';
               return Semantics(
                 key: ValueKey('bgm-assign-season-${s.sid}'),
@@ -155,8 +190,8 @@ class AssignSeasonRow extends StatelessWidget {
                         Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
                         Text(
                           [
-                            assignYearOf(s.date),
-                            if (s.platform.isNotEmpty) assignKindText(context, s),
+                            bgmIndexYear(s.date),
+                            if (bgmIndexKindText(context, s) case final kind when kind.isNotEmpty) kind,
                           ].where((e) => e.isNotEmpty).join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

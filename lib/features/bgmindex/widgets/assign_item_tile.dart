@@ -89,7 +89,7 @@ class AssignItemTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final tr = context.t.bgmIndex.assign;
     final theme = Theme.of(context);
-    final name = context.displayText(assignTitleOf(item));
+    final name = bgmIndexItemTitle(context, item);
     final blocked = blockedNote != null;
     final meta = assignMetaOf(context, item);
     final score = item.score;
@@ -102,7 +102,7 @@ class AssignItemTile extends StatelessWidget {
         if (meta.isNotEmpty) Text(meta, style: theme.textTheme.bodySmall),
         if (score != null)
           Text(
-            tr.score(score: score.toStringAsFixed(2)),
+            context.t.bgmIndex.edit.score(score: score.toStringAsFixed(2)),
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary),
           ),
         if (blockedNote case final note?)
