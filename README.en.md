@@ -67,6 +67,7 @@ The package name is `com.tsdm.tsdm_client`, signed with the forum's official key
 ### Posting and interaction
 - BBCode editor, local drafts and the forum's draft box, quick reply and rating templates
 - Reply, quote several floors, comment, rate, vote, purchase, report; typing `@` lists friends and the official @ list
+- Attach pictures from your device to replies (when the forum's plugin allows uploads)
 - "My images" and custom emoji packs in the emoji panel
 - Red packets, rewards, activities, debates and other special threads as native cards with their actions
 - Attachments download in the app, with a download manager to retry, open and share
