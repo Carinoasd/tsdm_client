@@ -3,7 +3,7 @@
 ///
 /// - 「指定条目…」 on a selection opens the page for every selected thread: no `op=thread`, the title 「批量指定 · N 帖」,
 ///   the search started with the first selected row's first parsed name, one `op=assign` with every thread; back on the
-///   list the selection ends and the tab is read again.
+///   list the selection ends and the tab is read again. Left without a write, the selection stays (`mod.js` `D.close`).
 /// - Opened from a row, the page has a Skip action, and a save or an exclude goes on with the next row's thread
 ///   instead of returning to the list; the page closes after the last row, and the list is read again.
 /// - After the same-name step the page closes, as the web page's dialog does.
@@ -112,6 +112,25 @@ void main() {
     await tester.tap(find.text(tr.actions.undo));
     await tester.pumpAndSettle();
     expect(forum.bodiesOf('undo').single['batch'], '7');
+  });
+
+  testWidgets('the selection stays when the page is left without a write', (tester) async {
+    final forum = BgmEditForum()..answer = _answer;
+    final router = await pumpBgmEditRouted(tester, forum);
+    await tester.longPress(find.text('[示例字幕组] 示例作品 1001'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('bgm-edit-check-1003'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('bgm-edit-batch-assign'));
+    await tester.pumpAndSettle();
+    expect(find.text(bgmTr.bgmIndex.assign.batchTitle(n: 2)), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/');
+    expect(forum.bodiesOf('assign'), isEmpty);
+    expect(_key('bgm-edit-selection-bar'), findsOneWidget);
+    expect(find.text(bgmTr.bgmIndex.edit.selected(n: 2)), findsOneWidget);
   });
 
   testWidgets('excluding the selection together', (tester) async {

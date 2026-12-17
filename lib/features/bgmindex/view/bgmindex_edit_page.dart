@@ -311,11 +311,12 @@ class _BgmIndexEditBodyState extends State<_BgmIndexEditBody> with SingleTickerP
   }
 
   /// Assign the threads selected together (`mod.js` 「指定条目…」 on a selection): the search starts with the first
-  /// selected row's first parsed name. The selection ends once back.
+  /// selected row's first parsed name. The selection ends once back after a write (the page closes with `true`); left
+  /// without one, it stays, as the web page keeps its selection when its dialog closes (`mod.js` `D.close`).
   Future<void> _assignSelected(List<BgmIndexModRow> selected) async {
     if (selected.isEmpty) return;
     final first = selected.first;
-    await context.pushNamed(
+    final result = await context.pushNamed<Object?>(
       ScreenPaths.bgmIndexAssign,
       pathParameters: {'tid': '${first.tid}'},
       queryParameters: BgmIndexAssignPage.routeQuery(
@@ -326,7 +327,7 @@ class _BgmIndexEditBodyState extends State<_BgmIndexEditBody> with SingleTickerP
     );
     if (!mounted) return;
     // The tab is read again when something was written there ([_onIndexChanged]).
-    _endSelection();
+    if (result == true) _endSelection();
   }
 
   Future<void> _openThread(int tid) async => context.pushNamed(ScreenPaths.threadV1, queryParameters: {'tid': '$tid'});
