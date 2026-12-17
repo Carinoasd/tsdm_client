@@ -45,10 +45,12 @@ class WallCover extends StatefulWidget {
 class _WallCoverState extends State<WallCover> {
   bool _asked = false;
   bool _listening = false;
+  final _focus = FocusNode(debugLabel: 'bgmindex cover');
 
   @override
   void dispose() {
     if (_listening) NetworkUsage.unmetered.removeListener(_onNetwork);
+    _focus.dispose();
     super.dispose();
   }
 
@@ -82,24 +84,12 @@ class _WallCoverState extends State<WallCover> {
       NetworkUsage.unmetered.addListener(_onNetwork);
     }
     final Widget picture;
+    var offerLoad = false;
     if (widget.url.isEmpty) {
       picture = _placeholder(context);
     } else if (!_asked && (DataSaver.holdsBack(context, widget.dataSaver) ?? true)) {
-      picture = widget.tapToLoad
-          ? Stack(
-              fit: StackFit.expand,
-              children: [
-                _placeholder(context),
-                Center(
-                  child: IconButton.filledTonal(
-                    tooltip: context.t.imageGallery.tapToLoad,
-                    icon: const Icon(Icons.image_outlined),
-                    onPressed: () => setState(() => _asked = true),
-                  ),
-                ),
-              ],
-            )
-          : _placeholder(context);
+      picture = _placeholder(context);
+      offerLoad = widget.tapToLoad;
     } else {
       picture = CachedImage(
         widget.url,
@@ -110,35 +100,63 @@ class _WallCoverState extends State<WallCover> {
         errorBuilder: (context, _, _) => _placeholder(context),
       );
     }
-    if (!widget.blurred || widget.url.isEmpty) {
-      return picture;
-    }
-    final colorScheme = Theme.of(context).colorScheme;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ClipRect(
-          child: ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: picture,
+    final blurred = widget.blurred && widget.url.isNotEmpty;
+    final Widget cover;
+    if (!blurred && !offerLoad) {
+      cover = picture;
+    } else {
+      final colorScheme = Theme.of(context).colorScheme;
+      // Only the picture is blurred: the load button and the mark over it must stay legible.
+      cover = Stack(
+        fit: StackFit.expand,
+        children: [
+          KeyedSubtree(
+            key: const ValueKey('picture'),
+            child: blurred
+                ? ClipRect(
+                    child: ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                      child: picture,
+                    ),
+                  )
+                : picture,
           ),
-        ),
-        PositionedDirectional(
-          key: const ValueKey('r18'),
-          start: 6,
-          top: 6,
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: colorScheme.error, borderRadius: BorderRadius.circular(4)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              child: Text(
-                context.t.bgmIndex.wall.r18Badge,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colorScheme.onError),
+          if (offerLoad)
+            Center(
+              key: const ValueKey('load'),
+              child: IconButton.filledTonal(
+                tooltip: context.t.imageGallery.tapToLoad,
+                icon: const Icon(Icons.image_outlined),
+                onPressed: () {
+                  // The button goes away with the press: the focus moves to the cover first, not to the page.
+                  _focus.requestFocus();
+                  setState(() => _asked = true);
+                },
               ),
             ),
-          ),
-        ),
-      ],
-    );
+          if (blurred)
+            PositionedDirectional(
+              key: const ValueKey('r18'),
+              start: 6,
+              top: 6,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: colorScheme.error, borderRadius: BorderRadius.circular(4)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  child: Text(
+                    context.t.bgmIndex.wall.r18Badge,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colorScheme.onError),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+    if (!widget.tapToLoad) {
+      return cover;
+    }
+    // Takes the focus of the load button once it is gone; skipped by the traversal, so it is no stop of its own.
+    return Focus(focusNode: _focus, skipTraversal: true, child: cover);
   }
 }

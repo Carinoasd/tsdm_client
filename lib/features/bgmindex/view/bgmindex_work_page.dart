@@ -390,7 +390,9 @@ class _BgmIndexWorkPageState extends State<BgmIndexWorkPage> {
                         0 => all.length,
                         final n => n,
                       },
-                onTap: m.id == s.id ? null : () => _showSeason(m.id),
+                // The season shown stays a live button doing nothing: a focused tile that turned disabled when
+                // pressed would drop the keyboard focus to the page.
+                onTap: m.id == s.id ? () {} : () => _showSeason(m.id),
               ),
         ],
       ),

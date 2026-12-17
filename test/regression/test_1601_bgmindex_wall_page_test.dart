@@ -8,11 +8,14 @@
 /// - The manage mode: offered to an editor only; it adds the editor action, an edit button per poster and sends the
 ///   unsorted card to the editor's unmatched tab; the wall loads again after an edit page closes.
 /// - A tag tapped on a work page comes back as a filter of the wall.
+/// - The keyboard focus on a chip of the filters in effect does not fall to the page when the chip goes away.
+/// - A wall asked for one thread type has no type filter to remove: the plugin sent that type only.
 /// - A wall the plugin refuses says why: not enabled, a guest asked to log in, no answer with a retry.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
@@ -42,12 +45,13 @@ void main() {
     resetWorkSummaries();
   });
 
-  Future<BgmTestApp> show(WidgetTester tester, Object? Function() wall) async {
+  Future<BgmTestApp> show(WidgetTester tester, Object? Function() wall, {int? typeId}) async {
     final app = BgmTestApp(BgmFakeForum(wall: wall));
     await app.pump(
       tester,
       (repo) => BgmIndexWallPage(
         fid: 10,
+        typeId: typeId,
         repository: repo,
         dataSaver: DataSaverMode.always,
         now: () => DateTime.utc(2024, 7, 2),
@@ -279,5 +283,57 @@ void main() {
     }
     expect(tester.getSemantics(find.byKey(const ValueKey('bgmindex-wall-refresh'))), isA<SemanticsNode>());
     handle.dispose();
+  });
+
+  Future<void> pickGenre(WidgetTester tester, String genre) async {
+    await tester.tap(find.byKey(const ValueKey('bgmindex-wall-filters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('bgmindex-filter-genre-$genre')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tr.general.close));
+    await tester.pumpAndSettle();
+  }
+
+  FocusNode focusOf(WidgetTester tester, Finder chip) =>
+      Focus.of(tester.element(find.descendant(of: chip, matching: find.byType(Text)).first));
+
+  testWidgets('"clear all" pressed with the keyboard: the focus goes to the filters button', (tester) async {
+    await show(tester, bgmEditorWall);
+    await pickGenre(tester, '音乐');
+    final clear = find.byKey(const ValueKey('bgmindex-active-clear'));
+    focusOf(tester, clear).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(clear, findsNothing);
+    expect(_poster(5002), findsOneWidget);
+    final focused = FocusManager.instance.primaryFocus!;
+    expect(focused, isNot(isA<FocusScopeNode>()), reason: 'not dropped to the page');
+    expect(focused, same(Focus.of(tester.element(find.byIcon(Icons.filter_list_outlined)))));
+  });
+
+  testWidgets('the last chip deleted with the keyboard: the focus goes to the filters button', (tester) async {
+    await show(tester, bgmEditorWall);
+    await pickGenre(tester, '音乐');
+    final chip = find.byKey(const ValueKey('bgmindex-active-genre-音乐'));
+    // The chip's delete button, the one part of it that takes the focus.
+    final delete = find.descendant(
+      of: find.byTooltip(tr.bgmIndex.wall.removeFilter(label: '音乐')),
+      matching: find.byType(Icon),
+    );
+    Focus.of(tester.element(delete)).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(chip, findsNothing);
+    expect(FocusManager.instance.primaryFocus, same(Focus.of(tester.element(find.byIcon(Icons.filter_list_outlined)))));
+  });
+
+  testWidgets('a wall of one thread type: no type filter to remove', (tester) async {
+    final app = await show(tester, bgmEditorWall, typeId: 1);
+    expect(app.forum.gets.single, '${BgmIndexRepository.apiUrl}&do=list&fid=10&typeid=1');
+    expect(find.byKey(const ValueKey('bgmindex-active-type')), findsNothing);
+    expect(find.byKey(const ValueKey('bgmindex-active-clear')), findsNothing);
+    expect(find.byTooltip(tr.bgmIndex.wall.filters), findsOneWidget, reason: 'no filter counted');
   });
 }

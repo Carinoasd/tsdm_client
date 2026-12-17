@@ -235,6 +235,34 @@ void main() {
       );
     });
 
+    test('English by name: the group of the initial first, a Japanese-only name before the letters', () {
+      final idx = _index(
+        [
+          _s(1, en: 'Zeta'),
+          _s(2, ja: 'ぼっち', cn: '孤独'),
+          _s(3, en: 'alpha'),
+          _s(4, en: '.hack', ro: 'dotto hakku'),
+          _s(5, en: '86 Eighty-Six'),
+          _s(6, en: 'Beta'),
+        ],
+        [
+          for (var i = 1; i <= 6; i++) _t(100 + i, [i]),
+        ],
+      );
+      expect(
+        _ids(
+          idx.cards(
+            const BgmIndexFilter(),
+            BgmIndexSort.name,
+            titleOf: _title,
+            nameKey: (s) => bgmIndexNameKey(s, AppLocale.en),
+          ),
+        ),
+        // `#` (Japanese only, a digit) before A, B, D (".hack" by its romanized name), Z; in a group by the name.
+        [5, 2, 3, 6, 4, 1],
+      );
+    });
+
     test('the unsorted threads follow the type and the search only', () {
       expect(index.unsortedShown(const BgmIndexFilter(type: 2)), isEmpty);
       expect(index.unsortedShown(const BgmIndexFilter(type: 1)).map((t) => t.tid), [105]);

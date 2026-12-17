@@ -6,13 +6,21 @@
 /// - The seasons of the series the wall knows, another one shown in place.
 /// - The music of the music index, none without it (`musicUrl` empty).
 /// - Opened from a link, the page loads the wall of its forum.
+/// - The keyboard focus stays on a season tile pressed and on the cover whose load button was pressed; the load
+///   button of a blurred cover is not blurred.
+/// - The fallback note only while the summary is in the other script; none at all when the account changed.
+/// - Forum text of a thread row (the release group) in the chosen script.
 /// - The manage mode: an edit button per thread of the forums edited, opening the assignment page, then the wall
 ///   loads again.
 library;
 
 import 'dart:convert';
 
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
@@ -24,6 +32,12 @@ import 'package:tsdm_client/features/bgmindex/widgets/work_summary.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
+import 'package:tsdm_client/shared/providers/image_cache_provider/image_cache_provider.dart';
+import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
+import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
+import 'package:tsdm_client/widgets/cached_image/cached_image.dart';
 
 import 'fixtures/bgmindex_pages.dart';
 
@@ -58,6 +72,19 @@ Map<String, dynamic> _wall({String? musicUrl}) {
   return wall;
 }
 
+/// No network: a picture asked fails at once.
+final class _OfflineAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) =>
+      throw DioException.connectionError(requestOptions: options, reason: 'offline');
+
+  @override
+  void close({bool force = false}) {}
+}
+
+/// A Simplified to Traditional dictionary of the characters the tests show.
+ChineseConverter _s2t() => ChineseConverter.parse('组\t組\n简\t簡\n体\t體\n');
+
 BgmIndexWorkData _data(Map<String, dynamic> wall, {VoidCallback? onEdited}) => BgmIndexWorkData(
   index: BgmIndexWallIndex(decodeBgmIndexWall(jsonEncode(wall))!),
   onEdited: onEdited,
@@ -75,12 +102,15 @@ void main() {
     resetWorkSummaries();
   });
 
+  tearDown(ChineseDisplay.instance.useConverters);
+
   Future<BgmTestApp> show(
     WidgetTester tester, {
     Object? initialData,
     Map<String, dynamic> Function()? wall,
     int sid = 5001,
     AppLocale locale = AppLocale.zhCn,
+    ChineseDisplayMode chineseDisplay = ChineseDisplayMode.off,
     BgmFakeForum? forum,
   }) async {
     final app = BgmTestApp(forum ?? BgmFakeForum(wall: wall ?? _wall));
@@ -94,6 +124,7 @@ void main() {
         dataSaver: DataSaverMode.always,
       ),
       locale: locale,
+      chineseDisplay: chineseDisplay,
     );
     return app;
   }
@@ -264,5 +295,122 @@ void main() {
     await show(tester, initialData: _data(bgmMemberWall()), sid: 5002);
     expect(find.byKey(const ValueKey('bgmindex-work-manage')), findsNothing);
     expect(find.byKey(const ValueKey('bgmindex-thread-edit-1002')), findsNothing);
+  });
+
+  testWidgets('a season tile pressed with the keyboard keeps the focus', (tester) async {
+    await show(tester, initialData: _data(_wall()));
+    final tile = find.descendant(
+      of: find.byKey(const ValueKey('bgmindex-season-5002')),
+      matching: find.byType(InkWell),
+    );
+    final node = Focus.of(tester.element(find.descendant(of: tile, matching: find.byType(Column)).first));
+    node.requestFocus();
+    await tester.pumpAndSettle();
+    expect(node.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('另一部作品'), findsWidgets, reason: 'the season is shown');
+    expect(FocusManager.instance.primaryFocus, same(node), reason: 'the tile, now the season shown, keeps the focus');
+    final handle = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('bgmindex-season-5002'))),
+      containsSemantics(isButton: true, isSelected: true, isFocused: true),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the load button of a blurred cover: not blurred, and the focus stays on the cover once pressed', (
+    tester,
+  ) async {
+    getIt.registerSingleton<ImageCacheProvider>(
+      ImageCacheProvider(
+        NetClientProvider.buildNoCookie(
+          dio: Dio()..httpClientAdapter = _OfflineAdapter(),
+          cookie: CookieProvider.buildEmpty(),
+        ),
+      ),
+    );
+    addTearDown(() => getIt.unregister<ImageCacheProvider>());
+    // 5002 is for adults; the data saver holds its cover back.
+    await show(tester, initialData: _data(_wall()), sid: 5002);
+    final load = find.widgetWithIcon(IconButton, Icons.image_outlined);
+    expect(load, findsOneWidget);
+    expect(find.byTooltip(tr.imageGallery.tapToLoad), findsOneWidget);
+    expect(find.ancestor(of: load, matching: find.byType(ImageFiltered)), findsNothing);
+    final node = Focus.of(tester.element(find.descendant(of: load, matching: find.byType(Icon))));
+    node.requestFocus();
+    await tester.pumpAndSettle();
+    expect(node.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(load, findsNothing);
+    expect(find.byType(CachedImage), findsOneWidget);
+    final focused = FocusManager.instance.primaryFocus!;
+    expect(focused, isNot(isA<FocusScopeNode>()), reason: 'not dropped to the page');
+    expect(focused.debugLabel, 'bgmindex cover');
+  });
+
+  testWidgets('a summary in the other script converted: no fallback note; not converted: the note', (tester) async {
+    ChineseDisplay.instance.useConverters(s2t: _s2t());
+    BgmFakeForum forum() => BgmFakeForum(
+      wall: _wall,
+      subject: (sid) => (
+        status: 200,
+        data: jsonEncode({
+          'id': sid,
+          'summary': {'cn': '只有简体'},
+        }),
+      ),
+    );
+    await show(
+      tester,
+      initialData: _data(_wall()),
+      forum: forum(),
+      locale: AppLocale.zhTw,
+      chineseDisplay: ChineseDisplayMode.traditional,
+    );
+    expect(find.text('只有簡體'), findsOneWidget);
+    expect(find.byKey(const ValueKey('bgmindex-summary-fallback')), findsNothing);
+
+    resetWorkSummaries();
+    await show(tester, initialData: _data(_wall()), forum: forum(), locale: AppLocale.zhTw);
+    expect(find.text('只有简体'), findsOneWidget);
+    expect(find.byKey(const ValueKey('bgmindex-summary-fallback')), findsOneWidget);
+  });
+
+  testWidgets('a summary that came for the account before: no loading text left', (tester) async {
+    late final BgmFakeForum forum;
+    forum = BgmFakeForum(
+      wall: _wall,
+      subject: (sid) {
+        forum.uid = 1001;
+        return (
+          status: 200,
+          data: jsonEncode({
+            'id': sid,
+            'summary': {'cn': '旧账号的简介'},
+          }),
+        );
+      },
+    );
+    await show(tester, initialData: _data(_wall()), forum: forum);
+    expect(find.byKey(const ValueKey('bgmindex-summary-loading')), findsNothing);
+    expect(find.text('旧账号的简介'), findsNothing);
+  });
+
+  testWidgets('the release group of a thread in the chosen script', (tester) async {
+    ChineseDisplay.instance.useConverters(s2t: _s2t());
+    await show(
+      tester,
+      initialData: _data(_wall()),
+      sid: 5002,
+      locale: AppLocale.zhTw,
+      chineseDisplay: ChineseDisplayMode.traditional,
+    );
+    final row = thread(1002);
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: row, matching: find.text('示例字幕組')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('示例字幕组')), findsNothing);
   });
 }

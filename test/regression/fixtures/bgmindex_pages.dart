@@ -17,6 +17,8 @@ import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
 /// Load the languages the tests show (deferred libraries, loaded outside a widget test's fake clock): call it in
 /// `setUpAll`; [BgmTestApp.pump] then switches between them at once.
@@ -54,12 +56,15 @@ final class BgmFakeForum {
   /// The urls asked.
   final gets = <String>[];
 
+  /// The account logged in now; changed by a test to make the answers belong to the account before.
+  int uid = 1000;
+
   /// The `do=list` asked.
   int get walls => gets.where((u) => u.contains('do=list')).length;
 
-  /// The repository of account 1000.
+  /// The repository of the account logged in when it is made (1000 unless [uid] was changed).
   BgmIndexRepository repo() => BgmIndexRepository(
-    currentUid: () => 1000,
+    currentUid: () => uid,
     get: (url) async {
       gets.add(url);
       if (url.contains('do=subject')) {
@@ -96,11 +101,13 @@ final class BgmTestApp {
     );
   }
 
-  /// Show [home] (built with the forum's repository and no picture loaded).
+  /// Show [home] (built with the forum's repository and no picture loaded), forum text in the script [chineseDisplay]
+  /// (its dictionary set by the test with `ChineseDisplay.instance.useConverters`).
   Future<void> pump(
     WidgetTester tester,
     Widget Function(BgmIndexRepository repo) home, {
     AppLocale locale = AppLocale.zhCn,
+    ChineseDisplayMode chineseDisplay = ChineseDisplayMode.off,
   }) async {
     LocaleSettings.setLocaleSync(locale);
     tester.view.physicalSize = const Size(800, 2400);
@@ -143,7 +150,10 @@ final class BgmTestApp {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       TranslationProvider(
-        child: MaterialApp.router(scaffoldMessengerKey: snackbarKey, routerConfig: router),
+        child: ChineseDisplayHost(
+          mode: chineseDisplay,
+          child: MaterialApp.router(scaffoldMessengerKey: snackbarKey, routerConfig: router),
+        ),
       ),
     );
     await tester.pumpAndSettle();

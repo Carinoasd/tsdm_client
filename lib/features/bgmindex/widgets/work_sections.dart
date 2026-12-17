@@ -59,8 +59,8 @@ class WorkStripTile extends StatelessWidget {
   /// When the cover is held back.
   final DataSaverMode dataSaver;
 
-  /// Open it; null for the season shown.
-  final VoidCallback? onTap;
+  /// Open it; nothing for the season shown, which stays enabled so that the focus it has after a press stays on it.
+  final VoidCallback onTap;
 
   /// The number on the cover, null for none.
   final int? badge;
@@ -83,7 +83,7 @@ class WorkStripTile extends StatelessWidget {
       width: width,
       child: Semantics(
         selected: current,
-        button: onTap != null,
+        button: true,
         label: [
           title,
           subtitle,
@@ -351,7 +351,7 @@ class WorkThreadRow extends StatelessWidget {
     );
     final meta = <Widget>[
       if (forum.isNotEmpty) tag(context.displayText(forum)),
-      if (t.group.isNotEmpty) tag(t.group),
+      if (t.group.isNotEmpty) tag(context.displayText(t.group)),
       if (t.scope.isNotEmpty) Text(t.scope, style: metaStyle),
       if (t.resolution.isNotEmpty) Text(t.resolution, style: metaStyle),
       if (t.size.isNotEmpty) Text(t.size, style: metaStyle),

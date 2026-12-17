@@ -6,6 +6,7 @@ import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
 /// The summaries asked in this run, by subject: a work page opened again shows its summary at once (app.js
@@ -40,6 +41,9 @@ class _WorkSummaryState extends State<WorkSummary> {
   bool _failed = false;
   bool _open = false;
 
+  /// The answer came for another account and was dropped: nothing is shown, rather than a loading text for good.
+  bool _dropped = false;
+
   @override
   void initState() {
     super.initState();
@@ -52,6 +56,7 @@ class _WorkSummaryState extends State<WorkSummary> {
     if (oldWidget.sid != widget.sid) {
       _open = false;
       _failed = false;
+      _dropped = false;
       unawaited(_load());
     }
   }
@@ -65,10 +70,13 @@ class _WorkSummaryState extends State<WorkSummary> {
     // shown with its retry button until the answer comes, so that the focused button does not vanish meanwhile.
     _loading = true;
     var failed = false;
+    var dropped = false;
     try {
       _details[sid] = await widget.repository.subject(sid);
     } on IdentityChangedException {
-      // Another account now: nothing of this one is shown.
+      // Another account now: nothing of this one is shown. Asking again would not help, this page's repository
+      // belongs to the account before.
+      dropped = true;
     } on BgmIndexException {
       failed = true;
     }
@@ -76,10 +84,20 @@ class _WorkSummaryState extends State<WorkSummary> {
     setState(() {
       _loading = false;
       _failed = failed;
+      _dropped = dropped;
     });
     // Another subject may have been chosen meanwhile.
     if (widget.sid != sid) unawaited(_load());
   }
+
+  /// Whether the Chinese text of another script shown as the fallback was converted into the script of the app's
+  /// language, so that the note saying it is in the other script would be wrong (app.js shows it only while its
+  /// converter is not ready). The mode of the scope is off until its dictionary is loaded.
+  bool _converted(BuildContext context) =>
+      switch ((TranslationProvider.of(context).locale, context.chineseDisplayMode)) {
+        (AppLocale.zhTw, ChineseDisplayMode.traditional) || (AppLocale.zhCn, ChineseDisplayMode.simplified) => true,
+        _ => false,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -87,6 +105,9 @@ class _WorkSummaryState extends State<WorkSummary> {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
     if (!_details.containsKey(widget.sid)) {
+      if (_dropped) {
+        return const SizedBox.shrink();
+      }
       if (_failed) {
         return Row(
           children: [
@@ -145,7 +166,7 @@ class _WorkSummaryState extends State<WorkSummary> {
                 onPressed: () => setState(() => _open = !_open),
                 child: Text(_open ? tr.less : tr.more),
               ),
-            if (fallback)
+            if (fallback && !_converted(context))
               Text(
                 tr.summaryFallback,
                 key: const ValueKey('bgmindex-summary-fallback'),

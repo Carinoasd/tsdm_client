@@ -63,8 +63,7 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
     required this.fid,
     required this.dataSaver,
     int? typeId,
-  }) : typeId = typeId == null || typeId <= 0 ? null : typeId,
-       _filter = BgmIndexFilter(type: typeId == null || typeId <= 0 ? 0 : typeId);
+  }) : typeId = typeId == null || typeId <= 0 ? null : typeId;
 
   /// The plugin.
   final BgmIndexRepository repository;
@@ -95,9 +94,11 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
   /// The loads started so far: an answer of an older one is dropped.
   int _loads = 0;
 
-  /// The filters.
+  /// The filters. [typeId] is not one of them: the plugin sends the threads of that type only, so a type filter set
+  /// from it could not be removed to show more (the plugin's page instead asks for every type and starts its filter
+  /// on this one).
   BgmIndexFilter get filter => _filter;
-  BgmIndexFilter _filter;
+  BgmIndexFilter _filter = const BgmIndexFilter();
 
   /// The order.
   BgmIndexSort get sort => BgmIndexWallMemory.sort;

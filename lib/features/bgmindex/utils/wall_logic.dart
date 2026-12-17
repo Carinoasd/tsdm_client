@@ -530,13 +530,33 @@ final class BgmIndexWallIndex {
   }
 }
 
-/// What the order by name compares for [s] in [locale] (app.js `sortName`): the English, romanized or original name
-/// in lower case for English, the title for Chinese. The web page groups Chinese titles by their pinyin initial with
-/// the browser's collation, which Dart lacks; the app compares the titles as they are.
+/// What the order by name compares for [s] in [locale] (app.js `name` order).
+///
+/// English: the letter of app.js `azKey` first, then the English, romanized or original name in lower case (app.js
+/// `sortName`). That letter is the first one of the English name when it starts with a letter or a digit, else of the
+/// romanized one; a digit, any other character (a Japanese-only name) or none at all is `#`, which goes before the
+/// letters. So a work known only by its Japanese name comes first, not after Z, and an English name starting with a
+/// mark is placed by its romanized one.
+///
+/// Chinese: the title. The web page groups Chinese titles by their pinyin initial with the browser's collation, which
+/// Dart lacks; the app compares the titles as they are.
 String bgmIndexNameKey(BgmIndexSubject s, AppLocale locale) => switch (locale) {
-  AppLocale.en => [s.en, s.romaji, s.ja].firstWhere((e) => e.isNotEmpty, orElse: () => '').toLowerCase(),
+  AppLocale.en =>
+    '${_azBucketEn(s)}${[s.en, s.romaji, s.ja].firstWhere((e) => e.isNotEmpty, orElse: () => '').toLowerCase()}',
   _ => bgmIndexTitle(s, locale).toLowerCase(),
 };
+
+final _letterOrDigit = RegExp('^[a-z0-9]', caseSensitive: false);
+final _letter = RegExp('[a-z]', caseSensitive: false);
+
+/// The group of [s] in the English order by name (app.js `azKey` for `en`): its upper-case initial, or `0` where app.js
+/// says `#` (app.js compares `#` as `0`, before every letter).
+String _azBucketEn(BgmIndexSubject s) {
+  final text = _letterOrDigit.hasMatch(s.en) ? s.en : (s.romaji.isNotEmpty ? s.romaji : s.en);
+  final trimmed = text.trim();
+  final c = trimmed.isEmpty ? '' : String.fromCharCode(trimmed.runes.first);
+  return _letter.hasMatch(c) ? c.toUpperCase() : '0';
+}
 
 /// The absolute url of a page of the music index [musicUrl] (relative to the forum, as the plugin sends it) with
 /// [fragment] (`r=<rsid>` for an album, `w=<sid>` for every album of a work); empty without [musicUrl].

@@ -77,6 +77,11 @@ class _BgmIndexWallPageState extends State<BgmIndexWallPage> {
   );
   final _search = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'bgmindex search');
+  final _filtersFocus = FocusNode(debugLabel: 'bgmindex filters');
+  final _clearAllFocus = FocusNode(debugLabel: 'bgmindex clear filters');
+
+  /// Has the focus while a chip of the filters in effect has it.
+  final _chipsFocus = FocusNode(debugLabel: 'bgmindex active filters', canRequestFocus: false, skipTraversal: true);
   Timer? _searchTimer;
 
   /// Something was edited from a page opened here: the wall loads again once it is shown again.
@@ -96,6 +101,9 @@ class _BgmIndexWallPageState extends State<BgmIndexWallPage> {
     _searchTimer?.cancel();
     _search.dispose();
     _searchFocus.dispose();
+    _filtersFocus.dispose();
+    _clearAllFocus.dispose();
+    _chipsFocus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -114,6 +122,13 @@ class _BgmIndexWallPageState extends State<BgmIndexWallPage> {
     _searchTimer?.cancel();
     _search.clear();
     _controller.filter = _controller.filter.copyWith(query: '');
+  }
+
+  /// Before a chip of the filters in effect goes away with the focus on it: move the focus to "clear all" while other
+  /// chips stay ([last] false), else, the row going away, to the filters button; not to the page.
+  void _keepChipFocus({required bool last}) {
+    if (!_chipsFocus.hasFocus) return;
+    (last ? _filtersFocus : _clearAllFocus).requestFocus();
   }
 
   /// The forum an edit page is opened for: [fid] (a thread's forum), else the wall's forum when the member edits it,
@@ -173,6 +188,7 @@ class _BgmIndexWallPageState extends State<BgmIndexWallPage> {
           actions: [
             IconButton(
               key: const ValueKey('bgmindex-wall-filters'),
+              focusNode: _filtersFocus,
               tooltip: active.isEmpty ? tr.filters : tr.filtersOn(n: active.length),
               icon: Badge(
                 isLabelVisible: active.isNotEmpty,
@@ -310,33 +326,39 @@ class _BgmIndexWallPageState extends State<BgmIndexWallPage> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final (key, label, rest) in active)
-                      InputChip(
-                        key: ValueKey('bgmindex-active-$key'),
-                        label: Text(label),
-                        deleteButtonTooltipMessage: tr.removeFilter(label: label),
-                        onDeleted: () {
-                          if (key == 'query') {
-                            _clearSearch();
-                          } else {
-                            c.filter = rest;
-                          }
+                child: Focus(
+                  focusNode: _chipsFocus,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final (key, label, rest) in active)
+                        InputChip(
+                          key: ValueKey('bgmindex-active-$key'),
+                          label: Text(label),
+                          deleteButtonTooltipMessage: tr.removeFilter(label: label),
+                          onDeleted: () {
+                            _keepChipFocus(last: active.length == 1);
+                            if (key == 'query') {
+                              _clearSearch();
+                            } else {
+                              c.filter = rest;
+                            }
+                          },
+                        ),
+                      ActionChip(
+                        key: const ValueKey('bgmindex-active-clear'),
+                        focusNode: _clearAllFocus,
+                        label: Text(tr.clearAll),
+                        onPressed: () {
+                          _keepChipFocus(last: true);
+                          _searchTimer?.cancel();
+                          _search.clear();
+                          c.filter = const BgmIndexFilter();
                         },
                       ),
-                    ActionChip(
-                      key: const ValueKey('bgmindex-active-clear'),
-                      label: Text(tr.clearAll),
-                      onPressed: () {
-                        _searchTimer?.cancel();
-                        _search.clear();
-                        c.filter = const BgmIndexFilter();
-                      },
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
