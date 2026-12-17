@@ -1,8 +1,11 @@
 /// A write without an answer (a timeout, the connection lost): it may or may not have been carried out. It is told
 /// as such and never sent again; what the page shows is read again so the member sees what is there, and the page
 /// closes with `true` afterwards so the page under it reads its list too. The same for an answer that is no JSON.
-/// When that reading fails too, a note with a retry stands over what was shown, which may be out of date.
+/// When that reading fails too, a note with a retry stands over what was shown, which may be out of date. A write
+/// answered after the account changed is told as unknown too, but nothing is read again with the old account's page.
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +15,7 @@ import 'package:tsdm_client/features/bgmindex/view/bgmindex_assign_page.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_work_edit_page.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/widgets/failure_view.dart';
 
 import 'bgmindex_assign_fakes.dart';
 
@@ -146,5 +150,46 @@ void main() {
     expect(forum.bodiesOf('subject'), hasLength(3));
     expect(find.byKey(const ValueKey('bgm-reload-failed')), findsNothing);
     expect(forum.bodiesOf('override'), hasLength(1));
+  });
+
+  testWidgets('a save answered after the account changed: told, nothing read again', (tester) async {
+    // The request went out for the account before: its outcome is unknown. The page is built afresh for the new
+    // account once the app tells it; until then it neither reads the thread (refused for another account: a failure
+    // over the page) nor closes.
+    final answer = Completer<void>();
+    final forum = AssignForum(hold: (op) => op == 'assign' ? answer.future : null);
+    final results = <Object?>[];
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository), results: results);
+    await tester.tap(find.byKey(const ValueKey('bgm-assign-save')));
+    await tester.pump();
+    forum.uid = 1001;
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(assignSnackText(tester), assignTr.bgmIndex.errors.unknownOutcome);
+    expect(forum.bodiesOf('thread'), hasLength(1));
+    expect(forum.ops.last, 'assign');
+    expect(find.byType(FailureView), findsNothing);
+    // Nor read again with the old account's page: that would fail over what is shown.
+    expect(find.byKey(const ValueKey('bgm-reload-failed')), findsNothing);
+    expect(find.byKey(const ValueKey('bgm-assign-save')), findsOneWidget);
+    expect(results, isEmpty);
+  });
+
+  testWidgets("a work's save answered after the account changed: told, nothing read again", (tester) async {
+    final answer = Completer<void>();
+    final forum = AssignForum(hold: (op) => op == 'override' ? answer.future : null);
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository));
+    await tester.enterText(find.byKey(const ValueKey('bgm-work-field-name_tw')), '示例名稱');
+    await tester.tap(find.byKey(const ValueKey('bgm-work-save')));
+    await tester.pump();
+    forum.uid = 1001;
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(assignSnackText(tester), assignTr.bgmIndex.errors.unknownOutcome);
+    expect(forum.ops, ['subject', 'override']);
+    expect(find.byType(FailureView), findsNothing);
+    // Nor read again with the old account's page: that would fail over what is shown.
+    expect(find.byKey(const ValueKey('bgm-reload-failed')), findsNothing);
+    expect(find.byKey(const ValueKey('bgm-work-save')), findsOneWidget);
   });
 }

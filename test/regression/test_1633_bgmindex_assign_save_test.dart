@@ -7,6 +7,7 @@
 /// - The page closes with `true`, so the page that opened it reads its list again; an undo pressed later still goes
 ///   out and is told.
 /// - Back while the save is on its way keeps the page until the answer, so it closes with `true` (not null).
+/// - A second press of save while the first is on its way sends nothing (the button stays on to keep its focus).
 library;
 
 import 'dart:async';
@@ -34,6 +35,15 @@ void main() {
     var assigns = 0;
     final forum = AssignForum(
       answer: (op, body) {
+        if (op == 'search') {
+          return (
+            status: 200,
+            data: {
+              'items': [assignItem(5009, cn: '第九部作品')],
+              'limited': false,
+            },
+          );
+        }
         if (op != 'assign') return null;
         assigns++;
         return assigns == 1
@@ -70,9 +80,19 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('bgm-assign-check-5002')));
     await tester.pumpAndSettle();
+    // A third work, from a search: the plugin will not take it.
+    await tester.tap(
+      find.descendant(of: find.byKey(const ValueKey('bgm-assign-sources')), matching: find.text(tr.sources.search)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bgm-assign-check-5009')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('bgm-assign-save')));
     await tester.pumpAndSettle();
-    expect(forum.bodiesOf('assign').single, allOf(containsPair('tids', '1001'), containsPair('sids', '5001,5002')));
+    expect(
+      forum.bodiesOf('assign').single,
+      allOf(containsPair('tids', '1001'), containsPair('sids', '5001,5002,5009')),
+    );
 
     // The same threads, all ticked; the dialog tells the save.
     final saved = t.general.withNote(text: tr.assigned(n: 1), note: tr.partial);
@@ -86,6 +106,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(forum.bodiesOf('assign'), hasLength(2));
+    // The works the plugin took (`mod.js` `sameStep` with the answer's `sids`), not the ones chosen.
     expect(forum.bodiesOf('assign').last, allOf(containsPair('tids', '1002'), containsPair('sids', '5001,5002')));
     // Closed with a result.
     expect(results, [true]);
@@ -187,5 +208,21 @@ void main() {
     expect(results, [true]);
     expect(forum.bodiesOf('assign'), hasLength(1));
     expect(assignSnackText(tester), assignTr.bgmIndex.assign.assigned(n: 1));
+  });
+
+  testWidgets('a second press of save while the first is on its way sends nothing', (tester) async {
+    final answer = Completer<void>();
+    final forum = AssignForum(hold: (op) => op == 'assign' ? answer.future : null);
+    final results = <Object?>[];
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository), results: results);
+    await tester.tap(find.byKey(const ValueKey('bgm-assign-save')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('bgm-assign-save')), warnIfMissed: false);
+    await tester.pump();
+    expect(forum.bodiesOf('assign'), hasLength(1));
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(forum.bodiesOf('assign'), hasLength(1));
+    expect(results, [true]);
   });
 }

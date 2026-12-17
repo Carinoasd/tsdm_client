@@ -5,7 +5,10 @@
 /// - A parsed name of the thread fills the search and runs it.
 /// - The results are works to choose (cover, names, kind, date, episodes, summary); the plugin's `limited` is told.
 /// - An empty search sends nothing and asks for a title; a failed search is told with a retry.
+/// - A search answered after the list was changed to another (the candidates) is dropped.
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -124,5 +127,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(forum.bodiesOf('search'), hasLength(2));
     expect(find.text(t.assign.searchEmpty), findsOneWidget);
+  });
+
+  testWidgets('a slow search does not replace the candidates', (tester) async {
+    final slow = Completer<void>();
+    final forum = AssignForum(
+      answer: (op, body) => op == 'search'
+          ? (
+              status: 200,
+              data: {
+                'items': [assignItem(5009, cn: '第九部作品')],
+                'limited': false,
+              },
+            )
+          : null,
+      hold: (op) => op == 'search' ? slow.future : null,
+    );
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
+    // The search tab searches the first parsed name; its answer is held (a spinner turns: no settling).
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('bgm-assign-sources')),
+        matching: find.text(assignTr.bgmIndex.assign.sources.search),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(forum.bodiesOf('search'), hasLength(1));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('bgm-assign-sources')),
+        matching: find.text(assignTr.bgmIndex.assign.sources.candidates),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bgm-assign-item-5002')), findsOneWidget);
+
+    slow.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bgm-assign-item-5002')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bgm-assign-item-5009')), findsNothing);
   });
 }

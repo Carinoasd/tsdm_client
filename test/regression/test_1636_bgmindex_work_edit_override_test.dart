@@ -7,12 +7,14 @@
 ///   read again.
 /// - Saving an unchanged form sends nothing; leaving with unsaved text asks first. The form fits a narrow phone.
 /// - The hints are the fetched text as stored, not in the member's 简繁 display. Back while a save is on its way
-///   keeps the page until the answer.
+///   keeps the page until the answer; a second press of save meanwhile sends nothing.
+/// - A field's clear button pressed from the keyboard leaves the focus in its field (the button goes with the text).
 library;
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
@@ -163,6 +165,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(results, [true]);
     expect(forum.bodiesOf('override'), hasLength(1));
+  });
+
+  testWidgets('a second save while the first is on its way sends nothing', (tester) async {
+    // The save button stays on while a write is out (it keeps the keyboard's focus): the page drops the second press.
+    final answer = Completer<void>();
+    final forum = AssignForum(hold: (op) => op == 'override' ? answer.future : null);
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository));
+    await tester.enterText(field('name_en'), 'Edited');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bgm-work-save')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('bgm-work-save')));
+    await tester.pump();
+    expect(forum.bodiesOf('override'), hasLength(1));
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(forum.bodiesOf('override'), hasLength(1));
+    expect(assignSnackText(tester), assignTr.bgmIndex.workEdit.saved);
+  });
+
+  testWidgets('clearing a field from the keyboard keeps the focus in the field', (tester) async {
+    // The clear button goes with the text. Without the field taking the focus first, the focus would fall back to
+    // the control focused before (here the refresh button), where the next Enter fetches the work again.
+    final forum = AssignForum();
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository));
+    await tester.enterText(field('name_en'), 'Edited');
+    await tester.pumpAndSettle();
+    void focus(String key) => Focus.of(
+      tester.element(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Icon)).first),
+    ).requestFocus();
+    focus('bgm-work-refresh');
+    await tester.pump();
+    focus('bgm-work-clear-name_en');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(textOf(tester, 'name_en'), '');
+    expect(find.byKey(const ValueKey('bgm-work-clear-name_en')), findsNothing);
+    expect(FocusManager.instance.primaryFocus, tester.widget<TextField>(field('name_en')).focusNode);
+    expect(forum.bodiesOf('refresh'), isEmpty);
   });
 
   testWidgets('the hints are the fetched text as stored, whatever the 简繁 display', (tester) async {
