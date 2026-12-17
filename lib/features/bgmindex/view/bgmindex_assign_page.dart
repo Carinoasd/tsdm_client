@@ -31,18 +31,80 @@ import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 /// of its own). The menu excludes the thread (an assignment to no work, as the web page does) or has the plugin match
 /// it again. Each write is sent once: a write without an answer is not sent again, the thread is read again instead.
 ///
+/// Two more ways to open it, both of the web page's editor list:
+///
+/// - Several threads at once ([tids], `mod.js` 「指定条目…」 on a selection): no thread is read (no first floor, links or
+///   candidates), the search starts with [query] (the first selected row's first parsed name), the title says how many
+///   threads (「批量指定 · N 帖」), and saving or excluding sends one `op=assign` with every thread.
+/// - From a row of the list ([next], the threads of the rows after it): a Skip action, and after a save or an exclude
+///   the next row's thread instead of a return to the list (`mod.js` `D.next`); the page closes after the last one, or
+///   after the same-name step, as the web page's dialog does.
+///
 /// The page closes with `true` after something was written, so the page that opened it reads its list again; an undo
 /// pressed after it closed ticks [BgmIndexAssignPage.undoneAfterClose].
 class BgmIndexAssignPage extends StatefulWidget {
   /// Constructor.
-  const BgmIndexAssignPage({required this.tid, this.fid, this.repository, this.dataSaver, super.key});
+  const BgmIndexAssignPage({
+    required this.tid,
+    this.fid,
+    this.tids = const [],
+    this.query,
+    this.next = const [],
+    this.repository,
+    this.dataSaver,
+    super.key,
+  });
 
-  /// The thread.
+  /// The page of the route [ScreenPaths.bgmIndexAssign] [state] names, with [repository] injected for tests: the path's
+  /// `tid`, and the query parameters `fid`, `tids`, `q` and `next` ([routeQuery]).
+  factory BgmIndexAssignPage.fromRoute(GoRouterState state, {BgmIndexRepository? repository}) {
+    final query = state.uri.queryParameters;
+    return BgmIndexAssignPage(
+      tid: int.tryParse(state.pathParameters['tid'] ?? '') ?? 0,
+      fid: int.tryParse(query['fid'] ?? ''),
+      tids: idsOf(query['tids']),
+      query: query['q'],
+      next: idsOf(query['next']),
+      repository: repository,
+    );
+  }
+
+  /// The query parameters of [ScreenPaths.bgmIndexAssign] for the forum [fid] of the thread, several threads [tids]
+  /// assigned together with the search [query] to start with, or the threads [next] of the list after this one.
+  static Map<String, String> routeQuery({
+    int? fid,
+    List<int> tids = const [],
+    String? query,
+    List<int> next = const [],
+  }) => {
+    'fid': ?(fid != null && fid > 0 ? '$fid' : null),
+    if (tids.length > 1) 'tids': tids.join(','),
+    if (tids.length > 1 && query != null && query.isNotEmpty) 'q': query,
+    if (next.isNotEmpty) 'next': next.join(','),
+  };
+
+  /// The thread ids of a list `1,2,3` of the route; anything else is left out.
+  static List<int> idsOf(String? text) => [
+    for (final id in (text ?? '').split(',').map((e) => int.tryParse(e.trim()) ?? 0))
+      if (id > 0) id,
+  ];
+
+  /// The thread, the first of [tids] when several are assigned together.
   final int tid;
 
   /// The forum of the thread; null when unknown. The plugin finds the forum of a thread by itself: kept for the
   /// route.
   final int? fid;
+
+  /// The threads assigned together (with [tid] among them); empty, or one, for one thread.
+  final List<int> tids;
+
+  /// The search to start with when several threads are assigned together; null for none.
+  final String? query;
+
+  /// The threads of the list after [tid], in order, to go on with after a save, an exclude or a skip; empty when the
+  /// page was not opened from a row of the list.
+  final List<int> next;
 
   /// Injected for tests; the account's network client otherwise.
   final BgmIndexRepository? repository;
@@ -62,19 +124,43 @@ class BgmIndexAssignPage extends StatefulWidget {
 enum _MenuAction { rematch, exclude }
 
 class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
-  late final AssignScope _scope = AssignScope(
+  /// The threads assigned together, [BgmIndexAssignPage.tid] first; one for one thread.
+  late final List<int> _tids = {widget.tid, ...widget.tids}.toList();
+
+  /// Several threads at once: no thread is read.
+  bool get _batch => _tids.length > 1;
+
+  /// The thread shown (one thread): [BgmIndexAssignPage.tid], then the next ones of the list.
+  late int _tid = widget.tid;
+
+  /// The threads of the list still to come.
+  late final List<int> _next = [...widget.next];
+
+  late AssignScope _scope = AssignScope(
     repository:
         widget.repository ?? BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid),
     tid: widget.tid,
   );
   final TextEditingController _query = TextEditingController();
 
+  /// Something was written for a thread shown before this one (the page went on through the list).
+  bool _changedBefore = false;
+
   BgmIndexRepository get _repository => _scope.repository;
+
+  /// Whether something was written on this page: it closes with a result then.
+  bool get _changed => _changedBefore || _scope.changed;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    if (_batch) {
+      // `mod.js` D.open for several threads: no `op=thread`; the search box holds the first row's name, searched.
+      _query.text = widget.query ?? '';
+      unawaited(_scope.search(_query.text));
+    } else {
+      unawaited(_load());
+    }
   }
 
   @override
@@ -96,7 +182,8 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
   /// index are told.
   void _undone() {
     if (mounted) {
-      unawaited(_load());
+      // Several threads show no thread to read again.
+      if (!_batch) unawaited(_load());
     } else {
       BgmIndexAssignPage.undoneAfterClose.value++;
     }
@@ -108,12 +195,37 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     bgmIndexTell(bgmIndexFailureText(t, e, write: true));
     if (bgmIndexOutcomeUnknown(e)) {
       _scope.changed = true;
-      if (mounted) unawaited(_load());
+      if (mounted && !_batch) unawaited(_load());
     }
   }
 
   void _close() {
-    if (mounted) Navigator.of(context).pop(true);
+    if (mounted) Navigator.of(context).pop(_changed ? true : null);
+  }
+
+  /// Go on with the next thread of the list (`mod.js` `D.next`), or close after the last one. The page stays, its
+  /// save bar and the focus on it too: only what is shown of the thread changes.
+  void _advance() {
+    if (!mounted) return;
+    if (_next.isEmpty) {
+      _close();
+      return;
+    }
+    final old = _scope;
+    setState(() {
+      _changedBefore = _changed;
+      _tid = _next.removeAt(0);
+      _scope = AssignScope(repository: old.repository, tid: _tid);
+      _query.clear();
+    });
+    old.dispose();
+    unawaited(_load());
+  }
+
+  /// Leave this thread as it is and go on with the next one.
+  void _skip() {
+    if (_scope.writing) return;
+    _advance();
   }
 
   Future<void> _save() async {
@@ -126,7 +238,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     try {
       final BgmIndexWriteResult result;
       try {
-        result = await _repository.assign([widget.tid], sids);
+        result = await _repository.assign(_batch ? _tids : [_tid], sids);
       } on IdentityChangedException {
         return;
       } on BgmIndexException catch (e) {
@@ -160,7 +272,13 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
       if (sameTids != null && sameTids.isNotEmpty) {
         await _assignSame(t, sameTids, result.sids.isEmpty ? sids : result.sids);
       }
-      _close();
+      // After the same-name step the web page's dialog closes and the list is read again, even when opened from a
+      // row: those threads may be among the rows still to come. Otherwise it goes on with the next row.
+      if (same.isNotEmpty) {
+        _close();
+      } else {
+        _advance();
+      }
     } finally {
       scope.markWriting(value: false);
     }
@@ -250,7 +368,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     final t = context.t;
     scope.markWriting(value: true);
     try {
-      final result = await _repository.assign([widget.tid], const []);
+      final result = await _repository.assign(_batch ? _tids : [_tid], const []);
       scope.changed = true;
       bgmIndexTellWrite(
         t: t,
@@ -259,7 +377,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
         repository: _repository,
         onUndone: _undone,
       );
-      _close();
+      _advance();
     } on IdentityChangedException {
       return;
     } on BgmIndexException catch (e) {
@@ -277,7 +395,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     final tr = t.bgmIndex.assign;
     scope.markWriting(value: true);
     try {
-      final result = await _repository.rematch(widget.tid);
+      final result = await _repository.rematch(_tid);
       scope.changed = true;
       final text = result.sids.isEmpty
           ? tr.rematchedNone
@@ -311,21 +429,22 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
         // While a write is on its way the page stays: its outcome decides whether the page under it must read its
         // list again, and a page closed with null before the answer would leave that list stale. The spinner of the
         // save bar shows meanwhile; once the write ends, Back closes with its result.
-        canPop: !_scope.changed && !_scope.writing,
+        canPop: !_changed && !_scope.writing,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop && !_scope.writing) _close();
         },
         child: Scaffold(
           appBar: AppBar(
-            title: Text(tr.title),
+            title: Text(_batch ? tr.batchTitle(n: _tids.length) : tr.title),
             actions: [
-              IconButton(
-                key: const ValueKey('bgm-assign-open-thread'),
-                tooltip: tr.openThread,
-                icon: const Icon(Icons.article_outlined),
-                onPressed: () async =>
-                    context.pushNamed(ScreenPaths.threadV1, queryParameters: {'tid': '${widget.tid}'}),
-              ),
+              // Several threads: no one thread to open, and the plugin matches one thread again at a time.
+              if (!_batch)
+                IconButton(
+                  key: const ValueKey('bgm-assign-open-thread'),
+                  tooltip: tr.openThread,
+                  icon: const Icon(Icons.article_outlined),
+                  onPressed: () async => context.pushNamed(ScreenPaths.threadV1, queryParameters: {'tid': '$_tid'}),
+                ),
               PopupMenuButton<_MenuAction>(
                 key: const ValueKey('bgm-assign-menu'),
                 tooltip: tr.more,
@@ -334,25 +453,29 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
                   _MenuAction.exclude => _exclude(),
                 }),
                 itemBuilder: (context) => [
-                  PopupMenuItem(
-                    key: const ValueKey('bgm-assign-rematch'),
-                    value: _MenuAction.rematch,
-                    child: ListTile(
-                      leading: const Icon(Icons.auto_fix_high_outlined),
-                      title: Text(t.bgmIndex.actions.rematch),
+                  if (!_batch)
+                    PopupMenuItem(
+                      key: const ValueKey('bgm-assign-rematch'),
+                      value: _MenuAction.rematch,
+                      child: ListTile(
+                        leading: const Icon(Icons.auto_fix_high_outlined),
+                        title: Text(t.bgmIndex.actions.rematch),
+                      ),
                     ),
-                  ),
                   PopupMenuItem(
                     key: const ValueKey('bgm-assign-exclude'),
                     value: _MenuAction.exclude,
-                    child: ListTile(leading: const Icon(Icons.block_outlined), title: Text(tr.excludeThread)),
+                    child: ListTile(
+                      leading: const Icon(Icons.block_outlined),
+                      title: Text(_batch ? tr.excludeBatch(n: _tids.length) : tr.excludeThread),
+                    ),
                   ),
                 ],
               ),
             ],
           ),
           body: _body(context),
-          bottomNavigationBar: _scope.thread == null ? null : _saveBar(context),
+          bottomNavigationBar: _scope.thread == null && !_batch && _tid == widget.tid ? null : _saveBar(context),
         ),
       ),
     );
@@ -368,10 +491,18 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
           children: [
             if (scope.writing) const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
             const Spacer(),
-            // Stays enabled while saving (a press is ignored then): a disabled button would drop the focus.
+            // Opened from a row of the list: leave this thread as it is and go on (closes after the last one). Shown
+            // on the last one too, so a focused button never goes.
+            if (widget.next.isNotEmpty && !_batch) ...[
+              TextButton(key: const ValueKey('bgm-assign-skip'), onPressed: _skip, child: Text(tr.skip)),
+              const SizedBox(width: 8),
+            ],
+            // Stays enabled while saving (a press is ignored then): a disabled button would drop the focus. Going
+            // through the list, the next thread starts with nothing chosen until it is read: it stays enabled then
+            // too, and a press with nothing chosen is ignored.
             FilledButton.icon(
               key: const ValueKey('bgm-assign-save'),
-              onPressed: scope.chosen.isEmpty ? null : () => unawaited(_save()),
+              onPressed: scope.chosen.isEmpty && widget.next.isEmpty ? null : () => unawaited(_save()),
               icon: const Icon(Icons.check),
               label: Text(scope.writing ? tr.saving : tr.save(n: scope.chosen.length)),
             ),
@@ -384,7 +515,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
   Widget _body(BuildContext context) {
     final scope = _scope;
     final thread = scope.thread;
-    if (thread == null) {
+    if (thread == null && !_batch) {
       if (scope.loadError case final error?) return bgmIndexFailureView(context, error, _retryLoad);
       return const Center(child: CircularProgressIndicator());
     }
@@ -406,49 +537,54 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
           children: [
             // Reading the thread again failed (after a write without an answer, most likely the same network
             // trouble): what shows is the thread as it was, so say so and offer to read it again.
-            if (scope.loadError case final error?)
-              assignReloadFailed(
-                context,
-                error,
-                tr.reloadFailed,
-                () => scope.loading ? null : _retryLoad(),
-                busy: scope.loading,
-              ),
-            if (thread.limited) _note(context, t.bgmIndex.errors.limited, key: 'bgm-assign-limited'),
-            AssignThreadCard(preview: thread.preview, dataSaver: widget.dataSaver ?? bgmIndexDataSaver()),
-            label(tr.current),
-            if (thread.links.isEmpty)
-              Text(tr.currentNone)
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final l in thread.links)
-                    Chip(
-                      key: ValueKey('bgm-assign-link-${l.sid}'),
-                      label: Text(bgmIndexItemTitle(context, l)),
-                    ),
-                ],
-              ),
-            if (thread.names.isNotEmpty) ...[
-              label(tr.parsed),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final (i, name) in thread.names.indexed)
-                    ActionChip(
-                      key: ValueKey('bgm-assign-name-$i'),
-                      avatar: const Icon(Icons.search, size: 18),
-                      label: Text(context.displayText(name)),
-                      onPressed: () {
-                        _query.text = name;
-                        _search();
-                      },
-                    ),
-                ],
-              ),
+            if (thread == null)
+              // Several threads: the web page's dialog shows how many instead of a first floor.
+              Text(tr.batchBody(n: _tids.length), key: const ValueKey('bgm-assign-batch'))
+            else ...[
+              if (scope.loadError case final error?)
+                assignReloadFailed(
+                  context,
+                  error,
+                  tr.reloadFailed,
+                  () => scope.loading ? null : _retryLoad(),
+                  busy: scope.loading,
+                ),
+              if (thread.limited) _note(context, t.bgmIndex.errors.limited, key: 'bgm-assign-limited'),
+              AssignThreadCard(preview: thread.preview, dataSaver: widget.dataSaver ?? bgmIndexDataSaver()),
+              label(tr.current),
+              if (thread.links.isEmpty)
+                Text(tr.currentNone)
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final l in thread.links)
+                      Chip(
+                        key: ValueKey('bgm-assign-link-${l.sid}'),
+                        label: Text(bgmIndexItemTitle(context, l)),
+                      ),
+                  ],
+                ),
+              if (thread.names.isNotEmpty) ...[
+                label(tr.parsed),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final (i, name) in thread.names.indexed)
+                      ActionChip(
+                        key: ValueKey('bgm-assign-name-$i'),
+                        avatar: const Icon(Icons.search, size: 18),
+                        label: Text(context.displayText(name)),
+                        onPressed: () {
+                          _query.text = name;
+                          _search();
+                        },
+                      ),
+                  ],
+                ),
+              ],
             ],
             label(tr.chosen(n: scope.chosen.length)),
             if (scope.chosen.isEmpty)
@@ -511,7 +647,8 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
       key: const ValueKey('bgm-assign-sources'),
       showSelectedIcon: false,
       segments: [
-        ButtonSegment(value: AssignSource.candidates, label: Text(tr.candidates)),
+        // Several threads have no candidates of their own (the web page's dialog shows none).
+        if (!_batch) ButtonSegment(value: AssignSource.candidates, label: Text(tr.candidates)),
         ButtonSegment(value: AssignSource.search, label: Text(tr.search)),
         ButtonSegment(value: AssignSource.related, label: Text(tr.related)),
       ],

@@ -168,7 +168,14 @@ class ScreenPaths {
   /// forum the member may edit) and `tab` (unmatched, doubt, pending, matched, excluded or log).
   static const String bgmIndexEdit = '/bgmIndexEdit';
 
-  /// Assigning thread `tid` to works in the 番剧索引 index. Query parameter `fid`: the forum of the thread.
+  /// Assigning thread `tid` to works in the 番剧索引 index. Query parameters (built and read by
+  /// `BgmIndexAssignPage.routeQuery` and `BgmIndexAssignPage.fromRoute`):
+  ///
+  /// - `fid`: the forum of the thread.
+  /// - `tids`: several threads assigned together, comma separated (`tid` the first of them): no thread is read, and
+  ///   one assignment is sent for all of them. `q`: the search to start with then.
+  /// - `next`: the threads of the editor's list after `tid`, comma separated: the page goes on with them after a
+  ///   save, an exclude or a skip, and closes after the last one.
   static const String bgmIndexAssign = '/bgmIndexAssign/:tid';
 
   /// An editor's page of one work `sid` of the 番剧索引 index. Query parameter `fid`: the forum it was opened from.

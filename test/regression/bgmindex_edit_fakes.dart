@@ -7,10 +7,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
+import 'package:tsdm_client/features/bgmindex/view/bgmindex_assign_page.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_edit_page.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
@@ -168,6 +171,48 @@ Future<void> pumpBgmEdit(
     ),
   );
   await tester.pumpAndSettle();
+}
+
+/// Pump the editor's page of [forum] as the app routes it: the assignment page is the real route
+/// ([BgmIndexAssignPage.fromRoute], its query parameters included) over the same repository, and a thread opens a
+/// stand-in. The router is returned, to read the stack of pages.
+Future<GoRouter> pumpBgmEditRouted(
+  WidgetTester tester,
+  BgmEditForum forum, {
+  int? fid,
+  String? tab,
+  Size size = const Size(900, 1800),
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final repository = forum.repository();
+  final router = GoRouter(
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (_, _) => BgmIndexEditPage(fid: fid, tab: tab, repository: repository),
+      ),
+      GoRoute(
+        path: ScreenPaths.bgmIndexAssign,
+        name: ScreenPaths.bgmIndexAssign,
+        builder: (_, state) => BgmIndexAssignPage.fromRoute(state, repository: repository),
+      ),
+      GoRoute(
+        path: ScreenPaths.threadV1,
+        name: ScreenPaths.threadV1,
+        builder: (_, state) => Scaffold(body: Text('thread ${state.uri.queryParameters['tid']}')),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    TranslationProvider(
+      child: MaterialApp.router(scaffoldMessengerKey: snackbarKey, routerConfig: router),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return router;
 }
 
 /// The text of the snack bar shown, null for none.

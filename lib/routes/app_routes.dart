@@ -509,10 +509,8 @@ final List<RouteBase> _appRoutes = [
   ),
   AppRoute(
     path: ScreenPaths.bgmIndexAssign,
-    builder: (state) => BgmIndexAssignPage(
-      tid: int.tryParse(state.pathParameters['tid'] ?? '') ?? 0,
-      fid: int.tryParse(state.uri.queryParameters['fid'] ?? ''),
-    ),
+    // The route's contract (tid, fid, tids, q, next) is read in one place, shared with the editor that opens it.
+    builder: BgmIndexAssignPage.fromRoute,
   ),
   AppRoute(
     path: ScreenPaths.bgmIndexWorkEdit,

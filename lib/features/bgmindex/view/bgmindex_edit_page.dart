@@ -7,6 +7,7 @@ import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
+import 'package:tsdm_client/features/bgmindex/view/bgmindex_assign_page.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/edit_log.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/edit_row.dart';
@@ -160,14 +161,40 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
     _scope.cancelSelection();
   }
 
+  /// Assign the thread of [row]; the page goes on with the rows after it (`mod.js` `D.open` with `idx`: Skip, and the
+  /// next row after a save or an exclude).
   Future<void> _assign(BgmIndexModRow row) async {
+    final rows = _scope.rows;
+    final index = rows.indexWhere((r) => r.tid == row.tid);
     await context.pushNamed(
       ScreenPaths.bgmIndexAssign,
       pathParameters: {'tid': '${row.tid}'},
-      queryParameters: {if (row.fid > 0) 'fid': '${row.fid}'},
+      queryParameters: BgmIndexAssignPage.routeQuery(
+        fid: row.fid,
+        next: [if (index >= 0) ...rows.skip(index + 1).map((r) => r.tid)],
+      ),
     );
     // Whatever was saved there moved threads between the tabs.
     if (mounted) await _reload();
+  }
+
+  /// Assign the threads selected together (`mod.js` 「指定条目…」 on a selection): the search starts with the first
+  /// selected row's first parsed name. The selection ends once back.
+  Future<void> _assignSelected(List<BgmIndexModRow> selected) async {
+    if (selected.isEmpty) return;
+    final first = selected.first;
+    await context.pushNamed(
+      ScreenPaths.bgmIndexAssign,
+      pathParameters: {'tid': '${first.tid}'},
+      queryParameters: BgmIndexAssignPage.routeQuery(
+        fid: selected.every((r) => r.fid == first.fid) ? first.fid : null,
+        tids: [for (final r in selected) r.tid],
+        query: first.names.firstOrNull,
+      ),
+    );
+    if (!mounted) return;
+    _endSelection();
+    await _reload();
   }
 
   Future<void> _openThread(int tid) async => context.pushNamed(ScreenPaths.threadV1, queryParameters: {'tid': '$tid'});
@@ -598,6 +625,12 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
                   if (scope.rows.every((r) => scope.selected.contains(r.tid))) _keys.requestFocus();
                   scope.toggleAll();
                 },
+              ),
+              // The web page's first action on a selection, on every tab.
+              FilledButton(
+                key: const ValueKey('bgm-edit-batch-assign'),
+                onPressed: () => unawaited(_assignSelected(selected)),
+                child: Text(tr.assignBatch),
               ),
               if ((tab == BgmIndexEditTab.unmatched || tab == BgmIndexEditTab.pending) && bestTids.isNotEmpty)
                 FilledButton.tonal(
