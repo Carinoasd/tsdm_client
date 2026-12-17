@@ -38,7 +38,7 @@ enum _Write { best, exclude, requeue, confirm }
 /// pressed later) make it read its tab again once it shows ([BgmIndexRepository.changes]).
 class BgmIndexEditPage extends StatefulWidget {
   /// Constructor.
-  const BgmIndexEditPage({this.fid, this.tab, this.fromWall, this.repository, super.key});
+  const BgmIndexEditPage({this.fid, this.tab, this.fromWall, this.fromWallPops = 1, this.repository, super.key});
 
   /// The page of the route [ScreenPaths.bgmIndexEdit] [state] names: the query parameters `fid` and `tab`, and the
   /// route extra [BgmIndexFromWall] of a wall that opened it; [repository] injected for tests.
@@ -49,6 +49,10 @@ class BgmIndexEditPage extends StatefulWidget {
         fromWall: switch (state.extra) {
           BgmIndexFromWall(:final fid) => fid,
           _ => null,
+        },
+        fromWallPops: switch (state.extra) {
+          BgmIndexFromWall(:final pops) when pops > 0 => pops,
+          _ => 1,
         },
         repository: repository,
       );
@@ -61,6 +65,9 @@ class BgmIndexEditPage extends StatefulWidget {
 
   /// The forum of the poster wall the page was opened from; null when not opened from a wall.
   final int? fromWall;
+
+  /// The routes from this page down to the wall of [fromWall] (a work page may be between them).
+  final int fromWallPops;
 
   /// Injected for tests (called again for another account); the account's network client otherwise.
   final BgmIndexRepository Function()? repository;
@@ -420,7 +427,9 @@ class _BgmIndexEditBodyState extends State<_BgmIndexEditBody> with SingleTickerP
                   // Opened from this forum's wall: back to it (it reads itself again when the index changed), not
                   // another wall over this page, which would download the whole wall again.
                   if (widget.page.fromWall == scope.fid && context.canPop()) {
-                    context.pop();
+                    // Down to the wall, past a work page it was opened from (by count: the routes have no names).
+                    var n = widget.page.fromWallPops;
+                    Navigator.of(context).popUntil((_) => n-- <= 0);
                     return;
                   }
                   await context.pushNamed(ScreenPaths.bgmIndexWall, pathParameters: {'fid': '${scope.fid}'});

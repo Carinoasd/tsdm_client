@@ -166,7 +166,8 @@ class ScreenPaths {
 
   /// Fixing the index of the forum plugin 番剧索引 (`bgmindex`). Query parameters `fid` (one forum; none for every
   /// forum the member may edit) and `tab` (unmatched, doubt, pending, matched, excluded or log). The route extra
-  /// `BgmIndexFromWall` of a poster wall that opens it: its link back to the wall pops back to that wall.
+  /// `BgmIndexFromWall` of a poster wall that opens it (or of a work page opened from one): its link back to the wall
+  /// pops back to that wall.
   static const String bgmIndexEdit = '/bgmIndexEdit';
 
   /// Assigning thread `tid` to works in the 番剧索引 index. Query parameters (built and read by

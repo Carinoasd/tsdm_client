@@ -59,15 +59,18 @@ String bgmIndexFailureText(Translations t, BgmIndexException e, {bool write = fa
 bool bgmIndexOutcomeUnknown(BgmIndexException e) =>
     e.kind == BgmIndexFailure.outcomeUnknown || e.kind == BgmIndexFailure.unreadable;
 
-/// The route extra the poster wall of forum [fid] passes when it opens the editor: the editor's link back to the wall
-/// then pops back to it (the wall reloads when the index changed) instead of stacking another wall, which would
-/// download the whole wall again.
+/// The route extra the poster wall of forum [fid] passes when it opens the editor, or a work page opened from it: the
+/// editor's link back to the wall then pops back to it (the wall reloads when the index changed) instead of stacking
+/// another wall, which would download the whole wall again.
 final class BgmIndexFromWall {
   /// Constructor.
-  const BgmIndexFromWall(this.fid);
+  const BgmIndexFromWall(this.fid, {this.pops = 1});
 
   /// The forum of the wall the editor was opened from.
   final int fid;
+
+  /// The routes from the editor down to the wall: 1 when the wall opened it, 2 from a work page over the wall.
+  final int pops;
 }
 
 /// What the editor's page of a work closes with after the work was moved as a whole (整部搬移) to work [sid] (the

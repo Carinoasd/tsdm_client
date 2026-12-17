@@ -293,8 +293,12 @@ class _BgmIndexWorkState extends State<_BgmIndexWork> {
 
   /// Open an edit page. Nothing is read again when it closes unless the index changed (see [didChangeDependencies]),
   /// here and on the wall under this page.
-  Future<void> _edit(String path, {Map<String, String> pathParameters = const {}, Map<String, String>? query}) =>
-      context.pushNamed(path, pathParameters: pathParameters, queryParameters: query ?? _editQuery());
+  Future<void> _edit(
+    String path, {
+    Map<String, String> pathParameters = const {},
+    Map<String, String>? query,
+    Object? extra,
+  }) => context.pushNamed(path, pathParameters: pathParameters, queryParameters: query ?? _editQuery(), extra: extra);
 
   void _pickTag(String tag) {
     if (_fromWall && context.canPop()) {
@@ -381,8 +385,12 @@ class _BgmIndexWorkState extends State<_BgmIndexWork> {
               key: const ValueKey('bgmindex-work-open-editor'),
               tooltip: tr.work.unmatched,
               icon: const Icon(Icons.fact_check_outlined),
-              onPressed: () async =>
-                  _edit(ScreenPaths.bgmIndexEdit, query: {..._editQuery(), 'tab': BgmIndexTab.unmatched.name}),
+              // Opened from the wall, the editor's link back to the wall goes down to it, past this page.
+              onPressed: () async => _edit(
+                ScreenPaths.bgmIndexEdit,
+                query: {..._editQuery(), 'tab': BgmIndexTab.unmatched.name},
+                extra: _fromWall && page.fid != null ? BgmIndexFromWall(page.fid!, pops: 2) : null,
+              ),
             ),
         ],
       ),
