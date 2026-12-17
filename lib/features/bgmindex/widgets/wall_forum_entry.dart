@@ -61,8 +61,9 @@ final class BgmIndexForumEntry {
     try {
       answer = await factory().probe(id);
     } on IdentityChangedException {
-      // Another account meanwhile: the page asks again for it.
-      _asked = null;
+      // Another account meanwhile: the page asks again for it, unless it did already (the forum page reloaded for the
+      // new account while this probe was out): that newer ask is not to be forgotten, or its answer is dropped.
+      if (_asked == key) _asked = null;
       return false;
     }
     if (_asked != key) {

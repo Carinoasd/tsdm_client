@@ -4,11 +4,13 @@
 ///   refused, no plugin, no answer) or none yet gives no item. The item opens the wall of the forum.
 /// - The plugin is asked once per account and forum (`typeid=-1`), again after no answer; a forum id that is not a
 ///   number is not asked.
+/// - An account switched while the probe of the account before is out: the answer for the new account is kept.
 library;
 
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -16,9 +18,13 @@ import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_forum_entry.dart';
+import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/shared/models/models.dart';
+import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
+import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/widgets/list_app_bar/list_app_bar.dart';
 
 void main() {
@@ -132,5 +138,44 @@ void main() {
       expect(gets, isEmpty);
       expect(e.access, isNull);
     });
+  });
+
+  test('an account switched while the probe of the account before is out: the new answer is kept', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final settings = SettingsRepository(StorageProvider(db, {}, {}));
+    await settings.init();
+    await settings.setValue(SettingsKeys.loginUid, 1000);
+    getIt.registerSingleton<SettingsRepository>(settings);
+    addTearDown(() async {
+      getIt.unregister<SettingsRepository>();
+      await settings.dispose();
+      await db.close();
+    });
+    int uid() => settings.currentSettings.loginUid;
+    final answers = <Completer<BgmIndexHttp?>>[];
+    final e = BgmIndexForumEntry(
+      repository: () => BgmIndexRepository(
+        currentUid: uid,
+        get: (url) {
+          answers.add(Completer());
+          return answers.last.future;
+        },
+        post: (url, body) async => fail('no POST expected'),
+      ),
+    );
+    final old = e.ask('10');
+    await Future<void>.delayed(Duration.zero);
+    // The forum page reloads for the account switched to and asks again.
+    await settings.setValue(SettingsKeys.loginUid, 1001);
+    final current = e.ask('10');
+    await Future<void>.delayed(Duration.zero);
+    expect(answers, hasLength(2));
+    String member() => File('test/data/bgmindex/probe_member.json').readAsStringSync();
+    // The answer for the account before comes first: dropped, without forgetting the newer ask.
+    answers[0].complete((status: 200, data: member()));
+    expect(await old, isFalse);
+    answers[1].complete((status: 200, data: member()));
+    expect(await current, isTrue);
+    expect(e.access, isA<BgmIndexAvailable>());
   });
 }
