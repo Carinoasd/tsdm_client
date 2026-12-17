@@ -1,0 +1,21 @@
+{
+ "id": 5001,
+ "summary": {
+  "cn": "一段示例简介…",
+  "tw": "一段示例簡介…",
+  "en": "A sample summary…"
+ },
+ "aliases": [
+  "SW",
+  "Sample \"Work\""
+ ],
+ "tags": [
+  "音乐",
+  "日常",
+  "TV"
+ ],
+ "src": {
+  "tw": "acg:1",
+  "en": "anilist:2"
+ }
+}

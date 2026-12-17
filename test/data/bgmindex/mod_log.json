@@ -1,0 +1,48 @@
+{
+ "total": 87,
+ "perpage": 30,
+ "rows": [
+  {
+   "batch": 25,
+   "time": "2026-12-17 20:44",
+   "user": "Bob",
+   "action": "exclude",
+   "undone": 0,
+   "items": [
+    {
+     "tid": 1005,
+     "subject": "补扫图15张",
+     "sid": 0,
+     "sname": "",
+     "from": "未匹配",
+     "to": "已排除"
+    },
+    {
+     "tid": 1006,
+     "subject": "蓝光区索引",
+     "sid": 0,
+     "sname": "",
+     "from": "未匹配",
+     "to": "已排除"
+    }
+   ]
+  },
+  {
+   "batch": 24,
+   "time": "2026-12-17 20:44",
+   "user": "Bob",
+   "action": "assign",
+   "undone": 1,
+   "items": [
+    {
+     "tid": 1007,
+     "subject": "[示例字幕组][示例作品][1080P]",
+     "sid": 0,
+     "sname": "",
+     "from": "未匹配",
+     "to": "人工：示例作品、另一部作品"
+    }
+   ]
+  }
+ ]
+}

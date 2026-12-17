@@ -1,0 +1,15 @@
+{
+ "items": [
+  {
+   "sid": 5001,
+   "name": "サンプル作品",
+   "cn": "示例作品",
+   "date": "2022-10-08",
+   "pf": "TV",
+   "eps": 12,
+   "img": "https://example.com/cover/5001.jpg",
+   "sum": "一段示例简介…"
+  }
+ ],
+ "limited": true
+}

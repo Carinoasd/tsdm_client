@@ -1,0 +1,22 @@
+{
+ "item": {
+  "sid": 5001,
+  "name": "サンプル作品",
+  "cn": "示例作品",
+  "date": "2022-10-08",
+  "pf": "TV",
+  "eps": 12,
+  "img": "https://example.com/cover/5001.jpg"
+ },
+ "auto": {
+  "name_cn": "示例作品",
+  "name_tw": "示例作品（台）",
+  "name_en": "Sample Work",
+  "summary_cn": "一段示例简介…",
+  "summary_tw": "一段示例簡介…",
+  "summary_en": "A sample summary…",
+  "name_hk": ""
+ },
+ "override": {},
+ "threads": 1
+}

@@ -1,0 +1,22 @@
+{
+ "v": 1,
+ "gen": 1700000000,
+ "music": null,
+ "musicUrl": "",
+ "forum": {
+  "fid": 11,
+  "name": "高清区"
+ },
+ "forums": {
+  "11": "高清区"
+ },
+ "typeid": -1,
+ "types": [],
+ "pending": 0,
+ "admin": 0,
+ "edit": null,
+ "threads": [],
+ "subjects": [],
+ "series": [],
+ "ver": 249
+}
