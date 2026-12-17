@@ -11,12 +11,12 @@
 /// - The fallback note only while the summary is in the other script; none at all when the account changed.
 /// - Forum text of a thread row (the release group) in the chosen script.
 /// - The manage mode: an edit button per thread of the forums edited, opening the assignment page, then the wall
-///   loads again.
+///   loads again once the index changed.
+/// - With large text on a narrow phone a section's link goes under its title; a blurred season's R18 mark is in its
+///   label.
 library;
 
 import 'dart:convert';
-
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -32,9 +32,9 @@ import 'package:tsdm_client/features/bgmindex/widgets/work_summary.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
+import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/image_cache_provider/image_cache_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
-import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/widgets/cached_image/cached_image.dart';
@@ -85,10 +85,8 @@ final class _OfflineAdapter implements HttpClientAdapter {
 /// A Simplified to Traditional dictionary of the characters the tests show.
 ChineseConverter _s2t() => ChineseConverter.parse('组\t組\n简\t簡\n体\t體\n');
 
-BgmIndexWorkData _data(Map<String, dynamic> wall, {VoidCallback? onEdited}) => BgmIndexWorkData(
-  index: BgmIndexWallIndex(decodeBgmIndexWall(jsonEncode(wall))!),
-  onEdited: onEdited,
-);
+BgmIndexWorkData _data(Map<String, dynamic> wall) =>
+    BgmIndexWorkData(index: BgmIndexWallIndex(decodeBgmIndexWall(jsonEncode(wall))!));
 
 void main() {
   setUpAll(() async {
@@ -276,8 +274,7 @@ void main() {
 
   testWidgets('the manage mode: an edit button per thread, the assignment page, then the wall again', (tester) async {
     BgmIndexWallMemory.manage = true;
-    var edited = 0;
-    final app = await show(tester, initialData: _data(_wall(), onEdited: () => edited++));
+    final app = await show(tester, initialData: _data(_wall()));
     final edit = find.byKey(const ValueKey('bgmindex-thread-edit-1001'));
     await tester.ensureVisible(edit);
     await tester.pumpAndSettle();
@@ -286,7 +283,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.opened.last, '/bgmIndexAssign/1001?fid=12');
     await app.back(tester);
-    expect(edited, 1);
+    expect(app.forum.walls, 0, reason: 'nothing written: nothing read again');
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    // The assignment saved: the index moved.
+    BgmIndexRepository.changes.value++;
+    await app.back(tester);
     expect(app.forum.walls, 1);
   });
 
@@ -303,8 +305,8 @@ void main() {
       of: find.byKey(const ValueKey('bgmindex-season-5002')),
       matching: find.byType(InkWell),
     );
-    final node = Focus.of(tester.element(find.descendant(of: tile, matching: find.byType(Column)).first));
-    node.requestFocus();
+    final node = Focus.of(tester.element(find.descendant(of: tile, matching: find.byType(Column)).first))
+      ..requestFocus();
     await tester.pumpAndSettle();
     expect(node.hasPrimaryFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -314,7 +316,7 @@ void main() {
     final handle = tester.ensureSemantics();
     expect(
       tester.getSemantics(find.byKey(const ValueKey('bgmindex-season-5002'))),
-      containsSemantics(isButton: true, isSelected: true, isFocused: true),
+      isSemantics(isButton: true, isSelected: true, isFocused: true),
     );
     handle.dispose();
   });
@@ -337,8 +339,7 @@ void main() {
     expect(load, findsOneWidget);
     expect(find.byTooltip(tr.imageGallery.tapToLoad), findsOneWidget);
     expect(find.ancestor(of: load, matching: find.byType(ImageFiltered)), findsNothing);
-    final node = Focus.of(tester.element(find.descendant(of: load, matching: find.byType(Icon))));
-    node.requestFocus();
+    final node = Focus.of(tester.element(find.descendant(of: load, matching: find.byType(Icon))))..requestFocus();
     await tester.pumpAndSettle();
     expect(node.hasPrimaryFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -412,5 +413,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.descendant(of: row, matching: find.text('示例字幕組')), findsOneWidget);
     expect(find.descendant(of: row, matching: find.text('示例字幕组')), findsNothing);
+  });
+
+  testWidgets('large text on a narrow phone: the link of the music header goes under the title', (tester) async {
+    await show(tester, initialData: _data(_wall()));
+    tester.view.physicalSize = const Size(320, 2400);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    final all = find.byKey(const ValueKey('bgmindex-music-all'));
+    await tester.ensureVisible(all);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'no overflow');
+    final title = find.text(tr.bgmIndex.work.music(n: 2));
+    // Squeezed beside the link, the title took a glyph per line.
+    expect(tester.getSize(title).height, lessThan(100));
+    expect(tester.getTopLeft(all).dy, greaterThan(tester.getTopLeft(title).dy));
+  });
+
+  testWidgets("a blurred season cover's R18 mark is in the tile's label", (tester) async {
+    await show(tester, initialData: _data(_wall()));
+    final handle = tester.ensureSemantics();
+    // 5002, the season for adults.
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('bgmindex-season-5002'))).label,
+      contains(tr.bgmIndex.wall.r18Badge),
+    );
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('bgmindex-season-5001'))).label,
+      isNot(contains(tr.bgmIndex.wall.r18Badge)),
+    );
+    handle.dispose();
   });
 }

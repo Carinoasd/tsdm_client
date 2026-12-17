@@ -5168,8 +5168,8 @@
   "bgmIndex": {
     "menu": "Poster wall",
     "wall": {
-      "title": "Poster wall",
-      "forumTitle": "$forum · Poster wall",
+      "title": "Anime Index",
+      "forumTitle": "$forum · Anime Index",
       "count": "$n titles",
       "search": "Search titles / threads…",
       "clearSearch": "Clear search",
@@ -5207,6 +5207,7 @@
       "editor": "Editor",
       "fixSubject": "Edit titles / move all",
       "refresh": "Refresh",
+      "more": "More",
       "threadsCount": "$n threads",
       "labelSeparator": ", ",
       "tags(map)": {
@@ -5291,6 +5292,8 @@
       "readPerm": "Read level $n",
       "fix": "Fix",
       "fixThread": "Fix the title of: $title",
+      "unmatched": "Unmatched threads in the editor",
+      "gone": "This work is no longer in the index: back to the poster wall.",
       "musicRoles(map)": {
         "片头曲": "Opening",
         "片尾曲": "Ending",

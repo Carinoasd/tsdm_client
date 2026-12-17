@@ -13,15 +13,24 @@ import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 /// `details`).
 final Map<int, BgmIndexSubjectDetail?> _details = {};
 
+/// [BgmIndexRepository.changes] when each summary of [_details] was asked for: a summary asked before the index
+/// changed through the app (an override of the summary saved on the work's edit page, a refresh from Bangumi) is
+/// asked again, as the web page does with the page load that follows its editor.
+final Map<int, int> _askedAt = {};
+
 /// Forget the summaries kept, for the tests.
 @visibleForTesting
-void resetWorkSummaries() => _details.clear();
+void resetWorkSummaries() {
+  _details.clear();
+  _askedAt.clear();
+}
 
 /// The summary of subject [sid] (app.js `summary`): asked of the plugin when first shown, in the app's language with
 /// the Chinese one in its place and a note when there is none, cut to a few lines with a button showing all of it.
 ///
 /// Nothing when the plugin has no such subject or no summary; a failure says so with a retry. An answer that came for
-/// another account is dropped.
+/// another account is dropped. Asked again when shown after the index changed through the app, the summary of before
+/// staying until the answer comes.
 class WorkSummary extends StatefulWidget {
   /// Constructor.
   const WorkSummary({required this.sid, required this.repository, super.key});
@@ -58,12 +67,16 @@ class _WorkSummaryState extends State<WorkSummary> {
       _failed = false;
       _dropped = false;
       unawaited(_load());
+    } else if (_askedAt[widget.sid] != BgmIndexRepository.changes.value) {
+      // The page read the index again after a change: the summary may have changed with it.
+      unawaited(_load());
     }
   }
 
   Future<void> _load() async {
     final sid = widget.sid;
-    if (_details.containsKey(sid) || _loading) {
+    final at = BgmIndexRepository.changes.value;
+    if ((_details.containsKey(sid) && _askedAt[sid] == at) || _loading) {
       return;
     }
     // Set without a rebuild: called while building (a new subject) or followed by one (the retry). A failure stays
@@ -73,6 +86,7 @@ class _WorkSummaryState extends State<WorkSummary> {
     var dropped = false;
     try {
       _details[sid] = await widget.repository.subject(sid);
+      _askedAt[sid] = at;
     } on IdentityChangedException {
       // Another account now: nothing of this one is shown. Asking again would not help, this page's repository
       // belongs to the account before.

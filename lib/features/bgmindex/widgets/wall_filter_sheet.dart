@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
@@ -115,7 +116,9 @@ class _WallFilterSheetState extends State<WallFilterSheet> {
         if (keys.every((k) => !isChosen(k)) && isChosen(chosen)) chosen,
       ];
 
-      final types = index.wall.types;
+      // By ascending id, as the web page lists them (JavaScript walks integer keys in that order) and as the work
+      // page does; the answer carries them forum by forum in each forum's own order.
+      final types = index.wall.types.entries.sorted((a, b) => a.key.compareTo(b.key));
       final years = keep(facets.years.keys, f.year, (k) => k.isNotEmpty && k == f.year)..sort((a, b) => b.compareTo(a));
       List<String> byCount(Map<String, int> counts, String chosen) =>
           keep(counts.keys, chosen, (k) => k.isNotEmpty && k == chosen)
@@ -170,7 +173,7 @@ class _WallFilterSheetState extends State<WallFilterSheet> {
                 selected: f.type == 0,
                 onTap: () => c.filter = f.copyWith(type: 0),
               ),
-              for (final MapEntry(key: id, value: name) in types.entries)
+              for (final MapEntry(key: id, value: name) in types)
                 if ((facets.types[id] ?? 0) > 0 || f.type == id)
                   chip(
                     id: 'type-$id',

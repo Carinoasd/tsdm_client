@@ -20,11 +20,14 @@ class WorkSectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 20, 8, 8),
-    child: Row(
+    // A wrap, not a row: with large text on a phone the link would squeeze the title into a column a glyph wide (and
+    // still overflow); it goes to a line of its own instead.
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
       children: [
-        Expanded(
-          child: Semantics(header: true, child: Text(text, style: Theme.of(context).textTheme.titleMedium)),
-        ),
+        Semantics(header: true, child: Text(text, style: Theme.of(context).textTheme.titleMedium)),
         ?trailing,
       ],
     ),
@@ -88,6 +91,8 @@ class WorkStripTile extends StatelessWidget {
           title,
           subtitle,
           if (badge case final n?) context.t.bgmIndex.wall.threadsCount(n: n),
+          // The mark drawn on a blurred cover, which is out of the label's reach.
+          if (blurred) context.t.bgmIndex.wall.r18Badge,
         ].where((e) => e.isNotEmpty).join(context.t.bgmIndex.wall.labelSeparator),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),

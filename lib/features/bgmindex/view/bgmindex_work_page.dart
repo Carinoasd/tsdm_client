@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
+import 'package:tsdm_client/features/authentication/widgets/account_reload_scope.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
@@ -13,14 +14,12 @@ import 'package:tsdm_client/features/bgmindex/widgets/wall_cover.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_labels.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/work_sections.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/work_summary.dart';
-import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
-import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
-import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/utils/load_failure.dart';
+import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/failure_view.dart';
 
 /// One work of a poster wall: a Bangumi subject [sid] with its names, summary, seasons, music and the threads filed
@@ -28,7 +27,11 @@ import 'package:tsdm_client/widgets/failure_view.dart';
 ///
 /// Shown from the wall that opened it ([initialData], a [BgmIndexWorkData] or a [BgmIndexWall]); opened from a link,
 /// it loads the wall of forum [fid] first. Another season is shown in place, as the plugin's dialog does. A tag tapped
-/// goes back to the wall with the tag added to its filters.
+/// goes back to the wall with the tag added to its filters. The wall is read again once the page shows after the
+/// index changed through the app ([BgmIndexRepository.changes]).
+///
+/// Starts over for another account (a login, a switch): what the wall of the account before showed (its unsorted
+/// threads, its edit buttons) is dropped and the wall is read for the new one.
 class BgmIndexWorkPage extends StatefulWidget {
   /// Constructor.
   const BgmIndexWorkPage({
@@ -49,8 +52,9 @@ class BgmIndexWorkPage extends StatefulWidget {
   /// What the wall already loaded (passed as the route's extra), so the page need not ask again.
   final Object? initialData;
 
-  /// Injected for tests; the account's network client otherwise.
-  final BgmIndexRepository? repository;
+  /// Injected for tests: makes the repository of the account logged in, called again when the page starts over for
+  /// another account. The account's network client otherwise.
+  final BgmIndexRepository Function()? repository;
 
   /// Injected for tests; the setting otherwise.
   final DataSaverMode? dataSaver;
@@ -60,61 +64,168 @@ class BgmIndexWorkPage extends StatefulWidget {
 }
 
 class _BgmIndexWorkPageState extends State<BgmIndexWorkPage> {
-  late final BgmIndexRepository _repository =
-      widget.repository ?? BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid);
-  late final DataSaverMode _dataSaver = widget.dataSaver ?? bgmIndexDataSaver();
+  /// The season shown, kept when the page starts over.
+  late int _sid = widget.sid;
+
+  /// The times the page started over because its repository found another account logged in.
+  int _starts = 0;
+
+  /// Whether [BgmIndexWorkPage.initialData]'s wall was used: only the first start uses it, it belongs to the account
+  /// that opened the page.
+  bool _wallTaken = false;
+
+  BgmIndexWallIndex? _takeWall() {
+    if (_wallTaken) return null;
+    _wallTaken = true;
+    return switch (widget.initialData) {
+      BgmIndexWorkData(:final index) => index,
+      final BgmIndexWall wall => BgmIndexWallIndex(wall),
+      _ => null,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) => AccountReloadScope(
+    child: _BgmIndexWork(
+      key: ValueKey(_starts),
+      page: widget,
+      sid: () => _sid,
+      onSid: (sid) => _sid = sid,
+      takeWall: _takeWall,
+      onAccountChanged: () {
+        if (mounted) setState(() => _starts++);
+      },
+    ),
+  );
+}
+
+/// The work page of [page] for the account logged in when it was made.
+class _BgmIndexWork extends StatefulWidget {
+  const _BgmIndexWork({
+    required this.page,
+    required this.sid,
+    required this.onSid,
+    required this.takeWall,
+    required this.onAccountChanged,
+    super.key,
+  });
+
+  final BgmIndexWorkPage page;
+
+  /// The season to show first: read when the page is made, the widget itself being kept by [AccountReloadScope]
+  /// across the account changes it starts the page over for.
+  final int Function() sid;
+
+  /// Told the season shown, so that a page started over shows it again.
+  final ValueChanged<int> onSid;
+
+  /// The wall the page was opened with, null when there is none or it was used by a start before.
+  final BgmIndexWallIndex? Function() takeWall;
+
+  /// Told when the repository found another account logged in.
+  final VoidCallback onAccountChanged;
+
+  @override
+  State<_BgmIndexWork> createState() => _BgmIndexWorkState();
+}
+
+class _BgmIndexWorkState extends State<_BgmIndexWork> {
+  BgmIndexWorkPage get page => widget.page;
+
+  late final BgmIndexRepository _repository = bgmIndexRepositoryOf(page.repository);
+  late final DataSaverMode _dataSaver = page.dataSaver ?? bgmIndexDataSaver();
   final _scroll = ScrollController();
 
-  late int _sid = widget.sid;
+  late int _sid = widget.sid();
   BgmIndexWallIndex? _index;
   int _type = 0;
-  VoidCallback? _onEdited;
 
   /// Whether the page came from a wall, which a tag goes back to.
   bool _fromWall = false;
 
   bool _loading = false;
+
+  /// A load was asked for while one was out (after an edit, while a pull to refresh was still loading): it runs once
+  /// that one ends, so that what was edited shows.
+  bool _again = false;
+
   BgmIndexAccess? _unavailable;
+
+  /// [BgmIndexRepository.changes] when the wall shown (or being asked for) was asked for.
+  int? _askedAt;
+
+  /// Whether the route of the page is the one on top.
+  bool _onTop = true;
 
   @override
   void initState() {
     super.initState();
-    switch (widget.initialData) {
-      case final BgmIndexWorkData data:
-        _index = data.index;
-        _type = data.type;
-        _onEdited = data.onEdited;
-        _fromWall = true;
-      case final BgmIndexWall wall:
-        _index = BgmIndexWallIndex(wall);
-        _fromWall = true;
-      case _:
-        unawaited(_load());
+    final data = page.initialData;
+    if (data case BgmIndexWorkData(:final type, :final readAt)) {
+      _type = type;
+      _askedAt = readAt;
     }
+    _fromWall = data is BgmIndexWorkData || data is BgmIndexWall;
+    _index = widget.takeWall();
+    if (_index == null) {
+      unawaited(_load());
+    } else {
+      _askedAt ??= BgmIndexRepository.changes.value;
+    }
+    BgmIndexRepository.changes.addListener(_onIndexChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _onTop = ModalRoute.isCurrentOf(context) ?? true;
+    // Shown again (an edit page closed): read the wall again when the index changed meanwhile.
+    _loadIfChanged();
   }
 
   @override
   void dispose() {
+    BgmIndexRepository.changes.removeListener(_onIndexChanged);
     _scroll.dispose();
     super.dispose();
   }
 
-  /// Load the wall the work belongs to: opened from a link, or again after an edit.
+  /// The index changed through the app (an undo pressed after its page closed): read again now when on top, else
+  /// once shown again.
+  void _onIndexChanged() {
+    if (mounted) _loadIfChanged();
+  }
+
+  void _loadIfChanged() {
+    if (_onTop && _askedAt != null && _askedAt != BgmIndexRepository.changes.value) unawaited(_load());
+  }
+
+  /// Load the wall the work belongs to: opened from a link, or again after the index changed.
   Future<void> _load() async {
-    final fid = widget.fid;
-    if (fid == null || _loading) {
+    final fid = page.fid;
+    if (fid == null) {
+      return;
+    }
+    if (_loading) {
+      _again = true;
       return;
     }
     _loading = true;
+    _askedAt = BgmIndexRepository.changes.value;
     if (mounted) setState(() {});
     final typeId = _index?.wall.typeId ?? 0;
+    // The work was there: when it is gone after an edit (moved away as a whole), the page goes back to the wall.
+    final shown = _sid != 0 && _index?.wall.subjects[_sid] != null;
     try {
       final result = await _repository.wall(fid, typeId: typeId > 0 ? typeId : null);
       if (!mounted) return;
       switch (result) {
         case BgmIndexWallLoaded(:final wall):
-          _index = BgmIndexWallIndex(wall);
+          final index = await bgmIndexIndexOf(wall);
+          if (!mounted) return;
+          _index = index;
           _unavailable = null;
+          if (shown && !_again && index.wall.subjects[_sid] == null) _gone();
         case BgmIndexWallUnavailable(:final access):
           if (_index == null || access is! BgmIndexUnanswered) {
             _index = null;
@@ -122,28 +233,41 @@ class _BgmIndexWorkPageState extends State<BgmIndexWorkPage> {
           }
       }
     } on IdentityChangedException {
-      // The answer belongs to the account before: nothing is shown of it.
+      // Another account now: nothing of the one before is shown, the page starts over for the new one.
+      if (mounted) widget.onAccountChanged();
     } finally {
       _loading = false;
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() {});
+        if (_again) {
+          _again = false;
+          unawaited(_load());
+        }
+      }
+    }
+  }
+
+  /// The work shown left the index (moved away as a whole on its edit page): back to the wall, which shows where its
+  /// threads went, rather than a failure right after a success. Under another page, the failure view stays.
+  void _gone() {
+    if (!_onTop) return;
+    showSnackBar(context: context, message: context.t.bgmIndex.work.gone);
+    if (_fromWall && context.canPop()) {
+      context.pop();
+    } else if (page.fid case final fid?) {
+      context.pushReplacementNamed(ScreenPaths.bgmIndexWall, pathParameters: {'fid': '$fid'});
     }
   }
 
   bool get _manage => BgmIndexWallMemory.manage && (_index?.wall.info.canEdit ?? false);
 
   /// The forum of an edit page, as the wall opens them ([fid] of a thread, else the wall's when the member edits it).
-  Map<String, String> _editQuery([int? fid]) {
-    final edits = _index?.wall.info.edit?.fids ?? const [];
-    final f = fid ?? (widget.fid != null && edits.contains(widget.fid) ? widget.fid : null);
-    return {'fid': ?f?.toString()};
-  }
+  Map<String, String> _editQuery([int? fid]) => bgmIndexEditQuery(_index?.wall.info, threadFid: fid, wallFid: page.fid);
 
-  /// Open an edit page, then load the wall again, here and on the wall under this page.
-  Future<void> _edit(Future<void> Function() push) async {
-    _onEdited?.call();
-    await push();
-    if (mounted) await _load();
-  }
+  /// Open an edit page. Nothing is read again when it closes unless the index changed (see [didChangeDependencies]),
+  /// here and on the wall under this page.
+  Future<void> _edit(String path, {Map<String, String> pathParameters = const {}, Map<String, String>? query}) =>
+      context.pushNamed(path, pathParameters: pathParameters, queryParameters: query ?? _editQuery());
 
   void _pickTag(String tag) {
     if (_fromWall && context.canPop()) {
@@ -151,7 +275,7 @@ class _BgmIndexWorkPageState extends State<BgmIndexWorkPage> {
       return;
     }
     // Opened from a link: the wall of the forum takes its place, filtered by the tag.
-    if (widget.fid case final fid?) {
+    if (page.fid case final fid?) {
       context.pushReplacementNamed(
         ScreenPaths.bgmIndexWall,
         pathParameters: {'fid': '$fid'},
@@ -162,6 +286,7 @@ class _BgmIndexWorkPageState extends State<BgmIndexWorkPage> {
 
   void _showSeason(int sid) {
     setState(() => _sid = sid);
+    widget.onSid(sid);
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
@@ -199,13 +324,16 @@ class _BgmIndexWorkPageState extends State<BgmIndexWorkPage> {
               key: const ValueKey('bgmindex-work-fix-subject'),
               tooltip: tr.wall.fixSubject,
               icon: const Icon(Icons.edit_outlined),
-              onPressed: () async => _edit(
-                () => context.pushNamed(
-                  ScreenPaths.bgmIndexWorkEdit,
-                  pathParameters: {'sid': '${subject.id}'},
-                  queryParameters: _editQuery(),
-                ),
-              ),
+              onPressed: () async => _edit(ScreenPaths.bgmIndexWorkEdit, pathParameters: {'sid': '${subject.id}'}),
+            ),
+          // The unsorted threads each have their edit button here; the editor's unmatched tab is one step away.
+          if (_manage && index != null && _sid == 0)
+            IconButton(
+              key: const ValueKey('bgmindex-work-open-editor'),
+              tooltip: tr.work.unmatched,
+              icon: const Icon(Icons.fact_check_outlined),
+              onPressed: () async =>
+                  _edit(ScreenPaths.bgmIndexEdit, query: {..._editQuery(), 'tab': BgmIndexTab.unmatched.name}),
             ),
         ],
       ),
@@ -217,7 +345,7 @@ class _BgmIndexWorkPageState extends State<BgmIndexWorkPage> {
     final tr = context.t.bgmIndex;
     if (index == null) {
       // A link without its forum: there is no wall to find the work in.
-      if (widget.fid == null) {
+      if (page.fid == null) {
         return FailureView(failure: LoadFailure(LoadFailureKind.forumMessage, message: tr.errors.noSubject));
       }
       if (_unavailable case final access?) {
@@ -255,20 +383,15 @@ class _BgmIndexWorkPageState extends State<BgmIndexWorkPage> {
         forums: wall.info.forums,
         initialType: _type,
         onOpen: (t) async => context.pushNamed(ScreenPaths.threadV1, queryParameters: {'tid': '${t.tid}'}),
-        onEdit: (t) => _manage && (wall.info.edit?.fids.contains(t.fid) ?? false)
-            ? () async => _edit(
-                () => context.pushNamed(
-                  ScreenPaths.bgmIndexAssign,
-                  pathParameters: {'tid': '${t.tid}'},
-                  queryParameters: _editQuery(t.fid),
-                ),
-              )
+        onEdit: (t) => _manage && bgmIndexEditsForum(wall.info, t.fid)
+            ? () async =>
+                  _edit(ScreenPaths.bgmIndexAssign, pathParameters: {'tid': '${t.tid}'}, query: _editQuery(t.fid))
             : null,
       ),
       SizedBox(height: 16 + MediaQuery.paddingOf(context).bottom),
     ];
     return RefreshIndicator(
-      onRefresh: widget.fid == null ? () async {} : _load,
+      onRefresh: page.fid == null ? () async {} : _load,
       child: ListView(controller: _scroll, children: children),
     );
   }

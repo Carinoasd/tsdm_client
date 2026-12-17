@@ -8,8 +8,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
+import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_wall_page.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_work_page.dart';
@@ -47,7 +50,7 @@ final class BgmFakeForum {
   /// Constructor.
   BgmFakeForum({required this.wall, this.subject});
 
-  /// The answer to `do=list`: a JSON object (status 200) or an answer.
+  /// The answer to `do=list`: a JSON object (status 200) or an answer, or a future of either.
   Object? Function() wall;
 
   /// The answer to `do=subject`, the sample's subject by default.
@@ -72,11 +75,39 @@ final class BgmFakeForum {
         if (subject case final answer?) return answer(sid);
         return (status: 200, data: File('test/data/bgmindex/subject.json').readAsStringSync());
       }
-      final w = wall();
+      var w = wall();
+      // A held answer: a future of one.
+      if (w is Future<Object?>) w = await w;
       return w is BgmIndexHttp? ? w : (status: 200, data: jsonEncode(w));
     },
     post: (url, body) async => fail('no POST expected: $url'),
   );
+}
+
+/// The account in use as the pages' `AccountReloadScope`s follow it: [forum]'s uid, changed with [switchTo].
+final class BgmFakeAuth extends Fake implements AuthenticationRepository {
+  /// Constructor.
+  BgmFakeAuth(this.forum);
+
+  /// The forum whose account it is.
+  final BgmFakeForum forum;
+
+  final _statuses = StreamController<AuthStatus>.broadcast();
+
+  @override
+  int? get effectiveCurrentUid => forum.uid;
+
+  @override
+  Stream<AuthStatus> get status => _statuses.stream;
+
+  /// Log in as [uid] (0 to log out), as the login page or the account switch does.
+  void switchTo(int uid) {
+    forum.uid = uid;
+    _statuses.add(const AuthStatusNotAuthed());
+  }
+
+  /// Close the stream.
+  Future<void> close() => _statuses.close();
 }
 
 /// The app around the pages: `home` first, the work page as the router builds it, stand-ins elsewhere that record the
@@ -91,21 +122,28 @@ final class BgmTestApp {
   /// The locations of the stand-in pages opened.
   final opened = <String>[];
 
+  /// The route extras of the stand-in pages opened, as [opened].
+  final extras = <Object?>[];
+
+  /// The account the pages follow.
+  late final auth = BgmFakeAuth(forum);
+
   late final GoRouter router;
 
   Widget _stand(GoRouterState state) {
     opened.add(state.uri.toString());
+    extras.add(state.extra);
     return Scaffold(
       appBar: AppBar(title: const Text('stand-in')),
       body: const SizedBox(),
     );
   }
 
-  /// Show [home] (built with the forum's repository and no picture loaded), forum text in the script [chineseDisplay]
-  /// (its dictionary set by the test with `ChineseDisplay.instance.useConverters`).
+  /// Show [home] (built with what makes the forum's repository of the account logged in, and no picture loaded), forum
+  /// text in the script [chineseDisplay] (its dictionary set by the test with `ChineseDisplay.instance.useConverters`).
   Future<void> pump(
     WidgetTester tester,
-    Widget Function(BgmIndexRepository repo) home, {
+    Widget Function(BgmIndexRepository Function() repo) home, {
     AppLocale locale = AppLocale.zhCn,
     ChineseDisplayMode chineseDisplay = ChineseDisplayMode.off,
   }) async {
@@ -113,7 +151,7 @@ final class BgmTestApp {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final repo = forum.repo();
+    final repo = forum.repo;
     router = GoRouter(
       routes: [
         GoRoute(path: '/', name: '/', builder: (_, _) => home(repo)),
@@ -148,11 +186,15 @@ final class BgmTestApp {
       ],
     );
     addTearDown(router.dispose);
+    addTearDown(auth.close);
     await tester.pumpWidget(
-      TranslationProvider(
-        child: ChineseDisplayHost(
-          mode: chineseDisplay,
-          child: MaterialApp.router(scaffoldMessengerKey: snackbarKey, routerConfig: router),
+      RepositoryProvider<AuthenticationRepository>.value(
+        value: auth,
+        child: TranslationProvider(
+          child: ChineseDisplayHost(
+            mode: chineseDisplay,
+            child: MaterialApp.router(scaffoldMessengerKey: snackbarKey, routerConfig: router),
+          ),
         ),
       ),
     );

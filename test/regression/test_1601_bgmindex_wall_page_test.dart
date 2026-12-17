@@ -5,13 +5,18 @@
 /// - The filter sheet narrows the grid at once; the filters in effect are chips to remove, with "clear all".
 /// - The search narrows the grid; nothing matching shows the empty state.
 /// - A work for adults is blurred until "show R18 covers" is on.
-/// - The manage mode: offered to an editor only; it adds the editor action, an edit button per poster and sends the
-///   unsorted card to the editor's unmatched tab; the wall loads again after an edit page closes.
+/// - The manage mode: offered to an editor only; it adds the editor action and an edit button per poster; the unsorted
+///   card opens all its threads, each with its edit button, and the editor's unmatched tab beside them; the wall loads
+///   again when it shows after the index changed, not after every page that closes.
+/// - The order, the refresh and the editor in one menu on a phone, so that the title keeps its room.
+/// - A blurred cover's R18 mark in the poster's label for a screen reader; the thread types in ascending order.
 /// - A tag tapped on a work page comes back as a filter of the wall.
 /// - The keyboard focus on a chip of the filters in effect does not fall to the page when the chip goes away.
 /// - A wall asked for one thread type has no type filter to remove: the plugin sent that type only.
 /// - A wall the plugin refuses says why: not enabled, a guest asked to log in, no answer with a retry.
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -20,10 +25,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_wall_page.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_controller.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/work_summary.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
 import 'package:tsdm_client/widgets/failure_view.dart';
 
@@ -77,6 +84,8 @@ void main() {
     expect(find.text(tr.bgmIndex.wall.count(n: 3)), findsOneWidget);
     expect(find.text(tr.bgmIndex.wall.pending(n: 2)), findsOneWidget);
     expect(find.text(tr.bgmIndex.wall.forumTitle(forum: '动画')), findsOneWidget);
+    // The plugin's own page title, not the forum button's 海报墙.
+    expect(find.text('动画 · 番剧索引'), findsOneWidget);
     // The kind on a poster that is no TV series; the years.
     expect(find.descendant(of: _poster(5002), matching: find.text(tr.bgmIndex.kinds.movie)), findsOneWidget);
     expect(find.descendant(of: _poster(5001), matching: find.text(tr.bgmIndex.kinds.tv)), findsNothing);
@@ -179,9 +188,7 @@ void main() {
     expect(BgmIndexWallMemory.showNsfw, isTrue, reason: 'kept for the run');
   });
 
-  testWidgets('the manage mode: edit buttons, the editor, the unsorted card to the unmatched tab, a reload after', (
-    tester,
-  ) async {
+  testWidgets('the manage mode: edit buttons, the editor; the wall read again only after a change', (tester) async {
     final app = await show(tester, bgmEditorWall);
     expect(find.byTooltip(tr.bgmIndex.wall.fixSubject), findsNothing);
     expect(find.byKey(const ValueKey('bgmindex-wall-editor')), findsNothing);
@@ -190,24 +197,65 @@ void main() {
     expect(find.byTooltip(tr.bgmIndex.wall.fixSubject), findsNWidgets(3));
     expect(find.byKey(const ValueKey('bgmindex-wall-editor')), findsOneWidget);
 
-    await tester.tap(_poster('unsorted'));
-    await tester.pumpAndSettle();
-    // The wall's forum 10 is above the edited ones (11, 12, 13): the editor is opened for all of them.
-    expect(app.opened.last, '/bgmIndexEdit?tab=unmatched');
-    await app.back(tester);
-    expect(app.forum.walls, 2);
-
-    await tester.tap(find.descendant(of: _poster(5001), matching: find.byTooltip(tr.bgmIndex.wall.fixSubject)));
+    final fix = find.descendant(of: _poster(5001), matching: find.byTooltip(tr.bgmIndex.wall.fixSubject));
+    await tester.tap(fix);
     await tester.pumpAndSettle();
     expect(app.opened.last, '/bgmIndexWorkEdit/5001');
     await app.back(tester);
-    expect(app.forum.walls, 3);
+    expect(app.forum.walls, 1, reason: 'closed without a save: the wall is not downloaded again');
+    await tester.tap(fix);
+    await tester.pumpAndSettle();
+    // A save on the edit page moves the index.
+    BgmIndexRepository.changes.value++;
+    await app.back(tester);
+    expect(app.forum.walls, 2);
 
     await tester.tap(find.byKey(const ValueKey('bgmindex-wall-editor')));
     await tester.pumpAndSettle();
+    // The wall's forum 10 is above the edited ones (11, 12, 13): the editor is opened for all of them.
     expect(app.opened.last, '/bgmIndexEdit');
+    // The editor's link back to the wall comes back to this one.
+    expect(app.extras.last, isA<BgmIndexFromWall>().having((e) => e.fid, 'fid', 10));
+    BgmIndexRepository.changes.value++;
     await app.back(tester);
-    expect(app.forum.walls, 4);
+    expect(app.forum.walls, 3);
+  });
+
+  testWidgets('the manage mode: the unsorted card opens all its threads, each with its edit button', (tester) async {
+    Map<String, dynamic> wall() {
+      final w = bgmEditorWall();
+      // Three threads matched to nothing: the plugin counts the queued ones and those it never recorded with the
+      // unmatched one, and the editor's unmatched tab lists only the last kind.
+      (w['threads'] as List).addAll([
+        for (final (tid, fid) in [(1006, 11), (1007, 12)])
+          {
+            'id': tid,
+            'f': fid,
+            't': 0,
+            's': '未归类的帖子 $tid',
+            'a': 'Alice',
+            'd': 1699990000,
+            'lp': 1699990000,
+            'sids': <int>[],
+          },
+      ]);
+      return w;
+    }
+
+    final app = await show(tester, wall);
+    await tester.tap(find.byKey(const ValueKey('bgmindex-wall-manage')));
+    await tester.pumpAndSettle();
+    await tester.tap(_poster('unsorted'));
+    await tester.pumpAndSettle();
+    expect(app.router.state.uri.toString(), '/bgmIndexWork/0?fid=10');
+    for (final tid in [1003, 1006, 1007]) {
+      expect(find.byKey(ValueKey('bgmindex-thread-edit-$tid')), findsOneWidget, reason: '$tid');
+    }
+    // The editor's unmatched tab is offered beside them, not in their place.
+    await tester.tap(find.byKey(const ValueKey('bgmindex-work-open-editor')));
+    await tester.pumpAndSettle();
+    expect(app.opened.last, '/bgmIndexEdit?tab=unmatched');
+    expect(app.forum.gets.where((u) => u.contains('op=list')), isEmpty);
   });
 
   testWidgets('without the manage mode the unsorted card opens its threads', (tester) async {
@@ -335,5 +383,63 @@ void main() {
     expect(find.byKey(const ValueKey('bgmindex-active-type')), findsNothing);
     expect(find.byKey(const ValueKey('bgmindex-active-clear')), findsNothing);
     expect(find.byTooltip(tr.bgmIndex.wall.filters), findsOneWidget, reason: 'no filter counted');
+  });
+
+  testWidgets('a phone: the order, the refresh and the editor in one menu; the title keeps its room', (tester) async {
+    final app = await show(tester, bgmEditorWall);
+    await tester.tap(find.byKey(const ValueKey('bgmindex-wall-manage')));
+    await tester.pumpAndSettle();
+    // Pushed over another page, with its back button.
+    unawaited(app.router.pushNamed(ScreenPaths.bgmIndexWall, pathParameters: {'fid': '10'}));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(360, 740);
+    await tester.pumpAndSettle();
+    expect(find.byType(BackButton), findsOneWidget);
+    expect(find.byKey(const ValueKey('bgmindex-wall-more')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bgmindex-wall-sort')), findsNothing);
+    expect(find.byKey(const ValueKey('bgmindex-wall-editor')), findsNothing);
+    final title = find.text(tr.bgmIndex.wall.forumTitle(forum: '动画'));
+    // Beside five buttons and the back button, it had 48 pixels at most: two glyphs.
+    expect(tester.getSize(title).width, greaterThanOrEqualTo(120));
+
+    await tester.tap(find.byKey(const ValueKey('bgmindex-wall-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bgmindex-sort-score')));
+    await tester.pumpAndSettle();
+    expect(BgmIndexWallMemory.sort.name, 'score');
+    await tester.tap(find.byKey(const ValueKey('bgmindex-wall-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bgmindex-wall-editor')));
+    await tester.pumpAndSettle();
+    expect(app.opened.last, '/bgmIndexEdit');
+  });
+
+  testWidgets("a blurred cover's R18 mark is in the poster's label, until R18 covers are shown", (tester) async {
+    await show(tester, bgmEditorWall);
+    final handle = tester.ensureSemantics();
+    // 5002, the one work for adults.
+    final r18 = find.bySemanticsLabel(RegExp(RegExp.escape(tr.bgmIndex.wall.r18Badge)));
+    expect(r18, findsOneWidget);
+    expect(tester.getSemantics(r18).label, startsWith('另一部作品'));
+    BgmIndexWallMemory.showNsfw = true;
+    await tester.tap(find.byKey(const ValueKey('bgmindex-wall-refresh')));
+    await tester.pumpAndSettle();
+    expect(r18, findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('the thread types of the filters by ascending id, whatever order the answer has', (tester) async {
+    Map<String, dynamic> wall() {
+      final w = bgmEditorWall()..['types'] = {'2': '完结', '1': '连载'};
+      ((w['threads'] as List).first as Map)['t'] = 1;
+      return w;
+    }
+
+    await show(tester, wall);
+    await tester.tap(find.byKey(const ValueKey('bgmindex-wall-filters')));
+    await tester.pumpAndSettle();
+    final one = tester.getTopLeft(find.byKey(const ValueKey('bgmindex-filter-type-1')));
+    final two = tester.getTopLeft(find.byKey(const ValueKey('bgmindex-filter-type-2')));
+    expect(one.dy < two.dy || (one.dy == two.dy && one.dx < two.dx), isTrue);
   });
 }

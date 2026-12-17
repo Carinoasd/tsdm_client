@@ -8,8 +8,13 @@ import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
-/// What the member chose on the walls in this run, as the plugin's page keeps it in the browser (`localStorage`): the
-/// order, whether R18 covers show, and the manage mode of an editor.
+/// What the member chose on the walls in this run: the order, whether R18 covers show, and the manage mode of an
+/// editor.
+///
+/// Kept for the run only, all three set back at the next start. The plugin's page keeps them in the browser
+/// (`localStorage`) across visits; the app does not keep them across runs yet (that needs settings of their own).
+/// R18 covers starting blurred at every run is the app's choice either way (the spec: blurred by default, a switch to
+/// show them).
 abstract final class BgmIndexWallMemory {
   /// The order of the walls.
   static BgmIndexSort sort = BgmIndexSort.recent;
@@ -30,10 +35,10 @@ abstract final class BgmIndexWallMemory {
 }
 
 /// What a work page needs from the wall it was opened from (the route's extra): the wall, its index, the thread type
-/// chosen there, whether the manage mode was on, and what to call once something was edited, so the wall loads again.
+/// chosen there and when the wall was read.
 final class BgmIndexWorkData {
   /// Constructor.
-  const BgmIndexWorkData({required this.index, this.type = 0, this.onEdited});
+  const BgmIndexWorkData({required this.index, this.type = 0, this.readAt});
 
   /// The wall, indexed.
   final BgmIndexWallIndex index;
@@ -41,8 +46,9 @@ final class BgmIndexWorkData {
   /// The thread type chosen on the wall, 0 for all.
   final int type;
 
-  /// Told once an edit page was opened from the work page: the wall loads again when shown again.
-  final VoidCallback? onEdited;
+  /// [BgmIndexRepository.changes] when the wall was asked for, null for its value now: the work page reads the wall
+  /// again once the index changed after that.
+  final int? readAt;
 }
 
 /// What a work page gives back to the wall when it is closed with a tag (its tag chips): the wall adds the tag to
@@ -63,7 +69,13 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
     required this.fid,
     required this.dataSaver,
     int? typeId,
+    this.onAccountChanged,
   }) : typeId = typeId == null || typeId <= 0 ? null : typeId;
+
+  /// Told when [repository] refused a load because another account is logged in now (it belongs to the account
+  /// that opened the page): the page starts over for the new account, rather than spinning or showing the wall of the
+  /// account before for good.
+  final VoidCallback? onAccountChanged;
 
   /// The plugin.
   final BgmIndexRepository repository;
@@ -94,6 +106,13 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
   /// The loads started so far: an answer of an older one is dropped.
   int _loads = 0;
 
+  /// [BgmIndexRepository.changes] when the latest load started, null before the first.
+  int? _askedAt;
+
+  /// [BgmIndexRepository.changes] when the load of the wall shown started, null before the first wall.
+  int? get readAt => _readAt;
+  int? _readAt;
+
   /// The filters. [typeId] is not one of them: the plugin sends the threads of that type only, so a type filter set
   /// from it could not be removed to show more (the plugin's page instead asks for every type and starts its filter
   /// on this one).
@@ -112,9 +131,6 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
   /// Whether the manage mode is on: only for an editor.
   bool get manage => canEdit && BgmIndexWallMemory.manage;
 
-  /// Whether the member may edit the threads of forum [fid] of the wall in the manage mode (app.js `canEdit`).
-  bool editsForum(int fid) => manage && (_index?.wall.info.edit?.fids.contains(fid) ?? false);
-
   Object? _memoKey;
   List<BgmIndexCard>? _cards;
   BgmIndexFacets? _facets;
@@ -132,10 +148,11 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
     }
   }
 
-  /// Load the wall, keeping what is shown until the answer comes. An answer of another account is dropped quietly,
-  /// as is the answer of a load an older one than the last.
+  /// Load the wall, keeping what is shown until the answer comes. The answer of a load older than the last is
+  /// dropped; a load refused for another account tells [onAccountChanged].
   Future<void> load() async {
     final load = ++_loads;
+    final asked = _askedAt = BgmIndexRepository.changes.value;
     _loading = true;
     if (!_disposed) notifyListeners();
     try {
@@ -145,7 +162,12 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
       }
       switch (result) {
         case BgmIndexWallLoaded(:final wall):
-          _index = BgmIndexWallIndex(wall);
+          final index = await bgmIndexIndexOf(wall);
+          if (_disposed || load != _loads) {
+            return;
+          }
+          _index = index;
+          _readAt = asked;
           _unavailable = null;
         case BgmIndexWallUnavailable(:final access):
           // A wall already shown stays when only the answer is missing this time (a refresh offline).
@@ -155,7 +177,8 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
           }
       }
     } on IdentityChangedException {
-      // The account changed meanwhile: the answer belongs to the other one.
+      // Another account now: nothing of the one before is shown, the page starts over for the new one.
+      if (!_disposed && load == _loads) onAccountChanged?.call();
       return;
     } finally {
       if (load == _loads) {
@@ -196,8 +219,8 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
       return;
     }
     _memoKey = memo;
-    _cards = index.cards(_filter, sort, titleOf: titleOf, nameKey: nameKey);
-    _facets = index.facets(_filter, titleOf: titleOf);
+    _cards = index.cards(_filter, sort, titleOf: titleOf, nameKey: nameKey, titleKey: key);
+    _facets = index.facets(_filter, titleOf: titleOf, titleKey: key);
   }
 
   /// The posters shown, computed again only when the filters, the order or [key] (what [titleOf] and [nameKey] depend
@@ -223,4 +246,10 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
 
   /// Start [load] without waiting for it.
   void reload() => unawaited(load());
+
+  /// Load again when the index changed through this app ([BgmIndexRepository.changes]) since the latest load started:
+  /// a write or an undo from a page opened here, or from a message left by a page closed since.
+  void reloadIfChanged() {
+    if (_askedAt != null && _askedAt != BgmIndexRepository.changes.value) reload();
+  }
 }

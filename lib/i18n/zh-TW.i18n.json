@@ -5168,8 +5168,8 @@
   "bgmIndex": {
     "menu": "海報牆",
     "wall": {
-      "title": "海報牆",
-      "forumTitle": "$forum · 海報牆",
+      "title": "番劇索引",
+      "forumTitle": "$forum · 番劇索引",
       "count": "共 $n 部",
       "search": "搜尋番劇 / 帖子…",
       "clearSearch": "清除搜尋",
@@ -5207,6 +5207,7 @@
       "editor": "修正頁",
       "fixSubject": "修改譯名 / 整部搬移",
       "refresh": "重新整理",
+      "more": "更多",
       "threadsCount": "$n 個帖子",
       "labelSeparator": "，",
       "tags(map)": {
@@ -5291,6 +5292,8 @@
       "readPerm": "閱讀權限 $n",
       "fix": "修改",
       "fixThread": "修改帖子的條目：$title",
+      "unmatched": "到修正頁處理未匹配的帖子",
+      "gone": "這部作品已不在索引中，已回到海報牆",
       "musicRoles(map)": {
         "片头曲": "片頭曲",
         "片尾曲": "片尾曲",
