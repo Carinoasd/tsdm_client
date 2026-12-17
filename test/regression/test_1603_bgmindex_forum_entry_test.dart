@@ -4,7 +4,8 @@
 ///   refused, no plugin, no answer) or none yet gives no item. The item opens the wall of the forum.
 /// - The plugin is asked once per account and forum (`typeid=-1`), again after no answer; a forum id that is not a
 ///   number is not asked.
-/// - An account switched while the probe of the account before is out: the answer for the new account is kept.
+/// - Another account asks again, without the answer of the account before meanwhile; an account switched while the
+///   probe of the account before is out: the answer for the new account is kept.
 library;
 
 import 'dart:async';
@@ -140,7 +141,8 @@ void main() {
     });
   });
 
-  test('an account switched while the probe of the account before is out: the new answer is kept', () async {
+  /// The settings of an app logged in as 1000, registered for the test.
+  Future<SettingsRepository> loggedIn() async {
     final db = AppDatabase(NativeDatabase.memory());
     final settings = SettingsRepository(StorageProvider(db, {}, {}));
     await settings.init();
@@ -151,6 +153,45 @@ void main() {
       await settings.dispose();
       await db.close();
     });
+    return settings;
+  }
+
+  test("another account asks again and does not see the first one's answer", () async {
+    final settings = await loggedIn();
+    int uid() => settings.currentSettings.loginUid;
+    final asked = <int>[];
+    final answers = <Completer<BgmIndexHttp?>>[];
+    final e = BgmIndexForumEntry(
+      repository: () => BgmIndexRepository(
+        currentUid: uid,
+        get: (url) {
+          asked.add(uid());
+          answers.add(Completer());
+          return answers.last.future;
+        },
+        post: (url, body) async => fail('no POST expected'),
+      ),
+    );
+    String member() => File('test/data/bgmindex/probe_member.json').readAsStringSync();
+    final first = e.ask('11');
+    await Future<void>.delayed(Duration.zero);
+    answers.single.complete((status: 200, data: member()));
+    expect(await first, isTrue);
+    expect(e.access, isA<BgmIndexAvailable>());
+
+    await settings.setValue(SettingsKeys.loginUid, 1001);
+    final second = e.ask('11');
+    await Future<void>.delayed(Duration.zero);
+    // The same forum is asked again for the new account; meanwhile the answer of the account before is not shown.
+    expect(asked, [1000, 1001]);
+    expect(e.access, isNull);
+    answers.last.complete((status: 404, data: '{"error":"forum_disabled"}'));
+    expect(await second, isTrue, reason: 'the item goes away');
+    expect(e.access, isA<BgmIndexDisabled>());
+  });
+
+  test('an account switched while the probe of the account before is out: the new answer is kept', () async {
+    final settings = await loggedIn();
     int uid() => settings.currentSettings.loginUid;
     final answers = <Completer<BgmIndexHttp?>>[];
     final e = BgmIndexForumEntry(
