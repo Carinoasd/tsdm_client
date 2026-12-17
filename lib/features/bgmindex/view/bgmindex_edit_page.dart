@@ -9,6 +9,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/widgets/account_reload_scope.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
+import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_assign_page.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/edit_log.dart';
@@ -335,7 +336,7 @@ class _BgmIndexEditBodyState extends State<_BgmIndexEditBody> with SingleTickerP
 
   Future<void> _openThread(int tid) async => context.pushNamed(ScreenPaths.threadV1, queryParameters: {'tid': '$tid'});
 
-  Future<void> _openSubject(int sid) async => context.dispatchAsUrl(bgmIndexSubjectUrl(sid), external: true);
+  Future<void> _openSubject(int sid) async => context.dispatchAsUrl(bgmIndexBangumiUrl(sid), external: true);
 
   /// The web page's keys (`mod.js` keydown), only while no text input has the focus and not on the log. Space and
   /// Enter and the arrows only while the page itself has the focus: on a button they are the button's own keys.

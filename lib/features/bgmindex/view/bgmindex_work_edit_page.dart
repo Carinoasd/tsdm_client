@@ -6,6 +6,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/authentication/widgets/account_reload_scope.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
+import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_item_tile.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
@@ -318,7 +319,7 @@ class _BgmIndexWorkEditBodyState extends State<_BgmIndexWorkEditBody> {
               key: const ValueKey('bgm-work-bangumi'),
               tooltip: tr.openBangumi,
               icon: const Icon(Icons.open_in_new),
-              onPressed: () => unawaited(context.dispatchAsUrl(bgmIndexSubjectUrl(widget.page.sid), external: true)),
+              onPressed: () => unawaited(context.dispatchAsUrl(bgmIndexBangumiUrl(widget.page.sid), external: true)),
             ),
           ],
         ),

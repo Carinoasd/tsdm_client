@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
+import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -168,7 +169,7 @@ class AssignItemTile extends StatelessWidget {
                 IconButton(
                   tooltip: tr.openBangumi(name: name),
                   icon: const Icon(Icons.open_in_new, size: 18),
-                  onPressed: () => unawaited(context.dispatchAsUrl(bgmIndexSubjectUrl(item.sid), external: true)),
+                  onPressed: () => unawaited(context.dispatchAsUrl(bgmIndexBangumiUrl(item.sid), external: true)),
                 ),
               ],
             ),

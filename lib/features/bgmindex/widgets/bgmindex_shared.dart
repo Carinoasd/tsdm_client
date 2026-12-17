@@ -14,10 +14,6 @@ import 'package:tsdm_client/widgets/failure_view.dart';
 /// How long the message of a write stays with its undo button (the web page's toast with an undo: 9 seconds).
 const Duration bgmIndexUndoShown = Duration(seconds: 9);
 
-/// The page of subject [sid] on Bangumi. Bangumi's own site, not the forum's: the same for every forum the app is
-/// built for.
-String bgmIndexSubjectUrl(int sid) => 'https://bgm.tv/subject/$sid';
-
 /// The words of [e], a failure of the editor's endpoint (`bgmindex:mod`), for the member, in [t] (taken before the
 /// request went out: the page may be gone by the answer). [write] whether a write failed: an answer that could not be
 /// read leaves its outcome unknown then. `busy` asks to try again later; a limited Bangumi is added as a note.
