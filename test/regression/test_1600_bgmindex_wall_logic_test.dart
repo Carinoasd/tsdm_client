@@ -11,6 +11,8 @@
 /// - Every filter and its counts: each option counts the works every other filter lets through; the genres must all
 ///   be there; the unsorted threads show only without a filter of the works.
 /// - Every order, stable on the subject id as JavaScript's; the seasons and music of a work; the summary per language.
+/// - A big wall is indexed on another isolate; the titles the search compares are made once per language and script.
+/// - The forum an edit page is opened for (app.js `editUrl`, `canEdit`).
 library;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -334,5 +336,75 @@ void main() {
       expect(bgmIndexSummaryOf(const {'cn': '简'}, AppLocale.en), (text: '简', fallback: true));
       expect(bgmIndexSummaryOf(const {}, AppLocale.en), (text: '', fallback: false));
     });
+  });
+
+  group('a big wall', () {
+    BgmIndexWall wall(int threads, int subjects) => BgmIndexWall(
+      info: const BgmIndexForumInfo(forum: BgmIndexForum(fid: 10, name: 'A')),
+      subjects: {for (var i = 1; i <= subjects; i++) i: _s(i, cn: '作品 $i', d: '2020-01-01')},
+      threads: [
+        for (var i = 0; i < threads; i++) _t(1000 + i, [1 + i % subjects], s: 'Release, number $i!'),
+      ],
+    );
+
+    test('indexed on another isolate from its size on, the same index', () async {
+      bgmIndexIndexesBuiltInIsolate = 0;
+      final small = await bgmIndexIndexOf(wall(bgmIndexIsolateThreads - 1, 10));
+      expect(bgmIndexIndexesBuiltInIsolate, 0);
+      expect(small.threadsOf(1), hasLength(100));
+      final big = await bgmIndexIndexOf(wall(5000, 2000));
+      expect(bgmIndexIndexesBuiltInIsolate, 1);
+      expect(big.subjects, hasLength(2000));
+      expect(big.threadsOf(7).map((t) => t.tid), [1006, 3006, 5006]);
+      final found = big.cards(
+        const BgmIndexFilter(query: 'number 3006'),
+        BgmIndexSort.recent,
+        titleOf: _title,
+        nameKey: _title,
+      );
+      // Thread 4006 (the 3007th) is of subject 1007.
+      expect(_ids(found), [1007]);
+    });
+
+    test('each title is made once per language and script, whatever the searches', () {
+      final index = BgmIndexWallIndex(wall(200, 100));
+      var titles = 0;
+      String counted(BgmIndexSubject s) {
+        titles++;
+        return _title(s);
+      }
+
+      // A search matching nothing compares every title, and the counts of the filters compare them again.
+      for (final q in ['zz', 'zzz', 'zzzz']) {
+        final f = BgmIndexFilter(query: q);
+        index
+          ..cards(f, BgmIndexSort.recent, titleOf: counted, nameKey: _title, titleKey: 'zh')
+          ..facets(f, titleOf: counted, titleKey: 'zh');
+      }
+      expect(titles, 100);
+      index.cards(
+        const BgmIndexFilter(query: 'zz'),
+        BgmIndexSort.recent,
+        titleOf: counted,
+        nameKey: _title,
+        titleKey: 'en',
+      );
+      expect(titles, 200, reason: 'another language: made again');
+    });
+  });
+
+  test('the forum an edit page is opened for', () {
+    const info = BgmIndexForumInfo(
+      forum: BgmIndexForum(fid: 10, name: 'A'),
+      edit: BgmIndexEdit(url: '', fids: [11, 12]),
+    );
+    expect(bgmIndexEditsForum(info, 11), isTrue);
+    expect(bgmIndexEditsForum(info, 13), isFalse);
+    expect(bgmIndexEditsForum(null, 11), isFalse);
+    // A thread's forum; the wall's when the member edits it; else none, the editor covering every forum edited.
+    expect(bgmIndexEditQuery(info, threadFid: 13, wallFid: 11), {'fid': '13'});
+    expect(bgmIndexEditQuery(info, wallFid: 11), {'fid': '11'});
+    expect(bgmIndexEditQuery(info, wallFid: 10), isEmpty);
+    expect(bgmIndexEditQuery(null), isEmpty);
   });
 }

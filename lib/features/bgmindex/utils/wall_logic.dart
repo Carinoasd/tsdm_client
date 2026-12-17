@@ -6,7 +6,10 @@
 /// caller (the i18n files); the Chinese here are values of Bangumi and the plugin that are compared, never shown.
 library;
 
+import 'dart:isolate';
+
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -346,6 +349,24 @@ final class BgmIndexWallIndex {
   final Map<int, BgmIndexTags> _tags = {};
   final Map<int, String> _hay = {};
 
+  /// The titles shown as the search compares them ([bgmIndexNorm]), by subject, for the titles of [_titlesKey]:
+  /// normalizing every title again at each key of a search that matches few works froze the wall.
+  final Map<int, String> _titles = {};
+  Object? _titlesKey;
+
+  /// The title of [s] as the search compares it. Kept while [titleKey] (what [titleOf] depends on) stays the same; a
+  /// null [titleKey] keeps nothing.
+  String _normTitle(BgmIndexSubject s, String Function(BgmIndexSubject) titleOf, Object? titleKey) {
+    if (titleKey == null) {
+      return bgmIndexNorm(titleOf(s));
+    }
+    if (titleKey != _titlesKey) {
+      _titles.clear();
+      _titlesKey = titleKey;
+    }
+    return _titles[s.id] ??= bgmIndexNorm(titleOf(s));
+  }
+
   /// The threads of subject [sid], as the plugin ordered them.
   List<BgmIndexThread> threadsOf(int sid) => _bySid[sid] ?? const [];
 
@@ -358,11 +379,13 @@ final class BgmIndexWallIndex {
   bool _typeShows(BgmIndexThread t, BgmIndexFilter f) => f.type == 0 || t.typeId == f.type;
 
   /// The threads of [s] that [f] shows, ignoring the filter [skip]; null when [f] hides the work (app.js `pass`).
-  /// [titleOf] gives the title shown, which the search looks at too. [query] is the search as [bgmIndexNorm] makes it.
+  /// [titleOf] gives the title shown, which the search looks at too; [titleKey] is what it depends on (the language
+  /// and the script), so that each title is normalized once per key. [query] is the search as [bgmIndexNorm] makes it.
   List<BgmIndexThread>? pass(
     BgmIndexSubject s,
     BgmIndexFilter f, {
     required String Function(BgmIndexSubject) titleOf,
+    Object? titleKey,
     BgmIndexFacet? skip,
     String? query,
   }) {
@@ -395,7 +418,7 @@ final class BgmIndexWallIndex {
     if (q.isNotEmpty) {
       final hay = _hay[s.id] ??= bgmIndexNorm([s.ja, s.cn, s.tw, s.hk, s.en, s.romaji].join('|'));
       if (!hay.contains(q) &&
-          !bgmIndexNorm(titleOf(s)).contains(q) &&
+          !_normTitle(s, titleOf, titleKey).contains(q) &&
           !ts.any((t) => (_keys[t.tid] ?? '').contains(q))) {
         return null;
       }
@@ -416,8 +439,8 @@ final class BgmIndexWallIndex {
     ];
   }
 
-  /// The count of each option of each filter with [f] (app.js `facets`).
-  BgmIndexFacets facets(BgmIndexFilter f, {required String Function(BgmIndexSubject) titleOf}) {
+  /// The count of each option of each filter with [f] (app.js `facets`); [titleKey] as [pass].
+  BgmIndexFacets facets(BgmIndexFilter f, {required String Function(BgmIndexSubject) titleOf, Object? titleKey}) {
     final q = bgmIndexNorm(f.query);
     final types = <int, int>{};
     final kinds = <BgmIndexKind, int>{};
@@ -429,27 +452,30 @@ final class BgmIndexWallIndex {
     var kindAll = 0;
     void add<K>(Map<K, int> m, K k) => m[k] = (m[k] ?? 0) + 1;
     for (final s in subjects) {
-      if (pass(s, f, titleOf: titleOf, skip: BgmIndexFacet.type, query: q) case final ts?) {
+      if (pass(s, f, titleOf: titleOf, titleKey: titleKey, skip: BgmIndexFacet.type, query: q) case final ts?) {
         typeAll++;
         for (final type in {for (final t in ts) t.typeId}) {
           add(types, type);
         }
       }
-      if (pass(s, f, titleOf: titleOf, skip: BgmIndexFacet.kind, query: q) != null) {
+      if (pass(s, f, titleOf: titleOf, titleKey: titleKey, skip: BgmIndexFacet.kind, query: q) != null) {
         add(kinds, s.kind);
         kindAll++;
       }
-      if (s.date.isNotEmpty && pass(s, f, titleOf: titleOf, skip: BgmIndexFacet.year, query: q) != null) {
+      if (s.date.isNotEmpty &&
+          pass(s, f, titleOf: titleOf, titleKey: titleKey, skip: BgmIndexFacet.year, query: q) != null) {
         add(years, bgmIndexYear(s.date));
       }
       final tg = tagsOf(s);
-      if (tg.source.isNotEmpty && pass(s, f, titleOf: titleOf, skip: BgmIndexFacet.source, query: q) != null) {
+      if (tg.source.isNotEmpty &&
+          pass(s, f, titleOf: titleOf, titleKey: titleKey, skip: BgmIndexFacet.source, query: q) != null) {
         add(sources, tg.source);
       }
-      if (tg.audience.isNotEmpty && pass(s, f, titleOf: titleOf, skip: BgmIndexFacet.audience, query: q) != null) {
+      if (tg.audience.isNotEmpty &&
+          pass(s, f, titleOf: titleOf, titleKey: titleKey, skip: BgmIndexFacet.audience, query: q) != null) {
         add(audiences, tg.audience);
       }
-      if (pass(s, f, titleOf: titleOf, query: q) != null) {
+      if (pass(s, f, titleOf: titleOf, titleKey: titleKey, query: q) != null) {
         for (final g in tg.genres) {
           add(genres, g);
         }
@@ -468,17 +494,18 @@ final class BgmIndexWallIndex {
   }
 
   /// The posters [f] shows in the order [sort] (app.js `cards`), the unsorted card last when it has threads. [nameKey]
-  /// gives what the order by name compares (see [bgmIndexNameKey]).
+  /// gives what the order by name compares (see [bgmIndexNameKey]); [titleKey] as [pass].
   List<BgmIndexCard> cards(
     BgmIndexFilter f,
     BgmIndexSort sort, {
     required String Function(BgmIndexSubject) titleOf,
     required String Function(BgmIndexSubject) nameKey,
+    Object? titleKey,
   }) {
     final q = bgmIndexNorm(f.query);
     final list = <BgmIndexCard>[
       for (final s in subjects)
-        if (pass(s, f, titleOf: titleOf, query: q) case final ts?)
+        if (pass(s, f, titleOf: titleOf, titleKey: titleKey, query: q) case final ts?)
           BgmIndexCard(subject: s, threads: ts, lastPost: lastPostOf(ts)),
     ];
     final names = sort == BgmIndexSort.name ? {for (final c in list) c.subject!.id: nameKey(c.subject!)} : null;
@@ -528,6 +555,36 @@ final class BgmIndexWallIndex {
     mergeSort<BgmIndexMusic>(sorted, compare: (a, b) => rank(a).compareTo(rank(b)));
     return sorted;
   }
+}
+
+/// From how many threads a wall is indexed on another isolate ([bgmIndexIndexOf]): normalizing every thread title
+/// for the search takes a few hundred milliseconds on a phone for the walls of a big forum (5000 threads), which
+/// froze the page at every load.
+const int bgmIndexIsolateThreads = 1000;
+
+/// The walls indexed on another isolate so far, for the tests.
+@visibleForTesting
+int bgmIndexIndexesBuiltInIsolate = 0;
+
+/// [wall] indexed ([BgmIndexWallIndex]): on another isolate from [bgmIndexIsolateThreads] threads, the index (plain
+/// maps and lists) coming back without a copy.
+Future<BgmIndexWallIndex> bgmIndexIndexOf(BgmIndexWall wall) async {
+  if (wall.threads.length < bgmIndexIsolateThreads) {
+    return BgmIndexWallIndex(wall);
+  }
+  bgmIndexIndexesBuiltInIsolate++;
+  return Isolate.run(() => BgmIndexWallIndex(wall));
+}
+
+/// Whether the member whose wall says [info] may edit the index of forum [fid] (app.js `canEdit`).
+bool bgmIndexEditsForum(BgmIndexForumInfo? info, int fid) => info?.edit?.fids.contains(fid) ?? false;
+
+/// The query of an edit page opened from a wall whose answer says [info] (app.js `editUrl`): the forum of the thread
+/// [threadFid] when it is about one, else the wall's forum [wallFid] when the member edits it, else none (the editor
+/// then covers every forum the member edits, as for a wall of a forum above the indexed ones).
+Map<String, String> bgmIndexEditQuery(BgmIndexForumInfo? info, {int? threadFid, int? wallFid}) {
+  final fid = threadFid ?? (wallFid != null && bgmIndexEditsForum(info, wallFid) ? wallFid : null);
+  return {'fid': ?fid?.toString()};
 }
 
 /// What the order by name compares for [s] in [locale] (app.js `name` order).
