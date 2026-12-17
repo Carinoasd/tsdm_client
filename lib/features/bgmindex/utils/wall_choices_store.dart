@@ -109,6 +109,15 @@ final class BgmIndexWallChoicesStore with LoggerMixin {
       ),
     );
   }
+
+  /// Delete the file of [uid]: the account was removed from this device. Queued after every read and write asked
+  /// before, so a write still on its way cannot bring the file back.
+  Future<void> forget(int uid) {
+    if (uid <= 0) {
+      return Future.value();
+    }
+    return _run('forget an account', null, () => _files.delete(uid));
+  }
 }
 
 /// Where the file of each account is kept.
@@ -116,6 +125,8 @@ abstract interface class _Files {
   Future<String?> read(int uid);
 
   Future<void> write(int uid, String text);
+
+  Future<void> delete(int uid);
 }
 
 /// `<uid>.json` in a directory, each write into a temporary file renamed over the old one.
@@ -143,6 +154,14 @@ final class _DirectoryFiles implements _Files {
     await temp.writeAsString(text, flush: true);
     await temp.rename(file.path);
   }
+
+  @override
+  Future<void> delete(int uid) async {
+    final file = await _fileOf(uid);
+    if (file.existsSync()) {
+      await file.delete();
+    }
+  }
 }
 
 /// The files in memory.
@@ -161,4 +180,7 @@ final class _MemoryFiles implements _Files {
 
   @override
   Future<void> write(int uid, String text) async => _files[uid] = text;
+
+  @override
+  Future<void> delete(int uid) async => _files.remove(uid);
 }

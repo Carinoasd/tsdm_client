@@ -186,6 +186,25 @@ void main() {
       expect((kept?.sort, kept?.manage), (BgmIndexSort.recent, true));
     });
 
+    test(
+      'an account removed from the device: its file is deleted, a write asked before cannot bring it back',
+      () async {
+        await files.save(1000, const BgmIndexWallChoices(manage: true));
+        await files.save(1001, const BgmIndexWallChoices(sort: BgmIndexSort.score));
+        // A write still queued when the account is removed runs first, then the file goes.
+        final late = files.save(1000, const BgmIndexWallChoices(sort: BgmIndexSort.air));
+        final forgotten = files.forget(1000);
+        await late;
+        await forgotten;
+        expect(fileOf(1000).existsSync(), isFalse);
+        expect(await files.load(1000), isNull);
+        // Another account's file stays; forgetting an account without a file or a guest is no error.
+        expect((await files.load(1001))?.sort, BgmIndexSort.score);
+        await files.forget(1002);
+        await files.forget(0);
+      },
+    );
+
     test('a directory that cannot be used: nothing kept, nothing thrown', () async {
       final broken = BgmIndexWallChoicesStore(directory: () async => throw const FileSystemException('no directory'));
       await broken.save(1000, const BgmIndexWallChoices(manage: true));
