@@ -421,7 +421,7 @@ final class BgmIndexMusic {
   /// Its cover, empty when none.
   final String image;
 
-  /// The fifth element of the plugin's list (`n`, a count of the music index; its meaning is not documented).
+  /// How many threads of the music index's forums carry this album (`n`, `COUNT(DISTINCT tid)`).
   final int count;
 }
 
@@ -472,7 +472,8 @@ final class BgmIndexWall {
         for (final (key, value) in bgmIndexEntries(map['series']))
           if (bgmIndexIntList(value) case final sids when sids.isNotEmpty) key: sids,
       },
-      // Null when the music index plugin is not installed; an object (maybe empty) when it is.
+      // The plugin sends null both without a music index and with one that has no album for these subjects (PHP's
+      // empty array is falsy); an empty object or list does not come from 1.4.0 but is read as no album.
       music: music is Map || music is List
           ? {
               for (final (key, value) in bgmIndexEntries(music))
@@ -513,10 +514,13 @@ final class BgmIndexWall {
   /// The members of each series, subject ids in order, by the series id ([BgmIndexSubject.seriesId]).
   final Map<int, List<int>> series;
 
-  /// The albums of each subject, by subject id; null when the forum has no music index (`music: null`).
+  /// The albums of each subject, by subject id; null when there is no album to show (`music: null`). That says
+  /// nothing of whether the forum has a music index: [musicUrl] does.
   final Map<int, List<BgmIndexMusic>>? music;
 
-  /// The music index's page, relative to the forum (`plugin.php?id=bgmmusic`); an album is `musicUrl#r=rsid`.
+  /// The music index's page, relative to the forum (`plugin.php?id=bgmmusic`); an album is `musicUrl#r=rsid`. Not
+  /// empty when the forum has a music index, even with no album ([music] null); empty without one, and also when the
+  /// wall has no subject (the plugin does not look then).
   final String musicUrl;
 
   /// The version of the index's data (`ver`): it changes with every change of the index.
@@ -713,6 +717,11 @@ final class BgmIndexItem {
   BgmIndexKind get kind => bgmIndexKindOf(platform);
 }
 
+/// The season range of a list row's `se`: a list of two (the second may be null), null for anything else.
+(int, int)? _seasons(Object? value) => value is List && value.length == 2 && formPostInt(value[0]) > 0
+    ? (formPostInt(value[0]), formPostInt(value[1]))
+    : null;
+
 List<BgmIndexItem> _items(Object? value) => [
   for (final e in value is List ? value : const <Object?>[]) ?BgmIndexItem.fromJson(e),
 ];
@@ -730,8 +739,8 @@ final class BgmIndexModRow {
     this.status = 0,
     this.score = 0,
     this.names = const [],
-    this.seriesId = 0,
-    this.moved = false,
+    this.seasons,
+    this.movie = false,
     this.doubts = const [],
     this.links = const [],
     this.best,
@@ -755,9 +764,9 @@ final class BgmIndexModRow {
       status: formPostInt(map['status']),
       score: formPostDouble(map['score']),
       names: formPostTextList(map['names']),
-      seriesId: formPostInt(map['se']),
-      moved: formPostFlag(map['mv']),
-      doubts: _items(map['doubts']),
+      seasons: _seasons(map['se']),
+      movie: formPostFlag(map['mv']),
+      doubts: formPostTextList(map['doubts']),
       links: _items(map['links']),
       best: BgmIndexItem.fromJson(map['best']),
       candidates: formPostInt(map['ncand']),
@@ -782,7 +791,9 @@ final class BgmIndexModRow {
   /// When it was posted, as the plugin writes it (`YYYY-MM-DD`).
   final String date;
 
-  /// The plugin's status of the match (a number whose values the handoff does not list).
+  /// The plugin's status of the thread (`bgmindex_worker`'s `ST_*`): 0 waiting for the matching, 1 matched
+  /// automatically, 2 matched by an editor, 3 no match found, 4 excluded by an editor. Kept as the number, since a
+  /// later plugin may add values.
   final int status;
 
   /// The score of the match, 0 to 1.
@@ -791,15 +802,17 @@ final class BgmIndexModRow {
   /// The names the plugin read from the title, to search with.
   final List<String> names;
 
-  /// The series (`se`), 0 when none.
-  final int seriesId;
+  /// The season range the plugin parsed from the title (`se`, `[season, season_to]`): `(2, 3)` for seasons 2 to 3,
+  /// `(2, 0)` for season 2 alone (the plugin sends `season_to` as null then). Null when the title names no season.
+  /// Not a series id: the wall's subjects carry that under the same key.
+  final (int, int)? seasons;
 
-  /// The plugin's `mv` flag (not documented; kept as read).
-  final bool moved;
+  /// Whether the plugin parsed the title as a theatrical film (`mv`).
+  final bool movie;
 
-  /// The subjects the plugin has doubts about (`doubts`). Their shape is not documented: objects of a subject are
-  /// read, anything else left out.
-  final List<BgmIndexItem> doubts;
+  /// Why the plugin doubts an automatic match (`doubts`), as its own Simplified Chinese sentences (`分数接近门槛`,
+  /// `关联了 3 个条目`…), to be shown as they are. Filled on the doubt tab only; empty elsewhere.
+  final List<String> doubts;
 
   /// The subjects the thread is linked to.
   final List<BgmIndexItem> links;
@@ -837,8 +850,10 @@ final class BgmIndexModList {
   /// The threads of this page.
   final List<BgmIndexModRow> rows;
 
-  /// The threads of each state, by the plugin's names (`unmatched`, `pending`, `matched`, `excluded`); these names
-  /// are not all the tabs' names (see the repository's notes).
+  /// The threads of each state, by the plugin's names (`unmatched`, `pending`, `matched`, `excluded`), which are
+  /// the names of those tabs (`BgmIndexTab.name`). `matched` counts automatic and editors' matches alike, the doubtful
+  /// ones among them. There is no `doubt` count: the doubtful matches are judged one by one, so their number is the
+  /// [total] of an answer of the doubt tab only (the web page does the same).
   final Map<String, int> counts;
 }
 
@@ -1115,8 +1130,8 @@ final class BgmIndexSameThread {
   /// Constructor.
   const BgmIndexSameThread({required this.tid, this.subject = ''});
 
-  /// The thread of the answer [json]: a thread id, or an object carrying `tid` (and maybe its `subject`). Null
-  /// without a thread id. The plugin's shape is not documented, so both are read.
+  /// The thread of the answer [json]: the plugin sends `{tid, subject}` (`bgmindex_manage::samename`); a bare thread
+  /// id is read too. Null without a thread id.
   static BgmIndexSameThread? fromJson(Object? json) {
     if (json is Map<String, dynamic>) {
       final tid = formPostInt(json['tid']);
@@ -1144,6 +1159,7 @@ final class BgmIndexWriteResult {
     this.partial = false,
     this.score,
     this.limited = false,
+    this.ok,
   });
 
   /// The result of the answer [json].
@@ -1157,6 +1173,7 @@ final class BgmIndexWriteResult {
     partial: formPostFlag(json['partial']),
     score: json['score'] is num || json['score'] is String ? formPostDouble(json['score']) : null,
     limited: formPostFlag(json['limited']),
+    ok: json.containsKey('ok') ? formPostFlag(json['ok']) : null,
   );
 
   /// The batch of the operation, for `BgmIndexRepository.undo`; 0 when the answer had none.
@@ -1168,17 +1185,23 @@ final class BgmIndexWriteResult {
   /// The subjects the threads were linked to (`assign`, `rematch`).
   final List<int> sids;
 
-  /// The threads of the same name not matched yet (`assign`).
+  /// The threads of the same name not matched yet (`assign`): offered only when one thread was linked to subjects,
+  /// empty otherwise.
   final List<BgmIndexSameThread> same;
 
-  /// Whether only some of the threads were changed (`assign`).
+  /// Whether some of the subjects given could not be used (`assign`: not found, or Bangumi limited the fetch); the
+  /// threads were linked to the others ([sids]).
   final bool partial;
 
   /// The score of the new match (`rematch`), null when none.
   final double? score;
 
-  /// Whether Bangumi limited the plugin's requests (`rematch`).
+  /// Whether Bangumi limited the plugin's requests (`rematch`, `refresh`): some data will come later.
   final bool limited;
+
+  /// The plugin's `ok` (`refresh`, `override`); null when the answer has none. A refresh answered false could not
+  /// fetch the subject, or the plugin does not have it: nothing was refreshed.
+  final bool? ok;
 }
 
 /// What undoing an operation did (`op=undo`).
@@ -1186,16 +1209,16 @@ final class BgmIndexUndoResult {
   /// Constructor.
   const BgmIndexUndoResult({this.count = 0, this.skipped = 0});
 
-  /// The result of the answer [json]. `skip` is read as a number, or as a list (its length): its shape is not
-  /// documented.
+  /// The result of the answer [json]. The plugin sends `skip` as a number; a list is read as its length.
   factory BgmIndexUndoResult.fromJson(Map<String, dynamic> json) => BgmIndexUndoResult(
     count: formPostInt(json['n']),
     skipped: json['skip'] is List ? (json['skip'] as List).length : formPostInt(json['skip']),
   );
 
-  /// The threads restored.
+  /// The log rows restored (one per thread, or per subject for a change of names).
   final int count;
 
-  /// The threads left as they are (changed again since).
+  /// The log rows left as they are: changed again since, or not the member's own (a member who is no administrator
+  /// undoes only their own rows).
   final int skipped;
 }

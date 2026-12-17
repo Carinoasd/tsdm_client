@@ -9,6 +9,7 @@ import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/form_post/models/form_post.dart';
+import 'package:tsdm_client/features/form_post/repository/form_post_repository.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
@@ -31,15 +32,18 @@ final class BgmIndexAvailable extends BgmIndexAccess {
   final BgmIndexForumInfo info;
 }
 
-/// The plugin is there but the forum is not indexed (HTTP 404 `forum_disabled`).
+/// The plugin is there but has no wall for the forum (HTTP 404): [code] `forum_disabled`, the forum is not indexed
+/// (nor a parent of indexed forums); or `forum_not_found`, it is but none of its indexed forums can be shown (closed,
+/// gone, or a category). Both hold until the plugin's settings change, so both are kept like an answer.
 final class BgmIndexDisabled extends BgmIndexAccess {
   /// Constructor.
-  const BgmIndexDisabled();
+  const BgmIndexDisabled([this.code = 'forum_disabled']);
+
+  /// The plugin's code.
+  final String code;
 }
 
-/// The member may not see the forum (HTTP 403): [code] `no_permission` or `forum_password`; [login] the plugin's
-/// `login` flag as it came. What the flag means (the member is logged in, or logging in would help) is not documented
-/// in the handoff; it is passed on as is.
+/// The member may not see the forum (HTTP 403): [code] `no_permission` or `forum_password`.
 final class BgmIndexForbidden extends BgmIndexAccess {
   /// Constructor.
   const BgmIndexForbidden(this.code, {required this.login});
@@ -47,18 +51,20 @@ final class BgmIndexForbidden extends BgmIndexAccess {
   /// The plugin's code.
   final String code;
 
-  /// The plugin's `login` flag.
+  /// The plugin's `login` (`!$_G['uid']`): the visitor is not logged in (a guest), so signing in may grant access.
+  /// False for a member, whom signing in again would not help.
   final bool login;
 }
 
-/// The forum has no index plugin: it answered its own page (an HTML prompt) instead of JSON.
+/// The forum has no index plugin: it answered its "plugin not found" page (`FormPostRepository.pluginMissingTexts`)
+/// instead of JSON. Kept for [BgmIndexRepository.absentFor].
 final class BgmIndexPluginAbsent extends BgmIndexAccess {
   /// Constructor.
   const BgmIndexPluginAbsent();
 }
 
-/// The question was not answered this time: no answer, an error status, an answer that cannot be read. Nothing is
-/// remembered; it may be asked again.
+/// The question was not answered this time: no answer, an error status, an answer that cannot be read, another page
+/// at 200 (a maintenance or site-closed message, a Wi-Fi sign-in page). Nothing is remembered; it may be asked again.
 final class BgmIndexUnanswered extends BgmIndexAccess {
   /// Constructor.
   const BgmIndexUnanswered();
@@ -95,7 +101,8 @@ enum BgmIndexFailure {
   /// HTTP 403 `no_thread`: the thread is gone, or not in an indexed forum.
   noThread,
 
-  /// HTTP 404 `no_subject`: no such subject.
+  /// `no_subject`: no such subject (HTTP 404 of `op=subject`, HTTP 200 of `op=override`), or the plugin does not have
+  /// it.
   noSubject,
 
   /// HTTP 400 `bad_op`: the plugin knows no such operation (an app newer than the plugin).
@@ -104,7 +111,8 @@ enum BgmIndexFailure {
   /// HTTP 200 `busy`: someone else is changing the index; try again later. Nothing was changed.
   busy,
 
-  /// HTTP 200 `bad_subject`: the subject given is not one the plugin takes.
+  /// HTTP 200 `bad_subject`: none of the subjects given could be used (not found, or the fetch was limited: see
+  /// [BgmIndexException.limited]), or a move has no target other than its source.
   badSubject,
 
   /// HTTP 400 `bad_request`, again with a form hash asked afresh: the request was not carried out.
@@ -130,10 +138,10 @@ enum BgmIndexFailure {
 }
 
 /// A request of the index plugin failed: [kind] why, [code] the plugin's `error` (empty when none), [status] the HTTP
-/// status (0 when no answer came).
+/// status (0 when no answer came), [limited] whether Bangumi limited the plugin's requests meanwhile.
 final class BgmIndexException implements Exception {
   /// Constructor.
-  const BgmIndexException(this.kind, {this.code = '', this.status = 0});
+  const BgmIndexException(this.kind, {this.code = '', this.status = 0, this.limited = false});
 
   /// Why.
   final BgmIndexFailure kind;
@@ -144,22 +152,28 @@ final class BgmIndexException implements Exception {
   /// The HTTP status, 0 when no answer came.
   final int status;
 
+  /// The plugin's `limited`: Bangumi limited its requests, so a subject it could not fetch
+  /// ([BgmIndexFailure.badSubject]) may well exist; trying again later may work. False when the answer has none.
+  final bool limited;
+
   @override
-  String toString() => 'BgmIndexException(${kind.name}, $code, $status)';
+  String toString() => 'BgmIndexException(${kind.name}, $code, $status${limited ? ', limited' : ''})';
 }
 
-/// The tabs of the editor's list ([BgmIndexRepository.list]), by the plugin's names.
+/// The tabs of the editor's list ([BgmIndexRepository.list]), by the plugin's names (`bgmindex_manage::rows`), which
+/// are sent as they are: a name the plugin does not know gives the unmatched tab. [BgmIndexModList.counts] uses the
+/// same names, but has no `doubt`.
 enum BgmIndexTab {
-  /// Not matched.
+  /// No match found (status 3).
   unmatched,
 
-  /// Matched with doubts, to be confirmed (待确认).
+  /// Automatic matches not confirmed that the plugin doubts (待确认; status 1, unchecked, with reasons).
   doubt,
 
-  /// Waiting for the plugin's matching.
-  queued,
+  /// Waiting for the plugin's matching (排队中; status 0).
+  pending,
 
-  /// Matched.
+  /// Matched, automatically or by an editor (statuses 1 and 2).
   matched,
 
   /// Excluded from the index.
@@ -238,8 +252,16 @@ final class BgmIndexRepository with LoggerMixin {
   /// The probes going on, by account and forum: a second question waits for the first.
   static final _probing = <(int, int), Future<BgmIndexAccess>>{};
 
-  /// The accounts for which the forum has no plugin in this run: no forum is asked again.
-  static final _absent = <int>{};
+  /// The accounts for which the forum has no plugin, and until when: no forum is asked again meanwhile.
+  static final _absent = <int, DateTime>{};
+
+  /// How long a forum without the plugin is not asked again: the plugin may be installed or turned on meanwhile, as
+  /// `FormPostRepository.absentFor`.
+  static const absentFor = Duration(hours: 1);
+
+  /// The clock of [absentFor].
+  @visibleForTesting
+  static DateTime Function() now = DateTime.now;
 
   /// The editor's form hash of each account in this run.
   static final _formHashes = <int, String>{};
@@ -252,6 +274,7 @@ final class BgmIndexRepository with LoggerMixin {
     _absent.clear();
     _formHashes.clear();
     wallsDecodedInIsolate = 0;
+    now = DateTime.now;
   }
 
   final int? Function() _currentUid;
@@ -289,11 +312,14 @@ final class BgmIndexRepository with LoggerMixin {
       return const BgmIndexUnanswered();
     }
     final error = formPostText(json?['error']);
+    final data = answer.data;
     return switch (answer.status) {
-      // The forum's own page ("plugin not found") instead of the plugin's JSON. An empty body is no page.
-      200 when json == null && answer.data is String && (answer.data! as String).trim().isNotEmpty =>
+      // The forum's own "plugin not found" page instead of the plugin's JSON. Any other page at 200 (the site closed
+      // for maintenance, a Wi-Fi sign-in page, a CDN's check) says nothing of the plugin: it is no answer, or one such
+      // page would hide the index on every forum.
+      200 when json == null && data is String && FormPostRepository.pluginMissingTexts.any(data.contains) =>
         const BgmIndexPluginAbsent(),
-      404 when error == 'forum_disabled' => const BgmIndexDisabled(),
+      404 when error == 'forum_disabled' || error == 'forum_not_found' => BgmIndexDisabled(error),
       403 when error == 'no_permission' || error == 'forum_password' => BgmIndexForbidden(
         error,
         login: formPostFlag(json?['login']),
@@ -308,7 +334,7 @@ final class BgmIndexRepository with LoggerMixin {
       case BgmIndexUnanswered():
         return;
       case BgmIndexPluginAbsent():
-        _absent.add(_ownerUid);
+        _absent[_ownerUid] = now().add(absentFor);
         _probes.removeWhere((key, _) => key.$1 == _ownerUid);
       case _:
         _probes[(_ownerUid, fid)] = access;
@@ -319,13 +345,16 @@ final class BgmIndexRepository with LoggerMixin {
   /// whether the forum is indexed, and what the member may edit.
   ///
   /// A definitive answer is kept for this account and forum in this run, so each forum is asked once; that the forum
-  /// has no plugin is kept for the account, so no other forum is asked. [BgmIndexUnanswered] is never kept. Another
-  /// account asks again.
+  /// has no plugin is kept for the account for [absentFor], so no other forum is asked meanwhile. [BgmIndexUnanswered]
+  /// is never kept. Another account asks again.
   ///
   /// Throws [IdentityChangedException] when the account changed.
   Future<BgmIndexAccess> probe(int fid) async {
-    if (_absent.contains(_ownerUid)) {
-      return const BgmIndexPluginAbsent();
+    if (_absent[_ownerUid] case final until?) {
+      if (now().isBefore(until)) {
+        return const BgmIndexPluginAbsent();
+      }
+      _absent.remove(_ownerUid);
     }
     final key = (_ownerUid, fid);
     if (_probes[key] case final known?) {
@@ -459,14 +488,15 @@ final class BgmIndexRepository with LoggerMixin {
     final kind = switch ((status, code)) {
       (403, 'no_permission') => BgmIndexFailure.noPermission,
       (403, 'no_thread') => BgmIndexFailure.noThread,
-      (404, 'no_subject') => BgmIndexFailure.noSubject,
+      // 404 of op=subject, 200 of op=override: the same meaning.
+      (_, 'no_subject') => BgmIndexFailure.noSubject,
       (400, 'bad_op') => BgmIndexFailure.badOp,
       (400, 'bad_request') => BgmIndexFailure.badRequest,
       (200, 'busy') => BgmIndexFailure.busy,
       (200, 'bad_subject') => BgmIndexFailure.badSubject,
       _ => BgmIndexFailure.other,
     };
-    return BgmIndexException(kind, code: code, status: status);
+    return BgmIndexException(kind, code: code, status: status, limited: formPostFlag(json['limited']));
   }
 
   /// Send `op` [op] with [params] and the form hash; its JSON answer. [write] whether it changes the index: then an
@@ -513,15 +543,19 @@ final class BgmIndexRepository with LoggerMixin {
     }
   }
 
-  /// A page of tab [tab] of the editor (`op=list`): of forum [fid] (all the member may edit when null), page [page]
-  /// (from 1), the threads whose title holds [kw] when given.
+  /// A page of tab [tab] of the editor (`op=list`): of forum [fid] (all the member may edit when null, or when the
+  /// member may not edit [fid]), page [page] (from 1), the threads whose title holds [kw] when given (a number is
+  /// taken as a thread id). The answer's counts are of the same forums.
   Future<BgmIndexModList> list(BgmIndexTab tab, {int? fid, int page = 1, String? kw}) async => BgmIndexModList.fromJson(
     await _mod('list', {'tab': tab.name, 'fid': fid, 'page': page, 'kw': kw}, write: false),
   );
 
-  /// A page of the log of operations (`op=log`), of forum [fid] when given, page [page] (from 1).
-  Future<BgmIndexModLog> log({int? fid, int page = 1}) async =>
-      BgmIndexModLog.fromJson(await _mod('log', {'fid': fid, 'page': page}, write: false));
+  /// A page of the log of operations (`op=log`), page [page] (from 1), the newest batches first.
+  ///
+  /// The plugin's log is of every forum: it takes no forum (1.4.0 reads `fid` but its `log_rows` does not use it). A
+  /// member who is no administrator gets only their own batches.
+  Future<BgmIndexModLog> log({int page = 1}) async =>
+      BgmIndexModLog.fromJson(await _mod('log', {'page': page}, write: false));
 
   /// Thread [tid] as the editor matches it (`op=thread`): its first post, links and candidates.
   Future<BgmIndexModThread> thread(int tid) async =>
@@ -580,10 +614,11 @@ final class BgmIndexRepository with LoggerMixin {
 
   /// Link every thread of subject [sid] to subjects [toSids] instead (`op=move`).
   ///
-  /// Throws [ArgumentError] when [toSids] holds [sid]: the plugin refuses a move onto itself, so it is not sent.
+  /// Throws [ArgumentError] when [toSids] is empty or holds [sid]: the plugin needs a target other than the subject
+  /// itself (it drops [sid] from the targets and answers `bad_subject` when none is left), so it is not sent.
   Future<BgmIndexWriteResult> move(int sid, List<int> toSids) {
-    if (toSids.contains(sid)) {
-      throw ArgumentError.value(toSids, 'toSids', 'holds the subject moved');
+    if (toSids.isEmpty || toSids.contains(sid)) {
+      throw ArgumentError.value(toSids, 'toSids', 'empty, or holds the subject moved');
     }
     return _write('move', {'sid': sid, 'sids': toSids});
   }
@@ -592,7 +627,9 @@ final class BgmIndexRepository with LoggerMixin {
   /// (`name_cn`, `summary_tw`…); sent as `ov[key]`.
   Future<BgmIndexWriteResult> override(int sid, Map<String, String> ov) => _write('override', {'sid': sid, 'ov': ov});
 
-  /// Fetch subject [sid] from Bangumi again (`op=refresh`).
+  /// Fetch subject [sid] from Bangumi again (`op=refresh`). The result's [BgmIndexWriteResult.ok] is false when the
+  /// plugin could not fetch it or does not have it (nothing was refreshed), and [BgmIndexWriteResult.limited] true
+  /// when some of its data will come later. A refresh is no batch: it cannot be undone.
   Future<BgmIndexWriteResult> refresh(int sid) => _write('refresh', {'sid': sid});
 
   /// Undo the operation [batch] (`op=undo`); a member who is no administrator may undo only their own.

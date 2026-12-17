@@ -158,8 +158,18 @@ void main() {
           'music': <Object?>[],
         })!.music,
         isEmpty,
-        reason: "the plugin is there, with no album: PHP's empty array",
+        reason: 'not sent by 1.4.0 (it sends null), but read as no album',
       );
+    });
+
+    test('a music index without album: music null, its page set', () {
+      final wall = BgmIndexWall.fromJson({
+        'forum': {'fid': 10},
+        'music': null,
+        'musicUrl': 'plugin.php?id=bgmmusic',
+      })!;
+      expect(wall.music, isNull);
+      expect(wall.musicUrl, 'plugin.php?id=bgmmusic', reason: 'the index is there');
     });
   });
 
@@ -237,14 +247,32 @@ void main() {
       expect(row.status, 1);
       expect(row.score, 0.88);
       expect(row.names, hasLength(4));
-      expect(row.seriesId, 0, reason: 'se: null');
-      expect(row.moved, isFalse);
+      expect(row.seasons, isNull, reason: 'se: null');
+      expect(row.movie, isFalse);
       expect(row.doubts, isEmpty);
       expect(row.links.single.sid, 5001);
       expect(row.links.single.score, isNull, reason: 'a link has no score');
       expect(row.best!.score, 0.88);
       expect(row.best!.image, '');
       expect(row.candidates, 5);
+      final doubt = BgmIndexModList.fromJson(_json('mod_list_doubt'));
+      expect(doubt.total, 1, reason: 'the only count of the doubt tab');
+      expect(doubt.counts.containsKey('doubt'), isFalse);
+      final doubtful = doubt.rows.single;
+      expect(doubtful.doubts, ['分数接近门槛', '关联了 3 个条目'], reason: "the plugin's reasons, as texts");
+      expect(doubtful.seasons, (2, 3));
+      expect(doubtful.movie, isTrue);
+      expect(doubtful.best, isNull);
+      for (final (se, seasons) in <(Object?, (int, int)?)>[
+        ([2, null], (2, 0)),
+        ([2], null),
+        (5, null),
+        ('2', null),
+        ([0, 0], null),
+        (null, null),
+      ]) {
+        expect(BgmIndexModRow.fromJson({'tid': 1, 'se': se})!.seasons, seasons, reason: 'se: $se');
+      }
       final empty = BgmIndexModList.fromJson(const {});
       expect((empty.total, empty.perPage), (0, 30));
       expect(empty.rows, isEmpty);
@@ -327,6 +355,9 @@ void main() {
       expect(assign.same.map((e) => (e.tid, e.subject)), [(1008, ''), (1009, ''), (1010, '同名的帖子')]);
       expect(assign.partial, isTrue);
       expect(assign.score, isNull);
+      expect(assign.ok, isNull, reason: 'no ok in the answer');
+      expect(BgmIndexWriteResult.fromJson({'ok': 0}).ok, isFalse);
+      expect(BgmIndexWriteResult.fromJson({'ok': 1, 'batch': 3}).ok, isTrue);
 
       final rematch = BgmIndexWriteResult.fromJson({
         'sids': [5001, 5002],

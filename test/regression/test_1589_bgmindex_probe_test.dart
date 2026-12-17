@@ -2,10 +2,12 @@
 /// (`do=list&typeid=-1`), the poster wall (`do=list`) and a subject's details (`do=subject`).
 ///
 /// - The probe tells an indexed forum (its information), a forum not indexed (404 `forum_disabled`), one the member may
-///   not see (403 `no_permission` / `forum_password` with the plugin's `login`), a forum without the plugin (a 200 that
-///   is the forum's HTML page) and no answer this time (none, 5xx, an unreadable or unknown answer).
+///   not see (403 `no_permission` / `forum_password` with the plugin's `login`, true for a guest), a forum without the
+///   plugin (the forum's "plugin not found" page) and no answer this time (none, 5xx, another page at 200 such as a
+///   maintenance message, an unreadable or unknown answer). 404 `forum_not_found` (an indexed forum that cannot be
+///   shown) is as definitive as `forum_disabled`.
 /// - A definitive answer is asked once per forum and account in a run; no plugin stops every other forum of the
-///   account; no answer is never kept; another account asks again.
+///   account for an hour; no answer is never kept; another account asks again.
 /// - A wall above 64 KB is decoded in another isolate; a wall's failure is told as the probe's.
 /// - The repository is bound to its account: a request after the account changed, or an answer that came after,
 ///   is `IdentityChangedException`.
@@ -78,11 +80,20 @@ void main() {
 
     test('404 forum_disabled', () async {
       final access = await _Forum((_) => (status: 404, data: '{"error":"forum_disabled"}')).repo().probe(14);
-      expect(access, isA<BgmIndexDisabled>());
+      expect((access as BgmIndexDisabled).code, 'forum_disabled');
     });
 
+    test('404 forum_not_found: indexed, but none of its forums can be shown; kept', () async {
+      final forum = _Forum((_) => (status: 404, data: '{"error":"forum_not_found","login":false}'));
+      final repo = forum.repo();
+      expect(((await repo.probe(16)) as BgmIndexDisabled).code, 'forum_not_found');
+      expect(await repo.probe(16), isA<BgmIndexDisabled>());
+      expect(forum.gets, hasLength(1));
+    });
+
+    // `login` is the plugin's `!$_G['uid']`: true for a guest, whom signing in may help.
     for (final (code, login) in [('no_permission', true), ('no_permission', false), ('forum_password', true)]) {
-      test('403 $code, login $login', () async {
+      test('403 $code, ${login ? 'a guest' : 'a member'}', () async {
         final access = await _Forum(
           (_) => (status: 403, data: jsonEncode({'error': code, 'login': login})),
         ).repo().probe(15);
@@ -110,6 +121,11 @@ void main() {
       ('a 403 of another code', (status: 403, data: '{"error":"other"}')),
       ('a JSON 200 without forum', (status: 200, data: '{"error":"busy"}')),
       ('an empty 200', (status: 200, data: '')),
+      (
+        'a maintenance page at 200',
+        (status: 200, data: '<html><div id="messagetext"><p>站点维护中，请稍后访问</p></div></html>'),
+      ),
+      ('a Wi-Fi sign-in page at 200', (status: 200, data: '<html><form action="/login">Sign in</form></html>')),
     ]) {
       test('$what: unanswered', () async {
         expect(await _Forum((_) => answer).repo().probe(10), isA<BgmIndexUnanswered>());
@@ -163,6 +179,33 @@ void main() {
       forum.uid = 1000;
       expect(await forum.repo().probe(11), isA<BgmIndexForbidden>());
       expect(forum.gets, hasLength(2), reason: "a guest's answer is not the member's");
+    });
+
+    test('another page at 200 is not kept: the next question is asked', () async {
+      var n = 0;
+      final forum = _Forum(
+        (_) => n++ == 0 ? _ok('<html><p>站点维护中，请稍后访问</p></html>') : _ok(_sample('probe_member.json')),
+      );
+      final repo = forum.repo();
+      expect(await repo.probe(11), isA<BgmIndexUnanswered>());
+      expect(await repo.probe(12), isA<BgmIndexAvailable>(), reason: 'not taken for a forum without the plugin');
+      expect(await repo.probe(11), isA<BgmIndexAvailable>());
+      expect(forum.gets, hasLength(3));
+    });
+
+    test('no plugin is kept for an hour', () async {
+      var clock = DateTime(2026, 12, 17, 10);
+      BgmIndexRepository.now = () => clock;
+      var n = 0;
+      final forum = _Forum((_) => n++ == 0 ? _ok(_sample('plugin_missing.html')) : _ok(_sample('probe_member.json')));
+      final repo = forum.repo();
+      expect(await repo.probe(10), isA<BgmIndexPluginAbsent>());
+      clock = clock.add(BgmIndexRepository.absentFor - const Duration(seconds: 1));
+      expect(await repo.probe(11), isA<BgmIndexPluginAbsent>());
+      expect(forum.gets, hasLength(1));
+      clock = clock.add(const Duration(seconds: 1));
+      expect(await repo.probe(11), isA<BgmIndexAvailable>(), reason: 'the plugin may have been installed meanwhile');
+      expect(forum.gets, hasLength(2));
     });
 
     test('no plugin: no other forum is asked, for this account only', () async {
@@ -237,9 +280,12 @@ void main() {
     });
 
     test('a large page that is no wall: still told apart', () async {
-      final page = '<html>${'x' * (BgmIndexRepository.isolateThreshold + 1)}</html>';
-      final result = await _Forum((_) => _ok(page)).repo().wall(10);
-      expect((result as BgmIndexWallUnavailable).access, isA<BgmIndexPluginAbsent>());
+      final filler = 'x' * (BgmIndexRepository.isolateThreshold + 1);
+      final missing = await _Forum((_) => _ok('<html><p>插件不存在或已关闭</p>$filler</html>')).repo().wall(10);
+      expect((missing as BgmIndexWallUnavailable).access, isA<BgmIndexPluginAbsent>());
+      BgmIndexRepository.resetMemory();
+      final other = await _Forum((_) => _ok('<html>$filler</html>')).repo().wall(10);
+      expect((other as BgmIndexWallUnavailable).access, isA<BgmIndexUnanswered>());
       expect(BgmIndexRepository.wallsDecodedInIsolate, 1);
     });
 

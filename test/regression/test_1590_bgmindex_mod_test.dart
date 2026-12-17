@@ -7,8 +7,11 @@
 /// - HTTP 400 `bad_request` (the form hash missing or stale) was not carried out: the page is asked again and the `op`
 ///   sent once more; a second `bad_request`, or no configuration then, fails. Nothing else is sent again: a write
 ///   without an answer has an unknown outcome.
-/// - The plugin's errors are told apart: `no_permission`, `no_thread`, `no_subject`, `bad_op`, `busy`, `bad_subject`,
-///   an answer that is no JSON.
+/// - The tabs go out by the plugin's names (`bgmindex_manage::rows`): the queued tab is `pending`; a name it does not
+///   know would give the unmatched tab. The log takes no forum (the plugin does not filter it).
+/// - The plugin's errors are told apart: `no_permission`, `no_thread`, `no_subject` (404, or 200 of `override`),
+///   `bad_op`, `busy`, `bad_subject` (and whether Bangumi limited the plugin), an answer that is no JSON. A refresh
+///   answered `ok: 0` did nothing.
 ///
 /// Fake transports only, with the samples of test/data/bgmindex.
 library;
@@ -143,8 +146,9 @@ void main() {
         'list',
         {'tab': 'doubt', 'fid': '12', 'page': '2', 'kw': '示例'},
       ),
-      ('list, all forums', (r) => r.list(BgmIndexTab.queued), 'list', {'tab': 'queued', 'page': '1'}),
-      ('log', (r) => r.log(fid: 11, page: 3), 'log', {'fid': '11', 'page': '3'}),
+      ('list, all forums', (r) => r.list(BgmIndexTab.pending), 'list', {'tab': 'pending', 'page': '1'}),
+      ('log', (r) => r.log(page: 3), 'log', {'page': '3'}),
+      ('log, first page', (r) => r.log(), 'log', {'page': '1'}),
       ('thread', (r) => r.thread(1001), 'thread', {'tid': '1001'}),
       (
         'search',
@@ -185,9 +189,19 @@ void main() {
       });
     }
 
-    test('refused locally: a move onto itself, a limit the plugin does not offer', () async {
+    test("the tabs' names are the plugin's", () async {
+      final editor = _Editor(answer: (_, _) => (status: 200, data: '{"rows":[]}'));
+      final repo = editor.repo();
+      for (final tab in BgmIndexTab.values) {
+        await repo.list(tab);
+      }
+      expect(editor.posts.map((e) => e.$2['tab']), ['unmatched', 'doubt', 'pending', 'matched', 'excluded']);
+    });
+
+    test('refused locally: a move onto itself or nowhere, a limit the plugin does not offer', () async {
       final editor = _Editor();
       await expectLater(() => editor.repo().move(5001, [5002, 5001]), throwsArgumentError);
+      await expectLater(() => editor.repo().move(5001, []), throwsArgumentError);
       await expectLater(() => editor.repo().search('x', limit: 20), throwsArgumentError);
       expect(editor.posts, isEmpty);
       expect(editor.gets, isEmpty);
@@ -205,6 +219,8 @@ void main() {
         'assign': '{"n":1,"batch":26,"sids":[5001],"same":[{"tid":1008,"subject":"同名的帖子"}],"partial":false}',
         'rematch': '{"sids":[5001],"score":0.9,"batch":27,"limited":true}',
         'undo': '{"n":2,"skip":0}',
+        'override': '{"ok":1,"batch":28}',
+        'best': '{"n":1,"batch":29}',
       };
       final editor = _Editor(answer: (op, _) => (status: 200, data: answers[op]));
       final repo = editor.repo();
@@ -220,6 +236,8 @@ void main() {
       final rematch = await repo.rematch(1001);
       expect((rematch.score, rematch.limited), (0.9, true));
       expect((await repo.undo(26)).count, 2);
+      expect((await repo.override(5001, {'name_cn': '示例作品'})).ok, isTrue);
+      expect((await repo.best([1001])).ok, isNull, reason: 'no ok in its answer');
       // A JSON object dio decoded is read as its text is.
       final decoded = _Editor(answer: (_, _) => (status: 200, data: jsonDecode('{"batch":30}')));
       expect((await decoded.repo().best([1001])).batch, 30);
@@ -293,6 +311,41 @@ void main() {
         expect(editor.posts, hasLength(1));
       });
     }
+
+    test('bad_subject: whether Bangumi limited the plugin', () async {
+      for (final limited in [true, false]) {
+        final editor = _Editor(
+          answer: (_, _) => (status: 200, data: jsonEncode({'error': 'bad_subject', 'limited': limited})),
+        );
+        await expectLater(
+          editor.repo().assign([1001], [5001]),
+          throwsA(
+            isA<BgmIndexException>()
+                .having((e) => e.kind, 'kind', BgmIndexFailure.badSubject)
+                .having((e) => e.limited, 'limited', limited),
+          ),
+        );
+      }
+    });
+
+    test('override of a subject the plugin does not have: 200 no_subject', () async {
+      final editor = _Editor(answer: (_, _) => (status: 200, data: '{"error":"no_subject"}'));
+      await expectLater(
+        editor.repo().override(5009, {'name_cn': 'x'}),
+        _fails(BgmIndexFailure.noSubject, code: 'no_subject', status: 200),
+      );
+    });
+
+    test('a refresh that could not fetch the subject: ok false', () async {
+      final editor = _Editor(answer: (_, _) => (status: 200, data: '{"ok":0,"limited":true}'));
+      final result = await editor.repo().refresh(5009);
+      expect(result.ok, isFalse);
+      expect(result.limited, isTrue);
+      final done = await _Editor(
+        answer: (_, _) => (status: 200, data: '{"ok":1,"limited":false}'),
+      ).repo().refresh(5001);
+      expect((done.ok, done.limited), (true, false));
+    });
 
     test('a write without an answer: outcome unknown, not sent again', () async {
       final editor = _Editor(answer: (_, _) => null);
