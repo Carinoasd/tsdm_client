@@ -5164,5 +5164,56 @@
       "filled": "已帶入上次的值：$count 個欄位",
       "undo": "復原"
     }
+  },
+  "bgmIndex": {
+    "menu": "海報牆",
+    "wall": {
+      "title": "海報牆"
+    },
+    "kinds": {
+      "tv": "TV",
+      "web": "WEB",
+      "movie": "劇場版",
+      "ova": "OVA",
+      "other": "其他"
+    },
+    "work": {
+      "title": "作品"
+    },
+    "errors": {
+      "pluginMissing": "這個版塊沒有番劇索引",
+      "disabled": "該版塊未啟用番劇索引",
+      "noPermission": "沒有權限檢視該版塊",
+      "forumPassword": "這個版塊需要密碼",
+      "busy": "其他人正在修改，請稍後再試",
+      "notEditor": "你沒有修正番劇索引的權限",
+      "noThread": "帖子不在你可編輯的版塊",
+      "noSubject": "找不到這部作品",
+      "badSubject": "找不到這個 Bangumi 條目",
+      "limited": "Bangumi 限速中，部分資料可能不完整，請稍後再試",
+      "unknownOutcome": "沒有收到回應，請先確認結果再重試",
+      "failed": "載入失敗"
+    },
+    "edit": {
+      "title": "番劇索引修正"
+    },
+    "actions": {
+      "assign": "指定條目",
+      "best": "採用最佳候選",
+      "exclude": "排除",
+      "requeue": "重新排隊",
+      "confirm": "確認無誤",
+      "rematch": "重新匹配",
+      "move": "整部搬移",
+      "override": "修改譯名",
+      "cleanup": "清理錯區",
+      "undo": "復原"
+    },
+    "assign": {
+      "title": "指定條目"
+    },
+    "workEdit": {
+      "title": "編輯作品"
+    }
   }
 }

@@ -153,8 +153,26 @@ class ScreenPaths {
   /// The member's background shop (app API `bgmine`, `bgstore`, `bgslot`, `bgexchange`, plugin 4.1.0).
   static const String backgroundShop = '/backgroundShop';
 
+  /// The poster wall of the forum plugin 番剧索引 (`bgmindex`) for forum `fid`. Query parameter `typeid`: a thread type of
+  /// the forum.
+  static const String bgmIndexWall = '/bgmIndexWall/:fid';
+
+  /// One work (a Bangumi subject `sid`) of a poster wall. Query parameter `fid`: the forum of the wall; the route's
+  /// extra: what the wall already loaded.
+  static const String bgmIndexWork = '/bgmIndexWork/:sid';
+
   /// Community bank balances, records and current-account transactions.
   static const String bank = '/bank';
+
+  /// Fixing the index of the forum plugin 番剧索引 (`bgmindex`). Query parameters `fid` (one forum; none for every
+  /// forum the member may edit) and `tab` (unmatched, doubt, queued, matched, excluded or log).
+  static const String bgmIndexEdit = '/bgmIndexEdit';
+
+  /// Assigning thread `tid` to works in the 番剧索引 index. Query parameter `fid`: the forum of the thread.
+  static const String bgmIndexAssign = '/bgmIndexAssign/:tid';
+
+  /// An editor's page of one work `sid` of the 番剧索引 index. Query parameter `fid`: the forum it was opened from.
+  static const String bgmIndexWorkEdit = '/bgmIndexWorkEdit/:sid';
 
   /// The forum's task center: tasks to apply for, in progress and completed.
   static const String taskCenter = '/taskCenter';

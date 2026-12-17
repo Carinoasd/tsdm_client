@@ -5164,5 +5164,56 @@
       "filled": "Fields filled from your last thread in this forum: $count",
       "undo": "Undo"
     }
+  },
+  "bgmIndex": {
+    "menu": "Poster wall",
+    "wall": {
+      "title": "Poster wall"
+    },
+    "kinds": {
+      "tv": "TV",
+      "web": "Web",
+      "movie": "Movie",
+      "ova": "OVA",
+      "other": "Other"
+    },
+    "work": {
+      "title": "Work"
+    },
+    "errors": {
+      "pluginMissing": "This forum has no anime index",
+      "disabled": "Anime index is not enabled for this board",
+      "noPermission": "You do not have permission to view this board",
+      "forumPassword": "This board needs a password",
+      "busy": "Someone else is making changes. Try again in a moment",
+      "notEditor": "You may not fix this index",
+      "noThread": "The thread is not in a board you may edit",
+      "noSubject": "The title was not found",
+      "badSubject": "No such Bangumi subject",
+      "limited": "Bangumi is limiting requests, so some data may be missing. Try again later",
+      "unknownOutcome": "No answer came. Check the result before trying again",
+      "failed": "Failed to load"
+    },
+    "edit": {
+      "title": "Index editor"
+    },
+    "actions": {
+      "assign": "Assign",
+      "best": "Use best match",
+      "exclude": "Exclude",
+      "requeue": "Requeue",
+      "confirm": "Confirm",
+      "rematch": "Match again",
+      "move": "Move all threads",
+      "override": "Edit titles",
+      "cleanup": "Clean up misfiled",
+      "undo": "Undo"
+    },
+    "assign": {
+      "title": "Assign work"
+    },
+    "workEdit": {
+      "title": "Edit work"
+    }
   }
 }
