@@ -38,6 +38,10 @@ final class BgmIndexWallChoicesStore with LoggerMixin {
   @visibleForTesting
   BgmIndexWallChoicesStore.memory({Future<void> Function()? beforeRead}) : _files = _MemoryFiles(beforeRead);
 
+  /// The store of the app, whose files the poster walls read and write and which forgets an account removed from this
+  /// device (`StorageProvider`); replaced by the tests with a [BgmIndexWallChoicesStore.memory].
+  static BgmIndexWallChoicesStore app = BgmIndexWallChoicesStore();
+
   static Future<Directory> _dir() async =>
       Directory('${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}bgmindex_wall');
 

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
+import 'package:tsdm_client/features/bgmindex/utils/wall_choices_store.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_wall_page.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_work_page.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
@@ -43,6 +44,8 @@ void main() {
   setUp(() {
     BgmIndexRepository.resetMemory();
     BgmIndexWallMemory.reset();
+    // The choices are kept in memory: none of these tests reads or writes the files of a real directory.
+    BgmIndexWallMemory.store = BgmIndexWallChoicesStore.memory();
     resetWorkSummaries();
   });
 

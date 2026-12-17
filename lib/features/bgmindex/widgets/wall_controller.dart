@@ -16,8 +16,11 @@ import 'package:tsdm_client/utils/logger.dart';
 /// defaults when a wall opens for another account. R18 covers start blurred at every run, whatever the account (the
 /// spec: blurred by default, a switch to show them).
 abstract final class BgmIndexWallMemory {
-  /// Where the choices of each account are kept; replaced by the tests.
-  static BgmIndexWallChoicesStore store = BgmIndexWallChoicesStore();
+  /// Where the choices of each account are kept: [BgmIndexWallChoicesStore.app], replaced by the tests.
+  static BgmIndexWallChoicesStore get store => BgmIndexWallChoicesStore.app;
+
+  @visibleForTesting
+  static set store(BgmIndexWallChoicesStore value) => BgmIndexWallChoicesStore.app = value;
 
   static BgmIndexSort _sort = BgmIndexSort.recent;
   static bool _manage = false;
