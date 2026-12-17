@@ -4349,7 +4349,8 @@
       "thread": "帖子页",
       "list": "列表",
       "editor": "编辑器",
-      "tabs": "标签页"
+      "tabs": "标签页",
+      "bgmIndexEditor": "番剧索引修正"
     },
     "commands": {
       "search": "搜索",
@@ -4375,7 +4376,12 @@
       "closeTab": "关闭标签页",
       "nextTab": "下一个标签页",
       "previousTab": "上一个标签页",
-      "selectTab": "第 1–9 个标签页"
+      "selectTab": "第 1–9 个标签页",
+      "bgmIndexSelect": "选择这一帖",
+      "bgmIndexAssign": "为这一帖指定条目",
+      "bgmIndexTakeBest": "采用最佳候选（还没有条目的帖子）",
+      "bgmIndexExclude": "排除这一帖（在「已排除」里则恢复）",
+      "bgmIndexSave": "保存选好的条目（指定条目页）"
     }
   },
   "followedThreads": {

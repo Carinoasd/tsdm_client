@@ -4349,7 +4349,8 @@
       "thread": "Thread",
       "list": "Lists",
       "editor": "Editor",
-      "tabs": "Tabs"
+      "tabs": "Tabs",
+      "bgmIndexEditor": "Bangumi index editor"
     },
     "commands": {
       "search": "Search",
@@ -4375,7 +4376,12 @@
       "closeTab": "Close tab",
       "nextTab": "Next tab",
       "previousTab": "Previous tab",
-      "selectTab": "Tab 1–9"
+      "selectTab": "Tab 1–9",
+      "bgmIndexSelect": "Select the thread",
+      "bgmIndexAssign": "Assign works to the thread",
+      "bgmIndexTakeBest": "Use the best match (a thread with no work yet)",
+      "bgmIndexExclude": "Exclude the thread (restore it on the Excluded tab)",
+      "bgmIndexSave": "Save the works chosen (assignment page)"
     }
   },
   "followedThreads": {

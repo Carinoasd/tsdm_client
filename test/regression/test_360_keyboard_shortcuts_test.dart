@@ -308,8 +308,10 @@ void main() {
           activator.trigger.keyLabel,
     };
     final listed = {
-      // The editors bind their own keys.
-      for (final entry in keyboardShortcutCatalog.where((e) => e.group != KeyboardShortcutGroup.editor))
+      // The editors bind their own keys, as does the Bangumi index editor (its web page's keys).
+      for (final entry in keyboardShortcutCatalog.where(
+        (e) => e.group != KeyboardShortcutGroup.editor && e.group != KeyboardShortcutGroup.bgmIndexEditor,
+      ))
         for (final keys in entry.alternatives)
           for (final key in keys)
             // The tabs of the detail pane: Ctrl+Tab is Ctrl on every platform, "1–9" one row for nine keys.

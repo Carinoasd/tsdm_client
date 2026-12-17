@@ -46,6 +46,11 @@ class KeyboardShortcutsPage extends StatelessWidget {
       KeyboardCommand.nextTab => tr.nextTab,
       KeyboardCommand.previousTab => tr.previousTab,
       KeyboardCommand.selectTab => tr.selectTab,
+      KeyboardCommand.bgmIndexSelect => tr.bgmIndexSelect,
+      KeyboardCommand.bgmIndexAssign => tr.bgmIndexAssign,
+      KeyboardCommand.bgmIndexTakeBest => tr.bgmIndexTakeBest,
+      KeyboardCommand.bgmIndexExclude => tr.bgmIndexExclude,
+      KeyboardCommand.bgmIndexSave => tr.bgmIndexSave,
     };
   }
 
@@ -57,6 +62,7 @@ class KeyboardShortcutsPage extends StatelessWidget {
       KeyboardShortcutGroup.list => tr.list,
       KeyboardShortcutGroup.editor => tr.editor,
       KeyboardShortcutGroup.tabs => tr.tabs,
+      KeyboardShortcutGroup.bgmIndexEditor => tr.bgmIndexEditor,
     };
   }
 
