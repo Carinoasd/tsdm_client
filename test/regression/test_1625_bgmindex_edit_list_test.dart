@@ -282,7 +282,7 @@ void main() {
   group('the assignment page keys', () {
     testWidgets('Enter saves while the page has the focus', (tester) async {
       final forum = AssignForum();
-      await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+      await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
       expect(focusLabel(), 'BgmIndexAssignPage.keys');
       await key(tester, LogicalKeyboardKey.enter);
       expect(forum.bodiesOf('assign').single['sids'], '5001');
@@ -291,7 +291,7 @@ void main() {
     testWidgets('Enter in the search box searches, Escape leaves', (tester) async {
       final forum = AssignForum();
       final results = <Object?>[];
-      await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()), results: results);
+      await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository), results: results);
       await tester.tap(find.text(assignTr.bgmIndex.assign.sources.search));
       await tester.pumpAndSettle();
       await tester.tap(_key('bgm-assign-query'));

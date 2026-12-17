@@ -30,7 +30,7 @@ void main() {
   testWidgets('a refresh that fetched nothing, and one Bangumi limited', (tester) async {
     var answer = <String, Object?>{'ok': 0, 'limited': false};
     final forum = AssignForum(answer: (op, body) => op == 'refresh' ? (status: 200, data: answer) : null);
-    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository));
     final t = assignTr.bgmIndex;
     final tr = t.workEdit;
 
@@ -66,7 +66,7 @@ void main() {
         _ => null,
       },
     );
-    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository));
     final t = assignTr.bgmIndex;
     final tr = t.workEdit;
 
@@ -115,7 +115,7 @@ void main() {
     final forum = AssignForum(
       answer: (op, body) => op == 'refresh' ? (status: 200, data: {'ok': 0, 'limited': true}) : null,
     );
-    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository));
     final t = assignTr;
     await tester.tap(find.byKey(const ValueKey('bgm-work-refresh')));
     await tester.pumpAndSettle();

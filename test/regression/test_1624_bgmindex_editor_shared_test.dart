@@ -76,7 +76,7 @@ void main() {
     final forum = AssignForum(answer: _withPicture);
     await pumpAssignPage(
       tester,
-      BgmIndexAssignPage(tid: 1001, repository: forum.repository(), dataSaver: DataSaverMode.always),
+      BgmIndexAssignPage(tid: 1001, repository: forum.repository, dataSaver: DataSaverMode.always),
     );
     final load = find.byKey(const ValueKey('bgm-assign-thread-image-load'));
     expect(load, findsOneWidget);
@@ -102,7 +102,7 @@ void main() {
     final forum = AssignForum(answer: _withPicture);
     await pumpAssignPage(
       tester,
-      BgmIndexAssignPage(tid: 1001, repository: forum.repository(), dataSaver: DataSaverMode.off),
+      BgmIndexAssignPage(tid: 1001, repository: forum.repository, dataSaver: DataSaverMode.off),
     );
     expect(find.byKey(const ValueKey('bgm-assign-thread-image-load')), findsNothing);
     expect(
@@ -125,7 +125,7 @@ void main() {
     );
     await pumpAssignPage(
       tester,
-      BgmIndexAssignPage(tid: 1001, repository: forum.repository(), dataSaver: DataSaverMode.off),
+      BgmIndexAssignPage(tid: 1001, repository: forum.repository, dataSaver: DataSaverMode.off),
       chineseDisplay: ChineseDisplayMode.traditional,
     );
     await tester.tap(find.text(assignTr.bgmIndex.assign.sources.search));

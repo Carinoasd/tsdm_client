@@ -50,7 +50,7 @@ void main() {
           : null,
     );
     final results = <Object?>[];
-    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()), results: results);
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository), results: results);
     final t = assignTr.bgmIndex;
     final tr = t.workEdit;
 
@@ -101,7 +101,7 @@ void main() {
   testWidgets('nothing changed sends nothing; unsaved text is asked about', (tester) async {
     final forum = AssignForum();
     final results = <Object?>[];
-    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()), results: results);
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository), results: results);
     final tr = assignTr.bgmIndex.workEdit;
 
     await tester.tap(find.byKey(const ValueKey('bgm-work-save')));
@@ -131,7 +131,7 @@ void main() {
     final forum = AssignForum();
     await pumpAssignPage(
       tester,
-      BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()),
+      BgmIndexWorkEditPage(sid: 5001, repository: forum.repository),
       size: const Size(320, 640),
     );
     expect(find.byKey(const ValueKey('bgm-work-save')), findsOneWidget);
@@ -142,7 +142,7 @@ void main() {
     final answer = Completer<void>();
     final forum = AssignForum(hold: (op) => op == 'override' ? answer.future : null);
     final results = <Object?>[];
-    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()), results: results);
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository), results: results);
 
     await tester.enterText(field('name_en'), 'Edited');
     await tester.pumpAndSettle();
@@ -177,7 +177,7 @@ void main() {
       tester,
       ChineseDisplayHost(
         mode: ChineseDisplayMode.traditional,
-        child: BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()),
+        child: BgmIndexWorkEditPage(sid: 5001, repository: forum.repository),
       ),
     );
     expect(hintOf(tester, 'summary_cn'), '一段示例简介…');

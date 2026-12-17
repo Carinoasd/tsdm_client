@@ -18,6 +18,8 @@ import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
+import 'bgmindex_assign_fakes.dart';
+
 /// The translations of the locale the tests set.
 Translations get bgmTr => LocaleSettings.instance.currentTranslations;
 
@@ -95,6 +97,13 @@ final class BgmEditForum {
   /// Holds the answer of an `op` back until the future it returns completes; null answers at once.
   Future<void>? Function(String op)? hold;
 
+  /// Holds the editor's page back until the future it returns completes; null answers at once.
+  Future<void>? Function()? holdPage;
+
+  /// The account the forum serves now: the repository refuses its answers once it is another than the one it was
+  /// made for.
+  int uid = 1000;
+
   /// The editor's page.
   String page;
 
@@ -118,9 +127,11 @@ final class BgmEditForum {
 
   /// The repository over this forum.
   BgmIndexRepository repository() => BgmIndexRepository(
-    currentUid: () => 1000,
+    currentUid: () => uid,
     get: (url) async {
       gets.add(url);
+      final held = holdPage?.call();
+      if (held != null) await held;
       return (status: 200, data: page);
     },
     post: (url, body) async {
@@ -154,7 +165,7 @@ final class BgmEditForum {
 }
 
 /// Pump the editor's page of [forum] (route [fid] and [tab]) in an app with the messenger of the snack bars; with
-/// [shortcuts], under the app's keyboard shortcuts.
+/// [shortcuts], under the app's keyboard shortcuts; [settle] false leaves it loading.
 Future<void> pumpBgmEdit(
   WidgetTester tester,
   BgmEditForum forum, {
@@ -163,52 +174,80 @@ Future<void> pumpBgmEdit(
   Size size = const Size(900, 1800),
   ChineseDisplayMode chineseDisplay = ChineseDisplayMode.off,
   bool shortcuts = false,
+  BgmAccounts? accounts,
+  bool settle = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    TranslationProvider(
-      child: ChineseDisplayHost(
-        mode: chineseDisplay,
-        child: MaterialApp(
-          scaffoldMessengerKey: snackbarKey,
-          // The app's keys (F5, N, P, …), as the app puts them around every page.
-          builder: shortcuts
-              ? (context, child) => KeyboardShortcutsHost(onSearch: () {}, onSettings: () {}, child: child!)
-              : null,
-          home: BgmIndexEditPage(key: UniqueKey(), fid: fid, tab: tab, repository: forum.repository()),
+    withBgmAccounts(
+      TranslationProvider(
+        child: ChineseDisplayHost(
+          mode: chineseDisplay,
+          child: MaterialApp(
+            scaffoldMessengerKey: snackbarKey,
+            // The app's keys (F5, N, P, …), as the app puts them around every page.
+            builder: shortcuts
+                ? (context, child) => KeyboardShortcutsHost(onSearch: () {}, onSettings: () {}, child: child!)
+                : null,
+            home: BgmIndexEditPage(key: UniqueKey(), fid: fid, tab: tab, repository: forum.repository),
+          ),
         ),
       ),
+      accounts,
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 /// Pump the editor's page of [forum] as the app routes it: the assignment page is the real route
 /// ([BgmIndexAssignPage.fromRoute], its query parameters included) over the same repository, and a thread opens a
-/// stand-in. The router is returned, to read the stack of pages.
+/// stand-in, as does a poster wall. [home] replaces the editor as the first page (a wall opening it). The router is
+/// returned, to read the stack of pages.
 Future<GoRouter> pumpBgmEditRouted(
   WidgetTester tester,
   BgmEditForum forum, {
   int? fid,
   String? tab,
   Size size = const Size(900, 1800),
+  BgmAccounts? accounts,
+  Widget Function(BuildContext context)? home,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final repository = forum.repository();
+  // One repository for every page, as the app's pages share the account's client; another one for another account.
+  var repository = forum.repository();
+  var repositoryUid = forum.uid;
+  BgmIndexRepository current() {
+    if (repositoryUid != forum.uid) {
+      repository = forum.repository();
+      repositoryUid = forum.uid;
+    }
+    return repository;
+  }
+
   final router = GoRouter(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, _) => BgmIndexEditPage(fid: fid, tab: tab, repository: repository),
+        builder: (context, _) => home?.call(context) ?? BgmIndexEditPage(fid: fid, tab: tab, repository: current),
+      ),
+      GoRoute(
+        path: ScreenPaths.bgmIndexEdit,
+        name: ScreenPaths.bgmIndexEdit,
+        builder: (_, state) => BgmIndexEditPage.fromRoute(state, repository: current),
+      ),
+      GoRoute(
+        path: ScreenPaths.bgmIndexWall,
+        name: ScreenPaths.bgmIndexWall,
+        builder: (_, state) => Scaffold(body: Text('wall ${state.pathParameters['fid']}')),
       ),
       GoRoute(
         path: ScreenPaths.bgmIndexAssign,
         name: ScreenPaths.bgmIndexAssign,
-        builder: (_, state) => BgmIndexAssignPage.fromRoute(state, repository: repository),
+        builder: (_, state) => BgmIndexAssignPage.fromRoute(state, repository: current),
       ),
       GoRoute(
         path: ScreenPaths.threadV1,
@@ -219,8 +258,11 @@ Future<GoRouter> pumpBgmEditRouted(
   );
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    TranslationProvider(
-      child: MaterialApp.router(scaffoldMessengerKey: snackbarKey, routerConfig: router),
+    withBgmAccounts(
+      TranslationProvider(
+        child: MaterialApp.router(scaffoldMessengerKey: snackbarKey, routerConfig: router),
+      ),
+      accounts,
     ),
   );
   await tester.pumpAndSettle();

@@ -44,11 +44,13 @@ enum BgmIndexEditTab {
 /// The state of the index editor's page: the editor's configuration, the tab, forum, search and page shown, what was
 /// read for them, and the threads selected.
 ///
-/// Every load bumps a generation: an answer to an older load (the member switched tabs meanwhile) is dropped. An
-/// answer that came for another account ([IdentityChangedException]) is dropped quietly.
+/// Every load bumps a generation: an answer to an older load (the member switched tabs meanwhile) is dropped. A load
+/// refused because the account changed ([IdentityChangedException]) is a failure: the page is built afresh for the
+/// new account, and meanwhile (a page under another one) it shows no endless spinner.
 final class BgmIndexEditScope extends ChangeNotifier {
   /// Constructor.
-  BgmIndexEditScope({required this.repository, required this.tab, required int? fid}) : _routeFid = fid;
+  BgmIndexEditScope({required this.repository, required this.tab, required int? fid, this.keyword = ''})
+    : _routeFid = fid;
 
   /// The plugin.
   final BgmIndexRepository repository;
@@ -74,7 +76,7 @@ final class BgmIndexEditScope extends ChangeNotifier {
   int fid = 0;
 
   /// The search submitted, empty for none.
-  String keyword = '';
+  String keyword;
 
   /// The page shown, from 1.
   int page = 1;
@@ -169,14 +171,8 @@ final class BgmIndexEditScope extends ChangeNotifier {
         _ when forums.length == 1 => forums.first,
         _ => 0,
       };
-    } on IdentityChangedException {
-      // Another account's answer: dropped without a word (the page belongs to the account that opened it).
-      if (!_disposed && generation == _generation) {
-        loading = false;
-        _notify();
-      }
-      return;
     } on Exception catch (e) {
+      // Another account's answer too: the page belongs to the account that opened it.
       if (_disposed || generation != _generation) return;
       failure = e;
       loading = false;
@@ -249,14 +245,8 @@ final class BgmIndexEditScope extends ChangeNotifier {
         selected.clear();
         cursor = -1;
       }
-    } on IdentityChangedException {
-      // Another account's answer: dropped without a word (the page belongs to the account that opened it).
-      if (!_disposed && generation == _generation) {
-        loading = false;
-        _notify();
-      }
-      return;
     } on Exception catch (e) {
+      // Another account's answer too ([IdentityChangedException]): the page belongs to the account that opened it.
       if (_disposed || generation != _generation) return;
       failure = e;
     }

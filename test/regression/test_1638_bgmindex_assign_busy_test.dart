@@ -29,7 +29,7 @@ void main() {
     var busy = true;
     final forum = AssignForum(answer: (op, body) => op == 'assign' && busy ? _busy : null);
     final results = <Object?>[];
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()), results: results);
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository), results: results);
     final t = assignTr.bgmIndex;
 
     await tester.tap(find.byKey(const ValueKey('bgm-assign-check-5002')));
@@ -53,7 +53,7 @@ void main() {
   testWidgets('the menu writes while busy', (tester) async {
     final forum = AssignForum(answer: (op, body) => op == 'assign' || op == 'rematch' ? _busy : null);
     final results = <Object?>[];
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()), results: results);
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository), results: results);
     final t = assignTr.bgmIndex;
     for (final label in [t.assign.excludeThread, t.actions.rematch]) {
       await tester.tap(find.byTooltip(t.assign.more));
@@ -82,7 +82,7 @@ void main() {
         _ => null,
       },
     );
-    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository));
     final t = assignTr;
     await tester.enterText(find.byKey(const ValueKey('bgm-work-field-name_en')), 'Edited');
     await tester.pumpAndSettle();
@@ -115,7 +115,7 @@ void main() {
     final forum = AssignForum(
       answer: (op, body) => op == 'assign' ? (status: 200, data: {'error': 'something_else'}) : null,
     );
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     final t = assignTr.bgmIndex;
     await tester.tap(find.byKey(const ValueKey('bgm-assign-save')));
     await tester.pumpAndSettle();

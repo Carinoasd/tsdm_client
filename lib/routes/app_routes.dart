@@ -502,10 +502,8 @@ final List<RouteBase> _appRoutes = [
   AppRoute(path: ScreenPaths.bank, builder: (_) => const BankPage()),
   AppRoute(
     path: ScreenPaths.bgmIndexEdit,
-    builder: (state) => BgmIndexEditPage(
-      fid: int.tryParse(state.uri.queryParameters['fid'] ?? ''),
-      tab: state.uri.queryParameters['tab'],
-    ),
+    // fid, tab, and the extra of a poster wall that opened it.
+    builder: BgmIndexEditPage.fromRoute,
   ),
   AppRoute(
     path: ScreenPaths.bgmIndexAssign,

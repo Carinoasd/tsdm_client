@@ -42,7 +42,7 @@ void main() {
             )
           : null,
     );
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     final tr = assignTr.bgmIndex.assign;
 
     // The row of the work linked now.
@@ -90,7 +90,7 @@ void main() {
       answer: (op, body) =>
           op == 'thread' ? (status: 200, data: {...assignSample('mod_thread.json'), 'links': <Object?>[]}) : null,
     );
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     final tr = assignTr.bgmIndex.assign;
 
     await tester.tap(_tab(tr.sources.related));

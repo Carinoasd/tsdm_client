@@ -26,7 +26,7 @@ void main() {
   testWidgets('a save without an answer: not resent, the thread read again', (tester) async {
     final forum = AssignForum(answer: (op, body) => op == 'assign' ? AssignForum.none : null);
     final results = <Object?>[];
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()), results: results);
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository), results: results);
     final t = assignTr.bgmIndex;
 
     await tester.tap(find.byKey(const ValueKey('bgm-assign-save')));
@@ -47,7 +47,7 @@ void main() {
     final forum = AssignForum(
       answer: (op, body) => op == 'assign' ? (status: 502, data: '<html>Bad gateway</html>') : null,
     );
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     final t = assignTr.bgmIndex;
     await tester.tap(find.byTooltip(t.assign.more));
     await tester.pumpAndSettle();
@@ -73,7 +73,7 @@ void main() {
       },
     );
     final results = <Object?>[];
-    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()), results: results);
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository), results: results);
     final t = assignTr.bgmIndex;
     await tester.enterText(find.byKey(const ValueKey('bgm-work-field-name_en')), 'Edited');
     await tester.pumpAndSettle();
@@ -110,7 +110,7 @@ void main() {
         return null;
       },
     );
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     await tester.tap(find.byKey(const ValueKey('bgm-assign-save')));
     await tester.pumpAndSettle();
     expect(forum.bodiesOf('thread'), hasLength(2));
@@ -133,7 +133,7 @@ void main() {
         return null;
       },
     );
-    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository));
     await tester.enterText(find.byKey(const ValueKey('bgm-work-field-name_en')), 'Edited');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('bgm-work-save')));

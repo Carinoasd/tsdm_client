@@ -19,8 +19,9 @@ enum AssignSource {
 }
 
 /// What an assignment page shows and asks: the thread, the works chosen, the list offered, and the season row of the
-/// first chosen work. Every answer that comes after a newer question of the same kind, after the page closed, or for
-/// another account, is dropped.
+/// first chosen work. Every answer that comes after a newer question of the same kind, or after the page closed, is
+/// dropped; a question refused because the account changed ([IdentityChangedException]) fails as any other, so no
+/// spinner is left (the page is built afresh for the new account).
 ///
 /// The list is a search's, the candidates' or a related list's ([source]); [chosen] keeps the order the works were
 /// chosen in, as the web page's dialog does: the first one is the poster whose season row is previewed.
@@ -127,9 +128,6 @@ final class AssignScope extends ChangeNotifier {
         items = const [];
       }
       unawaited(_fetchSeries());
-    } on IdentityChangedException {
-      // Another account: what this one asked is dropped quietly.
-      return;
     } on Exception catch (e) {
       if (_disposed || seq != _threadSeq) return;
       loadError = e;
@@ -196,8 +194,6 @@ final class AssignScope extends ChangeNotifier {
       if (_disposed || seq != _itemsSeq) return;
       items = value.items;
       itemsLimited = value.limited;
-    } on IdentityChangedException {
-      return;
     } on Exception catch (e) {
       if (_disposed || seq != _itemsSeq) return;
       items = const [];

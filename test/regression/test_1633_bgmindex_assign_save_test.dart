@@ -64,7 +64,7 @@ void main() {
       },
     );
     final results = <Object?>[];
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()), results: results);
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository), results: results);
     final t = assignTr;
     final tr = t.bgmIndex.assign;
 
@@ -98,7 +98,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(forum.bodiesOf('undo').single['batch'], '21');
     expect(assignSnackText(tester), assignTr.bgmIndex.edit.undone(n: 1));
-    expect(BgmIndexAssignPage.undoneAfterClose.value, greaterThan(0));
   });
 
   testWidgets('the follow-up toast has its own undo', (tester) async {
@@ -123,7 +122,7 @@ void main() {
         );
       },
     );
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     final tr = assignTr.bgmIndex.assign;
     await tester.tap(find.byKey(const ValueKey('bgm-assign-save')));
     await tester.pumpAndSettle();
@@ -156,7 +155,7 @@ void main() {
           : null,
     );
     final results = <Object?>[];
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()), results: results);
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository), results: results);
     await tester.tap(find.byKey(const ValueKey('bgm-assign-save')));
     await tester.pumpAndSettle();
     // A bare thread id is listed by its number.
@@ -172,7 +171,7 @@ void main() {
     final answer = Completer<void>();
     final forum = AssignForum(hold: (op) => op == 'assign' ? answer.future : null);
     final results = <Object?>[];
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()), results: results);
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository), results: results);
 
     await tester.tap(find.byKey(const ValueKey('bgm-assign-save')));
     await tester.pump();

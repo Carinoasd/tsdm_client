@@ -46,7 +46,7 @@ void main() {
       },
     );
     final results = <Object?>[];
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()), results: results);
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository), results: results);
     final t = assignTr.bgmIndex;
 
     await rematch(tester);
@@ -69,7 +69,7 @@ void main() {
       answer: (op, body) =>
           op == 'rematch' ? (status: 200, data: {'sids': <int>[], 'score': 0, 'batch': 11, 'limited': true}) : null,
     );
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     final t = assignTr;
     await rematch(tester);
     expect(

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
+import 'package:tsdm_client/features/authentication/widgets/account_reload_scope.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_assign_page.dart';
@@ -32,9 +33,27 @@ enum _Write { best, exclude, requeue, confirm }
 /// touch: a long press selects, a swipe excludes (restores on the excluded tab), and a bar at the bottom acts on the
 /// selection. With a keyboard the web page's keys work too: j/k or the arrows move, space selects, e assigns, Enter
 /// takes the best candidate, x excludes or restores.
+///
+/// Opened from a poster wall ([fromWall]), its link back to the wall pops back to it rather than stacking another one.
+/// Built afresh for another account ([AccountReloadScope]): the tab, forum and search shown stay; the new account's
+/// configuration decides what it may edit. Pages above it that write to the index (the assignment page, an undo
+/// pressed later) make it read its tab again once it shows ([BgmIndexRepository.changes]).
 class BgmIndexEditPage extends StatefulWidget {
   /// Constructor.
-  const BgmIndexEditPage({this.fid, this.tab, this.repository, super.key});
+  const BgmIndexEditPage({this.fid, this.tab, this.fromWall, this.repository, super.key});
+
+  /// The page of the route [ScreenPaths.bgmIndexEdit] [state] names: the query parameters `fid` and `tab`, and the
+  /// route extra [BgmIndexFromWall] of a wall that opened it; [repository] injected for tests.
+  factory BgmIndexEditPage.fromRoute(GoRouterState state, {BgmIndexRepository Function()? repository}) =>
+      BgmIndexEditPage(
+        fid: int.tryParse(state.uri.queryParameters['fid'] ?? ''),
+        tab: state.uri.queryParameters['tab'],
+        fromWall: switch (state.extra) {
+          BgmIndexFromWall(:final fid) => fid,
+          _ => null,
+        },
+        repository: repository,
+      );
 
   /// One forum; null for every forum the member may edit.
   final int? fid;
@@ -42,26 +61,60 @@ class BgmIndexEditPage extends StatefulWidget {
   /// The tab to open: unmatched, doubt, pending (or queued), matched, excluded or log; null for the first.
   final String? tab;
 
-  /// Injected for tests; the account's network client otherwise.
-  final BgmIndexRepository? repository;
+  /// The forum of the poster wall the page was opened from; null when not opened from a wall.
+  final int? fromWall;
+
+  /// Injected for tests (called again for another account); the account's network client otherwise.
+  final BgmIndexRepository Function()? repository;
 
   @override
   State<BgmIndexEditPage> createState() => _BgmIndexEditPageState();
 }
 
-class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerProviderStateMixin {
+/// What the page shows that stays when it is built afresh for another account.
+final class _EditShown {
+  _EditShown({required this.tab, required this.fid});
+
+  String? tab;
+  int? fid;
+  String keyword = '';
+}
+
+class _BgmIndexEditPageState extends State<BgmIndexEditPage> {
+  late final _EditShown _shown = _EditShown(tab: widget.tab, fid: widget.fid);
+
+  @override
+  Widget build(BuildContext context) => AccountReloadScope(
+    child: _BgmIndexEditBody(page: widget, shown: _shown),
+  );
+}
+
+class _BgmIndexEditBody extends StatefulWidget {
+  const _BgmIndexEditBody({required this.page, required this.shown});
+
+  final BgmIndexEditPage page;
+
+  final _EditShown shown;
+
+  @override
+  State<_BgmIndexEditBody> createState() => _BgmIndexEditBodyState();
+}
+
+class _BgmIndexEditBodyState extends State<_BgmIndexEditBody> with SingleTickerProviderStateMixin {
   late final BgmIndexEditScope _scope = BgmIndexEditScope(
     repository:
-        widget.repository ?? BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid),
-    tab: BgmIndexEditTab.byName(widget.tab) ?? BgmIndexEditTab.unmatched,
-    fid: widget.fid,
+        widget.page.repository?.call() ??
+        BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid),
+    tab: BgmIndexEditTab.byName(widget.shown.tab) ?? BgmIndexEditTab.unmatched,
+    fid: widget.shown.fid,
+    keyword: widget.shown.keyword,
   );
   late final TabController _tabs = TabController(
     length: BgmIndexEditTab.values.length,
     initialIndex: _scope.tab.index,
     vsync: this,
   );
-  final TextEditingController _search = TextEditingController();
+  late final TextEditingController _search = TextEditingController(text: widget.shown.keyword);
   final FocusNode _keys = FocusNode(debugLabel: 'BgmIndexEditPage.keys');
   final FocusNode _previous = FocusNode(debugLabel: 'BgmIndexEditPage.previous');
   final FocusNode _next = FocusNode(debugLabel: 'BgmIndexEditPage.next');
@@ -76,15 +129,53 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
   /// Batches of the log being undone: a second press of the same undo is ignored.
   final Set<int> _undoing = {};
 
+  /// The index changed while another page or a dialog covered this one: read the tab again once it shows.
+  bool _stale = false;
+
   @override
   void initState() {
     super.initState();
     _tabs.addListener(_tabChanged);
+    _scope.addListener(_remember);
+    BgmIndexRepository.changes.addListener(_onIndexChanged);
     unawaited(_scope.start());
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Depends on whether the route is the one on top: called again when it shows again.
+    if ((ModalRoute.isCurrentOf(context) ?? true) && _stale) {
+      _stale = false;
+      // Not while building: the reload notifies the page at once.
+      scheduleMicrotask(() => unawaited(_reload()));
+    }
+  }
+
+  /// Keep what is shown for a page built afresh for another account.
+  void _remember() {
+    widget.shown
+      ..tab = _scope.tab.name
+      ..keyword = _scope.keyword;
+    if (_scope.conf != null) widget.shown.fid = _scope.fid;
+  }
+
+  /// The index changed through this app ([BgmIndexRepository.changes]): a write of the assignment page, an undo
+  /// pressed after its page closed, another page's write. The tab is read again now when the page shows, else once it
+  /// shows again. The page's own writes read it again themselves.
+  void _onIndexChanged() {
+    if (!mounted || _scope.writing) return;
+    if (ModalRoute.isCurrentOf(context) ?? true) {
+      unawaited(_reload());
+    } else {
+      _stale = true;
+    }
+  }
+
+  @override
   void dispose() {
+    BgmIndexRepository.changes.removeListener(_onIndexChanged);
+    _scope.removeListener(_remember);
     _tabs
       ..removeListener(_tabChanged)
       ..dispose();
@@ -145,6 +236,7 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
       return;
     }
     scope.writing = true;
+    final changesBefore = BgmIndexRepository.changes.value;
     final label = switch (write) {
       _Write.best => t.bgmIndex.actions.best,
       _Write.exclude => t.bgmIndex.actions.exclude,
@@ -170,9 +262,11 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
         message: t.bgmIndex.edit.done(action: label, n: result.count),
         batch: result.batch,
         repository: repository,
-        onUndone: () => unawaited(_reload()),
+        // An undo that changed the index makes the page read the tab again ([_onIndexChanged]), now or once it shows.
       );
     } on IdentityChangedException {
+      // The page is built afresh for the new account; say what came of this write rather than nothing.
+      bgmIndexTellAccountChanged(t, changesBefore: changesBefore);
       reload = false;
     } on BgmIndexException catch (e) {
       bgmIndexTell(bgmIndexFailureText(t, e, write: true));
@@ -189,7 +283,8 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
   Future<void> _undo(Translations t, int batch) async {
     if (!_undoing.add(batch)) return;
     try {
-      await bgmIndexUndo(t: t, repository: _scope.repository, batch: batch, onUndone: () => unawaited(_reload()));
+      // An undo that changed the index makes the page read the tab again ([_onIndexChanged]).
+      await bgmIndexUndo(t: t, repository: _scope.repository, batch: batch);
     } finally {
       _undoing.remove(batch);
     }
@@ -215,8 +310,8 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
         next: [if (index >= 0) ...rows.skip(index + 1).map((r) => r.tid)],
       ),
     );
-    // Whatever was saved there moved threads between the tabs.
-    if (mounted) await _reload();
+    // Whatever was written there makes the page read its tab again once it shows ([_onIndexChanged]); nothing is
+    // read again when nothing was.
   }
 
   /// Assign the threads selected together (`mod.js` 「指定条目…」 on a selection): the search starts with the first
@@ -234,8 +329,8 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
       ),
     );
     if (!mounted) return;
+    // The tab is read again when something was written there ([_onIndexChanged]).
     _endSelection();
-    await _reload();
   }
 
   Future<void> _openThread(int tid) async => context.pushNamed(ScreenPaths.threadV1, queryParameters: {'tid': '$tid'});
@@ -324,8 +419,15 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
                 key: const ValueKey('bgm-edit-wall'),
                 tooltip: tr.openWall,
                 icon: const Icon(Icons.grid_view_outlined),
-                onPressed: () async =>
-                    context.pushNamed(ScreenPaths.bgmIndexWall, pathParameters: {'fid': '${scope.fid}'}),
+                onPressed: () async {
+                  // Opened from this forum's wall: back to it (it reads itself again when the index changed), not
+                  // another wall over this page, which would download the whole wall again.
+                  if (widget.page.fromWall == scope.fid && context.canPop()) {
+                    context.pop();
+                    return;
+                  }
+                  await context.pushNamed(ScreenPaths.bgmIndexWall, pathParameters: {'fid': '${scope.fid}'});
+                },
               ),
             if (ready)
               IconButton(

@@ -220,7 +220,7 @@ void main() {
   testWidgets('opened elsewhere (the wall), no Skip and a save closes', (tester) async {
     final forum = AssignForum();
     final results = <Object?>[];
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()), results: results);
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository), results: results);
     expect(_key('bgm-assign-skip'), findsNothing);
     await tester.tap(_key('bgm-assign-save'));
     await tester.pumpAndSettle();

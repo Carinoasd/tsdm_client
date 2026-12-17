@@ -23,7 +23,7 @@ void main() {
   testWidgets('exclude from the menu, and its undo', (tester) async {
     final forum = AssignForum();
     final results = <Object?>[];
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()), results: results);
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository), results: results);
     final t = assignTr.bgmIndex;
 
     await tester.tap(find.byTooltip(t.assign.more));
@@ -44,7 +44,7 @@ void main() {
 
   testWidgets('an undo that left items tells them', (tester) async {
     final forum = AssignForum(answer: (op, body) => op == 'undo' ? (status: 200, data: {'n': 0, 'skip': 1}) : null);
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     final t = assignTr.bgmIndex;
     await tester.tap(find.byTooltip(t.assign.more));
     await tester.pumpAndSettle();

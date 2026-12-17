@@ -3,14 +3,19 @@
 /// samples are left out, so no picture is fetched.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
+import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
@@ -60,6 +65,39 @@ Map<String, Object?> assignItem(int sid, {String cn = '示例作品', double? sc
   'n': ?n,
 };
 
+/// The accounts of the app for the pages of the editor, which are built afresh for another account
+/// (`AccountReloadScope`): [switchTo] changes the account in use and says so as the app does.
+final class BgmAccounts extends Fake implements AuthenticationRepository {
+  final _status = StreamController<AuthStatus>.broadcast();
+
+  /// The account in use; null for none.
+  int? uid = 1000;
+
+  @override
+  int? get effectiveCurrentUid => uid;
+
+  @override
+  Stream<AuthStatus> get status => _status.stream;
+
+  /// Use account [next] (null: log out), as a switch from the avatar menu ends.
+  void switchTo(int? next) {
+    uid = next;
+    _status.add(
+      next == null ? const AuthStatusNotAuthed() : AuthStatusAuthed(UserLoginInfo(username: 'Bob', uid: next)),
+    );
+  }
+
+  /// Close the stream.
+  Future<void> close() => _status.close();
+}
+
+/// [app] with [accounts] (new ones when null) for the pages that follow the account in use.
+Widget withBgmAccounts(Widget app, [BgmAccounts? accounts]) {
+  final value = accounts ?? BgmAccounts();
+  addTearDown(value.close);
+  return RepositoryProvider<AuthenticationRepository>.value(value: value, child: app);
+}
+
 /// The answer of an `op`: a status and a JSON object, a text as it is, or null when none came.
 typedef AssignAnswer = BgmIndexHttp? Function(String op, Map<String, String> body);
 
@@ -68,6 +106,10 @@ final class AssignForum {
   /// [answer] answers each `op` before [defaultAnswer]; returning null hands it on. [hold] keeps the answer of an
   /// `op` back until the future it returns completes (null: answered at once).
   AssignForum({this.answer, this.hold});
+
+  /// The account the forum serves now: the repository refuses its answers once it is another than the one it was
+  /// made for.
+  int uid = 1000;
 
   /// Holds the answer of an `op` back until its future completes; null answers at once.
   Future<void>? Function(String op)? hold;
@@ -95,7 +137,7 @@ final class AssignForum {
 
   /// The repository over this forum.
   BgmIndexRepository repository() => BgmIndexRepository(
-    currentUid: () => 1000,
+    currentUid: () => uid,
     get: (url) async {
       gets.add(url);
       return (status: 200, data: assignEditorPage);
@@ -150,43 +192,54 @@ final class AssignForum {
 }
 
 /// Pump [page] in an app with the messenger of the snack bars, as a route pushed over another page: the result the
-/// page closes with is added to [results].
+/// page closes with is added to [results]. [settle] false leaves it loading.
 Future<void> pumpAssignPage(
   WidgetTester tester,
   Widget page, {
   List<Object?>? results,
   Size size = const Size(900, 2400),
   ChineseDisplayMode chineseDisplay = ChineseDisplayMode.off,
+  BgmAccounts? accounts,
+  bool settle = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    TranslationProvider(
-      child: ChineseDisplayHost(
-        mode: chineseDisplay,
-        child: MaterialApp(
-          scaffoldMessengerKey: snackbarKey,
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: TextButton(
-                  key: const ValueKey('opener'),
-                  onPressed: () async {
-                    final result = await Navigator.of(context).push<Object?>(MaterialPageRoute(builder: (_) => page));
-                    results?.add(result);
-                  },
-                  child: const Text('open'),
+    withBgmAccounts(
+      TranslationProvider(
+        child: ChineseDisplayHost(
+          mode: chineseDisplay,
+          child: MaterialApp(
+            scaffoldMessengerKey: snackbarKey,
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: TextButton(
+                    key: const ValueKey('opener'),
+                    onPressed: () async {
+                      final result = await Navigator.of(context).push<Object?>(MaterialPageRoute(builder: (_) => page));
+                      results?.add(result);
+                    },
+                    child: const Text('open'),
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
+      accounts,
     ),
   );
   await tester.tap(find.byKey(const ValueKey('opener')));
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    // The route's transition, the page still loading.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
 }
 
 /// The text of the snack bar shown, null for none.

@@ -47,7 +47,7 @@ void main() {
             )
           : null,
     );
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     final tr = assignTr.bgmIndex.assign;
     await openSearch(tester);
     // The search box starts with the first parsed name, and the tab searches it at the default limit, 25.
@@ -94,7 +94,7 @@ void main() {
 
   testWidgets("a parsed name searches; the plugin's limit is told", (tester) async {
     final forum = AssignForum();
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     await tester.tap(find.widgetWithText(ActionChip, '示例作品'));
     await tester.pumpAndSettle();
     expect(forum.bodiesOf('search').single, allOf(containsPair('kw', '示例作品'), containsPair('limit', '25')));
@@ -108,7 +108,7 @@ void main() {
     final forum = AssignForum(
       answer: (op, body) => op == 'search' && fail ? (status: 500, data: '<html>error</html>') : null,
     );
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     final t = assignTr.bgmIndex;
     await openSearch(tester);
     expect(find.text(t.errors.failed), findsOneWidget);

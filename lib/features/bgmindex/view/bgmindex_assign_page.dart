@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
+import 'package:tsdm_client/features/authentication/widgets/account_reload_scope.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
@@ -42,8 +43,11 @@ import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 ///   the next row's thread instead of a return to the list (`mod.js` `D.next`); the page closes after the last one, or
 ///   after the same-name step, as the web page's dialog does.
 ///
-/// The page closes with `true` after something was written, so the page that opened it reads its list again; an undo
-/// pressed after it closed ticks [BgmIndexAssignPage.undoneAfterClose].
+/// The page closes with `true` after something was written. The pages that show the index read it again when it
+/// changed ([BgmIndexRepository.changes]), also after an undo pressed once this page closed.
+///
+/// Built afresh for another account ([AccountReloadScope]): the thread shown stays, what was chosen goes. A write cut
+/// short by the change says so.
 class BgmIndexAssignPage extends StatefulWidget {
   /// Constructor.
   const BgmIndexAssignPage({
@@ -59,7 +63,7 @@ class BgmIndexAssignPage extends StatefulWidget {
 
   /// The page of the route [ScreenPaths.bgmIndexAssign] [state] names, with [repository] injected for tests: the path's
   /// `tid`, and the query parameters `fid`, `tids`, `q` and `next` ([routeQuery]).
-  factory BgmIndexAssignPage.fromRoute(GoRouterState state, {BgmIndexRepository? repository}) {
+  factory BgmIndexAssignPage.fromRoute(GoRouterState state, {BgmIndexRepository Function()? repository}) {
     final query = state.uri.queryParameters;
     return BgmIndexAssignPage(
       tid: int.tryParse(state.pathParameters['tid'] ?? '') ?? 0,
@@ -108,15 +112,11 @@ class BgmIndexAssignPage extends StatefulWidget {
   /// page was not opened from a row of the list.
   final List<int> next;
 
-  /// Injected for tests; the account's network client otherwise.
-  final BgmIndexRepository? repository;
+  /// Injected for tests (called again for another account); the account's network client otherwise.
+  final BgmIndexRepository Function()? repository;
 
   /// When the picture of the first floor is held back; the app's setting when null (tests set it).
   final DataSaverMode? dataSaver;
-
-  /// Ticks when an undo of a write of this page was sent after the page closed, whatever it came to: a page showing
-  /// the index may read it again.
-  static final ValueNotifier<int> undoneAfterClose = ValueNotifier(0);
 
   @override
   State<BgmIndexAssignPage> createState() => _BgmIndexAssignPageState();
@@ -125,23 +125,54 @@ class BgmIndexAssignPage extends StatefulWidget {
 /// The writes of the menu.
 enum _MenuAction { rematch, exclude }
 
+/// What the page shows that stays when it is built afresh for another account: the thread shown and the rows still to
+/// come, when it went on through the list.
+final class _AssignShown {
+  _AssignShown({required this.tid, required this.next});
+
+  int tid;
+  List<int> next;
+}
+
 class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
+  late final _AssignShown _shown = _AssignShown(tid: widget.tid, next: [...widget.next]);
+
+  // Built afresh for another account: what the old one read or chose is dropped, the thread shown stays.
+  @override
+  Widget build(BuildContext context) => AccountReloadScope(
+    child: _BgmIndexAssignBody(page: widget, shown: _shown),
+  );
+}
+
+class _BgmIndexAssignBody extends StatefulWidget {
+  const _BgmIndexAssignBody({required this.page, required this.shown});
+
+  final BgmIndexAssignPage page;
+
+  final _AssignShown shown;
+
+  @override
+  State<_BgmIndexAssignBody> createState() => _BgmIndexAssignBodyState();
+}
+
+class _BgmIndexAssignBodyState extends State<_BgmIndexAssignBody> {
   /// The threads assigned together, [BgmIndexAssignPage.tid] first; one for one thread.
-  late final List<int> _tids = {widget.tid, ...widget.tids}.toList();
+  late final List<int> _tids = {widget.page.tid, ...widget.page.tids}.toList();
 
   /// Several threads at once: no thread is read.
   bool get _batch => _tids.length > 1;
 
   /// The thread shown (one thread): [BgmIndexAssignPage.tid], then the next ones of the list.
-  late int _tid = widget.tid;
+  late int _tid = widget.shown.tid;
 
   /// The threads of the list still to come.
-  late final List<int> _next = [...widget.next];
+  late final List<int> _next = [...widget.shown.next];
 
   late AssignScope _scope = AssignScope(
     repository:
-        widget.repository ?? BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid),
-    tid: widget.tid,
+        widget.page.repository?.call() ??
+        BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid),
+    tid: _tid,
   );
   final TextEditingController _query = TextEditingController();
 
@@ -163,7 +194,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     super.initState();
     if (_batch) {
       // `mod.js` D.open for several threads: no `op=thread`; the search box holds the first row's name, searched.
-      _query.text = widget.query ?? '';
+      _query.text = widget.page.query ?? '';
       unawaited(_scope.search(_query.text));
     } else {
       unawaited(_load());
@@ -186,15 +217,10 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
 
   void _retryLoad() => unawaited(_load());
 
-  /// The undo of a write ran: the thread is read again while the page is open; once it closed, the pages showing the
-  /// index are told.
+  /// An undo of a write changed the index: the thread is read again while the page is open (several threads show no
+  /// thread). Once the page closed, the pages showing the index hear of it themselves ([BgmIndexRepository.changes]).
   void _undone() {
-    if (mounted) {
-      // Several threads show no thread to read again.
-      if (!_batch) unawaited(_load());
-    } else {
-      BgmIndexAssignPage.undoneAfterClose.value++;
-    }
+    if (mounted && !_batch) unawaited(_load());
   }
 
   /// A write failed with [e]: tell why; when it may have been carried out all the same, read the thread again (never
@@ -223,6 +249,9 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     setState(() {
       _changedBefore = _changed;
       _tid = _next.removeAt(0);
+      widget.shown
+        ..tid = _tid
+        ..next = [..._next];
       _scope = AssignScope(repository: old.repository, tid: _tid);
       _query.clear();
     });
@@ -243,11 +272,13 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     final tr = t.bgmIndex.assign;
     final sids = scope.chosenIds;
     scope.markWriting(value: true);
+    final changesBefore = BgmIndexRepository.changes.value;
     try {
       final BgmIndexWriteResult result;
       try {
         result = await _repository.assign(_batch ? _tids : [_tid], sids);
       } on IdentityChangedException {
+        bgmIndexTellAccountChanged(t, changesBefore: changesBefore);
         return;
       } on BgmIndexException catch (e) {
         _writeFailed(t, e);
@@ -345,6 +376,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
   /// Link threads [tids] to [sids] as well, with an undo of its own told after the first one's.
   Future<void> _assignSame(Translations t, List<int> tids, List<int> sids) async {
     final tr = t.bgmIndex.assign;
+    final changesBefore = BgmIndexRepository.changes.value;
     try {
       final result = await _repository.assign(tids, sids);
       final message = result.partial
@@ -362,6 +394,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
         queue: true,
       );
     } on IdentityChangedException {
+      bgmIndexTellAccountChanged(t, changesBefore: changesBefore);
       return;
     } on BgmIndexException catch (e) {
       // The page closes anyway; the page under it reads its list again and shows what happened.
@@ -375,6 +408,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     if (scope.writing) return;
     final t = context.t;
     scope.markWriting(value: true);
+    final changesBefore = BgmIndexRepository.changes.value;
     try {
       final result = await _repository.assign(_batch ? _tids : [_tid], const []);
       scope.changed = true;
@@ -387,6 +421,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
       );
       _advance();
     } on IdentityChangedException {
+      bgmIndexTellAccountChanged(t, changesBefore: changesBefore);
       return;
     } on BgmIndexException catch (e) {
       _writeFailed(t, e);
@@ -402,6 +437,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     final t = context.t;
     final tr = t.bgmIndex.assign;
     scope.markWriting(value: true);
+    final changesBefore = BgmIndexRepository.changes.value;
     try {
       final result = await _repository.rematch(_tid);
       scope.changed = true;
@@ -417,6 +453,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
       );
       if (mounted) unawaited(_load());
     } on IdentityChangedException {
+      bgmIndexTellAccountChanged(t, changesBefore: changesBefore);
       return;
     } on BgmIndexException catch (e) {
       _writeFailed(t, e);
@@ -503,7 +540,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
               ],
             ),
             body: _body(context),
-            bottomNavigationBar: _scope.thread == null && !_batch && _tid == widget.tid ? null : _saveBar(context),
+            bottomNavigationBar: _scope.thread == null && !_batch && _tid == widget.page.tid ? null : _saveBar(context),
           ),
         ),
       ),
@@ -522,7 +559,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
             const Spacer(),
             // Opened from a row of the list: leave this thread as it is and go on (closes after the last one). Shown
             // on the last one too, so a focused button never goes.
-            if (widget.next.isNotEmpty && !_batch) ...[
+            if (widget.page.next.isNotEmpty && !_batch) ...[
               TextButton(key: const ValueKey('bgm-assign-skip'), onPressed: _skip, child: Text(tr.skip)),
               const SizedBox(width: 8),
             ],
@@ -531,7 +568,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
             // too, and a press with nothing chosen is ignored.
             FilledButton.icon(
               key: const ValueKey('bgm-assign-save'),
-              onPressed: scope.chosen.isEmpty && widget.next.isEmpty ? null : () => unawaited(_save()),
+              onPressed: scope.chosen.isEmpty && widget.page.next.isEmpty ? null : () => unawaited(_save()),
               icon: const Icon(Icons.check),
               label: Text(scope.writing ? tr.saving : tr.save(n: scope.chosen.length)),
             ),
@@ -579,7 +616,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
                   busy: scope.loading,
                 ),
               if (thread.limited) _note(context, t.bgmIndex.errors.limited, key: 'bgm-assign-limited'),
-              AssignThreadCard(preview: thread.preview, dataSaver: widget.dataSaver ?? bgmIndexDataSaver()),
+              AssignThreadCard(preview: thread.preview, dataSaver: widget.page.dataSaver ?? bgmIndexDataSaver()),
               label(tr.current),
               if (thread.links.isEmpty)
                 Text(tr.currentNone)

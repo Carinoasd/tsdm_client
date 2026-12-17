@@ -29,7 +29,7 @@ void main() {
 
   testWidgets('the first floor, the links, the parsed names and the candidates', (tester) async {
     final forum = AssignForum();
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     final tr = assignTr.bgmIndex.assign;
 
     expect(forum.bodiesOf('thread').single['tid'], '1001');
@@ -79,7 +79,7 @@ void main() {
             )
           : null,
     );
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     final t = assignTr.bgmIndex;
 
     expect(find.byKey(const ValueKey('bgm-assign-limited')), findsOneWidget);
@@ -98,7 +98,7 @@ void main() {
     final forum = AssignForum(
       answer: (op, body) => op == 'thread' && refuse ? (status: 403, data: {'error': 'no_thread'}) : null,
     );
-    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository));
     expect(find.text(assignTr.bgmIndex.errors.noThread), findsOneWidget);
 
     refuse = false;
@@ -112,7 +112,7 @@ void main() {
     final forum = AssignForum();
     await pumpAssignPage(
       tester,
-      BgmIndexAssignPage(tid: 1001, repository: forum.repository()),
+      BgmIndexAssignPage(tid: 1001, repository: forum.repository),
       size: const Size(320, 640),
     );
     expect(tester.takeException(), isNull);

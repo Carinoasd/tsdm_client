@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
+import 'package:tsdm_client/features/authentication/widgets/account_reload_scope.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_item_tile.dart';
@@ -35,7 +36,9 @@ const List<String> workEditOverrideKeys = [
 /// empty). Saving and moving come with an undo; a refresh is no batch and has none. Each write is sent once: a write
 /// without an answer is not sent again, the work is read again instead.
 ///
-/// The page closes with `true` after something was written, so the page that opened it reads the index again.
+/// The page closes with `true` after something was written; the pages that show the index read it again when it
+/// changed ([BgmIndexRepository.changes]). Built afresh for another account ([AccountReloadScope]); a write cut short
+/// by the change says so.
 class BgmIndexWorkEditPage extends StatefulWidget {
   /// Constructor.
   const BgmIndexWorkEditPage({required this.sid, this.fid, this.repository, super.key});
@@ -46,16 +49,32 @@ class BgmIndexWorkEditPage extends StatefulWidget {
   /// The forum the page was opened from; null when unknown. The plugin's work is of every forum: kept for the route.
   final int? fid;
 
-  /// Injected for tests; the account's network client otherwise.
-  final BgmIndexRepository? repository;
+  /// Injected for tests (called again for another account); the account's network client otherwise.
+  final BgmIndexRepository Function()? repository;
 
   @override
   State<BgmIndexWorkEditPage> createState() => _BgmIndexWorkEditPageState();
 }
 
 class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
+  // Built afresh for another account: the text written for the previous one goes with it.
+  @override
+  Widget build(BuildContext context) => AccountReloadScope(child: _BgmIndexWorkEditBody(page: widget));
+}
+
+class _BgmIndexWorkEditBody extends StatefulWidget {
+  const _BgmIndexWorkEditBody({required this.page});
+
+  final BgmIndexWorkEditPage page;
+
+  @override
+  State<_BgmIndexWorkEditBody> createState() => _BgmIndexWorkEditBodyState();
+}
+
+class _BgmIndexWorkEditBodyState extends State<_BgmIndexWorkEditBody> {
   late final BgmIndexRepository _repository =
-      widget.repository ?? BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid);
+      widget.page.repository?.call() ??
+      BgmIndexRepository.network(getIt.get<NetClientProvider>(), currentUid: currentLoginUid);
   final Map<String, TextEditingController> _fields = {
     for (final key in workEditOverrideKeys) key: TextEditingController(),
   };
@@ -112,7 +131,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
       _loading = true;
     });
     try {
-      final info = await _repository.subjectInfo(widget.sid);
+      final info = await _repository.subjectInfo(widget.page.sid);
       if (!mounted || seq != _loadSeq) return;
       final before = _info;
       setState(() {
@@ -124,9 +143,8 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
         }
         _info = info;
       });
-    } on IdentityChangedException {
-      return;
     } on Exception catch (e) {
+      // Refused for another account too ([IdentityChangedException]): no endless spinner meanwhile.
       if (!mounted || seq != _loadSeq) return;
       setState(() {
         _loadError = e;
@@ -145,9 +163,11 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
     if (_writing) return;
     final t = context.t;
     setState(() => _writing = true);
+    final changesBefore = BgmIndexRepository.changes.value;
     try {
       await run(t);
     } on IdentityChangedException {
+      bgmIndexTellAccountChanged(t, changesBefore: changesBefore);
       return;
     } on BgmIndexException catch (e) {
       bgmIndexTell(bgmIndexFailureText(t, e, write: true));
@@ -168,7 +188,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
     }
     // Every field, as the web page sends them: an empty one drops what was set.
     final ov = {for (final key in workEditOverrideKeys) key: _fields[key]!.text.trim()};
-    final result = await _repository.override(widget.sid, ov);
+    final result = await _repository.override(widget.page.sid, ov);
     _changed = true;
     bgmIndexTellWrite(
       t: t,
@@ -197,7 +217,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
 
   Future<void> _refresh() => _write((t) async {
     final tr = t.bgmIndex.workEdit;
-    final result = await _repository.refresh(widget.sid);
+    final result = await _repository.refresh(widget.page.sid);
     _changed = true;
     // Nothing fetched is mostly Bangumi limiting the plugin: then the editor is told to try later as well.
     final text = result.ok == false
@@ -214,7 +234,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
   Future<void> _move() async {
     final info = _info;
     if (_writing || info == null) return;
-    final item = info.item ?? BgmIndexItem(sid: widget.sid);
+    final item = info.item ?? BgmIndexItem(sid: widget.page.sid);
     final targets = await Navigator.of(context).push<List<BgmIndexItem>>(
       MaterialPageRoute(
         builder: (_) => WorkEditMovePage(repository: _repository, item: item),
@@ -223,7 +243,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
     if (!mounted || targets == null) return;
     final to = [
       for (final e in targets)
-        if (e.sid != widget.sid) e,
+        if (e.sid != widget.page.sid) e,
     ];
     if (to.isEmpty) return;
     final tr = context.t.bgmIndex.workEdit;
@@ -246,7 +266,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
     );
     if (!mounted || yes != true) return;
     await _write((t) async {
-      final result = await _repository.move(widget.sid, [for (final e in to) e.sid]);
+      final result = await _repository.move(widget.page.sid, [for (final e in to) e.sid]);
       _changed = true;
       bgmIndexTellWrite(
         t: t,
@@ -298,7 +318,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
               key: const ValueKey('bgm-work-bangumi'),
               tooltip: tr.openBangumi,
               icon: const Icon(Icons.open_in_new),
-              onPressed: () => unawaited(context.dispatchAsUrl(bgmIndexSubjectUrl(widget.sid), external: true)),
+              onPressed: () => unawaited(context.dispatchAsUrl(bgmIndexSubjectUrl(widget.page.sid), external: true)),
             ),
           ],
         ),
@@ -376,7 +396,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SelectableText(
-                        item == null ? '#${widget.sid}' : bgmIndexItemTitle(context, item),
+                        item == null ? '#${widget.page.sid}' : bgmIndexItemTitle(context, item),
                         style: theme.textTheme.titleMedium,
                       ),
                       if (item != null && item.cn.isNotEmpty && item.cn != item.name)
