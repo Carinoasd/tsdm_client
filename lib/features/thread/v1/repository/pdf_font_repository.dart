@@ -5,16 +5,25 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import 'package:tsdm_client/features/update/repository/cloudreve_mirror.dart';
 import 'package:tsdm_client/features/update/repository/release_update_repository.dart';
 
 /// Where the font of the PDF can be had: an exact file, known by its size and SHA-256.
 @immutable
 final class PdfFontSource {
-  /// Constructor.
-  const PdfFontSource({required this.url, required this.size, required this.sha256});
+  /// A file at a fixed [url].
+  const PdfFontSource({required this.url, required this.size, required this.sha256}) : mirrorPath = null;
 
-  /// Download url.
+  /// A file of the release mirror ([CloudreveMirror]) at [mirrorPath] of its share.
+  const PdfFontSource.mirrored({required String this.mirrorPath, required this.size, required this.sha256}) : url = '';
+
+  /// Download url, empty for a file of the mirror.
   final String url;
+
+  /// Path inside the mirror's share, null for a file at a fixed [url].
+  ///
+  /// The mirror has no fixed urls: it hands out a signed one, valid for a while, each time the file is wanted.
+  final String? mirrorPath;
 
   /// Size of the file in bytes.
   final int size;
@@ -34,10 +43,19 @@ const pdfFontFileName = 'NotoSansSC-Regular.ttf';
 /// TrueType instance of Google Fonts is taken from repositories that keep it in Git LFS, each at a fixed commit.
 /// `raw.githubusercontent.com` serves a file of LFS as its pointer: `media.githubusercontent.com` serves the file.
 /// The first source is the same file kept as an asset of a release of this repository (tag `assets-fonts-1`, not an
-/// app version): the others are the places it was taken from, in case ours is unreachable.
+/// app version). The second is that asset on the release mirror (`scripts/mirror_release.sh assets-fonts-1` puts it
+/// there), which is reachable where GitHub is not: every other source is a GitHub host, and without the mirror a
+/// reader behind such a network could never export a PDF. It comes before the origins so that such a reader waits
+/// for one connection timeout, not three. The last two are the places the file was taken from, in case ours are
+/// unreachable.
 const pdfFontSources = [
   PdfFontSource(
     url: 'https://github.com/Carinoasd/tsdm_client/releases/download/assets-fonts-1/NotoSansSC-Regular.ttf',
+    size: 10560076,
+    sha256: 'dc71173babc38dfd019912965f2b4b3421fb347ebd854e7b96f64ad63673924a',
+  ),
+  PdfFontSource.mirrored(
+    mirrorPath: 'assets-fonts-1/NotoSansSC-Regular.ttf',
     size: 10560076,
     sha256: 'dc71173babc38dfd019912965f2b4b3421fb347ebd854e7b96f64ad63673924a',
   ),
@@ -68,6 +86,8 @@ final class PdfFontUnavailableException implements Exception {
 /// Uses a Dio client of its own: the forum's cookies are never sent to another site.
 final class PdfFontRepository {
   /// [dio], [directory] and [sources] are given in tests.
+  ///
+  /// The mirror is asked through the same client: it is not the forum's either.
   PdfFontRepository({Dio? dio, Future<Directory> Function()? directory, List<PdfFontSource> sources = pdfFontSources})
     : _dio =
           dio ??
@@ -83,6 +103,8 @@ final class PdfFontRepository {
   final Dio _dio;
   final Future<Directory> Function() _directory;
   final List<PdfFontSource> _sources;
+
+  late final _mirror = CloudreveMirror(dio: _dio);
 
   static Future<Directory> _defaultDirectory() async =>
       Directory(path.join((await getApplicationSupportDirectory()).path, 'fonts'));
@@ -118,8 +140,14 @@ final class PdfFontRepository {
         if (part.existsSync()) {
           await part.delete();
         }
-        await _dio.download(
-          source.url,
+        // A file the mirror does not hold (not uploaded yet, the share gone) fails here or at the download with a
+        // DioException: the next source, like any other unreachable one.
+        final mirrorPath = source.mirrorPath;
+        final uri = mirrorPath == null
+            ? Uri.parse(source.url)
+            : await _mirror.urlOf(mirrorPath, cancelToken: cancelToken);
+        await _dio.downloadUri(
+          uri,
           part.path,
           cancelToken: cancelToken,
           onReceiveProgress: onProgress == null

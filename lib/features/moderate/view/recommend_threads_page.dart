@@ -407,6 +407,7 @@ class _RecommendEditDialogState extends State<_RecommendEditDialog> {
                     ? null
                     : IconButton(
                         key: const ValueKey('modcp-recommend-expiration-clear'),
+                        tooltip: context.t.modcp.clearDate,
                         icon: const Icon(Icons.clear),
                         onPressed: () => setState(() => _expiration = ''),
                       ),

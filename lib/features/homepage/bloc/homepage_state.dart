@@ -52,6 +52,7 @@ final class HomepageState with HomepageStateMappable {
     this.dailyRedPacket,
     this.formHash,
     this.checkingDailyRedPacket = false,
+    this.dailyRedPacketCheckFailure,
     this.failure,
     this.savedAt,
     this.refreshFailed = false,
@@ -101,6 +102,11 @@ final class HomepageState with HomepageStateMappable {
   /// A check of the daily red packet alone ([HomepageDailyRedPacketCheckRequested]) is running; the rest of the page
   /// stays as it is.
   final bool checkingDailyRedPacket;
+
+  /// Why the last check of the daily red packet alone ([HomepageDailyRedPacketCheckRequested]) failed (offline, a
+  /// timeout, a rate limit), null while none failed: the page tells the member with a retry, so "no packet now" after
+  /// a failed check is not taken for the forum offering none. A new instance per failure; cleared when a check starts.
+  final LoadFailure? dailyRedPacketCheckFailure;
 
   /// When the page shown was saved, null when it is the page fetched now: the homepage saved for the account at the
   /// last start shows at once while the page is asked again (stale-while-revalidate), with nothing to act on that

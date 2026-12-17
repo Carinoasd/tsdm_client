@@ -657,6 +657,57 @@ void main() {
         expect(File('${dir.path}/$_uid.json.bad').existsSync(), isTrue);
       });
 
+      test('an account removed and logged in again deletes none of the drafts of its other devices', () async {
+        final db = AppDatabase(NativeDatabase.memory());
+        final storage = StorageProvider(db, {}, {});
+        final settings = SettingsRepository(storage);
+        await settings.init();
+        final blocks = UserBlockRepository(storage);
+        final auth = _Auth();
+        final localDrafts = LocalDraftStore.memory();
+        getIt.registerSingleton<LocalDraftStore>(localDrafts);
+        addTearDown(() async {
+          await getIt.unregister<LocalDraftStore>();
+          await localDrafts.dispose();
+          await auth.dispose();
+          await blocks.dispose();
+          await settings.dispose();
+          await db.close();
+        });
+        SyncRepository appRepo() => SyncRepository(
+          api: api,
+          store: StorageSyncLocalStore(storage: storage, settings: settings, blocks: blocks, authentication: auth),
+          enabled: () => true,
+          now: () => now,
+        );
+        final t = now.millisecondsSinceEpoch;
+
+        // Three drafts synced: the forum and this device hold them, the sync remembers having seen them.
+        for (final tid in ['1', '2', '3']) {
+          localDrafts.save(_uid, _draft(tid, t - 1000, body: 'draft $tid'));
+        }
+        expect(await appRepo().pull(_uid), SyncOutcome.pushed);
+        expect((api.lastPushed['drafts'] as Map).keys, unorderedEquals(['reply:1', 'reply:2', 'reply:3']));
+
+        // The account is removed from this device (its drafts with it), then logged in again and synced.
+        await storage.deleteUserLoginInfo(_uid);
+        expect(await localDrafts.list(_uid), isEmpty);
+        final pushed = api.pushes.length;
+        await appRepo().pull(_uid);
+
+        for (final push in api.pushes.skip(pushed)) {
+          final drafts = (jsonDecode(push.data) as Map<String, dynamic>)['drafts'] as Map<String, dynamic>? ?? {};
+          expect(drafts.values.where((e) => (e as Map)['deleted'] == true), isEmpty, reason: 'no draft deleted');
+        }
+        final forum = SyncDocument.parse((api.pullAnswer as SyncPulled).data).items('drafts');
+        expect(forum.keys, unorderedEquals(['reply:1', 'reply:2', 'reply:3']));
+        expect(forum.values.map((e) => e['deleted']), everyElement(isNull));
+        // The drafts come back from the forum.
+        expect([
+          for (final d in await localDrafts.list(_uid)) d.body,
+        ], unorderedEquals(['draft 1', 'draft 2', 'draft 3']));
+      });
+
       test('unreadable drafts are left alone', () async {
         store.draftsUnreadable.add(_uid);
         store.draftsSeenByUid[_uid] = {'reply:1'};

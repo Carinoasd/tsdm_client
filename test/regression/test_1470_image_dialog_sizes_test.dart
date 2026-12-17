@@ -17,7 +17,7 @@
 ///   typed stays.
 /// * A size read with a side over 9999 is not put in the fields: the forum reads 1 to 4 digits a side, and
 ///   `[img=800,12000]` is code it shows as text. Opening the dialog on such an image without a size and tapping OK
-///   would have sent it so; it stays without a size.
+///   would have sent it so; it stays without a size. A side typed by hand over 9999 is refused with a message.
 ///
 /// Synthetic data only: the image host is a fake answering generated PNGs, nothing reaches a network.
 library;
@@ -778,6 +778,23 @@ void main() {
         await ok(tester);
         expect(answer.image, (_long, null, null));
         expect(_sent(answer.info!), '[img]$_long[/img]');
+      });
+    }
+
+    // A side typed by hand is held to the same limit: OK refuses one over 9999 with a message, and takes 9999.
+    for (final (width, height) in [('10240', '300'), ('800', '12000')]) {
+      testWidgets('a size typed by hand ($width x $height): refused with a message, 9999 taken', (tester) async {
+        final answer = await open(tester, url: _a, width: 400, height: 300);
+        await tester.enterText(field(_width), width);
+        await tester.enterText(field(_height), height);
+        await ok(tester);
+        expect(find.text(_tr.bbcodeEditor.image.errorTooLarge(max: 9999)), findsOneWidget);
+        expect(answer.closed, isFalse);
+
+        await tester.enterText(field(width == '800' ? _height : _width), '9999');
+        await ok(tester);
+        expect(find.text(_tr.bbcodeEditor.image.errorTooLarge(max: 9999)), findsNothing);
+        expect(answer.image, width == '800' ? (_a, 800, 9999) : (_a, 9999, 300));
       });
     }
 

@@ -44,13 +44,17 @@ final class AttachmentDownloadManager extends ChangeNotifier with LoggerMixin {
     Future<Directory> Function()? directory,
     Future<Directory> Function()? partDirectory,
     DateTime Function()? now,
+    @visibleForTesting Future<void> Function(File part, File target)? move,
+    @visibleForTesting Future<void> Function(String path)? markFile,
     this.maxRunning = 2,
     this.progressInterval = const Duration(milliseconds: 200),
   }) : _fetcher = fetcher ?? const NetAttachmentFetcher(),
        _store = store ?? AttachmentDownloadStore(),
        _directory = directory ?? attachmentDownloadDirectory,
        _partDirectory = partDirectory ?? attachmentPartDirectory,
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now,
+       _moveFile = move ?? _move,
+       _markFile = markFile ?? markDownloadedFromInternet;
 
   /// The app's manager, null when none is registered (tests of other features).
   static AttachmentDownloadManager? get app =>
@@ -67,6 +71,13 @@ final class AttachmentDownloadManager extends ChangeNotifier with LoggerMixin {
   final Future<Directory> Function() _directory;
   final Future<Directory> Function() _partDirectory;
   final DateTime Function() _now;
+
+  /// Moves a finished part file into place ([_move]); slow when it copies across volumes.
+  final Future<void> Function(File part, File target) _moveFile;
+
+  /// Marks a file moved into place as downloaded from the internet ([markDownloadedFromInternet]); on Windows it
+  /// writes to the disk, so the download can be removed meanwhile.
+  final Future<void> Function(String path) _markFile;
 
   final _items = <int, List<AttachmentDownload>>{};
   final _loading = <int, Future<List<AttachmentDownload>>>{};
@@ -376,12 +387,25 @@ final class AttachmentDownloadManager extends ChangeNotifier with LoggerMixin {
         );
         _reserved.add(target.path);
         try {
-          await _move(part, target);
+          await _moveFile(part, target);
         } finally {
           _reserved.remove(target.path);
         }
-        await markDownloadedFromInternet(target.path);
-        item = item.copyWith(path: target.path, filename: p.basename(target.path));
+        var listed = find(uid, item.id) != null;
+        if (listed) {
+          await _markFile(target.path);
+          // Asked again: the mark is written to the disk on Windows, and a removal meanwhile still saw no path.
+          listed = find(uid, item.id) != null;
+        }
+        if (!listed) {
+          // Removed while the folder was looked up, the file moved (a copy across volumes takes seconds) or marked:
+          // the removal could not see this file yet, so it is deleted here instead of being left in the downloads
+          // folder with no entry pointing to it.
+          await _deleteQuietly(target);
+          item = item.copyWith(status: AttachmentDownloadStatus.cancelled);
+        } else {
+          item = item.copyWith(path: target.path, filename: p.basename(target.path));
+        }
       }
     } on DioException catch (e) {
       item = item.copyWith(
@@ -438,6 +462,19 @@ final class AttachmentDownloadManager extends ChangeNotifier with LoggerMixin {
       }
     } on FileSystemException {
       // Something else was put there, or it is gone already.
+    }
+  }
+
+  /// Delete [file], a failure only logged (its path not: it is under the user's downloads folder).
+  Future<void> _deleteQuietly(File file) async {
+    try {
+      if (file.existsSync()) {
+        await file.delete();
+      }
+    } on PathNotFoundException {
+      // Gone already.
+    } on FileSystemException catch (e) {
+      warning('failed to delete the file of a removed download: ${errorWithoutQuote(e)}');
     }
   }
 

@@ -41,7 +41,7 @@ class _OfflineThreadsLimitDialogState extends State<OfflineThreadsLimitDialog> {
       title: AppDialogTitle(icon: Icons.cloud_download_outlined, title: tr.title),
       content: SettingsDurationSliderBody(
         description: tr.detail,
-        valueText: tr.value(count: value),
+        textOf: (i) => tr.value(count: _choices[i]),
         firstText: '${_choices.first}',
         lastText: '${_choices.last}',
         index: _index,

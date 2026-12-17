@@ -23,6 +23,7 @@ final class BroadcastMessageDetailState with BroadcastMessageDetailStateMappable
     this.status = BroadcastMessageDetailStatus.initial,
     this.messageNode,
     this.dateTime,
+    this.failureReason,
   });
 
   /// Status
@@ -41,4 +42,8 @@ final class BroadcastMessageDetailState with BroadcastMessageDetailStateMappable
 
   /// Datetime of message.
   final DateTime? dateTime;
+
+  /// Why the forum refused the message, in its own words, shown with the failure: null when it gave none, or when the
+  /// failure is not the forum's refusal (no answer, a page that could not be read).
+  final String? failureReason;
 }

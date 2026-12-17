@@ -95,6 +95,12 @@ class MainActivityImpl: AudioServiceFragmentActivity() {
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var flutterViewWatched = false
     private val updateScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+
+    /**
+     * For the answers Dart waits for that must come even when this activity goes first ([onDestroy] cancels
+     * [updateScope]): never cancelled, its work is short (reading a share).
+     */
+    private val answerScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private var installingUpdate = false
 
     /** Hold the deep link when app is launched from a link (cold start). */
@@ -237,7 +243,10 @@ class MainActivityImpl: AudioServiceFragmentActivity() {
                 dartTakesShares = true
                 val pending = initialShareIntent
                 initialShareIntent = null // Handed over once; a configuration change must not post it twice.
-                updateScope.launch {
+                // Answered in a scope that outlives this activity: the engine (and the Dart waiting for the answer)
+                // outlives it, and an activity that went while the images were copied, cancelling [updateScope],
+                // left Dart's question without an answer.
+                answerScope.launch {
                     if (pending == null) {
                         // Copies left by a run that was killed before uploading them.
                         withContext(Dispatchers.IO) { ShareIntents.removeStale(applicationContext) }

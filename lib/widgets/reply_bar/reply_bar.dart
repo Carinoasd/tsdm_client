@@ -252,6 +252,9 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
   /// The dialog asking for the captcha or the security question is up.
   bool _verifying = false;
 
+  /// Tells the user when the draft could not be written to the device ([tellDraftWriteFailures]).
+  StreamSubscription<void>? _draftWriteFailures;
+
   _ReplyDraftSession get _drafts => widget.controller._drafts;
 
   /// Whether a reply is being written or was written and not sent: some text in the open editor or the box.
@@ -326,6 +329,7 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
       .._onTargetChanged = _scheduleTarget;
     // The box shows a hint instead of a reply while nothing can be sent (need login, thread closed).
     _drafts.attach(outerText: () => _enabled ? controller.text : '');
+    _draftWriteFailures = tellDraftWriteFailures(context, _drafts.saver);
   }
 
   @override
@@ -354,6 +358,7 @@ class _ReplyBarWrapperState extends State<ReplyBar> {
     if (_route != null) {
       RouteDrafts.unregister(_route!, _hasDraft);
     }
+    unawaited(_draftWriteFailures?.cancel());
     // What the bar holds is kept on this device before the box goes.
     _drafts.detach();
     if (identical(widget.controller._onTargetChanged, _scheduleTarget)) {
@@ -1469,6 +1474,7 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
         repo.isCurrent && controller._writes(reply) && (!mounted || identical(_customEmojiReplyOf(), reply));
     setState(() => controller._addingImages = true);
     var discard = const <String>[];
+    var pickerAnswered = false;
     // On a desktop the menu and the file dialog took the focus, also when nothing was picked: the editor gets it back
     // once the picker answered, as after an emoji ([_insertPicked]). Not once the pictures went up, seconds later: the
     // focus may have moved on meanwhile (the list beside the thread, a page opened on top), and it stays there. Nor
@@ -1503,6 +1509,7 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
         source,
         ClipboardImageReader.platform(),
       ).whenComplete(() => GestureBinding.instance.pointerRouter.removeGlobalRoute(onPointer));
+      pickerAnswered = true;
       refocus();
       if (picked == null) {
         return;
@@ -1527,8 +1534,10 @@ final class _ReplyBarState extends State<_ReplyBar> with LoggerMixin {
         },
       );
     } on Object catch (e, st) {
-      // A picker refused (no camera permission) or failed: nothing goes in.
+      // A picker refused (no camera permission) or failed: nothing goes in, the member told why.
       handleRaw(e, st);
+      // Only a failure of the picker itself: the upload after it tells its own.
+      if (mounted && !pickerAnswered) showPickUploadImagesFailed(context, e);
       discardSharedFiles(discard);
     } finally {
       controller._addingImages = false;

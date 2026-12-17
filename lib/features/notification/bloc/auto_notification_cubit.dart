@@ -199,20 +199,27 @@ final class AutoNotificationCubit extends Cubit<AutoNoticeState> with LoggerMixi
     if (_timer?.isActive ?? false) {
       _timer?.cancel();
     }
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) async {
-      if (state is AutoNoticeStatePending) {
-        return;
-      }
-      _remainingTick -= const Duration(seconds: 1);
-      emit(AutoNoticeStateTicking(total: this.duration, remain: _remainingTick));
-      if (_remainingTick.inSeconds > 0) {
-        return;
-      }
+    _timer = Timer.periodic(const Duration(seconds: 1), _tick);
+  }
 
-      // Timeout, reset.
-      _remainingTick = this.duration;
-      await _onTimeout();
-    });
+  /// One second of the timer, the same for [start] and [resume].
+  ///
+  /// Nothing counts while a poll is in flight: a tick then would turn Pending into Ticking, so [pause] would let a
+  /// login or an account switch in during the poll, and the poll's own result would land after the timer was gone
+  /// (the timer [resume] made used to lack this guard).
+  Future<void> _tick(Timer _) async {
+    if (state is AutoNoticeStatePending) {
+      return;
+    }
+    _remainingTick -= const Duration(seconds: 1);
+    emit(AutoNoticeStateTicking(total: duration, remain: _remainingTick));
+    if (_remainingTick.inSeconds > 0) {
+      return;
+    }
+
+    // Timeout, reset.
+    _remainingTick = duration;
+    await _onTimeout();
   }
 
   /// Restart the ticking process.
@@ -280,17 +287,7 @@ final class AutoNotificationCubit extends Cubit<AutoNoticeState> with LoggerMixi
       _remainingTick = remain;
       duration = total;
 
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) async {
-        _remainingTick -= const Duration(seconds: 1);
-        emit(AutoNoticeStateTicking(total: duration, remain: _remainingTick));
-        if (_remainingTick.inSeconds > 0) {
-          return;
-        }
-
-        // Timeout, reset.
-        _remainingTick = duration;
-        await _onTimeout();
-      });
+      _timer = Timer.periodic(const Duration(seconds: 1), _tick);
     }
   }
 

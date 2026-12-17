@@ -57,6 +57,11 @@ jobs:
         if: matrix.shard == 1
         run: |
           dart ./scripts/check_strict_analyzing.dart
+      - name: Check extra lints
+        # Icon buttons without a tooltip (no name for a screen reader); also runs when analyzing failed.
+        if: ${{ !cancelled() && matrix.shard == 1 && steps.precompile.outcome == 'success' }}
+        run: |
+          dart ./scripts/check_extra_lints.dart lib
       - name: Run flutter test
         # Also runs when analyzing failed, so one push reports both.
         if: ${{ !cancelled() && steps.precompile.outcome == 'success' }}

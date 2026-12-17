@@ -157,6 +157,24 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('an unparsable creditnotice is logged by its shape only, never with the trailing uid', (tester) async {
+    await pumpHost(tester, home: false);
+    talker
+      ..cleanHistory()
+      ..enable();
+    addTearDown(talker.disable);
+    // Eleven segments: the forum added a kind of points, so the value no longer parses. The last one is the uid.
+    pointsChangesStream.add('0D1D1D0D0D0D0D0D0D0D1001');
+    await tester.pumpAndSettle();
+    expect(rewards, isEmpty);
+    final logs = talker.history.map((e) => e.generateTextMessage()).join('\n');
+    expect(logs, contains('ignore invalid points changes event'));
+    expect(logs, contains('11 parts'));
+    expect(logs, isNot(contains('1001')));
+    expect(logs, isNot(contains('0D1D1D')));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('disposing and remounting the singleton does not leak a points subscription', (tester) async {
     await pumpHost(tester, home: false);
     await tester.pumpWidget(const SizedBox.shrink());

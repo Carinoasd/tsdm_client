@@ -43,6 +43,7 @@ final class UserMentionCubit extends Cubit<UserMentionState> with LoggerMixin, D
             recommendStatus: UserMentionStatus.success,
             friends: value.friends,
             others: value.others,
+            friendsUnavailable: value.friendsUnavailable,
             friendsMessage: value.friendsMessage,
             recent: value.recent,
             siteSearch: value.siteSearch,

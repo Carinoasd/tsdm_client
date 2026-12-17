@@ -28,8 +28,9 @@ class MentionSuggestionsScope extends InheritedWidget {
 
 /// The suggestions of a [MentionSuggester] as a list to tap, over the editor like the candidate row of a keyboard.
 ///
-/// Nothing while the bar is closed. Lays out at most [maxRows] rows, scrolling the rest; the caller sizes it.
-class MentionSuggestionBar extends StatelessWidget {
+/// Nothing while the bar is closed. Lays out at most [maxRows] rows, scrolling the rest; the caller sizes it. The row
+/// the keyboard would pick ([MentionSuggester.highlighted]) is marked, kept in view and told as selected.
+class MentionSuggestionBar extends StatefulWidget {
   /// Constructor.
   const MentionSuggestionBar({required this.suggester, this.maxRows = 4, super.key});
 
@@ -46,6 +47,47 @@ class MentionSuggestionBar extends StatelessWidget {
   static const _avatarRadius = 14.0;
 
   @override
+  State<MentionSuggestionBar> createState() => _MentionSuggestionBarState();
+}
+
+class _MentionSuggestionBarState extends State<MentionSuggestionBar> {
+  final _scrollController = ScrollController();
+
+  MentionSuggester get suggester => widget.suggester;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Scroll the highlighted row into view after the frame; the rows have a fixed height, so its place is known
+  /// without it being built.
+  void _keepHighlightedInView() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) {
+        return;
+      }
+      final position = _scrollController.position;
+      const rowHeight = MentionSuggestionBar.rowHeight;
+      // The list's top padding (edgeInsetsT4B4) comes before the first row.
+      final top = suggester.highlighted * rowHeight + 4;
+      final bottom = top + rowHeight;
+      final viewTop = position.pixels;
+      final viewBottom = viewTop + position.viewportDimension;
+      double? target;
+      if (top < viewTop) {
+        target = top - 4;
+      } else if (bottom > viewBottom) {
+        target = bottom + 4 - position.viewportDimension;
+      }
+      if (target != null) {
+        _scrollController.jumpTo(target.clamp(position.minScrollExtent, position.maxScrollExtent));
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return ListenableBuilder(
@@ -55,6 +97,7 @@ class MentionSuggestionBar extends StatelessWidget {
         if (visible.isEmpty) {
           return const SizedBox.shrink();
         }
+        _keepHighlightedInView();
         // Taps on the bar are not taps outside the editor: the focus (and the keyboard) stay.
         return TextFieldTapRegion(
           child: Material(
@@ -68,13 +111,15 @@ class MentionSuggestionBar extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: rowHeight * maxRows + 8),
+              constraints: BoxConstraints(maxHeight: MentionSuggestionBar.rowHeight * widget.maxRows + 8),
               child: ListView.builder(
+                controller: _scrollController,
                 shrinkWrap: true,
                 padding: edgeInsetsT4B4,
                 itemCount: visible.length,
-                itemExtent: rowHeight,
-                itemBuilder: (context, index) => _row(context, visible[index]),
+                itemExtent: MentionSuggestionBar.rowHeight,
+                itemBuilder: (context, index) =>
+                    _row(context, visible[index], highlighted: index == suggester.highlighted),
               ),
             ),
           ),
@@ -83,35 +128,45 @@ class MentionSuggestionBar extends StatelessWidget {
     );
   }
 
-  Widget _row(BuildContext context, MentionSuggestion suggestion) {
+  Widget _row(BuildContext context, MentionSuggestion suggestion, {required bool highlighted}) {
     final avatarUrl = suggestion.avatarUrl;
-    return InkWell(
-      key: ValueKey('mention-suggestion-${suggestion.username}'),
-      onTap: () => suggester.pick(suggestion),
-      child: Padding(
-        padding: edgeInsetsL12R12,
-        child: Row(
-          children: [
-            if (avatarUrl != null)
-              HeroUserAvatar(
-                username: suggestion.username,
-                avatarUrl: avatarUrl,
-                minRadius: _avatarRadius,
-                maxRadius: _avatarRadius,
-                disableHero: true,
-              )
-            else
-              const CircleAvatar(radius: _avatarRadius, child: Icon(Icons.person_outline, size: 16)),
-            sizedBoxW12H12,
-            Expanded(
-              child: Text(
-                suggestion.username,
-                style: Theme.of(context).textTheme.bodyMedium,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+    return Semantics(
+      selected: highlighted,
+      // Ink, not a box over the row: the splash of a tap stays visible on the highlighted row.
+      child: Ink(
+        color: highlighted ? Theme.of(context).colorScheme.secondaryContainer : null,
+        child: InkWell(
+          key: ValueKey('mention-suggestion-${suggestion.username}'),
+          onTap: () => suggester.pick(suggestion),
+          child: Padding(
+            padding: edgeInsetsL12R12,
+            child: Row(
+              children: [
+                if (avatarUrl != null)
+                  HeroUserAvatar(
+                    username: suggestion.username,
+                    avatarUrl: avatarUrl,
+                    minRadius: MentionSuggestionBar._avatarRadius,
+                    maxRadius: MentionSuggestionBar._avatarRadius,
+                    disableHero: true,
+                  )
+                else
+                  const CircleAvatar(
+                    radius: MentionSuggestionBar._avatarRadius,
+                    child: Icon(Icons.person_outline, size: 16),
+                  ),
+                sizedBoxW12H12,
+                Expanded(
+                  child: Text(
+                    suggestion.username,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

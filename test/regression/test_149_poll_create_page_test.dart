@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,8 @@ import 'package:tsdm_client/features/post/view/poll_create_page.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
 import 'poll_fixtures.dart';
 
@@ -27,7 +30,7 @@ final class _Page {
   Map<String, String>? payload;
   final auth = StreamController<AuthStatus>.broadcast();
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {ChineseDisplayMode display = ChineseDisplayMode.off}) async {
     tester.view
       ..physicalSize = const Size(1000, 3200)
       ..devicePixelRatio = 1;
@@ -41,6 +44,8 @@ final class _Page {
         value: authRepository,
         child: TranslationProvider(
           child: MaterialApp(
+            // Where the app puts it: above every page.
+            builder: (_, child) => ChineseDisplayHost(mode: display, child: child!),
             home: PollCreatePage(
               fid: '4',
               authChanges: auth.stream,
@@ -146,6 +151,28 @@ void main() {
     expect(find.textContaining('Poll published'), findsOneWidget);
     expect(find.text('Open new thread'), findsOneWidget);
     expect(page.posts, 1);
+  });
+
+  testWidgets("the thread type in the script the member reads the forum in; the forum's own id sent", (tester) async {
+    ChineseDisplay.instance.useConverters(
+      s2t: ChineseConverter.parse(File('assets/text/opencc/s2t.txt').readAsStringSync()),
+    );
+    addTearDown(ChineseDisplay.instance.useConverters);
+    final page = _Page(form: () => pollForm(typeSelect: pollTypeSelect.replaceFirst('Synthetic type', '动画讨论')));
+    await page.pump(tester, display: ChineseDisplayMode.traditional);
+    await tester.tap(find.byType(DropdownButton<String?>));
+    await tester.pumpAndSettle();
+    expect(find.text('动画讨论'), findsNothing);
+    await tester.tap(find.text('動畫討論').last);
+    await tester.pumpAndSettle();
+    await _fill(tester);
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    expect(find.text('動畫討論'), findsWidgets, reason: 'in the poll to confirm');
+    expect(find.text('动画讨论'), findsNothing);
+    await tester.tap(_button<FilledButton>('Create poll'));
+    await tester.pumpAndSettle();
+    expect(page.payload!['typeid'], '7');
   });
 
   testWidgets('unknown result keeps input but blocks sending until explicitly resolved', (tester) async {

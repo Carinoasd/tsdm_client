@@ -36,7 +36,7 @@ final class AppDatabase extends _$AppDatabase with LoggerMixin {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -348,6 +348,66 @@ final class AppDatabase extends _$AppDatabase with LoggerMixin {
           }
         }
         info('migrating database schema from 20 to 21... ok!');
+      },
+      from21To22: (m, schema) async {
+        info('migrating database schema from 21 to 22...');
+        // The broadcast messages are told apart by their id: the primary key goes from {uid, timestamp} to
+        // {uid, pmid}. Their time only tells the minute, two messages of the same minute overwrote each other.
+        //
+        // The table is rebuilt (`alterTable`), which is no single statement: the background service isolate may run
+        // this step together with the app after an update (see from13To14). So the step is one transaction whose
+        // first statement writes: it waits for the write lock (`busy_timeout`) before it reads anything, and sees
+        // what the other connection committed meanwhile. A table already keyed by pmid is left as it is.
+        final db = schema.database;
+        Future<void> rebuild() async {
+          // pmid has been a non-null column since the table was created (schema 4). Copies of one message under
+          // several times (a time read differently by an older version) become one row: the newest copy, read when
+          // any copy was read.
+          await db.customStatement(
+            'UPDATE broadcast_message SET already_read = 1 '
+            'WHERE already_read IS NOT 1 AND EXISTS ( '
+            '    SELECT 1 FROM broadcast_message AS other '
+            '    WHERE other.uid = broadcast_message.uid AND other.pmid = broadcast_message.pmid '
+            '        AND other.already_read = 1 '
+            ')',
+          );
+          await db.customStatement(
+            'DELETE FROM broadcast_message '
+            'WHERE rowid NOT IN ( '
+            '    SELECT rowid FROM ( '
+            '        SELECT rowid, max(timestamp) FROM broadcast_message GROUP BY uid, pmid '
+            '    ) '
+            ')',
+          );
+          // We are using table migration for old versions.
+          // ignore: experimental_member_use
+          await m.alterTable(TableMigration(schema.broadcastMessage));
+        }
+
+        await db.transaction(() async {
+          await db.customStatement('DELETE FROM broadcast_message WHERE 0');
+          final keyed = (await db.customSelect('PRAGMA table_info(broadcast_message)').get())
+              .where((row) => row.read<int>('pk') > 0)
+              .map((row) => row.read<String>('name'))
+              .toSet();
+          if (keyed.contains('pmid')) {
+            info('broadcast_message keyed by pmid already, by another connection');
+          } else {
+            await rebuild();
+          }
+          // The list reads an account's messages newest first, which the old key served.
+          final index = schema.broadcastMessageUidTime;
+          final existing = await db
+              .customSelect(
+                "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+                variables: [Variable.withString(index.entityName)],
+              )
+              .get();
+          if (existing.isEmpty) {
+            await m.create(index);
+          }
+        });
+        info('migrating database schema from 21 to 22... ok!');
       },
     ),
   );

@@ -1,10 +1,29 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart' hide Row;
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/shared/providers/storage_provider/models/database/connection/native.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 
 import '../data/generated_migrations/schema.dart';
+import '../data/generated_migrations/schema_v21.dart' as v21;
+
+/// Why a test of a step adding a boolean column is skipped on this machine, null when it runs.
+///
+/// The step from 5 to 6 adds `already_read` with its `CHECK (... IN (0, 1))`. SQLite 3.37 checks such a column
+/// against the rows already there with an internal query that breaks when double-quoted string literals are off, and
+/// fails with "SQL logic error". The schema verifier turns them off on its databases (as the SQLite the app bundles is
+/// built: `SQLITE_DQS=0`). Seen with 3.37.2 (Ubuntu 22.04), word for word the failure this test was once skipped for;
+/// 3.39.3, 3.45.1 (Ubuntu 24.04, the CI runner) and 3.50.4 (the version the app bundles) pass. The app never runs on
+/// a system SQLite, so only a test machine with 3.37 skips it.
+final String? _addColumnCheckBug = sqlite3.version.versionNumber ~/ 1000 == 3037
+    ? 'SQLite ${sqlite3.version.libVersion} fails ADD COLUMN with a CHECK while double-quoted strings are off'
+    : null;
 
 void main() {
   setUpAll(() async {
@@ -43,25 +62,13 @@ void main() {
     await db.close();
   });
 
-  // This test is skipped because it fails to run in github actions but passed
-  // on a local machine:
-  // ❌ test/regression/test_002_database_migration_test.dart: upgrade from 5 to 6 (failed)
-  //   SqliteException(1): while executing, SQL logic error, SQL logic error (code 1)
-  //     Causing statement: ALTER TABLE "broadcast_message" ADD COLUMN "already_read" INTEGER NULL CHECK ("already_read" IN (0, 1));, parameters:
-  //   package:sqlite3/src/implementation/exception.dart 75:3                                                     throwException
-  //   package:sqlite3/src/implementation/database.dart 244:9                                                     DatabaseImplementation.execute
-  //   package:drift/src/sqlite3/database.dart 145:16                                                             Sqlite3Delegate.runWithArgsSync
-  //   package:drift/native.dart 378:30                                                                           _NativeDelegate.runCustom.<fn>
-  //   dart:async                                                                                                 new Future.sync
-  //   package:drift/native.dart 378:19                                                                           _NativeDelegate.runCustom
-  //   package:drift/src/runtime/executor/helpers/engines.dart 115:19                                             _BaseExecutor.runCustom.<fn>
   test('upgrade from 5 to 6', () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final connection = await verifier.startAt(5);
     final db = AppDatabase(connection);
     await verifier.migrateAndValidate(db, 6);
     await db.close();
-  }, skip: true);
+  }, skip: _addColumnCheckBug);
 
   test('upgrade from 6 to 7', () async {
     final verifier = SchemaVerifier(GeneratedHelper());
@@ -493,4 +500,124 @@ void main() {
       await db.close();
     });
   }
+
+  group('21 to 22: the broadcast messages keyed by their id', () {
+    void insertBroadcasts(Database raw) => raw
+      // Two copies of message 5 under two times (an older version read the time differently): one row, the newest,
+      // read since one copy was.
+      ..execute(
+        'INSERT INTO broadcast_message (uid, timestamp, data, pmid, already_read) '
+        "VALUES (1000, 100, 'old copy', 5, 1)",
+      )
+      ..execute(
+        'INSERT INTO broadcast_message (uid, timestamp, data, pmid, already_read) '
+        "VALUES (1000, 160, 'new copy', 5, 0)",
+      )
+      ..execute(
+        'INSERT INTO broadcast_message (uid, timestamp, data, pmid, already_read) '
+        "VALUES (1000, 220, 'another', 6, 0)",
+      )
+      ..execute(
+        'INSERT INTO broadcast_message (uid, timestamp, data, pmid, already_read) '
+        "VALUES (1001, 100, 'of Bob', 5, NULL)",
+      );
+
+    Future<void> expectMigrated(AppDatabase db) async {
+      final rows = await (db.select(
+        db.broadcastMessage,
+      )..orderBy([(e) => OrderingTerm(expression: e.uid), (e) => OrderingTerm(expression: e.pmid)])).get();
+      expect(rows.map((e) => (e.uid, e.pmid, e.timestamp, e.data, e.alreadyRead)), [
+        (1000, 5, 160, 'new copy', true),
+        (1000, 6, 220, 'another', false),
+        (1001, 5, 100, 'of Bob', null),
+      ]);
+      // Two messages of the same minute are two rows now (they overwrote each other under {uid, timestamp}).
+      await db
+          .into(db.broadcastMessage)
+          .insertOnConflictUpdate(
+            BroadcastMessageCompanion.insert(uid: 1000, timestamp: 220, data: 'same minute', pmid: 7),
+          );
+      expect(await (db.select(db.broadcastMessage)..where((e) => e.timestamp.equals(220))).get(), hasLength(2));
+    }
+
+    test('upgrade from 21 to 22 keeps one row per message', () async {
+      final verifier = SchemaVerifier(GeneratedHelper());
+      final schema = await verifier.schemaAt(21);
+      insertBroadcasts(schema.rawDatabase);
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 22);
+      await expectMigrated(db);
+      await db.close();
+    });
+
+    test('the 21 to 22 step runs again safely when another connection already rebuilt the table', () async {
+      final verifier = SchemaVerifier(GeneratedHelper());
+      final schema = await verifier.schemaAt(22);
+      schema.rawDatabase
+        ..execute(
+          'INSERT INTO broadcast_message (uid, timestamp, data, pmid, already_read) '
+          "VALUES (1000, 100, 'kept', 5, 1)",
+        )
+        ..execute('PRAGMA user_version = 21');
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 22);
+      expect((await db.select(db.broadcastMessage).get()).single.data, 'kept');
+      await db.close();
+    });
+
+    test('the app and the background service opening the file together: rebuilt once, nothing lost', () async {
+      final dir = Directory.systemTemp.createTempSync('tsdm_002_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/db.sqlite');
+      final old = v21.DatabaseAtV21(NativeDatabase(file));
+      await old.customSelect('SELECT 1').get();
+      await old.close();
+      final raw = sqlite3.open(file.path);
+      insertBroadcasts(raw);
+      raw.dispose();
+
+      // Each in its own isolate, as the app and the background service are: the two steps really overlap.
+      final app = AppDatabase(NativeDatabase.createInBackground(file, setup: setupConnection));
+      final service = AppDatabase(NativeDatabase.createInBackground(file, setup: setupConnection));
+      await Future.wait([app.customSelect('SELECT 1').get(), service.customSelect('SELECT 1').get()]);
+      await expectMigrated(app);
+      expect(await service.select(service.broadcastMessage).get(), hasLength(4));
+      final keyed = (await app.customSelect('PRAGMA table_info(broadcast_message)').get())
+          .where((row) => row.read<int>('pk') > 0)
+          .map((row) => row.read<String>('name'));
+      expect(keyed, unorderedEquals(['uid', 'pmid']));
+      await app.close();
+      await service.close();
+    });
+  });
+
+  test(
+    'upgrade from 5 to 22 in one go keeps the conversations, the notices and the broadcast messages',
+    () async {
+      // Every step from 5 on, the rebuilds of personal_message (6) and broadcast_message (22) included.
+      final verifier = SchemaVerifier(GeneratedHelper());
+      final schema = await verifier.schemaAt(5);
+      schema.rawDatabase
+        ..execute(
+          'INSERT INTO personal_message (uid, timestamp, data, peer_uid, peer_username, sender, already_read) '
+          "VALUES (1000, 100, 'older', 1001, 'Bob', 0, 1), (1000, 200, 'newer', 1001, 'Bob', 1, 0)",
+        )
+        ..execute("INSERT INTO notice (uid, nid, timestamp, data) VALUES (1000, 7, 100, 'n')")
+        ..execute(
+          'INSERT INTO broadcast_message (uid, timestamp, data, pmid) '
+          "VALUES (1000, 100, 'b', 5), (1000, 160, 'c', 6)",
+        );
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 22);
+      final pm = (await db.select(db.personalMessage).get()).single;
+      expect((pm.peerUid, pm.data, pm.alreadyRead), (1001, 'newer', false), reason: 'the latest of the conversation');
+      expect((await db.select(db.notice).get()).single.nid, 7);
+      final broadcasts = await db.select(db.broadcastMessage).get();
+      expect(broadcasts.map((e) => (e.pmid, e.data)), unorderedEquals([(5, 'b'), (6, 'c')]));
+      // Added at 6 with the default: read.
+      expect(broadcasts.map((e) => e.alreadyRead), everyElement(isTrue));
+      await db.close();
+    },
+    skip: _addColumnCheckBug,
+  );
 }

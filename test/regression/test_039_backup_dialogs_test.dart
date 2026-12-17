@@ -27,7 +27,9 @@ void main() {
 
   testWidgets('the unlock dialog ignores taps outside and the back button; only its buttons close it', (tester) async {
     Object? result = 'unset';
-    await tester.pumpWidget(host((context) async => result = await showUnlockBackupDialog(context, wrongPassword: true)));
+    await tester.pumpWidget(
+      host((context) async => result = await showUnlockBackupDialog(context, wrongPassword: true)),
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
@@ -112,5 +114,35 @@ void main() {
     await tester.tap(find.byType(FilledButton).last);
     await tester.pumpAndSettle();
     expect((result! as ExportBackupChoice).password, isNull);
+  });
+
+  // The eye button next to the passwords said "button" alone to a screen reader, and nothing under the mouse.
+  testWidgets('the show password buttons tell what they do, in both dialogs', (tester) async {
+    final show = t.loginPage.showPassword;
+    final hide = t.loginPage.hidePassword;
+    await tester.pumpWidget(host((context) async => showUnlockBackupDialog(context)));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(show), findsOneWidget);
+    await tester.tap(find.byTooltip(show));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(hide), findsOneWidget, reason: 'the password shown, the button hides it');
+    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isFalse);
+    await tester.tap(find.byType(TextButton));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(host((context) async => showExportBackupDialog(context)));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(show), findsWidgets);
+    final semantics = tester.ensureSemantics();
+    expect(tester.getSemantics(find.byTooltip(show)).getSemanticsData().tooltip, show);
+    semantics.dispose();
+    await tester.tap(find.byTooltip(show).first);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(hide), findsWidgets);
+    expect(find.byTooltip(show), findsNothing, reason: 'one switch for both fields');
   });
 }

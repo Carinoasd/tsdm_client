@@ -99,8 +99,10 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
   /// Ask the private message page once when the list is empty: a forum with private messages off answers it with its own
   /// words ("私信功能尚未开启"), which says more than "no private messages yet".
   ///
-  /// Only an extra over the empty list: whatever goes wrong while asking leaves the list as it is.
+  /// Only an extra over the empty list: whatever goes wrong while asking leaves the list as it is. The answer is the
+  /// account's that was in use when asked: one coming back after a switch is dropped ([_onAccountChanged]).
   Future<void> _askPmClosedMessage() async {
+    final uid = _accountUid;
     try {
       final answer = await getIt.get<NetClientProvider>().get(withTsdmAppJson(personalMessageUrl)).run();
       // The forum often answers JSON as text/html, which arrives as a string.
@@ -108,7 +110,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
         {'error': 'message', 'message': final String text} when text.trim().isNotEmpty => text.trim(),
         _ => null,
       };
-      if (message != null && mounted) {
+      if (message != null && mounted && uid == _accountUid) {
         setState(() => _pmClosedMessage = message);
       }
     } on Object catch (e, st) {
@@ -315,9 +317,34 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
     });
   }
 
-  /// Another account is in use: the search and the "unread only" filter were the previous one's.
+  /// Send the mark as read made by [request] and tell how it went, for "mark all read" and the menu's "mark all ... as
+  /// read" alike: said once the marks are written, not before, and a write that failed says so. Once written, the
+  /// notifications of the auto sync posted before are taken back, as the page being seen takes them back: what was
+  /// posted until now announces what the marks cover; what comes later stays.
+  Future<void> _markRead(BuildContext context, NotificationEvent Function(Completer<bool> done) request) async {
+    final tr = context.t.noticePage;
+    final readAt = DateTime.now();
+    final uid = _accountUid;
+    final done = Completer<bool>();
+    context.read<NotificationBloc>().add(request(done));
+    final written = await done.future;
+    if (written && uid != null && uid == _accountUid) {
+      unawaited(takeBackSyncNotificationsInApp(uid, readAt: readAt));
+    }
+    if (context.mounted) {
+      showSnackBar(context: context, message: written ? tr.markAllReadDone : tr.markAllReadFailed);
+    }
+  }
+
+  /// Another account is in use: the search, the "unread only" filter and what the forum said about the private
+  /// messages ([_pmClosedMessage]) were the previous one's.
+  ///
+  /// The forum's answer is reset right away, not after the frame: the build that saw the switch shows the empty
+  /// private message tab of the new account already, and asks for its answer.
   void _onAccountChanged(int? uid) {
     _accountUid = uid;
+    _pmClosedMessage = null;
+    _pmClosedAsked = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       setState(() {
@@ -623,7 +650,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
                   emptyIcon: Icons.campaign_outlined,
                   empty: emptyOf(emptyTr.broadcastMessage, emptyTr.unreadBroadcastMessage),
                   itemBuilder: (_, idx) =>
-                      BroadcastMessageCardV2(key: ValueKey('BM_${shownBms[idx].timestamp}'), shownBms[idx]),
+                      BroadcastMessageCardV2(key: ValueKey('BM_${shownBms[idx].pmid}'), shownBms[idx]),
                 ),
               ],
             ),
@@ -676,21 +703,7 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
                     key: const ValueKey('notice-mark-all-read'),
                     icon: const Icon(Icons.done_all_outlined),
                     tooltip: tr.markAllRead,
-                    onPressed: () async {
-                      // What was posted until now announces what the marks cover; what comes later stays.
-                      final readAt = DateTime.now();
-                      final uid = _accountUid;
-                      final done = Completer<bool>();
-                      context.read<NotificationBloc>().add(NotificationMarkAllReadRequested(done: done));
-                      // Said once the marks are written, not before; a write that failed says so.
-                      final written = await done.future;
-                      if (written && uid != null && uid == _accountUid) {
-                        unawaited(takeBackSyncNotificationsInApp(uid, readAt: readAt));
-                      }
-                      if (context.mounted) {
-                        showSnackBar(context: context, message: written ? tr.markAllReadDone : tr.markAllReadFailed);
-                      }
-                    },
+                    onPressed: () async => _markRead(context, (done) => NotificationMarkAllReadRequested(done: done)),
                   ),
                 // The tab has the navigation under it: the homepage is one tap away there.
                 if (!_searching && !widget.asTab) const BackToHomeButton(),
@@ -758,8 +771,9 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
                       _Actions.syncAllAccounts => throw StateError('unreachable'),
                     };
 
-                    context.read<NotificationBloc>().add(
-                      NotificationMarkTypeReadRequested(markType: noticeType, markAsRead: true),
+                    await _markRead(
+                      context,
+                      (done) => NotificationMarkTypeReadRequested(markType: noticeType, markAsRead: true, done: done),
                     );
                   },
                 ),

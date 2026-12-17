@@ -473,6 +473,10 @@ void main() {
       expect(find.text(tr.credit(credit: 831, unit: '天使币')), findsOneWidget);
       expect(find.text(tr.credit(credit: 811, unit: '天使币')), findsOneWidget);
       expect(forum.posts, isEmpty);
+      // The eye beside the password says what it does, and so whether the password is shown.
+      await tester.tap(find.byTooltip(t.loginPage.showPassword));
+      await tester.pump();
+      expect(find.byTooltip(t.loginPage.hidePassword), findsOneWidget);
       await enterPassword(tester, 'secret');
       expect(forum.posts, hasLength(2));
       expect(forum.posts.first.$2['number'], '2');
@@ -481,6 +485,27 @@ void main() {
       expect(forum.posts.last.$2['password'], 'secret');
       expect(bought, 1);
       expect(find.text(tr.bought), findsOneWidget);
+    });
+
+    testWidgets('the quantity buttons are named and the quantity is told as it changes', (tester) async {
+      final tr = t.specialThread.trade;
+      final semantics = tester.ensureSemantics();
+      final forum = _Forum(pages: pages('goods_credit', 'buyform_virtual'));
+      await pump(tester, forum, pid: 11179, goods: _listed(pid: 11179, subject: '测试徽章', credit: 10));
+      await tester.tap(find.widgetWithText(FilledButton, tr.buy));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(tr.quantityLess), findsOneWidget);
+      expect(find.byTooltip(tr.quantityMore), findsOneWidget);
+      // One node with the name and the number, a live region: read again when the number changes. The visible name
+      // is not read a second time on its own.
+      final quantity = find.bySemanticsLabel(RegExp('^${tr.quantity}\n1\$'));
+      expect(quantity, findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^${tr.quantity}\$')), findsNothing);
+      expect(tester.getSemantics(quantity).flagsCollection.isLiveRegion, isTrue);
+      await tester.tap(find.byTooltip(tr.quantityMore));
+      await tester.pump();
+      expect(find.bySemanticsLabel(RegExp('^${tr.quantity}\n2\$')), findsOneWidget);
+      semantics.dispose();
     });
 
     testWidgets('the wrong password: the order is kept, only the payment is sent again', (tester) async {

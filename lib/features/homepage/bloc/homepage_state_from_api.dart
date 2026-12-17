@@ -18,11 +18,18 @@ part of 'homepage_bloc.dart';
 /// * `online` are the numbers of the "在线会员" line (plugin 3.8.0, [HomeOnline]; none for an older answer).
 ///
 /// The forum's message (`ok` 0): the login prompt (`login` 1) asks to log in; any other message, or the prompt for
-/// an app that has no account, is the failure the web page of it would be parsed as.
+/// an app that has no account, is the failure the web page of it would be parsed as. The failure carries the forum's
+/// words (`message`, e.g. the forum is closed for maintenance): without them the failure view would fall back to the
+/// last failed request of the app ([LoadFailure.lastRequest]), which may be about something else entirely.
 HomepageState homepageStateFromApi(Map<String, dynamic> json, String? username, {String? avatarUrl}) {
   if (json['ok'] != 1) {
+    if (username == null || json['login'] == 1) {
+      return const HomepageState(status: HomepageStatus.needLogin);
+    }
+    final message = tsdmAppText(json['message']).trim();
     return HomepageState(
-      status: username == null || json['login'] == 1 ? HomepageStatus.needLogin : HomepageStatus.failure,
+      status: HomepageStatus.failure,
+      failure: message.isEmpty ? LoadFailure(LoadFailureKind.unknown) : LoadFailure.fromMessage(message),
     );
   }
   final loggedUserInfo = loggedUserInfoFromApi(json, username: username, avatarUrl: avatarUrl);

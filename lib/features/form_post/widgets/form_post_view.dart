@@ -269,6 +269,8 @@ const _removeSlot = Visibility(
   maintainSize: true,
   maintainAnimation: true,
   maintainState: true,
+  // Never shown nor read out: no tooltip to give.
+  // extra_lints: no-tooltip
   child: IconButton(onPressed: null, icon: Icon(Icons.remove_circle_outline)),
 );
 

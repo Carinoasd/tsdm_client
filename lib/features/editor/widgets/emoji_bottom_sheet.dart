@@ -108,23 +108,30 @@ class _EmojiBottomSheetState extends State<_EmojiBottomSheet> with TickerProvide
           ),
           itemBuilder: (context, index) {
             final emoji = e.emojiList[index];
-            // Rounded pressed highlight around each emoji, like the swatches of the color picker.
-            return Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(appInnerRadius),
-                onTap: () async {
-                  Navigator.of(context).pop(emoji.code);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(2),
-                  child: ClipOval(
-                    child: EmojiCacheImage(
-                      groupId: e.id,
-                      id: emoji.id,
-                      revision: revision,
-                      fit: BoxFit.cover,
-                      placeholder: const SizedBox.expand(),
+            // Rounded pressed highlight around each emoji, like the swatches of the color picker. The code names the
+            // emoji for a screen reader and on hover, as in the reply bar's emoji panel: the image alone says nothing.
+            return Tooltip(
+              message: emoji.code,
+              child: Material(
+                type: MaterialType.transparency,
+                child: Semantics(
+                  button: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(appInnerRadius),
+                    onTap: () async {
+                      Navigator.of(context).pop(emoji.code);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: ClipOval(
+                        child: EmojiCacheImage(
+                          groupId: e.id,
+                          id: emoji.id,
+                          revision: revision,
+                          fit: BoxFit.cover,
+                          placeholder: const SizedBox.expand(),
+                        ),
+                      ),
                     ),
                   ),
                 ),

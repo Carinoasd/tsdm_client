@@ -319,6 +319,21 @@ class _PostImageState extends State<PostImage> {
   /// Tapped to load while it would not load by itself.
   bool _requested = false;
 
+  /// The picture itself is shown (not a placeholder): what a screen reader is told it is.
+  bool _shown = false;
+
+  /// The picture loaded: named from the next frame on (told while building when it was cached already).
+  void _markShown() {
+    if (_shown) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_shown) {
+        setState(() => _shown = true);
+      }
+    });
+  }
+
   /// Its size is known to be an icon's (it loaded, or loaded before in this run).
   bool get _knownSmall {
     final known = ImageSizes.of(widget.image.floorUrl);
@@ -352,8 +367,9 @@ class _PostImageState extends State<PostImage> {
   void didUpdateWidget(PostImage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.image.floorUrl != widget.image.floorUrl) {
-      // Another picture: it waits for its own tap.
+      // Another picture: it waits for its own tap, and is named once it shows.
       _requested = false;
+      _shown = false;
     }
   }
 
@@ -516,22 +532,33 @@ class _PostImageState extends State<PostImage> {
       onImageSize: (size, {required downscaled}) {
         ImageSizes.record(image.floorUrl, size, downscaled: downscaled);
         loads?.settle(image.floorUrl);
+        _markShown();
       },
     );
-    return MouseRegion(
-      cursor: _linksToPage ? SystemMouseCursors.click : SystemMouseCursors.zoomIn,
-      child: GestureDetector(
-        onTap: _onTap,
-        onLongPress: _showSheet,
-        onSecondaryTap: isDesktop ? _showSheet : null,
-        // At most as large as the `<img>` says, the placeholder too; decoded as wide as the floor shows it.
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: widget.declaredWidth ?? double.infinity,
-            maxHeight: widget.declaredHeight ?? double.infinity,
+    final tr = context.t.imageGallery;
+    // The loaded picture is a named button (opening the gallery, its link or its menu; a long press the menu): the
+    // image alone gave a screen reader an unnamed node. A placeholder (tap to load, failed) says what it is itself.
+    // Not flagged an image here: the picture below is already, and a flag on both would split the node in two, the
+    // name on one and the actions on the other.
+    return Semantics(
+      container: _shown,
+      button: _shown ? true : null,
+      label: _shown ? (_linksToPage ? tr.semanticLinkedImage : tr.semanticImage) : null,
+      child: MouseRegion(
+        cursor: _linksToPage ? SystemMouseCursors.click : SystemMouseCursors.zoomIn,
+        child: GestureDetector(
+          onTap: _onTap,
+          onLongPress: _showSheet,
+          onSecondaryTap: isDesktop ? _showSheet : null,
+          // At most as large as the `<img>` says, the placeholder too; decoded as wide as the floor shows it.
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: widget.declaredWidth ?? double.infinity,
+              maxHeight: widget.declaredHeight ?? double.infinity,
+            ),
+            // Once its size is known the picture is never shown larger than itself.
+            child: NoUpscale(maxWidth: ImageSizes.of(image.floorUrl)?.width, child: cached),
           ),
-          // Once its size is known the picture is never shown larger than itself.
-          child: NoUpscale(maxWidth: ImageSizes.of(image.floorUrl)?.width, child: cached),
         ),
       ),
     );

@@ -440,6 +440,24 @@ void main() {
       expect(opened, isNull);
     });
 
+    testWidgets('a loaded picture is a named button to a screen reader; one in a link to a page says so', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpFloor(tester, const MunchedHtml(_floorHtml), until: () => shown(_a) && shown(_c));
+      await tester.pump();
+      final tr = t.imageGallery;
+      for (final (url, label) in [(_a, tr.semanticImage), (_c, tr.semanticLinkedImage)]) {
+        final node = tester.getSemantics(pictureOf(url));
+        expect(node.label, label, reason: url);
+        expect(node.flagsCollection.isButton, isTrue, reason: url);
+        expect(node.flagsCollection.isImage, isTrue, reason: url);
+        expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue, reason: url);
+        expect(node.getSemanticsData().hasAction(SemanticsAction.longPress), isTrue, reason: url);
+      }
+      semantics.dispose();
+    });
+
     testWidgets('a long press opens the image sheet: save, share, copy the url, open in the browser', (tester) async {
       await pumpFloor(tester, const MunchedHtml(_floorHtml), until: () => shown(_a));
       await tester.longPress(pictureOf(_a));

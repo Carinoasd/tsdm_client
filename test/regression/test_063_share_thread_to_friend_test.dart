@@ -14,6 +14,7 @@ import 'package:tsdm_client/features/friend/models/models.dart';
 import 'package:tsdm_client/features/friend/widgets/friend_picker_sheet.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/features/thread/v1/repository/share_thread_repository.dart';
+import 'package:tsdm_client/features/thread/v1/utils/share_thread_action.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
@@ -34,13 +35,24 @@ const _sendFailed =
     '<?xml version="1.0" encoding="utf-8"?><root><![CDATA[<script type="text/javascript" reload="1"> '
     "if(typeof errorhandle_showmsg_1000=='function') {errorhandle_showmsg_1000('抱歉，您两次发表间隔少于 10 秒', {});} "
     '</script>]]></root>';
+
+/// The chat dialog asked once the login ran out: the login prompt with the forum's words.
+const _dialogLogin =
+    '<?xml version="1.0" encoding="utf-8"?><root><![CDATA[<div id="returnmessage_LOr87">您需要先登录才能继续本操作</div> '
+    '<form name="login" method="post" action="member.php?mod=logging&amp;action=login"></form>]]></root>';
+
+/// A chat dialog without the send form nor the login prompt.
+const _dialogEmpty = '<?xml version="1.0" encoding="utf-8"?><root><![CDATA[<div>nothing</div>]]></root>';
 const _atUsers = '<?xml version="1.0" encoding="utf-8"?>\n<root><![CDATA[]]></root>';
 
 /// Answers the chat dialog, the send endpoint, the own friends list and the `@` list; records every request.
 final class _Adapter implements HttpClientAdapter {
-  _Adapter({this.sendAnswer = _sendOk});
+  _Adapter({this.sendAnswer = _sendOk, this.dialogAnswer});
 
   final String sendAnswer;
+
+  /// The chat dialog served instead of the recorded one.
+  final String? dialogAnswer;
   final requests = <(Uri uri, String method, String body)>[];
 
   @override
@@ -59,7 +71,7 @@ final class _Adapter implements HttpClientAdapter {
     String answer;
     var type = 'text/html; charset=utf-8';
     if (uri.path == '/home.php' && q['ac'] == 'pm' && q['op'] == 'showmsg') {
-      answer = _data('chat_dialog_x5.xml');
+      answer = dialogAnswer ?? _data('chat_dialog_x5.xml');
       type = 'text/xml; charset=utf-8';
     } else if (uri.path == '/home.php' && q['ac'] == 'pm' && q['op'] == 'send') {
       answer = sendAnswer;
@@ -197,6 +209,61 @@ void main() {
       expect(picked?.uid, '1001');
       expect(picked?.username, 'Bob');
       expect(tester.takeException(), isNull);
+    });
+
+    /// Shares a thread to Bob through the menu action and returns the text of the snack bar.
+    Future<String> share(WidgetTester tester, _Adapter a) async {
+      await register(a);
+      getIt.registerSingleton<ImageCacheProvider>(
+        ImageCacheProvider(NetClientProvider.buildNoCookie(dio: Dio()..httpClientAdapter = _OfflineAdapter())),
+      );
+      final auth = AuthenticationRepository(user: const UserLoginInfo(username: 'Alice', uid: 1000));
+      addTearDown(auth.dispose);
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: RepositoryProvider<AuthenticationRepository>.value(
+            value: auth,
+            child: MaterialApp(
+              scaffoldMessengerKey: snackbarKey,
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () async => shareThreadToFriend(context, tid: '1000', title: 'title'),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+      final bar = find.descendant(of: find.byType(SnackBar), matching: find.byType(Text));
+      expect(bar, findsOneWidget);
+      return tester.widget<Text>(bar).data ?? '';
+    }
+
+    final shareTr = LocaleSettings.instance.currentTranslations.threadPage.shareToFriend;
+
+    testWidgets("a failure tells the forum's words, never the exception", (tester) async {
+      final text = await share(tester, _Adapter(sendAnswer: _sendFailed));
+      expect(text, shareTr.failed(err: '抱歉，您两次发表间隔少于 10 秒'));
+      expect(text, isNot(contains('Exception')));
+    });
+
+    testWidgets('the login prompt instead of the chat dialog tells the prompt', (tester) async {
+      final text = await share(tester, _Adapter(dialogAnswer: _dialogLogin));
+      expect(text, shareTr.failed(err: '您需要先登录才能继续本操作'));
+      expect(adapter.requests.where((r) => r.$2 == 'POST'), isEmpty);
+    });
+
+    testWidgets("a failure without the forum's words tells a plain failure", (tester) async {
+      final text = await share(tester, _Adapter(dialogAnswer: _dialogEmpty));
+      expect(text, shareTr.failedNoReason);
+      expect(text, isNot(contains('Exception')));
     });
   });
 }

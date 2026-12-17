@@ -14,7 +14,9 @@ import 'package:tsdm_client/features/checkin/bloc/auto_checkin_bloc.dart';
 import 'package:tsdm_client/features/checkin/repository/auto_checkin_repository.dart';
 import 'package:tsdm_client/features/multi_user/bloc/manage_account_bloc.dart';
 import 'package:tsdm_client/features/multi_user/view/manage_account_page.dart';
+import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_sync_all_cubit.dart';
+import 'package:tsdm_client/features/notification/models/models.dart';
 import 'package:tsdm_client/features/notification/repository/notification_info_repository.dart';
 import 'package:tsdm_client/features/notification/repository/notification_repository.dart';
 import 'package:tsdm_client/features/notification/repository/notification_sync_all_repository.dart';
@@ -155,6 +157,70 @@ void main() {
     expect(storage.getCookieByUidSync(1000), isNull);
     expect(storage.getCookieByUidSync(1001), isNull);
     expect(storage.getCookieByUidSync(1002), containsPair('Ystv_2132_auth', 'carol'));
+  });
+
+  test(
+    'a removed account takes its visit history and its stored notifications with it, the others keep theirs',
+    () async {
+      for (final u in [_alice, _bob, _carol]) {
+        final uid = u.uid!;
+        await storage.updateThreadVisitHistory(
+          uid: uid,
+          tid: 1,
+          fid: 2,
+          username: u.username!,
+          threadTitle: 'Thread read by ${u.username}',
+          forumName: 'Forum',
+          visitTime: DateTime(2026),
+        );
+        await db.into(db.notice).insert(NoticeCompanion.insert(uid: uid, nid: 11, timestamp: 1, data: 'notice'));
+        await db
+            .into(db.personalMessage)
+            .insert(
+              PersonalMessageCompanion.insert(
+                uid: uid,
+                timestamp: 1,
+                data: 'message',
+                peerUid: 1001,
+                peerUsername: 'Bob',
+                sender: false,
+                alreadyRead: false,
+              ),
+            );
+        await db
+            .into(db.broadcastMessage)
+            .insert(BroadcastMessageCompanion.insert(uid: uid, timestamp: 1, data: 'broadcast', pmid: 77));
+      }
+
+      // Both ways an account goes: one by one (the manage accounts page) and in a batch (a forgotten PIN).
+      await storage.deleteUserLoginInfo(1000);
+      await storage.deleteCookiesByUids([1001]);
+
+      final history = (await storage.fetchAllThreadVisitHistory().run()).getOrElse((e) => throw e);
+      expect(history.map((e) => e.uid), [1002], reason: 'the visit history lists every account');
+      expect((await db.select(db.notice).get()).map((e) => e.uid), [1002]);
+      expect((await db.select(db.personalMessage).get()).map((e) => e.uid), [1002]);
+      expect((await db.select(db.broadcastMessage).get()).map((e) => e.uid), [1002]);
+    },
+  );
+
+  test('a fetch of a removed account that arrives afterwards stores nothing for it', () async {
+    // The poll of the current account was on the way when the account was removed (the manage accounts page, a
+    // forgotten PIN): its answer must not bring the rows back.
+    const fetched = NotificationV2(
+      status: 0,
+      noticeList: [],
+      personalMessageList: [],
+      broadcastMessageList: [BroadcastMessageV2(timestamp: 1, data: 'broadcast', pmid: 77)],
+    );
+    await storage.deleteCookiesByUids([1000]);
+    final dropped = await persistFetchedNotification(storage: storage, uid: 1000, fetched: fetched);
+    expect(dropped.fresh.broadcastMessageList, isEmpty, reason: 'no news of a removed account');
+    expect(await db.select(db.broadcastMessage).get(), isEmpty);
+
+    // Control: an account still stored keeps what it fetched.
+    await persistFetchedNotification(storage: storage, uid: 1002, fetched: fetched);
+    expect((await db.select(db.broadcastMessage).get()).map((e) => e.uid), [1002]);
   });
 
   test('forgetCurrentUser removes the current account offline and signs this device out', () async {

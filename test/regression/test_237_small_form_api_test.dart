@@ -45,7 +45,7 @@ import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
-import 'package:tsdm_client/shared/models/models.dart' show SettingsKeys;
+import 'package:tsdm_client/shared/models/models.dart' show Locked, SettingsKeys;
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider_android.dart'
@@ -54,6 +54,7 @@ import 'package:tsdm_client/shared/providers/net_client_provider/net_error_saver
 import 'package:tsdm_client/shared/providers/providers.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/widgets/card/lock_card/locked_card.dart';
 import 'package:tsdm_client/widgets/debounce_buttons.dart';
 
 import 'fixtures/post_report_fixtures.dart';
@@ -1212,6 +1213,61 @@ void main() {
       // The switch starts as served: checked by the site's ratenotify plugin.
       expect(_posted(post), _asMap(_form300Body(served))..['score6'] = '8');
       expect(find.text(tr.success), findsOneWidget);
+    });
+  });
+
+  group('H. a paid floor bought where no thread page is above it (a floor opened from a notice)', () {
+    late AppDatabase db;
+    late SettingsRepository settings;
+
+    setUp(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      final storage = StorageProvider(db, {}, {});
+      settings = SettingsRepository(storage);
+      getIt
+        ..registerSingleton<StorageProvider>(storage)
+        ..registerSingleton<SettingsRepository>(settings);
+      await settings.init();
+      await settings.setValue(SettingsKeys.loginUid, 1035);
+    });
+
+    tearDown(() async {
+      await getIt.unregister<SettingsRepository>();
+      await getIt.unregister<StorageProvider>();
+      await settings.dispose();
+      await db.close();
+    });
+
+    testWidgets('bought: told, nothing thrown, the button usable again', (tester) async {
+      final forum = _Forum(
+        (r) => r.method == 'GET'
+            ? _api(_form('buy'))
+            : _api(_result('handle', {'ok': 1, 'handlekey': 'pay', 'message_key': 'thread_pay_succeed'})),
+      );
+      _use(forum);
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp(
+            scaffoldMessengerKey: snackbarKey,
+            home: Scaffold(
+              body: ListView(
+                children: [
+                  LockedCard(Locked.purchase(price: 5, purchasedCount: 1, tid: '9900002', pid: '9910002')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      Finder buy() => find.widgetWithText(OutlinedButton, '5');
+      await tester.tap(buy());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t.general.ok));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'no ThreadBloc above the card');
+      expect(forum.requests.where((r) => r.method == 'POST'), hasLength(1));
+      expect(find.text(t.lockedCard.purchase.successPurchaseInfo), findsOneWidget);
+      expect(tester.widget<OutlinedButton>(buy()).onPressed, isNotNull, reason: 'not left disabled for good');
     });
   });
 }

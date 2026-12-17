@@ -54,6 +54,7 @@ import 'package:tsdm_client/shared/providers/providers.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/models/database/database.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
 import 'package:tsdm_client/shared/repositories/forum_home_repository/forum_home_repository.dart';
+import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:universal_html/parsing.dart';
 
 const _dir = 'test/data/tsdmapp';
@@ -392,6 +393,16 @@ void main() {
       expect(servedUserOf(login), isNull);
       final closed = {'ok': 0, 'error': 'message', 'message': '论坛已关闭', 'login': 0, 'schema': 5};
       expect(homepageStateFromApi(closed, 'Alice').status, HomepageStatus.failure);
+      // The forum's words are the failure, not the last failed request of the app (which may be about anything).
+      final closedFailure = homepageStateFromApi(closed, 'Alice').failure;
+      expect(closedFailure?.kind, LoadFailureKind.closed);
+      expect(closedFailure?.message, '论坛已关闭');
+      final other = {'ok': 0, 'error': 'message', 'message': '抱歉，您的 IP 地址不在被允许的范围内', 'login': 0};
+      expect(homepageStateFromApi(other, 'Alice').failure?.message, '抱歉，您的 IP 地址不在被允许的范围内');
+      final bare = homepageStateFromApi({'ok': 0, 'login': 0}, 'Alice');
+      expect(bare.status, HomepageStatus.failure);
+      expect(bare.failure?.kind, LoadFailureKind.unknown, reason: 'no message: still its own failure');
+      expect(homepageStateFromApi(login, 'Alice').failure, isNull);
       expect(homepageStateFromApi(closed, null).status, HomepageStatus.needLogin);
       expect(indexAnswerIsGuest(closed), isFalse);
       expect(ForumHomeApiPage(closed).servedUid, isNull);

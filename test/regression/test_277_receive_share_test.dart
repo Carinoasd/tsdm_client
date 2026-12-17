@@ -214,6 +214,47 @@ void main() {
       await silent.start();
       expect(got, isEmpty);
     });
+
+    // The Android side answered the launch share only from the activity's scope: an activity that went while it copied
+    // the images left the question without an answer, and every later share of the process waited behind it.
+    test('a launch share never answered does not hold the later shares; a late answer is still handled', () async {
+      final answer = Completer<Object?>();
+      messenger.setMockMethodCallHandler(channel, (call) => answer.future);
+      final got = <String?>[];
+      final receiver = ShareReceiver(
+        channel: channel,
+        initialTimeout: const Duration(milliseconds: 50),
+        onShare: (content) async => got.add(content.text),
+      );
+      addTearDown(receiver.dispose);
+      final started = receiver.start();
+      await messenger.handlePlatformMessage(
+        channel.name,
+        codec.encodeMethodCall(const MethodCall('onShare', {'text': 'pushed', 'images': <String>[]})),
+        (_) {},
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(got, isEmpty, reason: 'waits for the launch share a while, to keep the order');
+      await started.timeout(const Duration(seconds: 5));
+      await Future<void>.delayed(Duration.zero);
+      expect(got, ['pushed']);
+
+      answer.complete({'subject': null, 'text': 'late', 'images': <String>[]});
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(got, ['pushed', 'late']);
+    });
+
+    test('the Android side answers the launch share from a scope the activity does not cancel', () {
+      final source = File('android/app/src/main/kotlin/kzs/th000/tsdm_client/MainActivity.kt').readAsStringSync();
+      final handler = source.substring(
+        source.indexOf('if (call.method != ShareIntents.GET_INITIAL_SHARE)'),
+        source.indexOf('// The launch intent was read in onCreate'),
+      );
+      expect(handler, contains('answerScope.launch {'));
+      expect(handler, isNot(contains('updateScope.launch')));
+      final onDestroy = source.substring(source.indexOf('override fun onDestroy()'));
+      expect(onDestroy.substring(0, onDestroy.indexOf('\n    }\n')), isNot(contains('answerScope.cancel')));
+    });
   });
 
   group('D. carried out on the router', () {

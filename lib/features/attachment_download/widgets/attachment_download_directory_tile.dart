@@ -6,7 +6,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tsdm_client/features/attachment_download/utils/download_location.dart';
 import 'package:tsdm_client/features/settings/bloc/settings_bloc.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/models/models.dart';
+import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/section_list_tile.dart';
 
 /// The folder the attachments are downloaded to (Windows, Linux, see [canChooseDownloadDirectory]): its path, a tap
@@ -42,7 +44,19 @@ class _AttachmentDownloadDirectoryTileState extends State<AttachmentDownloadDire
 
   Future<void> _pick(BuildContext context) async {
     final title = context.t.settingsPage.storageSection.attachmentDownloadDirectory;
-    final picked = await FilePicker.platform.getDirectoryPath(dialogTitle: title);
+    final failed = context.t.attachmentDownload.pickDirectoryFailed;
+    final String? picked;
+    try {
+      picked = await FilePicker.platform.getDirectoryPath(dialogTitle: title);
+    } on Object catch (e) {
+      // On Linux the picker runs zenity, kdialog or qarma: a minimal desktop may have none, and the tap did nothing
+      // at all. The type only: the error may name a path under the user's home directory.
+      talker.warning('failed to open the folder picker: ${e.runtimeType}');
+      if (context.mounted) {
+        showSnackBar(context: context, message: failed);
+      }
+      return;
+    }
     if (picked == null || !context.mounted) {
       return;
     }
@@ -62,6 +76,7 @@ class _AttachmentDownloadDirectoryTileState extends State<AttachmentDownloadDire
           ? null
           : IconButton(
               icon: const Icon(Icons.restart_alt),
+              tooltip: context.t.attachmentDownload.restoreDefaultDirectory,
               onPressed: () => context.read<SettingsBloc>().add(
                 const SettingsValueChanged(SettingsKeys.attachmentDownloadDirectory, ''),
               ),

@@ -27,6 +27,7 @@ import 'package:tsdm_client/features/blocking/repository/user_block_repository.d
 import 'package:tsdm_client/features/checkin/bloc/checkin_bloc.dart';
 import 'package:tsdm_client/features/checkin/repository/checkin_repository.dart';
 import 'package:tsdm_client/features/home/cubit/home_cubit.dart';
+import 'package:tsdm_client/features/homepage/bloc/homepage_bloc.dart';
 import 'package:tsdm_client/features/homepage/models/home_block.dart';
 import 'package:tsdm_client/features/homepage/repository/guide_feed.dart';
 import 'package:tsdm_client/features/homepage/view/homepage_page.dart';
@@ -536,6 +537,31 @@ void main() {
       );
       await tester.tapAt(const Offset(5, 5));
       await settle(tester);
+    });
+
+    testWidgets('a failed check of the daily red packet is told, with a retry', (tester) async {
+      await openHomepage(tester);
+      await drain(tester);
+      final card = find.byType(HomeGreetingCard);
+      expect(card, findsOneWidget);
+      final bloc = tester.element(card).read<HomepageBloc>();
+      expect(bloc.state.status, HomepageStatus.success);
+
+      forum.offline = true;
+      bloc.add(const HomepageDailyRedPacketCheckRequested());
+      await settle(tester);
+      final told = find.textContaining(t.homepage.dailyRedPacketCheckFailed(reason: ''));
+      expect(told, findsOneWidget, reason: 'not the same as the forum offering no packet');
+      expect(find.widgetWithText(SnackBarAction, t.general.retry), findsOneWidget);
+
+      // The retry checks again.
+      forum.offline = false;
+      final before = forum.homepage.length;
+      await tester.tap(find.widgetWithText(SnackBarAction, t.general.retry));
+      await settle(tester);
+      expect(forum.homepage.length, greaterThan(before));
+      expect(bloc.state.dailyRedPacketCheckFailure, isNull);
+      await drain(tester);
     });
 
     testWidgets('the default arrangement, the guide asked for', (tester) async {

@@ -73,7 +73,8 @@ final class ProfileRepository with LoggerMixin {
     if (uid != null) {
       targetUrl = '$uidProfilePage$uid';
     } else if (username != null) {
-      targetUrl = '$usernameProfilePage$username';
+      // A forum name may hold `+`, `#`, `?` or `=`: unencoded, `#` starts the fragment and `+` reads as a space.
+      targetUrl = '$usernameProfilePage${Uri.encodeQueryComponent(username)}';
     } else {
       // Fetching logged user profile.
       final settings = getIt.get<SettingsRepository>().currentSettings;

@@ -311,18 +311,76 @@ void main() {
       expect(await r.cached(), isNull);
     });
 
-    test('the sources are fixed files of GitHub, ours first', () {
+    // Every other source is a GitHub host. Where GitHub is unreachable (most readers of this forum) the export could
+    // never get its font, while the release mirror the updater uses was reachable all along.
+    test('GitHub unreachable: the font comes from the release mirror, through a signed url asked each time', () async {
+      final digest = await _sha256(good);
+      final adapter = _MapAdapter({'https://cdn.example.com/signed/f?sign=1': good})
+        ..signed = {'cloudreve://x7L2S3@share/assets-fonts-1/f': 'https://cdn.example.com/signed/f?sign=1'};
+      final r = PdfFontRepository(
+        dio: Dio()..httpClientAdapter = adapter,
+        directory: () async => dir,
+        sources: [
+          PdfFontSource(url: 'https://github.test/f', size: 100, sha256: digest),
+          PdfFontSource.mirrored(mirrorPath: 'assets-fonts-1/f', size: 100, sha256: digest),
+        ],
+      );
+      final file = await r.obtain();
+      expect(file.readAsBytesSync(), good);
+      expect(adapter.asked, [
+        'GET https://github.test/f',
+        'POST https://drive.noire.cc/api/v4/file/url',
+        'GET https://cdn.example.com/signed/f?sign=1',
+      ]);
+    });
+
+    test('a mirror without the file, or serving another one, is passed over like any other source', () async {
+      final digest = await _sha256(good);
+      // Not on the mirror: no signed url.
+      final missing = _MapAdapter({'https://b.test/f': good});
+      final r = PdfFontRepository(
+        dio: Dio()..httpClientAdapter = missing,
+        directory: () async => dir,
+        sources: [
+          PdfFontSource.mirrored(mirrorPath: 'assets-fonts-1/f', size: 100, sha256: digest),
+          PdfFontSource(url: 'https://b.test/f', size: 100, sha256: digest),
+        ],
+      );
+      expect((await r.obtain()).readAsBytesSync(), good);
+      expect(missing.asked, ['POST https://drive.noire.cc/api/v4/file/url', 'GET https://b.test/f']);
+      dir.listSync().forEach((e) => e.deleteSync());
+
+      // Other bytes on the mirror: refused by the hash, nothing kept.
+      final other = _MapAdapter({'https://cdn.example.com/signed/f': List.filled(100, 7)})
+        ..signed = {'cloudreve://x7L2S3@share/assets-fonts-1/f': 'https://cdn.example.com/signed/f'};
+      final r2 = PdfFontRepository(
+        dio: Dio()..httpClientAdapter = other,
+        directory: () async => dir,
+        sources: [PdfFontSource.mirrored(mirrorPath: 'assets-fonts-1/f', size: 100, sha256: digest)],
+      );
+      await expectLater(r2.obtain(), throwsA(isA<PdfFontUnavailableException>()));
+      expect(dir.listSync(), isEmpty);
+    });
+
+    test('the sources are fixed files: ours on GitHub, the same on the mirror, then its origins', () {
       expect(
         pdfFontSources.first.url,
         'https://github.com/Carinoasd/tsdm_client/releases/download/assets-fonts-1/NotoSansSC-Regular.ttf',
       );
-      expect(pdfFontSources.first.sha256, pdfFontSources[1].sha256, reason: 'the same file as the first origin');
-      expect(pdfFontSources.first.size, pdfFontSources[1].size);
-      for (final s in pdfFontSources.skip(1)) {
+      expect(pdfFontSources.first.size, pdfFontSources[2].size);
+      // The mirror keeps the asset in a folder named as the release tag, like the assets of app releases.
+      final mirrored = pdfFontSources[1];
+      expect(mirrored.mirrorPath, 'assets-fonts-1/$pdfFontFileName');
+      expect(mirrored.url, isEmpty);
+      expect(mirrored.sha256, pdfFontSources.first.sha256, reason: 'the same file as the release asset');
+      expect(mirrored.size, pdfFontSources.first.size);
+      expect(pdfFontSources.where((s) => s.mirrorPath != null), [mirrored]);
+      expect(pdfFontSources.first.sha256, pdfFontSources[2].sha256, reason: 'the same file as the first origin');
+      for (final s in pdfFontSources.skip(2)) {
         expect(s.url, startsWith('https://media.githubusercontent.com/media/'));
       }
       for (final s in pdfFontSources) {
-        expect(s.url, endsWith('/$pdfFontFileName'));
+        expect(s.mirrorPath ?? s.url, endsWith('/$pdfFontFileName'));
         expect(s.sha256, matches(RegExp(r'^[0-9a-f]{64}$')));
         expect(s.size, greaterThan(10000000));
       }
@@ -341,11 +399,17 @@ Future<String> _sha256(List<int> data) async {
   }
 }
 
-/// Serves [files] by url, 404 for any other.
+/// Serves [files] by url, 404 for any other, and the signed urls of the release mirror for the files in [signed].
 final class _MapAdapter implements HttpClientAdapter {
   _MapAdapter(this.files);
 
   final Map<String, List<int>> files;
+
+  /// Mirror uri (`cloudreve://<share>@share/<path>`) → the signed url the mirror answers with.
+  Map<String, String> signed = const {};
+
+  /// Every request, as `METHOD url`.
+  final asked = <String>[];
 
   @override
   Future<ResponseBody> fetch(
@@ -353,6 +417,29 @@ final class _MapAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    asked.add('${options.method} ${options.uri}');
+    if (options.method == 'POST' && options.uri.toString() == 'https://drive.noire.cc/api/v4/file/url') {
+      final uris = (options.data as Map<String, dynamic>)['uris'] as List<dynamic>;
+      final url = signed[uris.single];
+      // Cloudreve answers 200 with an error code for a file it does not have.
+      final body = url == null
+          ? {'code': 40016, 'msg': 'not found'}
+          : {
+              'code': 0,
+              'data': {
+                'urls': [
+                  {'url': url},
+                ],
+              },
+            };
+      return ResponseBody.fromString(
+        jsonEncode(body),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
     final data = files[options.uri.toString()];
     if (data == null) {
       return ResponseBody.fromString('', 404);

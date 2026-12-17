@@ -114,7 +114,12 @@ class _RegisterBodyState extends State<_RegisterBody> {
     final sync = context.read<AutoNotificationCubit>();
     for (var times = 10; sync.pause(_pauseReason); times--) {
       await Future<void>.delayed(const Duration(milliseconds: 300));
-      if (times <= 0 || !context.mounted) {
+      if (!context.mounted) {
+        return;
+      }
+      if (times <= 0) {
+        // Told, as the login and the account switch do: the button seemed to do nothing.
+        showSnackBar(context: context, message: context.t.loginPage.syncBusy, clearPrevious: true);
         return;
       }
     }

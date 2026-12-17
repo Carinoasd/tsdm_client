@@ -28,6 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/editor/bloc/emoji_bloc.dart';
 import 'package:tsdm_client/features/editor/repository/editor_repository.dart';
+import 'package:tsdm_client/features/editor/widgets/emoji_bottom_sheet.dart';
 import 'package:tsdm_client/features/editor/widgets/emoji_image.dart';
 import 'package:tsdm_client/features/editor/widgets/emoji_panel.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
@@ -507,6 +508,39 @@ void main() {
         home: Scaffold(body: EmojiPanel(onPicked: (_) {})),
       ),
     );
+
+    testWidgets("the editor's emoji sheet names each emoji by its code, as the panel does", (tester) async {
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) =>
+                    TextButton(onPressed: () => unawaited(showEmojiPicker(context)), child: const Text('open')),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      // The forum's groups come after the tab of the own images.
+      await settle(tester, () => find.text('大肥鱼').evaluate().isNotEmpty);
+      await tester.tap(find.text('大肥鱼'));
+      final fish = find.byKey(const ValueKey('emoji-sheet-group-20'));
+      await settle(tester, () => find.descendant(of: fish, matching: find.byType(InkWell)).evaluate().length == 2);
+      for (final code in ['{:20_984:}', '{:20_1003:}']) {
+        final tip = find.descendant(of: fish, matching: find.byTooltip(code));
+        expect(tip, findsOneWidget);
+        final cell = find.descendant(of: tip, matching: find.byType(InkWell));
+        expect(
+          tester.getSemantics(cell),
+          isSemantics(tooltip: code, isButton: true),
+        );
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      // The image requests and the database streams of the sheet end after it is gone.
+      await settle(tester, () => false, rounds: 5);
+    });
 
     testWidgets('a group whose images all fail shows the retry, and the images after it', (tester) async {
       forum.missing.add('deepseek/');

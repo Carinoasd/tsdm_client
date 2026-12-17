@@ -24,6 +24,7 @@ final class UserMentionState with UserMentionStateMappable {
     required this.friends,
     required this.others,
     required this.keyword,
+    this.friendsUnavailable,
     this.friendsMessage,
     this.recent = const [],
     this.siteSearch = false,
@@ -48,7 +49,10 @@ final class UserMentionState with UserMentionStateMappable {
   /// Keyword the lists are filtered by, trimmed; empty shows everyone.
   final String keyword;
 
-  /// Why the friends list could not be read, see [MentionCandidates.friendsMessage].
+  /// Why the friends list could not be read, see [MentionCandidates.friendsUnavailable].
+  final FriendsUnavailable? friendsUnavailable;
+
+  /// The forum's notice shown instead of the friends list, see [MentionCandidates.friendsMessage].
   final String? friendsMessage;
 
   /// Users mentioned recently, see [MentionCandidates.recent].

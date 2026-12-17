@@ -128,14 +128,25 @@ final class FlutterTtsEngine implements TtsEngine {
     final pending = Completer<TtsOutcome>();
     _pending = pending;
     try {
-      await _tts.speak(text);
+      // Only the plugin's acknowledgement is bounded, not the text: without `awaitSpeakCompletion` every platform
+      // answers at once. On Android an engine that refuses the text gets the call queued until the engine starts
+      // again, unanswered, and neither the completion nor the error handler is called: the reader would wait forever
+      // with no sound.
+      await _tts.speak(text).timeout(speakAcknowledgeTimeout);
     } on Object {
       if (identical(_pending, pending)) {
         _finish(TtsOutcome.failed);
+        // The plugin keeps the unanswered call and runs it when its engine has started (again). A stop asked now
+        // waits behind it while the engine is starting, and cuts that text at once; a text the engine refused stays
+        // queued in the plugin whatever is asked.
+        unawaited(_tts.stop().then<void>((_) {}, onError: (_) {}));
       }
     }
     return pending.future;
   }
+
+  /// How long [speak] waits for the plugin to take the text.
+  static const speakAcknowledgeTimeout = Duration(seconds: 10);
 
   @override
   Future<void> stop() async {

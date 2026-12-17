@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/magic/cubit/magic_center_cubit.dart';
@@ -139,6 +140,32 @@ void main() {
     expect(find.byKey(const ValueKey('magic-result')), findsOneWidget);
     expect(find.text('您用 1 天使币 购买了 1 张猫娘卡'), findsOneWidget);
     expect(h.gets.length, 4, reason: 'both lists are read again after the buy');
+  });
+
+  testWidgets('the count buttons are named and a screen reader is told the new count', (tester) async {
+    final announced = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, (
+      message,
+    ) async {
+      final data = (message as Map<Object?, Object?>)['data']! as Map<Object?, Object?>;
+      if (data['message'] case final String text) announced.add(text);
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<dynamic>(
+        SystemChannels.accessibility,
+        null,
+      ),
+    );
+    final h = _Harness();
+    await _pump(tester, h.cubit);
+    await _tap(tester, find.byKey(const ValueKey('magic-buy-prankmagic:pkcat')));
+    final tr = t.magicCenter;
+    expect(find.byTooltip(tr.countLess), findsOneWidget);
+    expect(find.byTooltip(tr.countMore), findsOneWidget);
+    await _tap(tester, find.byTooltip(tr.countMore));
+    expect(announced, [t.general.labelValue(label: tr.fieldCount, value: '2')]);
+    await _tap(tester, find.byTooltip(tr.countLess));
+    expect(announced.last, t.general.labelValue(label: tr.fieldCount, value: '1'));
   });
 
   testWidgets('using the sofa card turns a pasted thread link into its id', (tester) async {

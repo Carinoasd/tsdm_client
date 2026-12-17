@@ -957,6 +957,10 @@ void main() {
     });
 
     test('the homepage and the topics tab loading together: one lean request, one for the panel', () async {
+      // The cookie of the account in use names the viewer, as in the app: the homepage shows the page (its avatar
+      // request failing does not fail it) and records the account it was served to, which must change no session.
+      await getIt.unregister<CookieProvider>();
+      getIt.registerSingleton<CookieProvider>(CookieProvider(_viewer, {}));
       final homepage = HomepageBloc(
         forumHomeRepository: forumHome,
         profileRepository: ProfileRepository(),

@@ -94,12 +94,12 @@ jobs:
           mv bundle tsdm_client
           popd
       - name: Pack Linux tarball
-        uses: thedoctor0/zip-release@master
-        with:
-          type: "tar"
-          filename: tsdm_client-linux.tar.gz
-          directory: build/linux/x64/release/
-          path: tsdm_client
+        # Plain tar, not a third-party action on a moving branch running with this job's token and the signing key
+        # written to the runner: the same gzip tarball, tsdm_client/ at its root.
+        working-directory: build/linux/x64/release
+        run: |
+          tar -czf tsdm_client-linux.tar.gz tsdm_client
+          tar -tzf tsdm_client-linux.tar.gz tsdm_client/tsdm_client > /dev/null
       - name: Release Linux artifacts
         uses: ncipollo/release-action@v1
         with:
@@ -281,12 +281,17 @@ jobs:
           Rename-Item Release tsdm_client
           cd ../../../../
       - name: Pack Windows tarball
-        uses: thedoctor0/zip-release@master
-        with:
-          type: "zip"
-          filename: tsdm_client-windows.zip
-          directory: build/windows/x64/runner
-          path: tsdm_client
+        # The image's 7-Zip, not a third-party action on a moving branch running with this job's token and the signing
+        # key written to the runner: the same zip, tsdm_client\ at its root, hidden files included (Compress-Archive
+        # leaves them out). The image has no unzip: 7z lists it.
+        shell: pwsh
+        working-directory: build/windows/x64/runner
+        run: |
+          7z a -tzip tsdm_client-windows.zip tsdm_client
+          if ($LASTEXITCODE -ne 0) { throw "7z a failed: $LASTEXITCODE" }
+          $listed = 7z l -ba tsdm_client-windows.zip
+          if ($LASTEXITCODE -ne 0) { throw "7z l failed: $LASTEXITCODE" }
+          if (-not ($listed -match 'tsdm_client[\\/]tsdm_client\.exe$')) { throw 'tsdm_client.exe is not in the zip' }
       - name: Release Windows artifacts
         uses: ncipollo/release-action@v1
         with:

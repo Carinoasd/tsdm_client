@@ -234,6 +234,16 @@ class StorageProvider with LoggerMixin {
     return deleted;
   }
 
+  /// Settings name of the drafts account [uid] held after its last cross-device sync of them
+  /// (`SyncLocalStore.draftsSeen`): a draft named there and missing on this device is taken as deleted here.
+  static String syncDraftsSeenKey(int uid) => 'sync.draftsSeen.$uid';
+
+  /// Settings name of the cross-device sync document the forum held for account [uid] (`SyncLocalStore.lastSynced`).
+  static String syncLastDocumentKey(int uid) => 'sync.lastDocument.$uid';
+
+  /// Settings name of the `updated` of the document of [syncLastDocumentKey].
+  static String syncLastUpdatedKey(int uid) => 'sync.lastUpdated.$uid';
+
   /// Settings name of the time account [uid] was last polled for notifications (`NotificationPollSlot`).
   static String notificationPolledAtKey(int uid) => 'notificationPolledAt.$uid';
 
@@ -296,15 +306,43 @@ class StorageProvider with LoggerMixin {
   /// pages, the times it was polled for notifications, the threads it follows, the forums and keywords it watches
   /// (`ForumWatchStore`), the pages saved for the next start ([SavedAnswerStore]), the drafts its editors kept
   /// ([LocalDraftStore]), what it sent last with the forms plugin's forms ([FormPostLastValuesStore]), the time it
-  /// spent reading, the places inside long floors where it stopped reading ([readingPlacesKey]), its floor bookmarks
-  /// ([FloorBookmarkStore]) and what its own notification of the auto sync was last posted for
-  /// ([localNoticePostedKey]).
+  /// spent reading, the places inside long floors where it stopped reading ([readingPlacesKey]), what the cross-device
+  /// sync knew of it ([syncDraftsSeenKey], [syncLastDocumentKey], [syncLastUpdatedKey]), its floor bookmarks
+  /// ([FloorBookmarkStore]), what its own notification of the auto sync was last posted for
+  /// ([localNoticePostedKey]), the threads it visited and its stored notices, personal and broadcast messages.
+  ///
+  /// The rows go in one transaction ([deleteCookiesByUids] runs [_deleteAccountRows] in the one of its batch): the
+  /// visit history and the notification pages list every account's rows, so a removal that stopped half way would
+  /// leave what the removed account read or was sent there (a forgotten PIN removes every account and unlocks the
+  /// app).
   Future<void> _deleteAccountMarks(int uid) async {
+    _forgetAccountInStores(uid);
+    await _db.transaction(() => _deleteAccountRows(uid));
+  }
+
+  /// The part of [_deleteAccountMarks] kept outside the database: the stores forget the account at once, before any
+  /// transaction, as whatever their listeners start must not run in the transaction's zone.
+  void _forgetAccountInStores(int uid) {
     _wroteCookieOf(uid);
+    _removedAccounts.add(uid);
     // The pages saved to show at the next start (the homepage, the guide) were served to the account.
     SavedAnswerStore.app?.forget(uid);
     LocalDraftStore.app?.forget(uid);
     FormPostLastValuesStore.app?.forget(uid);
+    // The floor bookmarks (and the sync's records of the removed ones) and the list of its attachment downloads (the
+    // files stay where they were saved): the stores forget them at once, their rows go with [_deleteAccountRows].
+    FloorBookmarkStore.app?.forget(uid);
+    AttachmentDownloadManager.app?.forget(uid);
+  }
+
+  /// The database part of [_deleteAccountMarks], run in a transaction (that one's, or the batch's of
+  /// [deleteCookiesByUids]).
+  Future<void> _deleteAccountRows(int uid) async {
+    await ThreadVisitHistoryDao(_db).deleteByUidOrTid(uid: uid);
+    final notifications = NotificationDao(_db);
+    await notifications.deleteNoticeByUid(uid);
+    await notifications.deletePersonalMessageByUid(uid);
+    await notifications.deleteBroadcastMessageByUid(uid);
     await RepliedThreadDao(_db).deleteByUid(uid);
     await ReadLaterDao(_db).deleteByUid(uid);
     await OfflineThreadDao(_db).deleteByUid(uid);
@@ -320,15 +358,18 @@ class StorageProvider with LoggerMixin {
     await settings.deleteByName(forumWatchStateKey(uid));
     await settings.deleteByName(forumWatchCheckedAtKey(uid));
     await settings.deleteByName(readingPlacesKey(uid));
+    // What the cross-device sync knew of the account: its drafts are gone with it (LocalDraftStore.forget above), and
+    // drafts it saw that this device no longer holds are sent as deleted. Kept, the account logged in again would
+    // delete every draft of its other devices at its first sync.
+    await settings.deleteByName(syncDraftsSeenKey(uid));
+    await settings.deleteByName(syncLastDocumentKey(uid));
+    await settings.deleteByName(syncLastUpdatedKey(uid));
     // The row of the shared id stays: it names whichever account was announced last, and reading it before a delete
     // would race with the background message service writing it.
     await settings.deleteByName(localNoticePostedKey(localNoticeIdOf(uid)));
-    // The floor bookmarks (and the sync's records of the removed ones): the store forgets them at once (a write it has
-    // queued waits for this transaction), the row goes here.
-    FloorBookmarkStore.app?.forget(uid);
+    // A write the floor bookmark store had queued waits for this transaction and is dropped (the store forgot the
+    // account above).
     await settings.deleteByName(FloorBookmarkStore.rowKeyOf(uid));
-    // The list of its attachment downloads (the files stay where they were saved).
-    AttachmentDownloadManager.app?.forget(uid);
     await settings.deleteByName(AttachmentDownloadStore.rowKeyOf(uid));
   }
 
@@ -339,6 +380,18 @@ class StorageProvider with LoggerMixin {
   /// The cache only follows this provider's own writes. Another isolate on the same database (the app while the
   /// Android background message service fetches, #80) removes an account without this provider noticing.
   Future<bool> hasCookieOfUid(int uid) async => await CookieDao(_db).selectCookieByUid(uid) != null;
+
+  /// The accounts removed from this device through this provider since the app started.
+  final _removedAccounts = <int>{};
+
+  /// Whether the account [uid] was removed from this device and is not stored again: a fetch of it that was on the way
+  /// during the removal must not bring back the rows that went with it (`persistFetchedNotification`).
+  ///
+  /// Only an account this provider removed counts, not one that was never stored (an unknown uid is no removal). The
+  /// account is marked before the transaction that deletes its rows, so a caller asking inside [exclusively] sees
+  /// either the rows still there (deleted by that transaction after) or the mark. Stored again (a login, a backup
+  /// brought back) it counts as not removed, read from the database.
+  Future<bool> wasAccountRemoved(int uid) async => _removedAccounts.contains(uid) && !await hasCookieOfUid(uid);
 
   /// The [Cookie] of [uid] read from the database, not the cache; null when the account is not stored.
   ///
@@ -533,12 +586,14 @@ class StorageProvider with LoggerMixin {
     }
     targets.forEach(_wroteCookieOf);
     _cookieCache.removeWhere((e, _) => targets.contains(e.uid));
+    // Before the transaction, as in a single removal ([_deleteAccountMarks]): not in its zone.
+    targets.forEach(_forgetAccountInStores);
     final dao = CookieDao(_db);
     return _db.transaction(() async {
       var deleted = 0;
       for (final uid in targets) {
         deleted += await dao.deleteCookieByUid(uid);
-        await _deleteAccountMarks(uid);
+        await _deleteAccountRows(uid);
       }
       return deleted;
     });
@@ -1536,9 +1591,9 @@ class StorageProvider with LoggerMixin {
       });
 
   /// Mark a broadcast message as [read].
-  AsyncVoidEither markBroadcastMessageAsRead({required int uid, required int timestamp, required bool read}) =>
+  AsyncVoidEither markBroadcastMessageAsRead({required int uid, required int pmid, required bool read}) =>
       AsyncVoidEither(() async {
-        await NotificationDao(_db).markBroadcastMessageAsRead(uid: uid, timestamp: timestamp, read: read);
+        await NotificationDao(_db).markBroadcastMessageAsRead(uid: uid, pmid: pmid, read: read);
         return rightVoid();
       });
 

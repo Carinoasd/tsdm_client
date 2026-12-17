@@ -48,6 +48,7 @@ class FriendPickerSheet extends StatefulWidget {
 
 class _FriendPickerSheetState extends State<FriendPickerSheet> {
   List<Friend>? _friends;
+  FriendsUnavailable? _unavailable;
   String? _message;
   var _failed = false;
   var _keyword = '';
@@ -62,6 +63,7 @@ class _FriendPickerSheetState extends State<FriendPickerSheet> {
     setState(() {
       _friends = null;
       _failed = false;
+      _unavailable = null;
       _message = null;
     });
     final result = await widget.repository.loadCandidates(selfUid: widget.selfUid, force: force).run();
@@ -74,6 +76,7 @@ class _FriendPickerSheetState extends State<FriendPickerSheet> {
           _failed = true;
         case Right(:final value):
           _friends = value.friends;
+          _unavailable = value.friendsUnavailable;
           _message = value.friendsMessage;
       }
     });
@@ -101,7 +104,7 @@ class _FriendPickerSheetState extends State<FriendPickerSheet> {
     } else if (friends.isEmpty) {
       body = AppStateView(
         icon: Icons.people_outline,
-        message: _message != null ? tr.friendsUnavailable(message: _message!) : tr.noFriends,
+        message: friendsUnavailableText(context, _unavailable, _message) ?? tr.noFriends,
       );
     } else if (visible!.isEmpty) {
       body = AppStateView(icon: Icons.search_off_outlined, message: tr.noMatch);

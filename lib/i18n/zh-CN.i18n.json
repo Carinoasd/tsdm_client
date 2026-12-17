@@ -42,6 +42,7 @@
     "maxChoices": "最多可选",
     "maxChoicesHelper": "1 为单选；多选时最多可设为选项数量",
     "expiry": "期限（天）",
+    "expiryRestore": "恢复论坛原本的期限",
     "expiryHelper": "留空或填 0 表示不限期；天数由论坛服务器从发送时起算",
     "visibleAfterVote": "投票后才能查看结果",
     "publicVoters": "公开投票参与人",
@@ -171,6 +172,10 @@
     "quoted": "「$text」",
     "withNote": "$text（$note）",
     "quotedSeparator": ""
+  },
+  "obscureListTile": {
+    "show": "显示内容",
+    "hide": "隐藏内容"
   },
   "loadState": {
     "loading": "正在加载…",
@@ -346,6 +351,7 @@
     "forumActivity": "论坛动态",
     "guideTitle": "论坛导读",
     "tools": "我的工具",
+    "dailyRedPacketCheckFailed": "检查今日红包失败：${reason}",
     "supportNote": "完全自愿，不支持也能使用全部功能",
     "guest": {
       "title": "登录看更多",
@@ -761,6 +767,8 @@
       "log": "日志",
       "selectOneCache": "需要至少选择一项缓存",
       "clearSuccess": "清除成功",
+      "clearFailed": "部分选中的缓存没能清除，请再试一次",
+      "calculateFailed": "无法计算缓存大小",
       "offlineThreadsCache": "离线帖子",
       "scheduledCleaning": {
         "title": "自动清理图片",
@@ -844,6 +852,7 @@
         "successWithAccounts": "导入完成，账号登录数据已恢复。应用将关闭，重新打开即生效。",
         "restored": "导入失败，已还原原有数据。应用将关闭。",
         "replaceFailed": "导入失败，且无法还原原有数据；请重新打开应用，必要时重新导入备份。",
+        "notReplaced": "导入失败，原有数据尚未被替换，仍保持原样。应用将关闭。",
         "problem": {
           "unreadable": "文件无法读取",
           "notSqlite": "不是 SQLite 数据库文件",
@@ -1048,6 +1057,7 @@
     "usernameEmpty": "用户名不能为空",
     "password": "密码",
     "passwordEmpty": "密码不能为空",
+    "syncBusy": "正在同步通知，请稍后再试",
     "showPassword": "显示密码",
     "hidePassword": "隐藏密码",
     "answer": "安全问题的答案",
@@ -1067,6 +1077,7 @@
     "loginFailed": "登录失败",
     "failedToGetLoginHash": "获取登录值失败: $err",
     "failedToGetCaptcha": "获取验证码失败: $err",
+    "refreshCaptcha": "换一张验证码",
     "failedToGetFormHash": "获取表格哈希失败",
     "hashValueNotFound": "找不到hash",
     "preparingLogin": "准备登录",
@@ -1301,7 +1312,8 @@
       "pickTitle": "选择好友",
       "message": "分享帖子：${title}\n${url}",
       "sent": "已发送给 ${name}",
-      "failed": "发送失败：${err}"
+      "failed": "发送失败：${err}",
+      "failedNoReason": "发送失败"
     },
     "pageDivider": "第 ${page: int} 页",
     "loadingPage": "正在加载第 ${page: int} 页…",
@@ -1582,7 +1594,10 @@
     "savedCount": "已保存",
     "skippedCount": "已略过",
     "overLimitCount": "超出保存上限",
-    "failedCount": "失败"
+    "failedCount": "失败",
+    "removeTitle": "删除离线副本",
+    "removeMessage": "「$title」保存的所有页面都会删除，没有网络时无法再载入",
+    "removeFailed": "无法删除「$title」的离线副本"
   },
   "friendPage": {
     "title": "好友",
@@ -1716,6 +1731,7 @@
     "commentsTitle": "评论",
     "comment": "发表评论",
     "rated": "已评 $rate 星",
+    "rateStars": "评 $rate 星",
     "removeThread": "移出淘专辑",
     "removeConfirm": "将「$subject」移出淘专辑？",
     "reason": "淘帖理由：$reason",
@@ -1732,6 +1748,7 @@
     "description": "给 $username 在 $floor 楼的帖子评分",
     "descriptionNoFloor": "给 $username 的帖子评分",
     "reason": "理由",
+    "pickReason": "选择预设理由",
     "success": "评分成功",
     "noticeAuthor": "通知作者",
     "noticeAuthorForced": "论坛设置为总是通知作者",
@@ -1955,6 +1972,7 @@
       "userFields": "报名需要填写",
       "extFields": "扩展资料项（每行一项）",
       "required": "请先设置活动",
+      "clearTime": "清除时间",
       "issue": {
         "classRequired": "请填写活动类别",
         "startRequired": "请选择开始时间",
@@ -2038,7 +2056,9 @@
     "percent": "${value: int}%",
     "failedTapToRetry": "加载失败，点击重试",
     "tapToLoad": "点击加载图片",
-    "loadFloorImages": "加载本楼全部"
+    "loadFloorImages": "加载本楼全部",
+    "semanticImage": "图片",
+    "semanticLinkedImage": "图片链接"
   },
   "forumCard": {
     "links": "链接",
@@ -2292,6 +2312,7 @@
     "cancel": "取消",
     "progress": "正在读取第 ${page: int} / ${total: int} 页",
     "failed": "导出失败",
+    "needLogin": "导出中止：请重新登录后再试",
     "saved": "已保存至 ${filePath: String}",
     "labelFold": "[折叠]",
     "labelHidden": "[隐藏]",
@@ -2399,6 +2420,7 @@
     "typeLink": "链接",
     "startDate": "起始日期",
     "endDate": "结束日期",
+    "clearDate": "清除日期",
     "content": "内容",
     "announcementsEmpty": "没有公告",
     "newAnnouncement": "添加公告",
@@ -2622,6 +2644,7 @@
       "width": "宽度",
       "height": "高度",
       "errorInvalidNumber": "无效的数字",
+      "errorTooLarge": "不能超过 $max：论坛会把更大的尺寸显示成代码，而不是图片",
       "autoFillSize": "自动填写大小",
       "autoFillSizeDetail": "填写图片的实际大小",
       "auto": "自动",
@@ -2643,6 +2666,9 @@
       "others": "其他 @ 名单",
       "useTyped": "提醒「${name}」",
       "friendsUnavailable": "无法读取好友列表：${message}",
+      "friendsNeedLogin": "登录后才能读取好友列表",
+      "friendsLoadFailed": "好友列表读取失败",
+      "suggestionsShown": "${count} 个提及建议",
       "recent": "最近 @ 过",
       "siteSearch": "全站搜索",
       "noSearchResult": "全站没有找到「${name}」"
@@ -2817,6 +2843,8 @@
     "clipboard": "剪贴板",
     "editFirst": "编辑后上传",
     "noClipboardImage": "剪贴板里没有图片",
+    "pickFailed": "无法打开图片选择器，请稍后再试",
+    "cameraDenied": "没有使用相机的权限，请在系统设置中允许",
     "edit": {
       "title": "编辑图片",
       "skip": "跳过",
@@ -2828,7 +2856,8 @@
       "free": "自由",
       "original": "原图",
       "quality": "质量",
-      "failed": "无法读取这张图片"
+      "failed": "无法读取这张图片",
+      "tooLarge": "这张图片太大，无法编辑。点“跳过”会按原图上传"
     },
     "settings": {
       "title": "发帖",
@@ -3153,7 +3182,8 @@
     "editPageOverride": "覆盖同名的回复模板",
     "editPageTemplateAdded": "回复模板已保存",
     "editPageNameNotEmpty": "名称不能为空",
-    "editPageSaveTemplate": "保存模板"
+    "editPageSaveTemplate": "保存模板",
+    "editPageSaveFailed": "回复模板保存失败，请稍后再试"
   },
   "copyDialog": {
     "copyTitle": "复制内容",
@@ -3241,6 +3271,7 @@
   "pokemon": {
     "title": "宠物中心",
     "refresh": "刷新",
+    "clearSearch": "清除搜索",
     "openBrowser": "在浏览器打开",
     "loginRequired": "登录已失效，请重新登录。",
     "failedToLoad": "加载失败",
@@ -3536,6 +3567,8 @@
     "fieldUser": "用户名",
     "fieldNewName": "新用户名",
     "fieldCount": "数量",
+    "countLess": "减少一个",
+    "countMore": "增加一个",
     "required": "请填写",
     "bought": "已购买“${name}”",
     "used": "已使用“${name}”",
@@ -4196,6 +4229,8 @@
       "soldOut": "已售完",
       "seller": "卖家",
       "quantity": "数量",
+      "quantityLess": "减少一件",
+      "quantityMore": "增加一件",
       "message": "留言",
       "next": "下一步",
       "confirmTitle": "确认购买",
@@ -4253,6 +4288,7 @@
     "delete": "删除",
     "deleted": "草稿已删除",
     "undo": "撤销",
+    "writeFailed": "草稿无法保存到这台设备上（存储空间已满或无法写入），关闭应用后会丢失，请先复制写好的内容。",
     "copy": "复制内容",
     "open": "前往",
     "older": "较早的版本",
@@ -4771,7 +4807,10 @@
     "openFailed": "没有可以打开此文件的应用",
     "otherAccount": "这个下载属于切换前的账号，切回该账号才能重试或购买。",
     "actionFailed": "无法完成「$action」",
-    "threadFallback": "帖子 $tid"
+    "threadFallback": "帖子 $tid",
+    "restoreDefaultDirectory": "恢复默认文件夹",
+    "pickDirectoryFailed": "无法在此系统上打开文件夹选择器",
+    "saveAsTooLarge": "「$name」大小 $size，太大无法在这里另存，请用「分享」交给其他应用保存"
   },
   "adminTools": {
     "credit": "积分奖惩",
@@ -4809,6 +4848,8 @@
     "mainGroup": "主用户组",
     "adminLevel": "关联管理组",
     "expiry": "有效期",
+    "pickDate": "选择日期",
+    "clearDate": "清除日期",
     "expGroup": "到期后的用户组",
     "expAdmin": "到期后的管理级别",
     "extGroups": "扩展用户组",

@@ -2,21 +2,22 @@ name: Android browser routing
 on:
   pull_request:
     paths:
-      - 'android/app/src/main/kotlin/**/Browser*.kt'
-      - 'android/app/src/test/kotlin/**/Browser*Test.kt'
-      - 'android/app/src/main/kotlin/**/HttpClient.kt'
-      - 'android/app/src/main/kotlin/**/MainActivity.kt'
-      - 'android/app/src/test/kotlin/**/HttpClientTest.kt'
-      - 'android/app/src/main/kotlin/**/Update*.kt'
-      - 'android/app/src/test/kotlin/**/Update*Test.kt'
-      - 'android/app/src/main/kotlin/**/InteractiveHtml*.kt'
-      - 'android/app/src/test/kotlin/**/InteractiveHtml*Test.kt'
-      - 'android/app/src/main/res/xml/update_file_paths.xml'
-      - 'lib/features/update/**'
+      # Every Kotlin source and test: the app-unit-tests job compiles all of them.
+      - 'android/app/src/main/kotlin/**'
+      - 'android/app/src/test/kotlin/**'
+      - 'android/app/src/main/res/**'
+      - 'android/app/src/main/AndroidManifest.xml'
       - 'android/app/build.gradle'
+      - 'android/build.gradle'
+      - 'android/settings.gradle'
+      - 'android/gradle.properties'
+      - 'pubspec.lock'
+      # The app job builds the Dart code and every plugin's Android project, flutter_avif's from its submodule.
+      - 'pubspec.yaml'
+      - 'packages/flutter_avif'
+      - 'lib/features/update/**'
       - 'lib/features/bank/**'
       - 'lib/shared/providers/net_client_provider/**'
-      - 'android/app/src/main/AndroidManifest.xml'
       - 'scripts/browser-routing-tests/**'
       - 'scripts/ci_maven_central_mirror.gradle'
       - '.github/workflows/browser_routing_test.yml'
@@ -25,25 +26,28 @@ on:
     # workflow that ran on pull requests alone started from an empty cache every time. Same paths as pull_request.
     branches: [master]
     paths:
-      - 'android/app/src/main/kotlin/**/Browser*.kt'
-      - 'android/app/src/test/kotlin/**/Browser*Test.kt'
-      - 'android/app/src/main/kotlin/**/HttpClient.kt'
-      - 'android/app/src/main/kotlin/**/MainActivity.kt'
-      - 'android/app/src/test/kotlin/**/HttpClientTest.kt'
-      - 'android/app/src/main/kotlin/**/Update*.kt'
-      - 'android/app/src/test/kotlin/**/Update*Test.kt'
-      - 'android/app/src/main/kotlin/**/InteractiveHtml*.kt'
-      - 'android/app/src/test/kotlin/**/InteractiveHtml*Test.kt'
-      - 'android/app/src/main/res/xml/update_file_paths.xml'
-      - 'lib/features/update/**'
+      # Every Kotlin source and test: the app-unit-tests job compiles all of them.
+      - 'android/app/src/main/kotlin/**'
+      - 'android/app/src/test/kotlin/**'
+      - 'android/app/src/main/res/**'
+      - 'android/app/src/main/AndroidManifest.xml'
       - 'android/app/build.gradle'
+      - 'android/build.gradle'
+      - 'android/settings.gradle'
+      - 'android/gradle.properties'
+      - 'pubspec.lock'
+      # The app job builds the Dart code and every plugin's Android project, flutter_avif's from its submodule.
+      - 'pubspec.yaml'
+      - 'packages/flutter_avif'
+      - 'lib/features/update/**'
       - 'lib/features/bank/**'
       - 'lib/shared/providers/net_client_provider/**'
-      - 'android/app/src/main/AndroidManifest.xml'
       - 'scripts/browser-routing-tests/**'
       - 'scripts/ci_maven_central_mirror.gradle'
       - '.github/workflows/browser_routing_test.yml'
   workflow_dispatch:
+env:
+  CI_FLUTTER_VERSION: "3.41.9"
 jobs:
   browser-tests:
     # Pinned with every Ubuntu job: on 26.04 tray_manager's app_indicator_new is deprecated and -Werror fails the Linux desktop build; bump all together once tray_manager stops using it.
@@ -62,7 +66,7 @@ jobs:
         run: |
           mkdir -p ~/.gradle/init.d
           cp scripts/ci_maven_central_mirror.gradle ~/.gradle/init.d/
-      - name: Test native browser routing, bank transport and APK installer
+      - name: Test native browser routing, bank transport, APK installer, keyboards and shares
         working-directory: scripts/browser-routing-tests
         run: gradle testDebugUnitTest --no-daemon
       - uses: actions/upload-artifact@v4
@@ -70,4 +74,51 @@ jobs:
         with:
           name: browser-routing-test-reports
           path: scripts/browser-routing-tests/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: ignore
+  app-unit-tests:
+    # The Kotlin tests whose classes use Flutter's embedding (the shortcuts channel, pinned shortcuts and the app icon,
+    # which moves them), a Flutter plugin (the background service the guard restarts) or the app's resources do not
+    # compile in scripts/browser-routing-tests: they run in the app's own Gradle project. That project needs Flutter
+    # (its Gradle plugin, the plugins' Android projects, and the Dart build its resources task depends on), so the
+    # generated Dart code too. They also ran in test_build's Build Android, which pull requests never run.
+    name: Android app unit tests
+    # Pinned with every Ubuntu job: on 26.04 tray_manager's app_indicator_new is deprecated and -Werror fails the Linux desktop build; bump all together once tray_manager stops using it.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.CI_FLUTTER_VERSION }}
+          cache: true
+      - name: Precompile
+        run: |
+          git submodule update --init --recursive --force
+          flutter pub get
+          dart ./Makefile.dart
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Maven Central through Google's mirror
+        # Maven Central answers 429 once a runner's IP has made too many requests; see the script's header.
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp scripts/ci_maven_central_mirror.gradle ~/.gradle/init.d/
+      - name: Test background sync guard, shortcuts, pinned shortcuts and app icon
+        # Debug: the Dart build the resources wait for is a kernel, not the release AOT of every ABI.
+        working-directory: android
+        run: >-
+          gradle :app:testDebugUnitTest --no-daemon
+          --tests kzs.th000.tsdm_client.BackgroundSyncGuardTest
+          --tests kzs.th000.tsdm_client.ShortcutsHandlerTest
+          --tests kzs.th000.tsdm_client.PinnedShortcutsTest
+          --tests kzs.th000.tsdm_client.AppIconSwitcherTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-app-unit-test-reports
+          path: build/app/test-results/testDebugUnitTest/*.xml
           if-no-files-found: ignore

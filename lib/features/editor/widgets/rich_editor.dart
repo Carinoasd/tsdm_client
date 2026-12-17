@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bbcode_editor/flutter_bbcode_editor.dart';
+import 'package:flutter_quill/flutter_quill.dart' show QuillRawEditorState;
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/editor/utils/ime_composition_guard.dart';
@@ -16,6 +20,7 @@ import 'package:tsdm_client/features/editor/widgets/image_dialog.dart';
 import 'package:tsdm_client/features/editor/widgets/mention_picker.dart';
 import 'package:tsdm_client/features/editor/widgets/mention_suggestion_bar.dart';
 import 'package:tsdm_client/features/editor/widgets/url_dialog.dart';
+import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/widgets/cached_image/cached_image.dart';
 
 /// Wrapped bbcode editor.
@@ -23,7 +28,9 @@ import 'package:tsdm_client/widgets/cached_image/cached_image.dart';
 /// Besides the picker callbacks, an editable editor with a focus node gets the typed `@` trigger: typing `@` at the
 /// start of the text or after whitespace opens the mention picker sheet, see [MentionTrigger]. Under a
 /// [MentionSuggestionsScope] with authors to suggest (the thread page), the typed `@` shows them in a bar over the
-/// editor instead, filtered by what is typed on, see [MentionSuggester]; the sheet stays a toolbar button away.
+/// editor instead, filtered by what is typed on, see [MentionSuggester]; the sheet stays a toolbar button away. While
+/// that bar shows, Up and Down move its highlighted row, Enter and Tab pick it and Escape closes the bar; a screen
+/// reader is told how many there are.
 class RichEditor extends StatefulWidget {
   /// Constructor.
   const RichEditor({
@@ -101,12 +108,18 @@ class _RichEditorState extends State<RichEditor> {
   /// Rows of the bar at most.
   static const _barMaxRows = 4;
 
+  /// Rows of the open bar last told to a screen reader; 0 while closed.
+  int _announcedCount = 0;
+
   @override
   void initState() {
     super.initState();
     _attachImeGuard();
     _attachTrigger();
     _suggestionPortal.show();
+    // Ahead of the focus tree: the editor's own keys (the caret moves with Up and Down, Tab indents, Escape hides the
+    // toolbar) sit on its focus node and would otherwise take the keys first.
+    FocusManager.instance.addEarlyKeyEventHandler(_onSuggestionKey);
   }
 
   @override
@@ -136,6 +149,7 @@ class _RichEditorState extends State<RichEditor> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_onSuggestionKey);
     _imeGuard?.dispose();
     _trigger?.dispose();
     _suggester?.dispose();
@@ -163,9 +177,78 @@ class _RichEditorState extends State<RichEditor> {
       return;
     }
     _trigger = MentionTrigger(controller: widget.controller, focusNode: focusNode, pick: _pickMention)..attach();
+    _announcedCount = 0;
     _suggester = MentionSuggester(controller: widget.controller, focusNode: focusNode)
       ..suggestions = _scopeSuggestions
+      ..addListener(_announceSuggestions)
       ..attach();
+  }
+
+  /// Tell a screen reader the bar opened, and how many rows it has whenever that changes; the bar is in the overlay
+  /// and the focus stays in the editor, so it would go unnoticed.
+  void _announceSuggestions() {
+    final count = _suggester?.visible.length ?? 0;
+    if (count == _announcedCount) {
+      return;
+    }
+    _announcedCount = count;
+    if (count == 0 || !mounted) {
+      return;
+    }
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        // The app-wide translations: the editor may be built without a TranslationProvider above (tests).
+        t.bbcodeEditor.userMention.suggestionsShown(count: count),
+        Directionality.of(context),
+      ),
+    );
+  }
+
+  /// The keys of the open suggestion bar while the editor has the focus: Up and Down move the highlighted row, Enter
+  /// and Tab pick it, Escape closes the bar keeping the text.
+  ///
+  /// Everything else, and every key while the bar is closed, goes on to the editor as before: a plain Enter still
+  /// starts a new line then. Keys with a modifier held are left alone (Ctrl+Enter sends), and so are the keys while
+  /// an input method composes, which needs Enter to confirm its text.
+  KeyEventResult _onSuggestionKey(KeyEvent event) {
+    final suggester = _suggester;
+    final focusNode = widget.editorFocusNode;
+    if (suggester == null || !suggester.isOpen || focusNode == null || !focusNode.hasFocus) {
+      return KeyEventResult.ignored;
+    }
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed || keyboard.isAltPressed || keyboard.isMetaPressed || keyboard.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    final composing = focusNode.context
+        ?.findAncestorStateOfType<QuillRawEditorState>()
+        ?.currentTextEditingValue
+        ?.composing;
+    if (composing != null && composing.isValid && !composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowDown) {
+      suggester.moveHighlight(1);
+    } else if (key == LogicalKeyboardKey.arrowUp) {
+      suggester.moveHighlight(-1);
+    } else if (event is KeyRepeatEvent) {
+      // Only the arrows repeat; a held Enter picks once, on the key going down.
+      return KeyEventResult.ignored;
+    } else if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.tab) {
+      suggester.pickHighlighted();
+    } else if (key == LogicalKeyboardKey.escape) {
+      suggester.dismiss();
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
   }
 
   /// The editor changed size (the reply bar grew into the page, the keyboard came): the open bar follows once the
@@ -329,7 +412,9 @@ class _RichEditorState extends State<RichEditor> {
       // TODO: Implement imageBuilder in editor package.
       // imageBuilder: (String url) => CachedImageProvider(url, context),
       urlLauncher: (url) async => context.dispatchAsUrl(url),
-      userMentionHandler: (username) => context.dispatchAsUrl('$usernameProfilePage$username'),
+      // A forum name may hold `+`, `#`, `?` or `=`: unencoded, `#` starts the fragment and `+` reads as a space.
+      userMentionHandler: (username) =>
+          context.dispatchAsUrl('$usernameProfilePage${Uri.encodeQueryComponent(username)}'),
       emojiPicker: (context) async => showEmojiPicker(context),
       colorPicker: (context, initialColor) async => showColorPicker(context, initialColor, PickerType.foreground),
       backgroundColorPicker: (context, initialColor) async =>

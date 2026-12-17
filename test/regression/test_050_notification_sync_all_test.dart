@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -123,6 +124,24 @@ final class _ScriptedAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+/// Holds every request until [gate] completes, then answers 500: a poll that stays in flight as long as a test needs.
+final class _GatedAdapter extends _ScriptedAdapter {
+  _GatedAdapter() : super(notice: [], pm: [], bm: []);
+
+  final gate = Completer<void>();
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add((options.uri.path, options.headers['cookie'] as String?));
+    await gate.future;
+    return ResponseBody.fromString('', 500);
+  }
 }
 
 /// Storage whose per-uid save throws for [failingUid] (a database error in the middle of a run) and whose account
@@ -511,6 +530,27 @@ void main() {
       expect(auto.pause('login'), isFalse);
       auto.resume('login');
       await ticking();
+    });
+
+    test('a poll in flight after a pause and resume stays pending: the next pause waits for it', () async {
+      final gated = _GatedAdapter();
+      adapter = gated;
+      // Shorter than the 30 s the settings allow, so the poll starts within the test.
+      auto.start(const Duration(seconds: 2));
+      await ticking();
+      // A login paused and resumed the sync once: the timer is now the one resume made.
+      expect(auto.pause('login'), isFalse);
+      auto.resume('login');
+      await auto.stream.firstWhere((s) => s is AutoNoticeStatePending).timeout(const Duration(seconds: 5));
+
+      // More than one tick later, the poll is still in flight: no tick may turn it into Ticking.
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      expect(gated.requests, isNotEmpty, reason: 'the poll is waiting for the forum');
+      expect(auto.state, isA<AutoNoticeStatePending>());
+      expect(auto.pause('switch user'), isTrue, reason: 'an account switch must wait for the poll');
+
+      gated.gate.complete();
+      await auto.stream.firstWhere((s) => s is! AutoNoticeStatePending).timeout(const Duration(seconds: 5));
     });
 
     test('a pause and resume while stopped record nothing', () async {

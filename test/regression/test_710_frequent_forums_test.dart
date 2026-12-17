@@ -17,6 +17,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -239,7 +240,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    Future<void> pumpBar(WidgetTester tester, {List<int> cards = const [7]}) async {
+    Future<void> pumpBar(WidgetTester tester, {List<int> cards = const [7], double textScale = 1}) async {
       tester.view
         ..physicalSize = const Size(800, 844)
         ..devicePixelRatio = 1;
@@ -271,7 +272,13 @@ void main() {
         TranslationProvider(
           child: RepositoryProvider<AuthenticationRepository>.value(
             value: auth,
-            child: MaterialApp.router(routerConfig: router),
+            child: MaterialApp.router(
+              routerConfig: router,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+                child: child!,
+              ),
+            ),
           ),
         ),
       );
@@ -302,6 +309,22 @@ void main() {
       await tester.tap(chip('Forum 2'));
       await tester.pumpAndSettle();
       expect(opened, ['2']);
+    });
+
+    testWidgets('large text: the bar grows with the chips, whose names are not cut', (tester) async {
+      await tester.runAsync(() async {
+        await store.togglePin(1031, _f(3));
+        await store.visit(1031, _f(1));
+      });
+      await pumpBar(tester, textScale: 2);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(FrequentForumsBar)).height, frequentForumsBarHeight * 2);
+      for (final name in ['Forum 3', 'Forum 1']) {
+        final text = tester.renderObject<RenderParagraph>(find.text(name));
+        final needed = text.getMaxIntrinsicHeight(double.infinity);
+        expect(text.size.height, greaterThanOrEqualTo(needed), reason: '$name is not cut');
+        expect(tester.getSize(chip(name)).height, greaterThan(needed));
+      }
     });
 
     testWidgets('a long press on a forum card pins it, and again unpins it', (tester) async {

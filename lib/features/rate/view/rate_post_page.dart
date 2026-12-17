@@ -173,37 +173,35 @@ class _RatePostPageState extends State<RatePostPage> with LoggerMixin {
 
     Widget? defaultReasonButton;
     if (state.info?.defaultReasonList.isNotEmpty ?? false) {
-      defaultReasonButton = Focus(
-        canRequestFocus: false,
-        descendantsAreFocusable: false,
-        child: IconButton(
-          icon: const Icon(Icons.arrow_drop_down_outlined),
-          onPressed: () async => showDialog(
-            context: context,
-            builder: (_) => RootPage(
-              DialogPaths.selectRateReason,
-              CustomAlertDialog.sync(
-                title: Text(tr.reason),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: state.info!.defaultReasonList
-                      .map(
-                        (e) => ListTile(
-                          leading: Icon(
-                            e == reasonController.text ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                            color: e == reasonController.text ? Theme.of(context).colorScheme.primary : null,
-                          ),
-                          title: Text(e),
-                          onTap: () {
-                            context.pop();
-                            setState(() {
-                              reasonController.text = e;
-                            });
-                          },
+      // Reachable by Tab right after the reason field, and named: the only way to the forum's preset reasons.
+      defaultReasonButton = IconButton(
+        icon: const Icon(Icons.arrow_drop_down_outlined),
+        tooltip: tr.pickReason,
+        onPressed: () async => showDialog(
+          context: context,
+          builder: (_) => RootPage(
+            DialogPaths.selectRateReason,
+            CustomAlertDialog.sync(
+              title: Text(tr.reason),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: state.info!.defaultReasonList
+                    .map(
+                      (e) => ListTile(
+                        leading: Icon(
+                          e == reasonController.text ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                          color: e == reasonController.text ? Theme.of(context).colorScheme.primary : null,
                         ),
-                      )
-                      .toList(),
-                ),
+                        title: Text(e),
+                        onTap: () {
+                          context.pop();
+                          setState(() {
+                            reasonController.text = e;
+                          });
+                        },
+                      ),
+                    )
+                    .toList(),
               ),
             ),
           ),

@@ -109,7 +109,11 @@ void main() {
       addTearDown(reader.dispose);
       setupConnection(reader);
       reader.execute('PRAGMA busy_timeout = 0');
-      expect(reader.select('SELECT count(*) FROM t').single.values.single, 1, reason: 'not locked out, what is committed');
+      expect(
+        reader.select('SELECT count(*) FROM t').single.values.single,
+        1,
+        reason: 'not locked out, what is committed',
+      );
       writer.execute('COMMIT');
       expect(reader.select('SELECT count(*) FROM t').single.values.single, 2);
     });
@@ -301,8 +305,8 @@ void main() {
       );
       expect(
         await plan('SELECT * FROM broadcast_message WHERE uid = 1000 ORDER BY timestamp DESC LIMIT 500'),
-        allOf(contains('sqlite_autoindex_broadcast_message_1'), isNot(contains('TEMP B-TREE'))),
-        reason: 'its primary key is (uid, timestamp): no index of its own',
+        allOf(contains('broadcast_message_uid_time'), isNot(contains('TEMP B-TREE'))),
+        reason: 'its primary key is (uid, pmid) since schema 22: an index of its own',
       );
     });
   });

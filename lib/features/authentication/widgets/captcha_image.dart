@@ -50,6 +50,9 @@ class _VerityImageState extends State<CaptchaImage> with LoggerMixin {
   bool futureComplete = false;
   Future<SyncEither<Response<dynamic>>>? f;
 
+  /// The keyboard focus is on the image.
+  bool _focused = false;
+
   Future<void> reload() async {
     if (refreshDebounce) {
       return;
@@ -86,37 +89,56 @@ class _VerityImageState extends State<CaptchaImage> with LoggerMixin {
 
   @override
   Widget build(BuildContext context) {
-    // Rounded like the fields beside it; a tap reloads the image (pointer cursor on desktop).
+    final label = context.t.loginPage.refreshCaptcha;
+    // Rounded like the fields beside it; a tap reloads the image (pointer cursor on desktop). A named button: reached
+    // by Tab and pressed with Enter or Space, read by a screen reader as what it does, as the image (or the picture of
+    // a failed load) says nothing.
     return ClipRRect(
       borderRadius: BorderRadius.circular(appInnerRadius),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: () async => reload(),
-          child: FutureBuilder(
-            future: f,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                // Impossible.
-                final message = t.loginPage.failedToGetCaptcha(err: snapshot.error!);
-                debug(message);
-                return Text(message);
-              }
+      // The tooltip for the mouse only: the button node carries the name once.
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: Semantics(
+          container: true,
+          button: true,
+          label: label,
+          child: InkWell(
+            onTap: () async => reload(),
+            // The ink is drawn under the image: a ring over it shows where the keyboard focus is.
+            onFocusChange: (focused) => setState(() => _focused = focused),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(appInnerRadius),
+                border: _focused ? Border.all(color: Theme.of(context).colorScheme.primary, width: 2) : null,
+              ),
+              child: FutureBuilder(
+                future: f,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    // Impossible.
+                    final message = t.loginPage.failedToGetCaptcha(err: snapshot.error!);
+                    debug(message);
+                    return Text(message);
+                  }
 
-              if (snapshot.hasData && futureComplete) {
-                final either = snapshot.data!;
-                if (either.isLeft()) {
-                  handle(either.unwrapErr());
-                  return const FallbackPicture();
-                }
+                  if (snapshot.hasData && futureComplete) {
+                    final either = snapshot.data!;
+                    if (either.isLeft()) {
+                      handle(either.unwrapErr());
+                      return const FallbackPicture();
+                    }
 
-                final bytes = Uint8List.fromList(snapshot.data!.unwrap().data as List<int>);
-                debug('fetch login captcha finished, ${f.hashCode}');
-                // 130 x 60 -> 110.9 -> 52
-                return Image.memory(bytes, height: _renderHeight);
-              }
-              return const SizedBox(width: _indicatorBoxWidth, child: CenteredCircularIndicator());
-            },
+                    final bytes = Uint8List.fromList(snapshot.data!.unwrap().data as List<int>);
+                    debug('fetch login captcha finished, ${f.hashCode}');
+                    // 130 x 60 -> 110.9 -> 52
+                    return Image.memory(bytes, height: _renderHeight);
+                  }
+                  return const SizedBox(width: _indicatorBoxWidth, child: CenteredCircularIndicator());
+                },
+              ),
+            ),
           ),
         ),
       ),

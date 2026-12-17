@@ -78,6 +78,8 @@ import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/themes/app_surfaces.dart';
 import 'package:tsdm_client/utils/bbcode/spoiler_normalizer.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/utils/clipboard.dart';
 import 'package:tsdm_client/utils/html/html_muncher.dart';
 import 'package:tsdm_client/utils/logger.dart';
@@ -246,6 +248,20 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
   /// in [threadType].
   final threadTypeController = TextEditingController();
 
+  /// What the thread type field shows: [threadTypeController] (the forum's own name of the type, which is compared)
+  /// in the script the member chose to see the forum in ([ChineseDisplayX.displayText]), as the type chips of the
+  /// forum page show it.
+  final _threadTypeShown = TextEditingController();
+
+  /// The script forum text is shown in, as of the last [didChangeDependencies].
+  ChineseDisplayMode _chineseDisplayMode = ChineseDisplayMode.off;
+
+  /// Keep [_threadTypeShown] the shown form of [threadTypeController].
+  void _showThreadType() {
+    final shown = ChineseDisplay.instance.convert(_chineseDisplayMode, threadTypeController.text);
+    if (_threadTypeShown.text != shown) _threadTypeShown.text = shown;
+  }
+
   /// Text controller of thread title form field.
   final threadTitleController = TextEditingController();
 
@@ -388,6 +404,9 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
 
   /// Writes the local draft.
   late final DraftAutosaver _drafts = DraftAutosaver(read: _draftSnapshot);
+
+  /// Tells the user when the draft could not be written to the device ([tellDraftWriteFailures]).
+  StreamSubscription<void>? _draftWriteFailures;
 
   /// The kind of new thread this editor is switching to ([_switchKind]): the draft it writes last is that editor's.
   ThreadKind? _leavingFor;
@@ -1302,8 +1321,9 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
         _queueImageUpload(picked.prepare, discard: picked.discard, edit: edit, field: field);
       }
     } on Object catch (e, st) {
-      // A picker refused (no camera permission) or failed: nothing picked.
+      // A picker refused (no camera permission) or failed: nothing picked, the member told why.
       handleRaw(e, st);
+      if (mounted) showPickUploadImagesFailed(context, e);
     } finally {
       _picking--;
       if (mounted) setState(() {});
@@ -1735,7 +1755,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
                     style: TextStyle(color: Theme.of(context).colorScheme.primary),
                   ),
                   threadType: TextSpan(
-                    text: threadTypeController.text,
+                    text: context.displayText(threadTypeController.text),
                     style: TextStyle(color: Theme.of(context).colorScheme.primary),
                   ),
                   warning: TextSpan(
@@ -2145,7 +2165,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
       childrenBuilder: (context) => state.content!.threadTypeList!
           .map(
             (e) => SelectableListTile(
-              title: Text(e.name),
+              title: Text(context.displayText(e.name)),
               selected: e.name == threadTypeController.text,
               onTap: () {
                 threadType = e;
@@ -2173,7 +2193,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
             (e) => StatefulBuilder(
               builder: (context, setState) {
                 return SectionSwitchListTile(
-                  title: Text(e.readableName),
+                  title: Text(context.displayText(e.readableName)),
                   value: additionalOptionsMap![e.name]!.checked,
                   onChanged: e.disabled
                       ? null
@@ -2199,7 +2219,7 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     if (state.content?.threadTypeList?.isNotEmpty ?? false) {
       typeField = TextFormField(
         key: formKey,
-        controller: threadTypeController,
+        controller: _threadTypeShown,
         decoration: InputDecoration(labelText: tr.threadType, suffixIcon: const Icon(Icons.arrow_drop_down)),
         readOnly: true,
         onTap: () async => _showSelectThreadTypeBottomSheet(context, state),
@@ -3107,10 +3127,12 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     // The local draft: written while the title and the post change, for the account this editor opened for.
     _draftUid = context.read<AuthenticationRepository>().effectiveCurrentUid;
     threadTitleController.addListener(_drafts.changed);
+    threadTypeController.addListener(_showThreadType);
     bbcodeController
       ..addListener(_drafts.changed)
       ..addListener(_onBodyChanged);
     _drafts.attach();
+    _draftWriteFailures = tellDraftWriteFailures(context, _drafts);
     // What this account sent last here with the form: read now, usually there before the form.
     if (_usesLastSent && _draftUid != null) {
       unawaited(FormPostLastValuesStore.app?.load(_draftUid!, int.tryParse(widget.fid) ?? 0).then(_gotLastSent));
@@ -3240,14 +3262,24 @@ class _PostEditPageState extends State<PostEditPage> with LoggerMixin {
     if (!_sharedImagesTaken && widget.sharedImages != null) {
       discardSharedFiles(widget.sharedImages!);
     }
+    unawaited(_draftWriteFailures?.cancel());
     // What is not sent is kept on this device before the editor goes.
     _drafts.dispose();
     _formPost?.dispose();
     bbcodeController.dispose();
     focusNode.dispose();
     threadTypeController.dispose();
+    _threadTypeShown.dispose();
     threadTitleController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Also when the member switches the script while the page is open.
+    _chineseDisplayMode = context.chineseDisplayMode;
+    _showThreadType();
   }
 
   @override

@@ -16,6 +16,12 @@ enum SettingsCacheStatus {
 
   /// Clear action finished.
   cleared,
+
+  /// Calculating or clearing threw.
+  ///
+  /// [SettingsCacheState.storageInfo] is null when the sizes could not be calculated (nothing to choose from yet),
+  /// otherwise clearing failed part way and the sizes are the ones calculated after it, if that worked.
+  failed,
 }
 
 /// State of cache.

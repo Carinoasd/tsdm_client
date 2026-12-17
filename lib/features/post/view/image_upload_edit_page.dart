@@ -77,12 +77,17 @@ class _ImageUploadEditPageState extends State<ImageUploadEditPage> {
   int _shownStrokes = 0;
 
   bool _failed = false;
+
+  /// The picture declares more pixels than the app ever decodes ([withinDecodeLimit]): not decoded for the preview, the
+  /// member told so; 略過 still uploads it as it is.
+  late final bool _tooLarge = !withinDecodeLimit(widget.bytes);
+
   int _renderToken = 0;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_render());
+    if (!_tooLarge) unawaited(_render());
   }
 
   ImageEdits get _edits => ImageEdits(
@@ -167,7 +172,9 @@ class _ImageUploadEditPageState extends State<ImageUploadEditPage> {
     final tr = context.t.imageUpload.edit;
     final preview = _preview;
     final Widget body;
-    if (_failed) {
+    if (_tooLarge) {
+      body = Center(child: Text(tr.tooLarge, textAlign: TextAlign.center));
+    } else if (_failed) {
       body = Center(child: Text(tr.failed));
     } else if (preview == null) {
       body = const CenteredCircularIndicator();

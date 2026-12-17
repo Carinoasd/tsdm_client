@@ -42,6 +42,7 @@
     "maxChoices": "Max selections",
     "maxChoicesHelper": "1 means single choice; up to the number of choices for multiple choice",
     "expiry": "Duration (days)",
+    "expiryRestore": "Back to the duration the forum gave",
     "expiryHelper": "Leave empty or enter 0 for no end date; days count from when the forum server receives it",
     "visibleAfterVote": "Results visible only after voting",
     "publicVoters": "Show who voted",
@@ -171,6 +172,10 @@
     "quoted": "\"$text\"",
     "withNote": "$text ($note)",
     "quotedSeparator": " "
+  },
+  "obscureListTile": {
+    "show": "Show content",
+    "hide": "Hide content"
   },
   "loadState": {
     "loading": "Loading…",
@@ -346,6 +351,7 @@
     "forumActivity": "Forum activity",
     "guideTitle": "Forum guide",
     "tools": "My tools",
+    "dailyRedPacketCheckFailed": "Could not check the daily red packet: ${reason}",
     "supportNote": "Entirely optional: every feature stays available without it",
     "guest": {
       "title": "Log in to see more",
@@ -761,6 +767,8 @@
       "log": "Log",
       "selectOneCache": "Select at least one kind of cache",
       "clearSuccess": "Cleared successfully",
+      "clearFailed": "Some of the chosen cache could not be cleared. Try again",
+      "calculateFailed": "Could not calculate the cache size",
       "offlineThreadsCache": "Offline threads",
       "scheduledCleaning": {
         "title": "Auto clear images",
@@ -844,6 +852,7 @@
         "successWithAccounts": "Imported, account logins restored. The app will close; reopen it to continue.",
         "restored": "Import failed, the previous data has been restored. The app will close.",
         "replaceFailed": "Import failed and the previous data could not be restored; reopen the app and import a backup again if needed.",
+        "notReplaced": "Import failed before your data was replaced: it is unchanged. The app will close.",
         "problem": {
           "unreadable": "the file cannot be read",
           "notSqlite": "not a SQLite database file",
@@ -1048,6 +1057,7 @@
     "usernameEmpty": "Username cannot be empty",
     "password": "Password",
     "passwordEmpty": "Password cannot be empty",
+    "syncBusy": "Notifications are syncing, try again in a moment",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "answer": "Answer",
@@ -1067,6 +1077,7 @@
     "loginFailed": "Login failed",
     "failedToGetLoginHash": "Failed to get login value: $err",
     "failedToGetCaptcha": "Failed to get verification code: $err",
+    "refreshCaptcha": "Another captcha",
     "failedToGetFormHash": "Failed to get form hash",
     "hashValueNotFound": "Hash not found",
     "preparingLogin": "Preparing login",
@@ -1301,7 +1312,8 @@
       "pickTitle": "Pick a friend",
       "message": "Sharing a thread: ${title}\n${url}",
       "sent": "Sent to ${name}",
-      "failed": "Failed to send: ${err}"
+      "failed": "Failed to send: ${err}",
+      "failedNoReason": "Failed to send"
     },
     "pageDivider": "Page ${page: int}",
     "loadingPage": "Loading page ${page: int}…",
@@ -1582,7 +1594,10 @@
     "savedCount": "Saved",
     "skippedCount": "Skipped",
     "overLimitCount": "Over the limit",
-    "failedCount": "Failed"
+    "failedCount": "Failed",
+    "removeTitle": "Delete offline copy",
+    "removeMessage": "All saved pages of \"$title\" are deleted; without network they cannot be loaded again",
+    "removeFailed": "Could not delete the offline copy of \"$title\""
   },
   "friendPage": {
     "title": "Friends",
@@ -1716,6 +1731,7 @@
     "commentsTitle": "Comments",
     "comment": "Comment",
     "rated": "Rated $rate stars",
+    "rateStars": "Rate $rate out of 5",
     "removeThread": "Remove from collection",
     "removeConfirm": "Remove \"$subject\" from the collection?",
     "reason": "Reason: $reason",
@@ -1732,6 +1748,7 @@
     "description": "Rate $username's post on floor $floor",
     "descriptionNoFloor": "Rate $username's post",
     "reason": "Reason",
+    "pickReason": "Choose a preset reason",
     "success": "Rated",
     "noticeAuthor": "Notify the author",
     "noticeAuthorForced": "The forum always notifies the author",
@@ -1955,6 +1972,7 @@
       "userFields": "Applicants fill in",
       "extFields": "Extra fields (one per line)",
       "required": "Set the activity first",
+      "clearTime": "Clear the time",
       "issue": {
         "classRequired": "Enter the category",
         "startRequired": "Pick the start",
@@ -2038,7 +2056,9 @@
     "percent": "${value: int}%",
     "failedTapToRetry": "Failed to load, tap to retry",
     "tapToLoad": "Tap to load image",
-    "loadFloorImages": "Load all in this floor"
+    "loadFloorImages": "Load all in this floor",
+    "semanticImage": "Image",
+    "semanticLinkedImage": "Image link"
   },
   "forumCard": {
     "links": "Links",
@@ -2292,6 +2312,7 @@
     "cancel": "Cancel",
     "progress": "Loading page ${page: int} / ${total: int}",
     "failed": "Export failed",
+    "needLogin": "Export stopped: please log in again and retry",
     "saved": "Saved to ${filePath: String}",
     "labelFold": "[Folded]",
     "labelHidden": "[Hidden]",
@@ -2399,6 +2420,7 @@
     "typeLink": "Link",
     "startDate": "Start",
     "endDate": "End",
+    "clearDate": "Clear date",
     "content": "Content",
     "announcementsEmpty": "No announcements",
     "newAnnouncement": "New announcement",
@@ -2622,6 +2644,7 @@
       "width": "Width",
       "height": "Height",
       "errorInvalidNumber": "Invalid number",
+      "errorTooLarge": "At most $max: the forum shows a larger size as code, not the image",
       "autoFillSize": "Auto fill size",
       "autoFillSizeDetail": "Fill in the image's actual size",
       "auto": "Auto",
@@ -2643,6 +2666,9 @@
       "others": "Other @ list",
       "useTyped": "Mention \"${name}\"",
       "friendsUnavailable": "Friends list unavailable: ${message}",
+      "friendsNeedLogin": "Log in to see your friends list",
+      "friendsLoadFailed": "Could not load the friends list",
+      "suggestionsShown": "${count} mention suggestions",
       "recent": "Recently mentioned",
       "siteSearch": "Search the site",
       "noSearchResult": "No user named \"${name}\" on the site"
@@ -2817,6 +2843,8 @@
     "clipboard": "Clipboard",
     "editFirst": "Edit before upload",
     "noClipboardImage": "No image on the clipboard",
+    "pickFailed": "Could not open the picker; try again later",
+    "cameraDenied": "No permission to use the camera: allow it in the system settings",
     "edit": {
       "title": "Edit image",
       "skip": "Skip",
@@ -2828,7 +2856,8 @@
       "free": "Free",
       "original": "Original",
       "quality": "Quality",
-      "failed": "This image cannot be read"
+      "failed": "This image cannot be read",
+      "tooLarge": "This image is too large to edit. \"Skip\" uploads it as it is"
     },
     "settings": {
       "title": "Posting",
@@ -3153,7 +3182,8 @@
     "editPageOverride": "Overwrite the template with the same name",
     "editPageTemplateAdded": "Reply template saved",
     "editPageNameNotEmpty": "Name cannot be empty",
-    "editPageSaveTemplate": "Save template"
+    "editPageSaveTemplate": "Save template",
+    "editPageSaveFailed": "Could not save the reply template; try again later"
   },
   "copyDialog": {
     "copyTitle": "Copy",
@@ -3241,6 +3271,7 @@
   "pokemon": {
     "title": "Pokemon center",
     "refresh": "Refresh",
+    "clearSearch": "Clear search",
     "openBrowser": "Open in browser",
     "loginRequired": "Your login has expired. Log in again.",
     "failedToLoad": "Failed to load",
@@ -3536,6 +3567,8 @@
     "fieldUser": "Username",
     "fieldNewName": "New username",
     "fieldCount": "Quantity",
+    "countLess": "One less",
+    "countMore": "One more",
     "required": "Required",
     "bought": "Bought \"${name}\"",
     "used": "Used \"${name}\"",
@@ -4196,6 +4229,8 @@
       "soldOut": "Sold out",
       "seller": "Seller",
       "quantity": "Quantity",
+      "quantityLess": "One less",
+      "quantityMore": "One more",
       "message": "Message",
       "next": "Next",
       "confirmTitle": "Confirm purchase",
@@ -4253,6 +4288,7 @@
     "delete": "Delete",
     "deleted": "Draft deleted",
     "undo": "Undo",
+    "writeFailed": "The draft could not be saved on this device (storage full or not writable): it is lost if the app closes. Copy what you wrote to keep it.",
     "copy": "Copy text",
     "open": "Open",
     "older": "Earlier version",
@@ -4771,7 +4807,10 @@
     "openFailed": "No app can open this file",
     "otherAccount": "This download belongs to the account you switched from. Switch back to it to retry or buy.",
     "actionFailed": "Could not finish \"$action\"",
-    "threadFallback": "Thread $tid"
+    "threadFallback": "Thread $tid",
+    "restoreDefaultDirectory": "Back to the default folder",
+    "pickDirectoryFailed": "Could not open the folder picker on this system",
+    "saveAsTooLarge": "\"$name\" is $size, too large to save from here. Use Share to save it with another app"
   },
   "adminTools": {
     "credit": "Credit rewards",
@@ -4809,6 +4848,8 @@
     "mainGroup": "Primary user group",
     "adminLevel": "Admin level",
     "expiry": "Expiry",
+    "pickDate": "Pick a date",
+    "clearDate": "Clear date",
     "expGroup": "User group after expiry",
     "expAdmin": "Admin level after expiry",
     "extGroups": "Extra user groups",

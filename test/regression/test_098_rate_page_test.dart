@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/constants/url.dart';
@@ -587,6 +588,26 @@ void main() {
       await back(tester);
       await open(tester, 'open B');
       expect(find.text(remaining('12')), findsOneWidget);
+    });
+
+    testWidgets('the preset reasons button is named and reached by Tab from the reason field', (tester) async {
+      useForum(_FakeForum(windows: [_windowWithFormHash('AAAAAAAA')]));
+      await pumpApp(tester);
+      await open(tester, 'open A');
+      await tester.pumpAndSettle();
+      final button = find.byTooltip(t.ratePostPage.pickReason);
+      expect(button, findsOneWidget);
+      await tester.showKeyboard(find.widgetWithText(TextFormField, t.ratePostPage.reason));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        find.ancestor(of: find.byWidget(FocusManager.instance.primaryFocus!.context!.widget), matching: button),
+        findsOneWidget,
+        reason: 'the focus is on the button',
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('很给力!'), findsOneWidget);
     });
 
     testWidgets('a refusal arriving while the reason dialog is open still closes the page', (tester) async {

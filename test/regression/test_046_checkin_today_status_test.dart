@@ -99,6 +99,11 @@ final class _OfflineAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// The instant at which the forum's clock (UTC+8) reads the given date and time, whatever the zone of the machine
+/// running the tests.
+DateTime _forum(int year, int month, int day, [int hour = 0, int minute = 0, int second = 0]) =>
+    DateTime.utc(year, month, day, hour, minute, second).subtract(const Duration(hours: 8));
+
 void main() {
   // These tests script the web pages of a forum without the app API (tsdmapp plugin).
   setUp(TsdmAppApi.markUnavailable);
@@ -138,28 +143,40 @@ void main() {
   });
 
   group('isCheckedInToday', () {
-    final now = DateTime(2026, 9, 9, 8, 30);
+    final now = _forum(2026, 9, 9, 8, 30);
 
     test('never checked in', () => expect(isCheckedInToday(null, now: now), isFalse));
     test('same instant', () => expect(isCheckedInToday(now, now: now), isTrue));
-    test('midnight of today', () => expect(isCheckedInToday(DateTime(2026, 9, 9), now: now), isTrue));
-    test('later today', () => expect(isCheckedInToday(DateTime(2026, 9, 9, 23, 59, 59), now: now), isTrue));
+    test('midnight of today', () => expect(isCheckedInToday(_forum(2026, 9, 9), now: now), isTrue));
+    test('later today', () => expect(isCheckedInToday(_forum(2026, 9, 9, 23, 59, 59), now: now), isTrue));
     test('one second before today', () {
-      expect(isCheckedInToday(DateTime(2026, 9, 8, 23, 59, 59), now: now), isFalse);
+      expect(isCheckedInToday(_forum(2026, 9, 8, 23, 59, 59), now: now), isFalse);
     });
     test('month boundary', () {
-      expect(isCheckedInToday(DateTime(2026, 8, 31, 23, 59), now: DateTime(2026, 9, 1, 0, 1)), isFalse);
+      expect(isCheckedInToday(_forum(2026, 8, 31, 23, 59), now: _forum(2026, 9, 1, 0, 1)), isFalse);
     });
     test('year boundary', () {
-      expect(isCheckedInToday(DateTime(2025, 12, 31, 23, 59), now: DateTime(2026, 1, 1, 0, 1)), isFalse);
+      expect(isCheckedInToday(_forum(2025, 12, 31, 23, 59), now: _forum(2026, 1, 1, 0, 1)), isFalse);
     });
     test('another day of the same month with a smaller day number', () {
       // The old inline comparison only looked at "now.day > last.day"; the day of month is not enough on its own.
-      expect(isCheckedInToday(DateTime(2026, 8, 20), now: DateTime(2026, 9, 5)), isFalse);
+      expect(isCheckedInToday(_forum(2026, 8, 20), now: _forum(2026, 9, 5)), isFalse);
     });
     test('a check-in on a later day than now (clock moved back) is not today', () {
-      expect(isCheckedInToday(DateTime(2026, 9, 10), now: now), isFalse);
+      expect(isCheckedInToday(_forum(2026, 9, 10), now: now), isFalse);
     });
+    test("the forum's day, not the device's: a morning check-in in UTC+1 is yesterday by its evening", () {
+      // 10:00 in UTC+1 (17:00 on the forum), then 17:30 there (00:30 the next day on the forum).
+      expect(isCheckedInToday(DateTime.utc(2026, 9, 9, 9), now: DateTime.utc(2026, 9, 9, 15, 59)), isTrue);
+      expect(isCheckedInToday(DateTime.utc(2026, 9, 9, 9), now: DateTime.utc(2026, 9, 9, 16, 30)), isFalse);
+    });
+    test(
+      "the forum's day, not the device's: in UTC-5 a check-in at 23:00 and one at 2:00 the next day are the same day",
+      () {
+        // 23:00 in UTC-5 is 04:00 UTC, 12:00 on the forum; 2:00 the next day there is 07:00 UTC, 15:00 on the forum.
+        expect(isCheckedInToday(DateTime.utc(2026, 9, 10, 4), now: DateTime.utc(2026, 9, 10, 7)), isTrue);
+      },
+    );
   });
 
   test('allUsersWithTimeStream emits the accounts with their last check-in and again after an update', () async {

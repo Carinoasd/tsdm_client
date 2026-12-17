@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tsdm_client/i18n/strings.g.dart';
 
 /// The standard pokemon search field used by the inventory, the shop, the pokemon center and the storage.
 ///
@@ -45,6 +46,7 @@ class _PokemonSearchFieldState extends State<PokemonSearchField> {
         hintText: widget.hintText,
         suffixIcon: _hasText
             ? IconButton(
+                tooltip: context.t.pokemon.clearSearch,
                 icon: const Icon(Icons.clear),
                 onPressed: () {
                   _controller.clear();

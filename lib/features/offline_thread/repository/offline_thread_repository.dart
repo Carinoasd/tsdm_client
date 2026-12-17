@@ -278,10 +278,16 @@ class OfflineThreadRepository with LoggerMixin {
     }
   }
 
-  /// Delete every saved page of thread [tid] of account [uid], after the writes queued before.
-  Future<void> remove({required int uid, required int tid}) {
-    forgetThread(uid: uid, tid: tid);
-    return _writes;
+  /// Delete every saved page of thread [tid] of account [uid], after the writes queued before. Completes with false
+  /// when the delete failed (logged): the copy is still there, and the list that asked keeps showing it.
+  Future<bool> remove({required int uid, required int tid}) async {
+    var removed = false;
+    _queue('remove thread $tid', () async {
+      await _store.deleteOfflineThread(uid: uid, tid: tid);
+      removed = true;
+    });
+    await _writes;
+    return removed;
   }
 
   /// How many threads are kept, of every account together (what [limit] bounds); 0 when reading failed.

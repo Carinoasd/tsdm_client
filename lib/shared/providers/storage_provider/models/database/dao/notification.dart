@@ -218,8 +218,10 @@ final class NotificationDao extends DatabaseAccessor<AppDatabase> with _$Notific
   }
 
   /// Mark given broadcast message notice as [read].
-  Future<int> markBroadcastMessageAsRead({required int uid, required int timestamp, required bool read}) async {
-    return (update(broadcastMessage)..where((e) => e.uid.equals(uid) & e.timestamp.equals(timestamp))).write(
+  ///
+  /// Told by its id: its time only tells the minute, two messages of the same minute share it.
+  Future<int> markBroadcastMessageAsRead({required int uid, required int pmid, required bool read}) async {
+    return (update(broadcastMessage)..where((e) => e.uid.equals(uid) & e.pmid.equals(pmid))).write(
       BroadcastMessageCompanion(alreadyRead: Value(read)),
     );
   }

@@ -2356,6 +2356,35 @@ void main() {
     expect(tester.widget<IconButton>(find.byKey(const ValueKey('post-edit-publish'))).onPressed, isNotNull);
     expect(forum.uploads, isEmpty);
     expect(textOf(tester, '自购证明'), isEmpty);
+    // Told, not a button that seems to do nothing.
+    await tester.pumpAndSettle();
+    expect(find.text(context(tester).t.imageUpload.pickFailed), findsOneWidget);
+    await _unpump(tester);
+  });
+
+  testWidgets('the camera refused to the app: the member is told to allow it, nothing uploaded', (tester) async {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = MethodChannel('plugins.flutter.io/image_picker');
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => throw PlatformException(code: 'camera_access_denied', message: 'The user did not allow it'),
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    picture();
+    forum.form = editorTemplates();
+    await pump(tester);
+    await tester.tap(find.widgetWithText(ChoiceChip, '是'));
+    await tester.pumpAndSettle();
+    // Offered on a phone alone: the button's choice as it calls the page.
+    tester.widget<FormPostView>(find.byType(FormPostView)).onPickImages!(
+      'proof',
+      ImageUploadSource.camera,
+      edit: false,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(context(tester).t.imageUpload.cameraDenied), findsOneWidget);
+    expect(find.text(context(tester).t.imageUpload.pickFailed), findsNothing);
+    expect(forum.uploads, isEmpty);
     await _unpump(tester);
   });
 

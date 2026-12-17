@@ -79,6 +79,7 @@ final _mainlandWords = <(Pattern, Set<String>)>[
       'threadPage.offlineBanner',
       'offlineBatch.savedCount',
       'offlineBatch.overLimitCount',
+      'offlineBatch.removeMessage',
       'noticePage.syncAllPage.detail',
       'noticePage.syncAllPage.empty',
       'manageAccountPage.switchAccount.dialog.deleteAccount.confirm',

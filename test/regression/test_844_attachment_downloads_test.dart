@@ -6,9 +6,11 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -150,6 +152,25 @@ Future<void> _until(AttachmentDownloadManager manager, bool Function() test, {_F
   }
 }
 
+/// The picker of a phone: saves the bytes it is handed, records how many.
+final class _SavePicker extends FilePicker {
+  final saved = <int>[];
+
+  @override
+  Future<String?> saveFile({
+    String? dialogTitle,
+    String? fileName,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Uint8List? bytes,
+    bool lockParentWindow = false,
+  }) async {
+    saved.add(bytes?.length ?? -1);
+    return 'content://downloads/$fileName';
+  }
+}
+
 void main() {
   setUpAll(() {
     talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false));
@@ -275,6 +296,8 @@ void main() {
       DateTime Function()? now,
       int maxRunning = 2,
       Future<Directory> Function()? partDirectory,
+      Future<void> Function(File part, File target)? move,
+      Future<void> Function(String path)? markFile,
     }) => AttachmentDownloadManager(
       fetcher: fetcher,
       store: AttachmentDownloadStore.memory(rows),
@@ -283,6 +306,8 @@ void main() {
       now: now,
       maxRunning: maxRunning,
       progressInterval: Duration.zero,
+      move: move,
+      markFile: markFile,
     );
 
     List<Map<String, dynamic>> rowOf(int uid) =>
@@ -677,6 +702,106 @@ void main() {
       expect(manager.itemsOf(1031), isEmpty);
       expect(File(path).existsSync(), isFalse);
       expect(rows.containsKey(AttachmentDownloadStore.rowKeyOf(1031)), isFalse);
+    });
+
+    test('a download removed while its file is moved into place leaves no file behind', () async {
+      final a = _urlOf(36);
+      final b = _urlOf(37);
+      final moving = Completer<void>();
+      final moveOn = Completer<void>();
+      final manager = managerOf(
+        _FakeFetcher({
+          a: [_file('zip bytes', name: 'slow.zip')],
+          b: [_file('other bytes', name: 'next.zip')],
+        }),
+        maxRunning: 1,
+        // A copy across volumes, under way when the download is removed: the part file is read already (on Windows
+        // it cannot even be deleted while open), the copy lands in the downloads folder only after the removal.
+        move: (part, target) async {
+          if (moving.isCompleted) {
+            await part.rename(target.path);
+            return;
+          }
+          final bytes = part.readAsBytesSync();
+          moving.complete();
+          await moveOn.future;
+          await target.writeAsBytes(bytes);
+          if (part.existsSync()) {
+            await part.delete();
+          }
+        },
+      );
+      final item = await manager.start(uid: 1031, url: a, filename: 'slow.zip');
+      await moving.future;
+      expect(await manager.remove(1031, item.id), isTrue);
+      // Runs only once the first download is done with (one at a time).
+      final next = await manager.start(uid: 1031, url: b, filename: 'next.zip');
+      moveOn.complete();
+      await _until(manager, () => manager.find(1031, next.id)?.status == AttachmentDownloadStatus.completed);
+      expect(manager.find(1031, item.id), isNull);
+      expect(dir.listSync().map((e) => e.uri.pathSegments.last), ['next.zip']);
+    });
+
+    test('a download removed while its moved file is marked as from the internet leaves no file behind', () async {
+      final a = _urlOf(38);
+      final b = _urlOf(39);
+      final marking = Completer<void>();
+      final markOn = Completer<void>();
+      final manager = managerOf(
+        _FakeFetcher({
+          a: [_file('zip bytes', name: 'marked.zip')],
+          b: [_file('other bytes', name: 'next.zip')],
+        }),
+        maxRunning: 1,
+        // The mark of the web, written to the disk on Windows: the file is in place already, its entry has no path yet.
+        markFile: (path) async {
+          if (marking.isCompleted) {
+            return;
+          }
+          marking.complete();
+          await markOn.future;
+        },
+      );
+      final item = await manager.start(uid: 1031, url: a, filename: 'marked.zip');
+      await marking.future;
+      expect(await manager.remove(1031, item.id), isTrue);
+      final next = await manager.start(uid: 1031, url: b, filename: 'next.zip');
+      markOn.complete();
+      await _until(manager, () => manager.find(1031, next.id)?.status == AttachmentDownloadStatus.completed);
+      expect(manager.find(1031, item.id), isNull);
+      expect(dir.listSync().map((e) => e.uri.pathSegments.last), ['next.zip']);
+    });
+  });
+
+  group('save as on a phone', () {
+    late Directory dir;
+    late _SavePicker picker;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('tsdm_844_save_as');
+      picker = _SavePicker();
+      FilePicker.platform = picker;
+    });
+
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('a file up to the limit is handed to the picker', () async {
+      final file = File('${dir.path}/acc_note.zip')..writeAsStringSync('zip bytes');
+      expect(await saveDownloadedFileAs(file.path, 'acc_note.zip', desktop: false), 'content://downloads/acc_note.zip');
+      expect(picker.saved, [9]);
+    });
+
+    test('a larger one is refused before it is read whole into memory', () async {
+      // Sparse: no disk taken for its length.
+      final file = File('${dir.path}/large.zip');
+      file.openSync(mode: FileMode.write)
+        ..truncateSync(maxSaveAsBytesOnMobile + 1)
+        ..closeSync();
+      await expectLater(
+        saveDownloadedFileAs(file.path, 'large.zip', desktop: false),
+        throwsA(isA<DownloadedFileTooLargeToSaveAs>().having((e) => e.size, 'size', maxSaveAsBytesOnMobile + 1)),
+      );
+      expect(picker.saved, isEmpty);
     });
   });
 

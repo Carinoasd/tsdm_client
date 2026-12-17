@@ -454,7 +454,9 @@ class _DateField extends StatelessWidget {
     child: InputDecorator(
       decoration: InputDecoration(
         labelText: label,
-        suffixIcon: onClear == null ? null : IconButton(icon: const Icon(Icons.clear), onPressed: onClear),
+        suffixIcon: onClear == null
+            ? null
+            : IconButton(icon: const Icon(Icons.clear), tooltip: context.t.modcp.clearDate, onPressed: onClear),
       ),
       child: Text(value),
     ),

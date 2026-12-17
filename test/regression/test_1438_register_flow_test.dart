@@ -13,6 +13,8 @@ import 'package:tsdm_client/features/authentication/repository/authentication_re
 import 'package:tsdm_client/features/authentication/repository/models/register_form.dart';
 import 'package:tsdm_client/features/authentication/view/register_page.dart';
 import 'package:tsdm_client/features/authentication/widgets/captcha_image.dart';
+import 'package:tsdm_client/features/notification/bloc/auto_notification_cubit.dart';
+import 'package:tsdm_client/features/notification/repository/notification_repository.dart';
 import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
@@ -213,4 +215,86 @@ void main() {
       },
     );
   }
+
+  testWidgets('the sync still fetching after the wait: nothing is sent, and the page says so', (tester) async {
+    tester.view
+      ..physicalSize = const Size(400, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final page = File('test/data/register_form.html').readAsStringSync();
+    final posts = <String>[];
+    final repo = AuthenticationRepository(
+      clientFactory: (cookie) => NetClientProvider.buildNoCookie(
+        dio: Dio()
+          ..interceptors.add(
+            InterceptorsWrapper(
+              onRequest: (options, handler) {
+                if (options.method == 'POST') {
+                  posts.add(options.uri.path);
+                }
+                handler.resolve(
+                  options.uri.path.endsWith('misc.php')
+                      ? Response<List<int>>(requestOptions: options, data: _png, statusCode: 200)
+                      : Response<String>(requestOptions: options, data: page, statusCode: 200),
+                );
+              },
+            ),
+          ),
+        cookie: cookie,
+      ),
+    );
+    final notices = NotificationRepository();
+    final sync = AutoNotificationCubit(
+      authenticationRepository: repo,
+      notificationRepository: notices,
+      storageProvider: storage,
+    );
+    addTearDown(() async {
+      await sync.close();
+      await notices.dispose();
+      await repo.dispose();
+    });
+    await tester.pumpWidget(
+      RepositoryProvider<AuthenticationRepository>.value(
+        value: repo,
+        child: BlocProvider.value(
+          value: sync,
+          child: TranslationProvider(
+            child: MaterialApp(scaffoldMessengerKey: snackbarKey, home: const RegisterPage()),
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final tr = LocaleSettings.instance.currentTranslations;
+    for (final (label, value) in [
+      ('用户名', 'Alice'),
+      ('密码', 'secret123'),
+      ('确认密码', 'secret123'),
+      ('Email', 'alice@example.com'),
+    ]) {
+      await tester.enterText(find.widgetWithText(TextFormField, label), value);
+    }
+    // The captcha's field, the last one.
+    await tester.enterText(find.byType(TextFormField).last, 'abcd');
+    if (find.byType(Checkbox).evaluate().isNotEmpty) {
+      await tester.tap(find.byType(Checkbox));
+    }
+    await tester.pump();
+
+    // A fetch of the auto sync in flight for longer than the wait.
+    sync.emit(AutoNoticeStatePending(DateTime.now()));
+    await tester.ensureVisible(find.widgetWithText(FilledButton, tr.registerPage.submit));
+    await tester.tap(find.widgetWithText(FilledButton, tr.registerPage.submit));
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(posts, isEmpty, reason: 'not sent');
+    expect(find.text(tr.loginPage.syncBusy).hitTestable(), findsOneWidget);
+    // The snack bar and the captcha's reload debounce go by themselves.
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

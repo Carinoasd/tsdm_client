@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/layout.dart';
+import 'package:tsdm_client/exceptions/exceptions.dart';
+import 'package:tsdm_client/extensions/fp.dart';
 import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/post/view/fast_reply_edit_template_page.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -8,9 +10,69 @@ import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
+import 'package:tsdm_client/utils/logger.dart';
 import 'package:tsdm_client/utils/show_dialog.dart';
+import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/adaptive_ink_response.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
+
+/// Save [edited], the template once named [oldName], and tell the member how it went in a snack bar.
+///
+/// The edited one is written first and the old name removed only after that: a failed write leaves the template as it
+/// was instead of losing it. A rename onto the name of another template is refused by the edit page, so the write
+/// never replaces a different template. When removing the old name fails, both stay (nothing is lost) and the edit
+/// still counts as saved.
+///
+/// Returns whether [edited] was saved.
+Future<bool> saveEditedFastReplyTemplate({required String oldName, required FastReplyTemplateModel edited}) async {
+  final storage = getIt.get<StorageProvider>();
+  if (!await _done(storage.saveFastReplyTemplate(edited), 'save an edited fast reply template')) {
+    _tellTemplateSaved(saved: false);
+    return false;
+  }
+  if (edited.name != oldName) {
+    await _done(storage.deleteFastReplyTemplateByName(oldName), 'remove the old name of a renamed fast reply template');
+  }
+  _tellTemplateSaved(saved: true);
+  return true;
+}
+
+/// Save the new template [created] and tell the member how it went in a snack bar.
+///
+/// Returns whether it was saved.
+Future<bool> saveNewFastReplyTemplate(FastReplyTemplateModel created) async {
+  final saved = await _done(
+    getIt.get<StorageProvider>().saveFastReplyTemplate(created),
+    'save a new fast reply template',
+  );
+  _tellTemplateSaved(saved: saved);
+  return saved;
+}
+
+/// Whether [task] succeeded; a failure (a Left, or what the database threw) is logged as failing to [what], without
+/// the template's name or content.
+Future<bool> _done(AsyncVoidEither task, String what) async {
+  try {
+    final result = await task.run();
+    if (result.isLeft()) {
+      talker.warning('failed to $what: ${errorWithoutQuote(result.unwrapErr())}');
+      return false;
+    }
+    return true;
+  } on Object catch (e, st) {
+    warnWithoutQuote('failed to $what', e, st);
+    return false;
+  }
+}
+
+/// Tell the member whether a reply template was [saved], on the app-level messenger: the card or page that started
+/// the save may be rebuilt under a new key as soon as the template list sees the write.
+void _tellTemplateSaved({required bool saved}) {
+  final context = snackbarKey.currentContext;
+  if (context == null) return;
+  final tr = context.t.fastReplyTemplate;
+  showSnackBar(context: context, message: saved ? tr.editPageTemplateAdded : tr.editPageSaveFailed);
+}
 
 /// Actions in popup menu.
 enum _MenuAction {
@@ -108,9 +170,7 @@ class _FastReplyTemplateCardState extends State<FastReplyTemplateCard> {
         if (editResult == null || !context.mounted) {
           return;
         }
-        // Save added result.
-        await getIt.get<StorageProvider>().deleteFastReplyTemplateByName(replyTemplate.name).run();
-        await getIt.get<StorageProvider>().saveFastReplyTemplate(editResult).run();
+        await saveEditedFastReplyTemplate(oldName: replyTemplate.name, edited: editResult);
       case _MenuAction.delete:
         final delete = await showQuestionDialog(
           context: context,

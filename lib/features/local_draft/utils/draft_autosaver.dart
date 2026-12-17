@@ -35,6 +35,8 @@ final class DraftAutosaver implements DraftFlusher {
   }) : _store = store ?? LocalDraftStore.app,
        _now = now ?? DateTime.now {
     _arrivals = _store?.arrived.listen((e) => unawaited(_offerArrived(e.uid, e.key)));
+    _failures = _store?.writeFailures.listen(_onWriteFailed);
+    _changes = _store?.changes.listen(_onWritten);
   }
 
   /// How long changes gather before they are written.
@@ -62,6 +64,33 @@ final class DraftAutosaver implements DraftFlusher {
   ({int uid, LocalDraftKey key})? _arrivedWhileChecking;
 
   StreamSubscription<({int uid, LocalDraftKey key})>? _arrivals;
+  StreamSubscription<int>? _failures;
+  StreamSubscription<int>? _changes;
+
+  /// The account whose failed writes this editor already told, null when none: told once, not at every autosave of a
+  /// full disk, again after a write of it went through or when the editor comes back on screen ([attach]).
+  int? _toldUid;
+
+  final _writeFailures = StreamController<void>.broadcast();
+
+  /// The drafts of the account this editor writes for could not be written to the device
+  /// ([LocalDraftStore.writeFailures]) while it is on screen: what it holds is kept in memory only, and lost when the
+  /// app is closed. The editor tells the user (`tellDraftWriteFailures`).
+  Stream<void> get writeFailures => _writeFailures.stream;
+
+  void _onWriteFailed(int uid) {
+    if (_disposed || !_attached || _toldUid == uid || read()?.uid != uid) {
+      return;
+    }
+    _toldUid = uid;
+    _writeFailures.add(null);
+  }
+
+  void _onWritten(int uid) {
+    if (_toldUid == uid) {
+      _toldUid = null;
+    }
+  }
 
   Timer? _timer;
   bool _paused = false;
@@ -79,6 +108,7 @@ final class DraftAutosaver implements DraftFlusher {
       return;
     }
     _attached = true;
+    _toldUid = null;
     _store?.register(this);
   }
 
@@ -453,6 +483,9 @@ final class DraftAutosaver implements DraftFlusher {
     detach();
     _disposed = true;
     unawaited(_arrivals?.cancel());
+    unawaited(_failures?.cancel());
+    unawaited(_changes?.cancel());
+    unawaited(_writeFailures.close());
     offer.dispose();
   }
 }

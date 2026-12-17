@@ -46,7 +46,11 @@ final class _RoutingAdapter implements HttpClientAdapter {
     this.friendsStatus = 200,
     this.atStatus = 200,
     this.atplus = false,
+    this.friendsBody,
   });
+
+  /// When set, the first friends page answers this page instead of [friendsFirst].
+  final String? friendsBody;
 
   /// Whether the forum has the `atplus` plugin: `plugin.php?id=atplus:search` answers its JSON.
   bool atplus;
@@ -110,7 +114,7 @@ final class _RoutingAdapter implements HttpClientAdapter {
     if (uri.path == '/home.php' && uri.queryParameters['do'] == 'friend') {
       final name = uri.queryParameters['page'] == '2' ? friendsNext : friendsFirst;
       return ResponseBody.fromString(
-        _data(name),
+        friendsBody != null && name == friendsFirst ? friendsBody! : _data(name),
         friendsStatus,
         headers: {
           Headers.contentTypeHeader: ['text/html; charset=utf-8'],
@@ -246,13 +250,27 @@ void main() {
       final result = (await MentionRepository().loadCandidates(selfUid: '1000').run()).toNullable()!;
       expect(result.friends, isEmpty);
       expect(result.others, ['Alice', 'Bob', 'Carol']);
-      expect(result.friendsMessage, isNotNull);
+      expect(result.friendsUnavailable, FriendsUnavailable.requestFailed);
+      expect(result.friendsMessage, isNull, reason: "the exception's text is never shown to the member");
+    });
+
+    test('a login page without a notice text is told as a reason, not as an English word', () async {
+      await registerNet(
+        _RoutingAdapter(
+          friendsBody: '<html><head><title>x</title></head><body><div id="messagelogin"></div></body></html>',
+        ),
+      );
+      final result = (await MentionRepository().loadCandidates(selfUid: '1000').run()).toNullable()!;
+      expect(result.friends, isEmpty);
+      expect(result.friendsUnavailable, FriendsUnavailable.needLogin);
+      expect(result.friendsMessage, isNull);
     });
 
     test('a private friends list answers its notice as the message', () async {
       await registerNet(_RoutingAdapter(friendsFirst: 'friend_list_privacy_x5.html'));
       final result = (await MentionRepository().loadCandidates(selfUid: '1000').run()).toNullable()!;
       expect(result.friends, isEmpty);
+      expect(result.friendsUnavailable, FriendsUnavailable.notice);
       expect(result.friendsMessage, contains('隐私设置'));
       expect(result.others, ['Alice', 'Bob', 'Carol']);
     });
@@ -677,6 +695,29 @@ void main() {
       await tester.tap(find.text('Bob'));
       await tester.pumpAndSettle();
       expect(result(), 'Bob');
+    });
+
+    testWidgets('the friends list failing or asking to log in is told in the translated words', (tester) async {
+      for (final (status, body) in [
+        (500, null),
+        (200, '<html><head><title>x</title></head><body><div id="messagelogin"></div></body></html>'),
+      ]) {
+        adapter = _RoutingAdapter(friendsStatus: status, friendsBody: body);
+        await getIt.unregister<NetClientProvider>();
+        getIt.registerFactory<NetClientProvider>(
+          () => NetClientProvider.build(dio: Dio(BaseOptions(baseUrl: baseUrl))..httpClientAdapter = adapter),
+        );
+        final repo = MentionRepository();
+        await tester.runAsync(() => repo.loadCandidates(selfUid: '1000').run());
+        await pumpHost(tester, repo);
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        final tr = tester.element(find.byType(MentionPickerSheet)).t.bbcodeEditor.userMention;
+        expect(find.text(status == 500 ? tr.friendsLoadFailed : tr.friendsNeedLogin), findsOneWidget);
+        expect(find.textContaining('Exception'), findsNothing);
+        expect(find.textContaining('need login'), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('a keyword nobody matches offers to mention it as typed', (tester) async {

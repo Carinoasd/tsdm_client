@@ -53,12 +53,39 @@ class _ClearCacheBottomSheetState extends State<_ClearCacheBottomSheet> {
           context.pop();
         },
         builder: (context, state) {
+          // Told in the sheet, not in a snack bar: one shown while the sheet is open is drawn under it.
+          final failed = state.status == SettingsCacheStatus.failed;
           final body = switch (state.status) {
-            SettingsCacheStatus.loaded || SettingsCacheStatus.cleared => SingleChildScrollView(
+            SettingsCacheStatus.failed when state.storageInfo == null => Padding(
+              padding: edgeInsetsL16R16,
+              child: Semantics(
+                liveRegion: true,
+                child: AppNoticeBanner(
+                  tone: AppNoticeTone.error,
+                  message: tr.calculateFailed,
+                  actions: [
+                    TextButton(
+                      onPressed: () => context.read<SettingsCacheBloc>().add(SettingsCacheCalculateRequested()),
+                      child: Text(context.t.general.retry),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SettingsCacheStatus.loaded ||
+            SettingsCacheStatus.cleared ||
+            SettingsCacheStatus.failed => SingleChildScrollView(
               padding: edgeInsetsL16R16,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (failed) ...[
+                    Semantics(
+                      liveRegion: true,
+                      child: AppNoticeBanner(tone: AppNoticeTone.error, message: tr.clearFailed),
+                    ),
+                    sizedBoxW12H12,
+                  ],
                   AppNoticeBanner(message: tr.downloadAgainInfo),
                   sizedBoxW12H12,
                   AppInsetBlock(
@@ -123,7 +150,7 @@ class _ClearCacheBottomSheetState extends State<_ClearCacheBottomSheet> {
                       padding: edgeInsetsL16T12R16B12.add(context.safePadding()),
                       child: FilledButton.icon(
                         icon: const Icon(Icons.cleaning_services_outlined),
-                        onPressed: state.status == SettingsCacheStatus.loaded
+                        onPressed: state.status == SettingsCacheStatus.loaded || (failed && state.storageInfo != null)
                             ? () {
                                 if (state.clearInfo.hasSelected) {
                                   context.read<SettingsCacheBloc>().add(

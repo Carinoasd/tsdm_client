@@ -843,6 +843,7 @@ class _ModerateDialogState extends State<ModerateDialog> {
               if (_expiration != null)
                 IconButton(
                   icon: const Icon(Icons.close),
+                  tooltip: context.t.modcp.clearDate,
                   onPressed: _sending ? null : () => setState(() => _expiration = null),
                 ),
             ],

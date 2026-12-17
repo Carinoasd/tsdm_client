@@ -147,7 +147,11 @@ class ModcpDateField extends StatelessWidget {
       enabled: enabled,
       suffixIcon: value.isEmpty || !enabled
           ? null
-          : IconButton(icon: const Icon(Icons.clear), onPressed: () => onChanged('')),
+          : IconButton(
+              icon: const Icon(Icons.clear),
+              tooltip: context.t.modcp.clearDate,
+              onPressed: () => onChanged(''),
+            ),
     ),
     isEmpty: value.isEmpty,
     child: InkWell(

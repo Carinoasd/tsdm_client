@@ -11,6 +11,8 @@ import 'package:tsdm_client/features/offline_thread/repository/offline_thread_re
 import 'package:tsdm_client/features/thread/v1/repository/thread_repository.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/utils/show_dialog.dart';
+import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/list_filter.dart';
 import 'package:tsdm_client/widgets/two_pane.dart';
@@ -91,10 +93,31 @@ class _OfflineThreadsPageState extends State<OfflineThreadsPage> {
     if (uid == null) {
       return;
     }
-    await appOfflineThreads.remove(uid: uid, tid: item.tid);
-    if (mounted) {
-      setState(() => _items = _items?.where((e) => e.tid != item.tid).toList());
+    final tr = context.t.offlineBatch;
+    // Every saved page of the thread goes, and without network they cannot be loaded again: asked first, as the
+    // button sits right beside the card a tap opens.
+    final ok = await showQuestionDialog(
+      context: context,
+      title: tr.removeTitle,
+      message: tr.removeMessage(title: item.title),
+      dangerous: true,
+    );
+    if (!(ok ?? false)) {
+      return;
     }
+    final removed = await appOfflineThreads.remove(uid: uid, tid: item.tid);
+    if (!mounted) {
+      return;
+    }
+    if (!removed) {
+      // Still kept: the row stays, and the user is told rather than seeing it come back on the next visit.
+      showSnackBar(
+        context: context,
+        message: tr.removeFailed(title: item.title),
+      );
+      return;
+    }
+    setState(() => _items = _items?.where((e) => e.tid != item.tid).toList());
   }
 
   static String _size(int bytes) {

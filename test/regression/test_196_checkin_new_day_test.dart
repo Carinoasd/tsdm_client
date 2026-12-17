@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/constants/url.dart';
+import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/authentication/repository/models/models.dart';
 import 'package:tsdm_client/features/checkin/bloc/checkin_bloc.dart';
@@ -68,37 +69,83 @@ final class _Auth extends Fake implements AuthenticationRepository {
   Future<void> close() => _controller.close();
 }
 
+/// Storage whose record of the check-in time fails, as a database busy past its timeout or a full disk does; its
+/// reads of the settings fail too while [failReads], and run [onRead] first when set.
+final class _FailingRecord extends StorageProvider {
+  _FailingRecord(AppDatabase db) : super(db, {}, {});
+
+  bool failReads = false;
+  void Function()? onRead;
+
+  @override
+  VoidTask updateLastCheckinTime(int uid, DateTime datetime) => VoidTask(() async => throw StateError('disk full'));
+
+  @override
+  Future<String?> getString(String key) async {
+    if (failReads) {
+      throw StateError('database is locked');
+    }
+    onRead?.call();
+    return super.getString(key);
+  }
+}
+
+/// The instant at which the forum's clock (UTC+8) reads the given date and time, whatever the zone of the machine
+/// running the tests.
+DateTime _forum(int year, int month, int day, [int hour = 0, int minute = 0, int second = 0]) =>
+    DateTime.utc(year, month, day, hour, minute, second).subtract(const Duration(hours: 8));
+
 void main() {
   setUpAll(() {
     talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false));
   });
 
-  group('day boundaries', () {
+  group("day boundaries (the forum's day, UTC+8)", () {
     test('before 1:00 the next boundary is check-in opening', () {
-      expect(nextCheckinDayBoundary(DateTime(2026, 10, 10, 0, 30)), DateTime(2026, 10, 10, 1, 0, 30));
+      expect(nextCheckinDayBoundary(_forum(2026, 10, 10, 0, 30)), _forum(2026, 10, 10, 1, 0, 30));
     });
     test('right after midnight the next boundary is still the opening', () {
-      expect(nextCheckinDayBoundary(DateTime(2026, 10, 10, 0, 0, 10)), DateTime(2026, 10, 10, 1, 0, 30));
+      expect(nextCheckinDayBoundary(_forum(2026, 10, 10, 0, 0, 10)), _forum(2026, 10, 10, 1, 0, 30));
     });
     test('during the day the next boundary is the next midnight', () {
-      expect(nextCheckinDayBoundary(DateTime(2026, 10, 9, 22)), DateTime(2026, 10, 10, 0, 0, 5));
+      expect(nextCheckinDayBoundary(_forum(2026, 10, 9, 22)), _forum(2026, 10, 10, 0, 0, 5));
     });
     test('month end', () {
-      expect(nextCheckinDayBoundary(DateTime(2026, 10, 31, 23, 59)), DateTime(2026, 11, 1, 0, 0, 5));
+      expect(nextCheckinDayBoundary(_forum(2026, 10, 31, 23, 59)), _forum(2026, 11, 1, 0, 0, 5));
+    });
+    test("a device in UTC+1: the forum's midnight is 17:00 there, not the local midnight", () {
+      // 2026-10-10 10:00 in UTC+1 (09:00 UTC): 17:00 on the forum, the next boundary its midnight, 16:00 UTC.
+      expect(nextCheckinDayBoundary(DateTime.utc(2026, 10, 10, 9)), DateTime.utc(2026, 10, 10, 16, 0, 5));
+    });
+    test('the moment is given in the zone of now', () {
+      final local = nextCheckinDayBoundary(_forum(2026, 10, 9, 22).toLocal());
+      expect(local.isUtc, isFalse);
+      expect(local.isAtSameMomentAs(_forum(2026, 10, 10, 0, 0, 5)), isTrue);
     });
   });
 
   group('auto check-in of a running app', () {
-    final morning = DateTime(2026, 10, 10, 1, 0, 30);
-    test('not before check-in opens', () => expect(autoCheckinDue(null, DateTime(2026, 10, 10, 0, 40)), isFalse));
-    test('ran yesterday: due at opening', () => expect(autoCheckinDue(DateTime(2026, 10, 9, 10, 17), morning), isTrue));
+    final morning = _forum(2026, 10, 10, 1, 0, 30);
+    test('not before check-in opens', () => expect(autoCheckinDue(null, _forum(2026, 10, 10, 0, 40)), isFalse));
+    test('ran yesterday: due at opening', () => expect(autoCheckinDue(_forum(2026, 10, 9, 10, 17), morning), isTrue));
     test('ran today after opening: not again', () {
-      expect(autoCheckinDue(DateTime(2026, 10, 10, 1, 0, 31), DateTime(2026, 10, 10, 9)), isFalse);
+      expect(autoCheckinDue(_forum(2026, 10, 10, 1, 0, 31), _forum(2026, 10, 10, 9)), isFalse);
     });
     test('ran today before opening (got "not open yet"): due', () {
-      expect(autoCheckinDue(DateTime(2026, 10, 10, 0, 20), morning), isTrue);
+      expect(autoCheckinDue(_forum(2026, 10, 10, 0, 20), morning), isTrue);
     });
     test('not started in this run: due', () => expect(autoCheckinDue(null, morning), isTrue));
+    test("a device in UTC-5: open at its 0:30, the forum's 13:30", () {
+      // 2026-10-10 0:30 in UTC-5 is 05:30 UTC, 13:30 on the forum: check-in has been open for hours.
+      expect(autoCheckinDue(null, DateTime.utc(2026, 10, 10, 5, 30)), isTrue);
+    });
+    test('a device in UTC+1: the run of its morning is of yesterday by its evening', () {
+      // Ran at 10:00 in UTC+1 (17:00 on the forum); at 17:30 there (00:30 next day on the forum) check-in is not open
+      // yet, at 18:30 (01:30) it is due again.
+      final ran = DateTime.utc(2026, 10, 10, 9);
+      expect(autoCheckinDue(ran, DateTime.utc(2026, 10, 10, 16, 30)), isFalse);
+      expect(autoCheckinDue(ran, DateTime.utc(2026, 10, 10, 17, 30)), isTrue);
+    });
   });
 
   group('check-in button state at a new day', () {
@@ -154,6 +201,73 @@ void main() {
       await storage.updateLastCheckinTime(_alice.uid!, DateTime.now().subtract(const Duration(days: 1))).run();
       bloc.add(const CheckinStatusRequested());
       await bloc.stream.firstWhere((s) => s is CheckinStateInitial);
+    });
+  });
+
+  group('the manual check-in never stays loading', () {
+    late AppDatabase db;
+    late _FailingRecord storage;
+    late SettingsRepository settings;
+
+    setUp(() async {
+      TsdmAppApi.markUnavailable();
+      db = AppDatabase(NativeDatabase.memory());
+      storage = _FailingRecord(db);
+      settings = SettingsRepository(storage);
+      getIt
+        ..registerSingleton<StorageProvider>(storage)
+        ..registerSingleton<SettingsRepository>(settings)
+        ..registerSingleton<NetErrorSaver>(NetErrorSaver())
+        ..registerSingleton<CookieProvider>(CookieProvider.buildEmpty())
+        ..registerFactory<CookieProvider>(CookieProvider.buildEmpty, instanceName: ServiceKeys.empty)
+        ..registerFactory<NetClientProvider>(
+          () => NetClientProvider.build(dio: Dio(BaseOptions(baseUrl: baseUrl))..httpClientAdapter = _Pages()),
+        );
+      await settings.init();
+    });
+
+    tearDown(() async {
+      await getIt.reset();
+      await settings.dispose();
+      await db.close();
+    });
+
+    Future<CheckinState> checkIn({_Auth? auth}) async {
+      final a = auth ?? _Auth(_alice);
+      final bloc = CheckinBloc(
+        checkinRepository: CheckinRepository(storageProvider: storage),
+        authenticationRepository: a,
+        settingsRepository: settings,
+      );
+      addTearDown(() async {
+        await bloc.close();
+        await a.close();
+      });
+      bloc.add(const CheckinRequested());
+      return bloc.stream.firstWhere((s) => s is! CheckinStateLoading).timeout(const Duration(seconds: 10));
+    }
+
+    test('the check-in time cannot be recorded: the answer of the forum shows', () async {
+      final state = await checkIn();
+      expect(state, isA<CheckinStateFailed>());
+      expect((state as CheckinStateFailed).result, isA<CheckinResultAlreadyChecked>());
+      expect(CheckinRepository.checkingInAny, isFalse);
+    });
+
+    test('the settings cannot be read: failed in the app, not loading', () async {
+      storage.failReads = true;
+      final state = await checkIn();
+      expect(state, isA<CheckinStateFailed>());
+      expect((state as CheckinStateFailed).result, isA<CheckinResultAppError>());
+      expect(CheckinRepository.checkingInAny, isFalse);
+    });
+
+    test('logged out while the settings are read: the account asked for is checked in', () async {
+      final auth = _Auth(_alice);
+      storage.onRead = () => auth.currentUser = null;
+      final state = await checkIn(auth: auth);
+      expect(state, isA<CheckinStateFailed>());
+      expect((state as CheckinStateFailed).result, isA<CheckinResultAlreadyChecked>());
     });
   });
 

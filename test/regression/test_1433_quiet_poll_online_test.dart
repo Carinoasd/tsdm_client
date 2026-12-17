@@ -309,8 +309,13 @@ void main() {
       expect(TsdmAppApi.knownQuietMissing, isTrue);
       expect(TsdmAppApi.knownUnavailable, isFalse);
       forum.names.clear();
+      // The notify answer made the plugin known with `status` not asked yet: the next poll asks it once, the usual
+      // way too.
       expect((await _poll(forum)).isRight(), isTrue);
-      expect(forum.names, ['usual notify'], reason: 'not tried again for a while');
+      expect(forum.names, ['usual status', 'usual notify'], reason: 'not tried again for a while');
+      forum.names.clear();
+      expect((await _poll(forum)).isRight(), isTrue);
+      expect(forum.names, ['usual notify'], reason: 'not tried again for a while, status asked once');
     });
 
     test('an answer of the entry that is not JSON is taken as no entry', () async {
@@ -633,6 +638,36 @@ void main() {
       );
       expect(find.byKey(const ValueKey('friend-online-dot')), findsOneWidget);
       expect(find.byKey(const ValueKey('friend-invisible')), findsNothing);
+    });
+
+    testWidgets('a plugin taken for missing after its status named the lists: the forum page, nothing asked', (
+      tester,
+    ) async {
+      // This run's status said `online: 1`; a later answer was `off` (or not JSON): the plugin is not used for an
+      // hour, every action refused, while what the status told is kept for the settings page.
+      TsdmAppApi.pluginInfo.value = TsdmAppPluginInfo.fromAnswer({
+        'version': '4.5.0',
+        'actions': const ['status', 'notify', 'online'],
+        'online': 1,
+        'hhmsg': 1,
+      });
+      expect(TsdmAppApi.knowsOnline, isTrue, reason: 'control: the status named them');
+      expect(TsdmAppApi.knowsExchangeMessages, isTrue, reason: 'control');
+      TsdmAppApi.markUnavailable();
+      expect(TsdmAppApi.knowsOnline, isFalse);
+      expect(TsdmAppApi.knowsExchangeMessages, isFalse);
+      expect(TsdmAppApi.pluginInfo.value?.online, isTrue, reason: 'still shown on the settings page');
+      final forum = _Forum();
+      getIt.registerFactory<NetClientProvider>(() => _client(forum));
+      addTearDown(() => getIt.unregister<NetClientProvider>());
+      await tester.pumpWidget(app(OnlineMembersGate(fallback: (_) => const Text('forum page'))));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(find.text('forum page'), findsOneWidget);
+      expect(forum.names, isEmpty);
+      // The hour passed: the lists are read from the plugin again.
+      TsdmAppApi.expireUnavailable();
+      expect(TsdmAppApi.knowsOnline, isTrue);
     });
 
     testWidgets('without the online lists the forum page is shown', (tester) async {

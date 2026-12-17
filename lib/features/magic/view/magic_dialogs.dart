@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
@@ -97,6 +100,15 @@ class _MagicFormDialogState extends State<_MagicFormDialog> {
     final max = widget.form.maxCount;
     final clamped = value < 1 ? 1 : (max != null && max > 0 && value > max ? max : value);
     setState(() => _text['magicnum']!.text = '$clamped');
+    // The buttons change a text field a screen reader does not read again by itself (a live region announces a
+    // changed label, not a changed value): told here, so the member hears how many are bought.
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        context.t.general.labelValue(label: context.t.magicCenter.fieldCount, value: '$clamped'),
+        Directionality.of(context),
+      ),
+    );
   }
 
   void _submit() {
@@ -119,6 +131,7 @@ class _MagicFormDialogState extends State<_MagicFormDialog> {
         IconButton.filledTonal(
           key: const ValueKey('magic-count-minus'),
           onPressed: _count <= 1 ? null : () => _setCount(_count - 1),
+          tooltip: tr.countLess,
           icon: const Icon(Icons.remove),
         ),
         sizedBoxW8H8,
@@ -146,6 +159,7 @@ class _MagicFormDialogState extends State<_MagicFormDialog> {
         IconButton.filledTonal(
           key: const ValueKey('magic-count-plus'),
           onPressed: max != null && _count >= max ? null : () => _setCount(_count + 1),
+          tooltip: tr.countMore,
           icon: const Icon(Icons.add),
         ),
       ],

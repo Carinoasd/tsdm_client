@@ -596,7 +596,20 @@ Future<void> _runAction(
       if (path == null) {
         return;
       }
-      final saved = await saveDownloadedFileAs(path, item.shownName);
+      final String? saved;
+      try {
+        saved = await saveDownloadedFileAs(path, item.shownName);
+      } on DownloadedFileTooLargeToSaveAs catch (e) {
+        // Not a failure: the share sheet (its own button here) saves it without the app reading it whole.
+        if (context.mounted) {
+          await _tell(
+            context,
+            kind.label(context),
+            tr.saveAsTooLarge(name: item.shownName, size: formatDownloadSize(e.size)),
+          );
+        }
+        return;
+      }
       if (saved != null && context.mounted) {
         await _tell(context, kind.label(context), tr.saved(path: saved));
       }

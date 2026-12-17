@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
+import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_bloc.dart';
 import 'package:tsdm_client/features/notification/bloc/notification_state_cubit.dart';
@@ -49,6 +52,44 @@ NoticeV2 _notice(int nid, int t, {bool read = false}) =>
 
 NoticeEntity _noticeStored(int nid, int t, {bool? read}) =>
     NoticeEntity(uid: _uid, nid: nid, timestamp: t, data: 'n$nid', alreadyRead: read);
+
+/// Storage whose marks of a whole type fail.
+final class _FailingMarkStorage extends StorageProvider {
+  _FailingMarkStorage(AppDatabase db) : super(db, {}, {});
+
+  @override
+  AsyncVoidEither markTypeAsRead({
+    required NotificationType notificationType,
+    required bool alreadyRead,
+    required int uid,
+  }) => AsyncVoidEither.left(ServerRespondedErrorException('database is locked'));
+}
+
+/// Storage holding a mark of a whole type until [release] completes.
+final class _GatedMarkStorage extends StorageProvider {
+  _GatedMarkStorage(AppDatabase db) : super(db, {}, {});
+
+  final held = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  AsyncVoidEither markTypeAsRead({
+    required NotificationType notificationType,
+    required bool alreadyRead,
+    required int uid,
+  }) => AsyncVoidEither(() async {
+    held.complete();
+    await release.future;
+    return super.markTypeAsRead(notificationType: notificationType, alreadyRead: alreadyRead, uid: uid).run();
+  });
+}
+
+final class _SwitchableAuth extends Fake implements AuthenticationRepository {
+  _SwitchableAuth(this.currentUser);
+
+  @override
+  UserLoginInfo? currentUser;
+}
 
 void main() {
   setUpAll(() => talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false)));
@@ -217,6 +258,86 @@ void main() {
       bloc.add(const NotificationMarkTypeReadRequested(markType: NotificationType.notice, markAsRead: true));
       final info = await counts();
       expect((info.notice, info.personalMessage, info.broadcastMessage), (0, 2, 0));
+    });
+
+    test('marking a whole type read: a failed write leaves the lists and says so', () async {
+      final failing = _FailingMarkStorage(db);
+      final other = NotificationBloc(
+        notificationRepository: NotificationRepository(),
+        infoRepository: infoRepository,
+        authRepo: AuthenticationRepository(
+          user: const UserLoginInfo(username: 'Alice', uid: _uid),
+        ),
+        storageProvider: failing,
+      );
+      addTearDown(other.close);
+      final loaded = other.stream.firstWhere((s) => s.status == NotificationStatus.success);
+      other.add(NotificationReloadFromStorageRequested());
+      await loaded.timeout(const Duration(seconds: 5));
+      final before = other.state;
+      expect(before.personalMessageList.where((e) => !e.alreadyRead), hasLength(2));
+
+      final done = Completer<bool>();
+      other.add(
+        NotificationMarkTypeReadRequested(markType: NotificationType.personalMessage, markAsRead: true, done: done),
+      );
+      expect(await done.future.timeout(const Duration(seconds: 5)), isFalse);
+      // The old handler showed every conversation read, with no word of the failure.
+      expect(other.state.personalMessageList.where((e) => !e.alreadyRead), hasLength(2));
+      expect(other.state.status, NotificationStatus.success);
+    });
+
+    test('marking a whole type read: written once the account changed, the reset state stays', () async {
+      final auth = _SwitchableAuth(const UserLoginInfo(username: 'Alice', uid: _uid));
+      final gated = _GatedMarkStorage(db);
+      final other = NotificationBloc(
+        notificationRepository: NotificationRepository(),
+        infoRepository: infoRepository,
+        authRepo: auth,
+        storageProvider: gated,
+      );
+      addTearDown(other.close);
+      final loaded = other.stream.firstWhere((s) => s.status == NotificationStatus.success);
+      other.add(NotificationReloadFromStorageRequested());
+      await loaded.timeout(const Duration(seconds: 5));
+
+      final done = Completer<bool>();
+      other.add(NotificationMarkTypeReadRequested(markType: NotificationType.notice, markAsRead: true, done: done));
+      await gated.held.future.timeout(const Duration(seconds: 5));
+      // Bob comes in meanwhile; his lists are not in yet.
+      auth.currentUser = const UserLoginInfo(username: 'Bob', uid: 1001);
+      final states = <NotificationState>[];
+      final sub = other.stream.listen(states.add);
+      addTearDown(sub.cancel);
+      gated.release.complete();
+      expect(await done.future.timeout(const Duration(seconds: 5)), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // The old handler emitted Alice's lists marked read, and a loading state before that.
+      expect(states, isEmpty);
+      final stored = await storage.fetchNotificationSince(uid: _uid, timestamp: 0).run();
+      expect(stored.noticeList.every((e) => e.alreadyRead ?? false), isTrue, reason: 'written for Alice');
+    });
+
+    test('two broadcast messages of the same minute: both kept, each marked read on its own', () async {
+      // The time only tells the minute: under the key {uid, timestamp} the second overwrote the first, and a mark by
+      // time marked both.
+      await storage
+          .saveNotification(
+            uid: _uid,
+            notificationGroup: NotificationGroup(
+              noticeList: const [],
+              personalMessageList: const [],
+              broadcastMessageList: [_bmStored(10, 300), _bmStored(11, 300)],
+            ),
+          )
+          .run();
+      bloc.add(const NotificationMarkReadRequested(RecordMarkBroadcastMessage(uid: _uid, pmid: 11, alreadyRead: true)));
+      await counts();
+      final stored = await storage.fetchNotificationSince(uid: _uid, timestamp: 0).run();
+      final sameMinute = {for (final e in stored.broadcastMessageList.where((e) => e.timestamp == 300)) e.pmid: e};
+      expect(sameMinute.keys, unorderedEquals([10, 11]));
+      expect(sameMinute[11]!.alreadyRead, isTrue);
+      expect(sameMinute[10]!.alreadyRead, isNot(isTrue));
     });
 
     test('a sync reconciles read state with the stored copies and publishes the counts', () async {

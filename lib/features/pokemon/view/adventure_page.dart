@@ -256,7 +256,11 @@ class _AdventurePageState extends State<AdventurePage> {
         appBar: AppBar(
           title: Text(showBack ? pokemonRegionName(_region!) : tr.title),
           leading: showBack
-              ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => setState(() => _region = null))
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: () => setState(() => _region = null),
+                )
               : null,
           actions: [
             IconButton(

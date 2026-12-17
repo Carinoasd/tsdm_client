@@ -397,6 +397,29 @@ void main() {
       expect(_asked(forum, 'seen'), isEmpty, reason: 'the 30 not listed would be marked read unseen');
     });
 
+    test('a version name that is no number: told by status, not marked read unseen', () async {
+      // `dev` compared as 0.0.0, older than paging: the 30 not listed were marked read unseen, status never asked.
+      final silent = _forum(_Notify(_unread(80), version: 'dev'));
+      final kept = await _fetch(silent, timestamp: _since);
+      expect(kept.info.noticeList, hasLength(50));
+      expect(_asked(silent, 'status'), hasLength(1));
+      expect(_asked(silent, 'seen'), isEmpty, reason: 'the 30 not listed would be marked read unseen');
+
+      TsdmAppApi.reset();
+      final paged = _forum(_Notify(_unread(450), version: 'dev'), status: v4Status({'version': 'dev'}));
+      final fetched = await _fetch(paged, timestamp: _since);
+      expect(paged.names, ['notify', 'status', 'notify', 'notify', 'notify', 'seen']);
+      expect(fetched.info.noticeList, hasLength(450));
+    });
+
+    test('a known plugin named dev: status asked before the first notify', () async {
+      TsdmAppApi.pluginInfo.value = const TsdmAppPluginInfo(version: 'dev', api: 1, nodoc: false);
+      final forum = _forum(_Notify(_unread(30), version: 'dev'), status: v4Status({'version': 'dev'}));
+      await _fetch(forum, timestamp: _since);
+      expect(forum.names.take(2), ['status', 'notify']);
+      expect(_asked(forum, 'notify').single.uri.queryParameters['limit'], '${NotificationRepository.notifyPageLimit}');
+    });
+
     test('a notify of 4.0.0 seen before: status asked first, the first notify already paged', () async {
       TsdmAppApi.pluginInfo.value = const TsdmAppPluginInfo(version: '4.0.0', api: 1, nodoc: false);
       final forum = _forum(_Notify(_unread(30)), status: v4Status());

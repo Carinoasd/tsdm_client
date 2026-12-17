@@ -202,6 +202,11 @@ void main() {
     expect(find.descendant(of: dialog, matching: find.text('20.00%')), findsOneWidget);
     final confirm = find.descendant(of: dialog, matching: find.widgetWithText(FilledButton, tr.transfer));
     expect(_enabled(tester, confirm), isFalse, reason: 'no password yet');
+    // The eye beside the password says what it does, and so whether the password is shown.
+    final login = t.loginPage;
+    await tester.tap(find.descendant(of: dialog, matching: find.byTooltip(login.showPassword)));
+    await tester.pump();
+    expect(find.descendant(of: dialog, matching: find.byTooltip(login.hidePassword)), findsOneWidget);
 
     await tester.enterText(find.descendant(of: dialog, matching: find.byType(TextField)), 'pw');
     await tester.pump();

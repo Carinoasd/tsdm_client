@@ -179,11 +179,23 @@ Future<void> _asking(AutoCheckinBloc bloc) async {
   }
 }
 
-/// Today at noon: check-in is open, and the day is the one the test writes its check-in times on.
-DateTime _noon() {
-  final now = DateTime.now();
-  return DateTime(now.year, now.month, now.day, 12);
+/// The instant at which the forum's clock (UTC+8, the day check-ins count in) reads [hour]:[minute]:[second] on the
+/// forum's day of [day] (now when omitted), whatever the zone of the machine running the tests; in the local zone, as
+/// the app's clock gives it (`HourTicker` counts the full hours in it).
+DateTime _forumAt(int hour, [int minute = 0, int second = 0, DateTime? day]) {
+  final forum = (day ?? DateTime.now()).toUtc().add(const Duration(hours: 8));
+  return DateTime.utc(
+    forum.year,
+    forum.month,
+    forum.day,
+    hour,
+    minute,
+    second,
+  ).subtract(const Duration(hours: 8)).toLocal();
 }
+
+/// The forum's today at noon: check-in is open, and the day is the one the test writes its check-in times on.
+DateTime _noon() => _forumAt(12);
 
 /// Shows a state the test emitted itself: the first pump delivers it to the page, the second draws the frame it asked
 /// for (a pump with no frame scheduled only runs the pending microtasks).
@@ -370,7 +382,8 @@ void main() {
   });
 
   group('the accounts left to check in', () {
-    final day = DateTime(2026, 12, 13);
+    // The forum's 2026-12-13 0:00 (UTC+8).
+    final day = DateTime.utc(2026, 12, 12, 16);
     StoredAccount account(UserLoginInfo user, {DateTime? lastCheckin, DateTime? sessionExpiredAt}) =>
         (user: user, lastCheckin: lastCheckin, sessionExpiredAt: sessionExpiredAt);
 
@@ -405,8 +418,7 @@ void main() {
       final previousObserver = Bloc.observer;
       Bloc.observer = log;
       addTearDown(() => Bloc.observer = previousObserver);
-      final today = DateTime.now();
-      now = DateTime(today.year, today.month, today.day, 0, 59, 40);
+      now = _forumAt(0, 59, 40);
       forum = _Forum();
       final auth = AuthenticationRepository();
       addTearDown(auth.dispose);
@@ -439,7 +451,7 @@ void main() {
 
     /// The app comes back to the front at [hour]:[minute]:[second] of the same day.
     Future<void> resumeAt(WidgetTester tester, int hour, int minute, int second) async {
-      now = DateTime(now.year, now.month, now.day, hour, minute, second);
+      now = _forumAt(hour, minute, second, now);
       [AppLifecycleState.inactive, AppLifecycleState.resumed].forEach(tester.binding.handleAppLifecycleStateChanged);
       await tester.pump();
     }
@@ -743,15 +755,14 @@ void main() {
     testWidgets('the action is off before check-in opens at 1:00 and on from then, without leaving the page', (
       tester,
     ) async {
-      final today = DateTime.now();
-      var now = DateTime(today.year, today.month, today.day, 0, 59, 59);
+      var now = _forumAt(0, 59, 59);
       final bloc = (await tester.runAsync(() async => blocWith(repo(_Forum()))))!;
       addTearDown(bloc.close);
       await pumpPage(tester, bloc, clock: () => now);
       expect(action(tester).onPressed, isNull, reason: 'the forum would answer "not open yet"');
 
       // The page is built again at the full hour (its timer runs on the real clock here: the page was built there).
-      now = DateTime(today.year, today.month, today.day, 1, 0, 1);
+      now = _forumAt(1, 0, 1, now);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2500)));
       await _show(tester);
       expect(action(tester).onPressed, isNotNull);
@@ -918,7 +929,6 @@ void main() {
     });
 
     testWidgets('no action under "not open yet" before check-in opens at 1:00', (tester) async {
-      final today = DateTime.now();
       final bloc = (await tester.runAsync(() async => blocWith(repo(_Forum()))))!;
       addTearDown(bloc.close);
       bloc.emit(
@@ -927,7 +937,7 @@ void main() {
           failed: [(_alice, CheckinResultEarlyInTime()), (_bob, CheckinResultEarlyInTime())],
         ),
       );
-      await pumpPage(tester, bloc, clock: () => DateTime(today.year, today.month, today.day, 0, 30));
+      await pumpPage(tester, bloc, clock: () => _forumAt(0, 30));
       expect(find.text('Failed · 2'), findsOneWidget);
       expect(button(), findsNothing, reason: 'every press would get "not open yet" again');
 

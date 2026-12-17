@@ -14,8 +14,9 @@ import 'package:tsdm_client/utils/logger.dart';
 ///
 /// The check-in button and the auto check-in only looked at the day when the app started or the homepage loaded: a
 /// desktop app left open overnight still showed yesterday's "checked in" the next morning and never checked in again
-/// by itself. Just after midnight the button state is asked again (it is no longer checked), and once check-in opens
-/// at 1:00 the auto check-in runs again when it is enabled. Timers do not run while the computer sleeps, so the same
+/// by itself. Just after the forum's midnight (UTC+8, whatever the zone of the device) the button state is asked again
+/// (it is no longer checked), and once check-in opens at the forum's 1:00 the auto check-in runs again when it is
+/// enabled. Timers do not run while the computer sleeps, so the same
 /// check is made whenever the app comes back to the foreground.
 ///
 /// The bloc drops a start while a run is going (the one of the app start, begun before check-in opened, or one started

@@ -1110,11 +1110,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
       final tr = context.t.threadTts;
       tts = _tts = ThreadTtsController(
         engine: FlutterTtsEngine(),
-        languageTag: switch (LocaleSettings.currentLocale) {
-          AppLocale.en => 'en-US',
-          AppLocale.zhCn => 'zh-CN',
-          AppLocale.zhTw => 'zh-TW',
-        },
+        languageTag: ttsLanguageTagOf(LocaleSettings.currentLocale),
         // Asked each time: an author blocked while reading is not read from then on.
         skip: (post) => post.hot || (mounted && currentBlockList(context, listen: false).hidesString(post.author.uid)),
         speechOf: (post) {
@@ -2140,9 +2136,12 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     final breadFrags = <Widget>[
       for (final (index, e) in state.breadcrumbs.indexed) ...[
         if (index > 0) Icon(Symbols.chevron_right_rounded, size: 16, color: colorScheme.onSurfaceVariant),
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
+        // A link to the forum or its group: reached with Tab and opened with Enter, told as a link by a screen reader,
+        // as the pills of the same row are.
+        Semantics(
+          link: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(appInnerRadius),
             onTap: () async {
               final gid = e.link.tryGetQueryParameters()?['gid'];
               if (gid != null) {

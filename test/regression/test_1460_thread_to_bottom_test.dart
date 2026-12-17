@@ -17,17 +17,21 @@
 /// * Opened from a list, the floor read last time is offered and kept as where the reading is until the reader scrolls,
 ///   goes on with it or jumps to a floor. "Go to bottom" before scrolling is such a jump: the floor landed on is kept,
 ///   not the one offered (which the next visit offered again), with pages to load and on a thread of one page.
+///
+/// The same page, out of the menu: the forum path under the title (the breadcrumbs) is reached with Tab, opened with
+/// Enter and told as links by a screen reader, as the pills of its row are; it was text with a gesture detector,
+/// skipped by the keyboard and read as plain text.
 library;
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -54,6 +58,7 @@ import 'package:tsdm_client/features/thread_visit_history/repository/thread_visi
 import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/image_cache_provider/image_cache_provider.dart';
@@ -315,6 +320,12 @@ void main() {
               ),
             ),
           ],
+        ),
+        // Where the group in the forum path goes.
+        GoRoute(
+          path: ScreenPaths.forumGroup,
+          name: ScreenPaths.forumGroup,
+          builder: (_, state) => Scaffold(body: Text('group ${state.pathParameters['gid']}')),
         ),
       ],
     );
@@ -603,5 +614,32 @@ void main() {
       expect(kept.floor, greaterThan(5), reason: 'not the floor offered');
       expect((kept.page, kept.pid, kept.seenReplies), (1, _pidOf(kept.floor!), 9));
     });
+  });
+
+  testWidgets('the forum path is links, reached with Tab and opened with Enter', (tester) async {
+    final semantics = tester.ensureSemantics();
+    forum.api = true;
+    await pumpThread(tester, tid: _apiTid);
+    for (final name in ['🌸 動漫番劇區', '新番追蹤']) {
+      expect(
+        tester.getSemantics(find.text(name)),
+        isSemantics(label: name, isLink: true, hasTapAction: true, isFocusable: true),
+        reason: name,
+      );
+    }
+
+    // Tab goes through the path: the group of the forum is reached and Enter opens it.
+    const group = '🌸 動漫番劇區';
+    var reached = false;
+    for (var i = 0; i < 40 && !reached; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      reached = Focus.of(tester.element(find.text(group))).hasPrimaryFocus;
+    }
+    expect(reached, isTrue, reason: 'the group in the path takes the focus');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(tester);
+    expect(find.text('group 3'), findsOneWidget);
+    semantics.dispose();
   });
 }

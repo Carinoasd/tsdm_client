@@ -204,6 +204,17 @@ Future<PersistedNotification> _persistFetchedNotification({
   int? since,
   int? window,
 }) async {
+  // The account was removed from this device while this fetch of it was on the way (the manage accounts page, every
+  // account removed after a forgotten PIN): the rows went with it and must not come back. Asked inside the lock, as
+  // the removal deletes them in a transaction too.
+  if (await storage.wasAccountRemoved(uid)) {
+    talker.debug('account ${"$uid".obscured(4)} was removed, fetched notification dropped');
+    return (
+      fresh: NotificationV2.empty,
+      reconciled: received,
+      unread: await countUnreadNotification(storage: storage, uid: uid),
+    );
+  }
   final stored = await storage.fetchNotificationSince(uid: uid, timestamp: 0).run();
   final fetched = await dropDeletedConversations(
     storage: storage,
@@ -377,10 +388,11 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> with L
         NotificationRecordFetchTimeRequested(:final time) => _onRecordFetchTimeRequested(time),
         NotificationMarkReadRequested(:final recordMark) => _onMarkReadRequested(emit, recordMark),
         NotificationInfoFetched(:final info) => _onNoticeInfoFetched(emit, info),
-        NotificationMarkTypeReadRequested(:final markAsRead, :final markType) => _onMarkTypeReadRequested(
+        NotificationMarkTypeReadRequested(:final markAsRead, :final markType, :final done) => _onMarkTypeReadRequested(
           emit,
           markType,
           markAsRead: markAsRead,
+          done: done,
         ),
         NotificationMarkAllReadRequested(:final done) => _onMarkAllReadRequested(emit, done),
         NotificationDeleteNoticeRequested(:final uid, :final nid) => _onDeleteNotice(emit, uid: uid, nid: nid),
@@ -667,29 +679,74 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> with L
     emit(const NotificationState());
   }
 
-  Future<void> _onMarkTypeReadRequested(_Emit emit, NotificationType markType, {required bool markAsRead}) async {
+  Future<void> _onMarkTypeReadRequested(
+    _Emit emit,
+    NotificationType markType, {
+    required bool markAsRead,
+    Completer<bool>? done,
+  }) async {
+    // [done] always ends: false when nothing was written or the write failed, the page says so.
+    try {
+      await _markTypeRead(emit, markType, markAsRead: markAsRead, done: done);
+    } on Object catch (e, st) {
+      error('failed to mark all ${markType.name} as read: $e');
+      handleRaw(e, st);
+      if (done != null && !done.isCompleted) {
+        done.complete(false);
+      }
+    }
+  }
+
+  /// Mark every item of [markType] of the current account as [markAsRead], the way [_markAllRead] marks all three
+  /// kinds: the lists on screen change only once the marks are written, and only while they are still the lists of
+  /// the account the marks were written for.
+  ///
+  /// The lists were changed before, whatever the write said, and the status set to success even after an account
+  /// switch had reset the state: the next reload brought the unread items back, or the new account saw empty lists.
+  Future<void> _markTypeRead(
+    _Emit emit,
+    NotificationType markType, {
+    required bool markAsRead,
+    Completer<bool>? done,
+  }) async {
     final uid = _authRepo.currentUser?.uid;
     if (uid == null) {
       error('intend to mark all notice for user but uid not found');
+      done?.complete(false);
       return;
     }
 
-    emit(state.copyWith(status: NotificationStatus.loading));
-
-    await _storageProvider.markTypeAsRead(notificationType: markType, uid: uid, alreadyRead: markAsRead).run();
-    await _publishUnreadCounts(uid);
-
-    switch (markType) {
-      case NotificationType.notice:
-        final list = state.noticeList.map((e) => e.copyWith(alreadyRead: markAsRead)).toList();
-        emit(state.copyWith(status: NotificationStatus.success, noticeList: list));
-      case NotificationType.personalMessage:
-        final list = state.personalMessageList.map((e) => e.copyWith(alreadyRead: markAsRead)).toList();
-        emit(state.copyWith(status: NotificationStatus.success, personalMessageList: list));
-      case NotificationType.broadcastMessage:
-        final list = state.broadcastMessageList.map((e) => e.copyWith(alreadyRead: markAsRead)).toList();
-        emit(state.copyWith(status: NotificationStatus.success, broadcastMessageList: list));
+    final written = await _storageProvider
+        .markTypeAsRead(notificationType: markType, uid: uid, alreadyRead: markAsRead)
+        .run();
+    if (written.isLeft()) {
+      error('failed to mark all ${markType.name} as read');
+      done?.complete(false);
+      return;
     }
+    if (_authRepo.currentUser?.uid != uid) {
+      // Written for the account it was asked for; the lists on screen are another one's now.
+      debug('Async gap meets uid changes, do NOT update state.');
+      done?.complete(true);
+      return;
+    }
+    await _publishUnreadCounts(uid);
+    // The lists on screen are another account's (switched, its lists not in yet): they are rebuilt for the new one,
+    // nothing to update in place.
+    if (state.ownerUid == null || state.ownerUid == uid) {
+      switch (markType) {
+        case NotificationType.notice:
+          final list = state.noticeList.map((e) => e.copyWith(alreadyRead: markAsRead)).toList();
+          emit(state.copyWith(noticeList: list));
+        case NotificationType.personalMessage:
+          final list = state.personalMessageList.map((e) => e.copyWith(alreadyRead: markAsRead)).toList();
+          emit(state.copyWith(personalMessageList: list));
+        case NotificationType.broadcastMessage:
+          final list = state.broadcastMessageList.map((e) => e.copyWith(alreadyRead: markAsRead)).toList();
+          emit(state.copyWith(broadcastMessageList: list));
+      }
+    }
+    done?.complete(true);
   }
 
   Future<void> _onMarkAllReadRequested(_Emit emit, Completer<bool>? done) async {
@@ -805,15 +862,15 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> with L
           emit(state.copyWith(personalMessageList: list));
         }
         task = _storageProvider.markPersonalMessageAsRead(uid: uid, peerUid: peerUid, read: read);
-      case RecordMarkBroadcastMessage(uid: final u, :final timestamp, alreadyRead: final read):
+      case RecordMarkBroadcastMessage(uid: final u, :final pmid, alreadyRead: final read):
         uid = u;
         final list = state.broadcastMessageList.toList();
-        final targetIndex = list.indexWhere((e) => e.timestamp == timestamp);
+        final targetIndex = list.indexWhere((e) => e.pmid == pmid);
         if (targetIndex >= 0) {
           list[targetIndex] = list[targetIndex].copyWith(alreadyRead: read);
           emit(state.copyWith(broadcastMessageList: list));
         }
-        task = _storageProvider.markBroadcastMessageAsRead(uid: uid, timestamp: timestamp, read: read);
+        task = _storageProvider.markBroadcastMessageAsRead(uid: uid, pmid: pmid, read: read);
     }
     await task.run();
     await _publishUnreadCounts(uid);

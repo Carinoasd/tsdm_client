@@ -90,9 +90,9 @@ sealed class AnnounceDetailAnswer {
         }
         return AnnounceDetail(dateTime: dateTime, messageNode: node);
       case TsdmAppV4Message(:final reason):
-        return AnnounceDetailRefused(reason);
-      case TsdmAppV4Refused(:final error):
-        return AnnounceDetailRefused(error);
+        return AnnounceDetailRefused(reason, message: reason);
+      case TsdmAppV4Refused(:final error, :final message):
+        return AnnounceDetailRefused(error, message: message);
     }
   }
 }
@@ -112,10 +112,14 @@ final class AnnounceDetail extends AnnounceDetailAnswer {
 /// No message to show: the forum's [reason] (empty when it gave none).
 final class AnnounceDetailRefused extends AnnounceDetailAnswer {
   /// Constructor.
-  const AnnounceDetailRefused(this.reason);
+  const AnnounceDetailRefused(this.reason, {this.message = ''});
 
   /// The forum's message, or the plugin's code.
   final String reason;
+
+  /// What to tell the user: the forum's message (private messages switched off, the login prompt) or the plugin's
+  /// own; empty when neither gave one (a message not in the account's inbox, the plugin's bare code).
+  final String message;
 }
 
 /// Repository of notification.
@@ -418,10 +422,11 @@ final class NotificationRepository with LoggerMixin {
     final since = _buildSinceTimestamp(timestamp);
     // A poll inside a known window; the first fetch and a refresh the user asked for read everything there is.
     final polling = timestamp != null && !bypassGate;
-    // A plugin known to be 4.0.0 or later whose `status` did not tell yet whether `notify` reads page by page (the
-    // background service starts with nothing known): asked first, so this fetch reads every page (GitHub #156).
-    if (TsdmAppApi.pluginInfo.value case final info?
-        when info.v4 == null && compareTsdmAppVersions(info.version, notifyPagingVersion) >= 0) {
+    // A plugin known whose `status` did not tell yet whether `notify` reads page by page (the background service
+    // starts with nothing known): asked first, so this fetch reads every page (GitHub #156). Told by `status`, never
+    // by the version: a version name that is no number (`dev`) compared as 0.0.0 and skipped it. [ensureStatus] asks
+    // once (an older plugin's `status` tells "none"), or again only after [TsdmAppApi.statusRetryAfter].
+    if (TsdmAppApi.pluginInfo.value case final info? when info.v4 == null) {
       await TsdmAppApi.ensureStatus(client);
     }
     // Another poll of the account a moment ago (the background service and this page at app start or after an
@@ -516,9 +521,6 @@ final class NotificationRepository with LoggerMixin {
     ));
   });
 
-  /// The plugin version whose `notify` may read the unread notices page by page ([TsdmAppV4.notifyPaging]).
-  static const notifyPagingVersion = '4.0.0';
-
   /// The most seconds a fetch waits in all for its first `notify` refused as too soon (the plugin's `retry_after`,
   /// without the 300 ms added to each wait) before it gives up for this round.
   static const notifyBusyBudget = 10;
@@ -544,11 +546,10 @@ final class NotificationRepository with LoggerMixin {
   ///   another account, `error: before`), a cursor that does not move and [notifyMaxPages] end the reading: the notices
   ///   read so far are given, not `complete`.
   /// * An answer without `has_more` (asked without `limit`: an older plugin, or the flags of 4.0.0 not known when it
-  ///   was asked) is complete when it lists every unread notice (`counts.notice`) or one older than [since], or comes
-  ///   from a plugin older than
-  ///   [notifyPagingVersion] (as before). Otherwise `status` is asked ([TsdmAppApi.ensureStatus]) and, when `notify`
-  ///   reads page by page, the first page is asked again with `limit`; when `status` tells nothing (no answer, too
-  ///   soon) the answer is not complete; when it says `notify` does not read page by page, it is (as before).
+  ///   was asked) is complete when it lists every unread notice (`counts.notice`) or one older than [since].
+  ///   Otherwise `status` is asked ([TsdmAppApi.ensureStatus], whatever the plugin's version) and, when `notify` reads
+  ///   page by page, the first page is asked again with `limit`; when `status` tells nothing (no answer, too soon) the
+  ///   answer is not complete; when it says `notify` does not read page by page (an older plugin), it is (as before).
   ///   [askedWithLimit]: [first] was asked with `limit` as `status` said, and an answer without `has_more` then means
   ///   the flag is stale ([TsdmAppApi.forgetStatus]: `status` is asked again on the next fetch); complete only when it
   ///   lists every unread notice.
@@ -571,9 +572,12 @@ final class NotificationRepository with LoggerMixin {
         TsdmAppApi.forgetStatus();
         return (json: first, complete: listsAll);
       }
-      if (listsAll || info == null || compareTsdmAppVersions(info.version, notifyPagingVersion) < 0) {
+      if (listsAll || info == null) {
         return (json: first, complete: true);
       }
+      // Whether `notify` reads page by page is told by `status` alone ([TsdmAppV4.notifyPaging]), whatever the
+      // version: an older plugin's `status` says it does not (complete, as before), and a version name that is no
+      // number (`dev`) no longer counts as older and marks the notices not listed read unseen.
       await TsdmAppApi.ensureStatus(client);
       if (TsdmAppApi.pluginInfo.value?.v4 == null) {
         // Paging may well be there, only not known: the notices not listed are not marked read unseen.

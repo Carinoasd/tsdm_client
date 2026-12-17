@@ -11,11 +11,11 @@ import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/attachment_download/utils/attachment_protocol.dart';
 import 'package:tsdm_client/features/audio_player/models/audio_track.dart';
 import 'package:tsdm_client/features/audio_player/utils/audio_attachment.dart';
+import 'package:tsdm_client/features/settings/repositories/settings_repository.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider_android.dart';
-import 'package:tsdm_client/shared/providers/providers.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// Why a track could not be fetched.
@@ -182,6 +182,15 @@ final class NetAudioFetcher with LoggerMixin implements AudioFetcher {
     return running;
   }
 
+  /// A client with the `dart:io` adapter on every platform, as the attachment downloads' (`NetAttachmentFetcher`):
+  /// the file streams into the part file as it comes, the progress is told and a cancel stops the transfer. The app's
+  /// default client on Android (the Kotlin one) holds the whole answer in memory, tells no progress and goes on after
+  /// a cancel. The session of the account in use when [session], no cookie at all otherwise, as before.
+  NetClientProvider _client(bool session) {
+    final dio = getIt.get<SettingsRepository>().buildDefaultDio(nativeHttp: false);
+    return session ? NetClientProvider.build(dio: dio) : NetClientProvider.buildNoCookie(dio: dio);
+  }
+
   Future<String> _download(
     AudioTrack track,
     File file,
@@ -194,8 +203,7 @@ final class NetAudioFetcher with LoggerMixin implements AudioFetcher {
     // one ([followAudioAttachmentRedirects]); a song of NetEase Cloud Music without a cookie.
     final attachment = track.source == AudioTrackSource.attachment;
     void progress(int received, int total) => onProgress?.call(total > 0 ? received / total : null);
-    Future<Either<AppException, Response<dynamic>>> request(String url, {required bool session}) => getIt
-        .get<NetClientProvider>(instanceName: session ? null : ServiceKeys.noCookie)
+    Future<Either<AppException, Response<dynamic>>> request(String url, {required bool session}) => _client(session)
         .download(
           url,
           part.path,

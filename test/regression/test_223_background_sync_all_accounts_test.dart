@@ -236,6 +236,17 @@ final class _Forum implements HttpClientAdapter {
     final cookie = '${options.headers['cookie'] ?? options.headers['Cookie'] ?? ''}';
     final token = _authRe.firstMatch(cookie)?[1] ?? 'no cookie';
     final name = _name(options);
+    if (name == 'status') {
+      // A poll asks `status` once while it did not tell how `notify` reads (as the app does at start): answered as a
+      // plugin before 4.0.0 answers it. Not one of the requests these tests follow.
+      return ResponseBody.fromString(
+        jsonEncode({'ok': 1, 'api': 1, 'time': _now, 'formhash': 'XXXXXXXX'}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json; charset=utf-8'],
+        },
+      );
+    }
     requests.add((token: token, name: name, at: DateTime.now()));
     if (requestStream != null) {
       final body = utf8.decode(await requestStream.expand((e) => e).toList());

@@ -16,14 +16,14 @@ bool isCheckinFailure(CheckinResult result) =>
 /// [now] (`DateTime.now()` when omitted): one with a uid and a name (the bloc drops the others), not checked in today
 /// ([isCheckedInToday]), and whose login is not known to be expired.
 ///
-/// The actions that check in the remaining accounts are off otherwise, for a press could only fail or do nothing: before
-/// check-in opens at [checkinOpenHour] the forum answers every account "not open yet"; an expired login is answered as
-/// a guest (its row on the manage accounts page offers to log in again); and a start with nothing to do ends at once
-/// without a result, so the details page would lose the run it shows. The runs still try the expired accounts: the mark
-/// comes from a guest page and may be wrong.
+/// The actions that check in the remaining accounts are off otherwise, for a press could only fail or do nothing:
+/// before check-in opens at [checkinOpenHour] of the forum's day (UTC+8, [checkinOpenAt]) the forum answers every
+/// account "not open yet"; an expired login is answered as a guest (its row on the manage accounts page offers to log
+/// in again); and a start with nothing to do ends at once without a result, so the details page would lose the run it
+/// shows. The runs still try the expired accounts: the mark comes from a guest page and may be wrong.
 bool hasAccountLeftToCheckIn(Iterable<StoredAccount> accounts, {DateTime? now}) {
   final at = now ?? DateTime.now();
-  if (at.hour < checkinOpenHour) {
+  if (!checkinOpenAt(at)) {
     return false;
   }
   return accounts.any(

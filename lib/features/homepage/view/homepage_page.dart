@@ -35,6 +35,7 @@ import 'package:tsdm_client/features/update/widgets/whats_new_banner.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/repositories/forum_home_repository/forum_home_repository.dart';
+import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/widgets/card/forum_card.dart';
 import 'package:tsdm_client/widgets/failure_view.dart';
 import 'package:tsdm_client/widgets/heroes.dart';
@@ -168,6 +169,33 @@ class _HomepagePageState extends State<HomepagePage> {
     if (currentTitle != null) {
       unawaited(currentTitle.ensureLoaded(force: true));
     }
+  }
+
+  /// Tell the member the check of the daily red packet alone failed ([failure]), with a retry that checks again.
+  void _showDailyRedPacketCheckFailed(BuildContext context, LoadFailure failure) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) {
+      return;
+    }
+    final bloc = context.read<HomepageBloc>();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(context.t.homepage.dailyRedPacketCheckFailed(reason: failureReason(context, failure))),
+          action: SnackBarAction(
+            label: context.t.general.retry,
+            // The snack bar may outlive the page (and its bloc).
+            onPressed: () {
+              if (!bloc.isClosed) {
+                bloc.add(const HomepageDailyRedPacketCheckRequested());
+              }
+            },
+          ),
+          persist: false,
+        ),
+      );
   }
 
   /// The loaded homepage, arranged for the available [width].
@@ -548,6 +576,14 @@ class _HomepagePageState extends State<HomepagePage> {
                 context.read<HomepageBloc>().add(const HomepagePauseSwiper());
               }
             },
+          ),
+          BlocListener<HomepageBloc, HomepageState>(
+            // A check of the daily red packet that failed: told with a retry, otherwise the entry's "no packet now"
+            // after it reads as the forum offering none. Each failure is a new instance, shown once.
+            listenWhen: (prev, curr) =>
+                curr.dailyRedPacketCheckFailure != null &&
+                !identical(prev.dailyRedPacketCheckFailure, curr.dailyRedPacketCheckFailure),
+            listener: (context, state) => _showDailyRedPacketCheckFailed(context, state.dailyRedPacketCheckFailure!),
           ),
           BlocListener<HomepageBloc, HomepageState>(
             // A page fetched now, after a load, a refresh or the page saved at the last start; not the saved page.

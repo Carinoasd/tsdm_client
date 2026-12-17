@@ -422,6 +422,13 @@ void main() {
     expect(tester.widget<TextField>(field('選項 5')).controller!.text, '長' * 81);
     await tester.enterText(field('選項 5'), '戊');
     await tester.enterText(field('最多可選'), '5');
+    // The days changed: one named button takes them back to what the form came with.
+    await tester.enterText(field('期限（天）'), '9');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('還原論壇原本的期限'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field('期限（天）')).controller!.text, info.expiration);
+    expect(find.byTooltip('還原論壇原本的期限'), findsNothing);
     await tester.tap(find.text('公開投票參與人'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('確定'));

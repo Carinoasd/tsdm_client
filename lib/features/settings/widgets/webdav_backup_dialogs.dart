@@ -197,6 +197,8 @@ class _WebdavSettingsDialogState extends State<_WebdavSettingsDialog> {
                 icon: Icons.password_outlined,
                 suffix: IconButton(
                   icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                  // Without it a screen reader says "button" alone: the user cannot tell it would show the password.
+                  tooltip: obscure ? context.t.loginPage.showPassword : context.t.loginPage.hidePassword,
                   onPressed: () => setState(() => obscure = !obscure),
                 ),
               ),

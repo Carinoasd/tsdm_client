@@ -26,6 +26,21 @@ MentionRepository? _sharedRepository;
 /// keep one cache.
 MentionRepository sharedMentionRepository() => _sharedRepository ??= MentionRepository();
 
+/// The text telling why the own friends list could not be read ([MentionCandidates.friendsUnavailable]), null when
+/// it was read.
+///
+/// Only the forum's own notice ([message]) is shown as the forum wrote it; a login page without a notice and a failed
+/// request have their own translated text, never an English word or an exception's text.
+String? friendsUnavailableText(BuildContext context, FriendsUnavailable? reason, String? message) {
+  final tr = context.t.bbcodeEditor.userMention;
+  return switch (reason) {
+    null => null,
+    FriendsUnavailable.notice when message != null => tr.friendsUnavailable(message: message),
+    FriendsUnavailable.notice || FriendsUnavailable.needLogin => tr.friendsNeedLogin,
+    FriendsUnavailable.requestFailed => tr.friendsLoadFailed,
+  };
+}
+
 /// Show the mention picker as a bottom sheet and return the picked username, null when dismissed.
 ///
 /// Used by the toolbar `@` button, by tapping an existing mention chip ([username] then prefills the filter) and by
@@ -181,7 +196,7 @@ class _MentionPickerSheetState extends State<MentionPickerSheet> {
 
   List<Widget> _friendsSection(UserMentionState state) {
     final tr = context.t.bbcodeEditor.userMention;
-    final message = state.friendsMessage;
+    final message = friendsUnavailableText(context, state.friendsUnavailable, state.friendsMessage);
     final visible = state.visibleFriends;
     return [
       _header(
@@ -198,7 +213,7 @@ class _MentionPickerSheetState extends State<MentionPickerSheet> {
       switch (state.recommendStatus) {
         UserMentionStatus.initial || UserMentionStatus.loading => const LinearProgressIndicator(),
         UserMentionStatus.failure => _note(context.t.general.failedToLoad),
-        UserMentionStatus.success when message != null => _note(tr.friendsUnavailable(message: message)),
+        UserMentionStatus.success when message != null => _note(message),
         UserMentionStatus.success when state.friends.isEmpty => _note(tr.noFriends),
         UserMentionStatus.success when visible.isEmpty => _note(tr.noMatch),
         UserMentionStatus.success => Column(

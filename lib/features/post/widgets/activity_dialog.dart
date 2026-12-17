@@ -100,7 +100,11 @@ class DateTimeField extends StatelessWidget {
           errorText: errorText,
           errorMaxLines: 2,
           suffixIcon: value != null && onCleared != null
-              ? IconButton(icon: const Icon(Icons.clear), onPressed: onCleared)
+              ? IconButton(
+                  icon: const Icon(Icons.clear),
+                  tooltip: context.t.postEditPage.activityDialog.clearTime,
+                  onPressed: onCleared,
+                )
               : const Icon(Icons.event_outlined),
         ),
         child: value == null ? null : Text(discuzDateTime(value)),

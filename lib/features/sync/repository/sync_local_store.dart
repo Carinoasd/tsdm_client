@@ -449,14 +449,14 @@ final class StorageSyncLocalStore with LoggerMixin implements SyncLocalStore {
   /// The settings row of the names of the synced settings this device knew at its last sync of them.
   static const settingsKnownKey = 'sync.settingsKnown';
 
-  /// The settings row of the drafts an account held after its last sync of them.
-  static String draftsSeenKeyOf(int uid) => 'sync.draftsSeen.$uid';
+  /// The settings row of the drafts an account held after its last sync of them. Removed with the account.
+  static String draftsSeenKeyOf(int uid) => StorageProvider.syncDraftsSeenKey(uid);
 
-  /// The settings row of the document the forum held for an account.
-  static String lastDocumentKeyOf(int uid) => 'sync.lastDocument.$uid';
+  /// The settings row of the document the forum held for an account. Removed with the account.
+  static String lastDocumentKeyOf(int uid) => StorageProvider.syncLastDocumentKey(uid);
 
-  /// The settings row of the `updated` of the document the forum held for an account.
-  static String lastUpdatedKeyOf(int uid) => 'sync.lastUpdated.$uid';
+  /// The settings row of the `updated` of the document the forum held for an account. Removed with the account.
+  static String lastUpdatedKeyOf(int uid) => StorageProvider.syncLastUpdatedKey(uid);
 
   @override
   Future<List<SyncVisit>> visits(int uid) async {
