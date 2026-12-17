@@ -4,8 +4,6 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -19,23 +17,13 @@ import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
-/// The translations of the locale the tests set.
-Translations get assignTr => LocaleSettings.instance.currentTranslations;
+import 'bgmindex_edit_fakes.dart';
 
-/// The editor's page, its configuration in `data-conf` with the entities escaped as the forum writes them.
-final String assignEditorPage =
-    '<!DOCTYPE html><html><body><div id="bgmi-mod" data-conf="'
-    '${const HtmlEscape(HtmlEscapeMode.attribute).convert(jsonEncode({
-      'forums': [
-        {'fid': 10, 'name': '高清区'},
-      ],
-      'fid': 0,
-      'tid': 0,
-      'sid': 0,
-      'tab': 'unmatched',
-      'hash': 'XXXXXXXX',
-      'admin': 1,
-    }))}"></div></body></html>';
+/// The translations of the locale the tests set ([bgmTr]).
+Translations get assignTr => bgmTr;
+
+/// The editor's page of an administrator of forum 10 alone.
+final String assignEditorPage = bgmEditorPage(bgmConf(forums: const [(10, '高清区')]));
 
 /// [value] with every picture (`img`) emptied.
 Object? _withoutImages(Object? value) => switch (value) {
@@ -46,9 +34,8 @@ Object? _withoutImages(Object? value) => switch (value) {
   _ => value,
 };
 
-/// The JSON sample [name] of test/data/bgmindex, its pictures left out.
-Map<String, dynamic> assignSample(String name) =>
-    _withoutImages(jsonDecode(File('test/data/bgmindex/$name').readAsStringSync()))! as Map<String, dynamic>;
+/// The JSON sample [name] of test/data/bgmindex ([bgmSample]), its pictures left out.
+Map<String, dynamic> assignSample(String name) => _withoutImages(bgmSample(name))! as Map<String, dynamic>;
 
 /// A subject of a list: [sid] named [cn], with [score] for a candidate and [rel] for a related one.
 Map<String, Object?> assignItem(int sid, {String cn = '示例作品', double? score, String? rel, int? n}) => {
@@ -101,18 +88,31 @@ Widget withBgmAccounts(Widget app, [BgmAccounts? accounts]) {
 /// The answer of an `op`: a status and a JSON object, a text as it is, or null when none came.
 typedef AssignAnswer = BgmIndexHttp? Function(String op, Map<String, String> body);
 
-/// The fake forum.
+/// The fake forum: [BgmEditForum] with the editor's page of forum 10, answering each `op` with [answer], else with
+/// [defaultAnswer] (the samples of the assignment page).
 final class AssignForum {
   /// [answer] answers each `op` before [defaultAnswer]; returning null hands it on. [hold] keeps the answer of an
   /// `op` back until the future it returns completes (null: answered at once).
-  AssignForum({this.answer, this.hold});
+  AssignForum({this.answer, Future<void>? Function(String op)? hold}) {
+    _forum.hold = hold;
+  }
+
+  late final _forum = BgmEditForum(
+    page: assignEditorPage,
+    answer: (op, body) {
+      final reply = answer?.call(op, body) ?? defaultAnswer(op, body);
+      return reply.status == none.status ? null : reply;
+    },
+  );
 
   /// The account the forum serves now: the repository refuses its answers once it is another than the one it was
   /// made for.
-  int uid = 1000;
+  int get uid => _forum.uid;
+  set uid(int value) => _forum.uid = value;
 
   /// Holds the answer of an `op` back until its future completes; null answers at once.
-  Future<void>? Function(String op)? hold;
+  Future<void>? Function(String op)? get hold => _forum.hold;
+  set hold(Future<void>? Function(String op)? value) => _forum.hold = value;
 
   /// The answer of an `op`, [none] when none comes, null to leave it to [defaultAnswer].
   AssignAnswer? answer;
@@ -121,41 +121,19 @@ final class AssignForum {
   static const BgmIndexHttp none = (status: -2, data: null);
 
   /// The GETs.
-  final gets = <String>[];
+  List<String> get gets => _forum.gets;
 
   /// The POSTs: the `op` and the body.
-  final posts = <(String, Map<String, String>)>[];
+  List<(String, Map<String, String>)> get posts => _forum.posts;
 
   /// The `op`s sent, in order.
-  List<String> get ops => [for (final (op, _) in posts) op];
+  List<String> get ops => _forum.ops;
 
   /// The bodies of `op` [op].
-  List<Map<String, String>> bodiesOf(String op) => [
-    for (final (o, body) in posts)
-      if (o == op) body,
-  ];
+  List<Map<String, String>> bodiesOf(String op) => _forum.bodiesOf(op);
 
   /// The repository over this forum.
-  BgmIndexRepository repository() => BgmIndexRepository(
-    currentUid: () => uid,
-    get: (url) async {
-      gets.add(url);
-      return (status: 200, data: assignEditorPage);
-    },
-    post: (url, body) async {
-      final op = url.substring('${BgmIndexRepository.modUrl}&op='.length);
-      posts.add((op, body));
-      final held = hold?.call(op);
-      if (held != null) await held;
-      final reply = answer?.call(op, body) ?? defaultAnswer(op, body);
-      if (reply.status == none.status) return null;
-      // As the forum sends it: a text, decoded by the repository.
-      return switch (reply) {
-        (:final status, :final String data) => (status: status, data: data),
-        (:final status, :final data) => (status: status, data: jsonEncode(data)),
-      };
-    },
-  );
+  BgmIndexRepository repository() => _forum.repository();
 
   /// The samples: the thread, a search, related works, a season row, a work; a write answers batch 7 for its
   /// threads.
@@ -242,10 +220,5 @@ Future<void> pumpAssignPage(
   }
 }
 
-/// The text of the snack bar shown, null for none.
-String? assignSnackText(WidgetTester tester) {
-  final bar = find.byType(SnackBar);
-  if (bar.evaluate().isEmpty) return null;
-  final content = tester.widget<SnackBar>(bar.first).content;
-  return content is Text ? content.data : null;
-}
+/// The text of the snack bar shown, null for none ([bgmSnackText]).
+String? assignSnackText(WidgetTester tester) => bgmSnackText(tester);
