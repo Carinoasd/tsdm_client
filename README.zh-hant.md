@@ -16,13 +16,14 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## 最新更新：1.67.0（2026-12-11）
+## 最新更新：1.68.0（2026-12-17）
 
-- App 內註冊帳號、表單發帖。
-- 帖子列表顯示懸賞狀態；深色主題可選純黑背景。
-- Android 建置編號為 188，可直接覆蓋之前的正式版與測試版。
+- 回覆可附上裝置裡的圖片；長樓層從上次讀到的位置接著讀。
+- 出錯時說明原因並可重試；鍵盤與螢幕閱讀器支援改進，繁中介面改用台灣用語。
+- 修正置頂懸賞帖、通知、草稿、下載等多處問題。
+- Android 建置編號為 189，可直接覆蓋之前的正式版與測試版。
 
-[下載 1.67.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.67.0) · [完整更新日誌](./CHANGELOG.md)
+[下載 1.68.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.68.0) · [完整更新日誌](./CHANGELOG.md)
 
 ## 這是什麼
 
