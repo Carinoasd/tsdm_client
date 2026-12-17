@@ -1,6 +1,7 @@
 /// The keys of the index editor's page with a keyboard (`mod.js` keydown): j/k or the arrows move, space selects,
-/// Enter takes the best candidate of a row that has one and no subject, x excludes (restores on the excluded tab);
-/// none of them while a text field has the focus, so the search box takes them as typing.
+/// Enter takes the best candidate of a row that has one and no subject (a row with a subject keeps it), x excludes (restores on the excluded tab);
+/// none of them while a text field has the focus, so the search box takes them as typing. The focus stays on the
+/// page while the cursor moves, so a screen reader is told the title of the thread under it.
 library;
 
 import 'package:flutter/material.dart';
@@ -52,6 +53,38 @@ void main() {
     await key(tester, LogicalKeyboardKey.keyK);
     await key(tester, LogicalKeyboardKey.keyX);
     expect(forum.bodiesOf('exclude').single['tids'], '1001');
+  });
+
+  testWidgets('Enter on a row that has a subject takes nothing', (tester) async {
+    // `mod.js` takes the best candidate on Enter only for `r.best && !r.links.length`: a match made before (maybe by
+    // hand) is not replaced by the automatic candidate.
+    final forum = BgmEditForum()
+      ..answer = (op, body) => op == 'list'
+          ? (
+              status: 200,
+              data: bgmList([
+                bgmRow(1001, links: [bgmItem(5002)], best: bgmItem(5001, score: 0.9)),
+              ]),
+            )
+          : BgmEditForum.defaultAnswer(op, body);
+    await pumpBgmEdit(tester, forum, tab: 'matched');
+    await key(tester, LogicalKeyboardKey.keyJ);
+    expect(find.byKey(const ValueKey('bgm-edit-cursor-1001')), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(forum.bodiesOf('best'), isEmpty);
+    expect(forum.ops, ['list']);
+  });
+
+  testWidgets('a screen reader hears the thread the cursor moves to', (tester) async {
+    final forum = BgmEditForum();
+    await pumpBgmEdit(tester, forum);
+    tester.takeAnnouncements();
+    await key(tester, LogicalKeyboardKey.keyJ);
+    expect(tester.takeAnnouncements(), [isAccessibilityAnnouncement('[示例字幕组] 示例作品 1001')]);
+    await key(tester, LogicalKeyboardKey.keyJ);
+    expect(tester.takeAnnouncements(), [isAccessibilityAnnouncement('[示例字幕组] 示例作品 1002')]);
+    await key(tester, LogicalKeyboardKey.keyK);
+    expect(tester.takeAnnouncements(), [isAccessibilityAnnouncement('[示例字幕组] 示例作品 1001')]);
   });
 
   testWidgets('x restores on the excluded tab', (tester) async {

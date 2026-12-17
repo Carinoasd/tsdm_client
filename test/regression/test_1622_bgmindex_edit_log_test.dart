@@ -1,14 +1,18 @@
 /// The log tab of the index editor's page (`mod.js` `L.drawLog`): each batch with its action, user, time, item count,
 /// 「已撤销」 once undone, and an undo unless undone or a cleanup of misfiled threads for a member who is no
 /// administrator (the plugin would skip all of it); its first 8 items (a thread's title with its state before and
-/// after, or a subject's name), then the count of all of them. An undo sends its batch once and reads the log again.
+/// after, or a subject's name), then the count of all of them. An undo sends its batch once (a second press while it
+/// is on its way is ignored) and reads the log again, also when no answer came (it may have been carried out).
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/edit_log.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
@@ -144,6 +148,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(bgmSnackText(tester), bgmTr.bgmIndex.edit.writeNoPermission);
     expect(editor.ops, ['log', 'undo']);
+  });
+
+  testWidgets('an undo pressed twice is sent once', (tester) async {
+    // The log's undo button stays on while its undo is on its way (it keeps the keyboard's focus): the page drops the
+    // second press itself, or the batch would be undone twice (the second one skipping every item, told as failed).
+    final answer = Completer<void>();
+    final editor = forum(admin: true)..hold = (op) => op == 'undo' ? answer.future : null;
+    await pumpBgmEdit(tester, editor, tab: 'log');
+    await tester.tap(find.byKey(const ValueKey('bgm-edit-log-undo-30')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('bgm-edit-log-undo-30')));
+    await tester.pump();
+    expect(editor.bodiesOf('undo'), hasLength(1));
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(editor.bodiesOf('undo').single['batch'], '30');
+    expect(bgmSnackText(tester), bgmTr.bgmIndex.edit.undone(n: 10));
+  });
+
+  testWidgets('an undo without an answer reads the tab again', (tester) async {
+    // No answer: the undo may have been carried out, so the log is read again to show what is there now; not resent.
+    final editor = forum(admin: true)
+      ..answer = (op, body) => switch (op) {
+        'log' => (status: 200, data: _log()),
+        _ => null,
+      };
+    await pumpBgmEdit(tester, editor, tab: 'log');
+    await tester.tap(find.byKey(const ValueKey('bgm-edit-log-undo-30')));
+    await tester.pumpAndSettle();
+    expect(
+      bgmSnackText(tester),
+      bgmIndexFailureText(bgmTr, const BgmIndexException(BgmIndexFailure.outcomeUnknown), write: true),
+    );
+    expect(editor.ops, ['log', 'undo', 'log']);
   });
 
   testWidgets('the sample of the plugin', (tester) async {

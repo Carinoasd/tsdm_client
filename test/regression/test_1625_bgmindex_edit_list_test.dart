@@ -237,6 +237,38 @@ void main() {
       await key(tester, LogicalKeyboardKey.keyX);
       expect(forum.bodiesOf('exclude').map((e) => e['tids']), ['1001', '1002']);
     });
+
+    testWidgets("a button of a row that left the tab, focused after another row's", (tester) async {
+      // A focused button that goes hands the focus to the control of its scope focused before it that is still there,
+      // here the next row's exclude, where the next Enter would exclude that row; the page forgets that history before
+      // it reads the tab again, so the focus falls to its keys.
+      final excluded = <int>{};
+      final forum = BgmEditForum()
+        ..answer = (op, body) => switch (op) {
+          'list' => (
+            status: 200,
+            data: bgmList(_rows(1001, 1003).where((r) => !excluded.contains(r['tid'])).toList()),
+          ),
+          'exclude' => () {
+            excluded.addAll(body['tids']!.split(',').map(int.parse));
+            return (status: 200, data: {'n': 1, 'batch': 7});
+          }(),
+          _ => BgmEditForum.defaultAnswer(op, body),
+        };
+      await pumpBgmEdit(tester, forum);
+      void focus(String button) =>
+          Focus.of(tester.element(find.descendant(of: _key(button), matching: find.byType(Text)))).requestFocus();
+      focus('bgm-edit-exclude-1002');
+      await tester.pump();
+      focus('bgm-edit-exclude-1001');
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(_key('bgm-edit-row-1001'), findsNothing);
+      expect(focusLabel(), 'BgmIndexEditPage.keys');
+      // The next Enter is the page's (no cursor row: nothing), not the other row's exclude.
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(forum.bodiesOf('exclude').map((e) => e['tids']), ['1001']);
+    });
   });
 
   testWidgets('the cursor row has its bar', (tester) async {

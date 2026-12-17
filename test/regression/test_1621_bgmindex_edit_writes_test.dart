@@ -9,6 +9,8 @@
 ///   and the tab is read again so the member sees what is there.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
@@ -16,6 +18,7 @@ import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dar
 import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/widgets/failure_view.dart';
 
 import 'bgmindex_edit_fakes.dart';
 
@@ -112,6 +115,23 @@ void main() {
     expect(bgmSnackText(tester), bgmTr.bgmIndex.edit.done(action: bgmTr.bgmIndex.actions.best, n: 1));
   });
 
+  testWidgets('the excluded tab offers assign and restore, no best candidate', (tester) async {
+    // `mod.js` offers the best candidate on a selection of the unmatched and queued tabs only: an excluded thread
+    // with a candidate and no subject is restored first, not matched from there.
+    final forum = BgmEditForum()
+      ..answer = (op, body) => op == 'list'
+          ? (status: 200, data: bgmList([bgmRow(1001, best: bgmItem(5001, score: 0.9))]))
+          : BgmEditForum.defaultAnswer(op, body);
+    await pumpBgmEdit(tester, forum, tab: 'excluded');
+    await tester.longPress(find.text('[示例字幕组] 示例作品 1001'));
+    await tester.pumpAndSettle();
+    expect(find.text(bgmTr.bgmIndex.edit.selected(n: 1)), findsOneWidget);
+    expect(find.byKey(const ValueKey('bgm-edit-batch-assign')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bgm-edit-batch-requeue')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bgm-edit-batch-best')), findsNothing);
+    expect(find.byKey(const ValueKey('bgm-edit-batch-exclude')), findsNothing);
+  });
+
   testWidgets('a tap while selecting selects; the last one ends selecting', (tester) async {
     final forum = BgmEditForum();
     await pumpBgmEdit(tester, forum);
@@ -175,6 +195,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(bgmSnackText(tester), bgmTr.bgmIndex.errors.unknownOutcome);
     expect(forum.ops, ['list', 'exclude', 'list']);
+  });
+
+  testWidgets('a write answered after the account changed: told, nothing read again', (tester) async {
+    // The request went out for the account before: its outcome is unknown, and the page (built afresh for the new
+    // account once the app tells it) does not read the tab with the old account's page, nor shows a failure.
+    final answer = Completer<void>();
+    final forum = BgmEditForum(hold: (op) => op == 'exclude' ? answer.future : null);
+    await pumpBgmEdit(tester, forum);
+    await tester.tap(find.byKey(const ValueKey('bgm-edit-exclude-1001')));
+    await tester.pump();
+    forum.uid = 1001;
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(bgmSnackText(tester), bgmTr.bgmIndex.errors.unknownOutcome);
+    expect(forum.ops, ['list', 'exclude']);
+    expect(find.byType(FailureView), findsNothing);
+    expect(find.byKey(const ValueKey('bgm-edit-row-1001')), findsOneWidget);
   });
 
   testWidgets('a refusal with Bangumi limited tells both', (tester) async {

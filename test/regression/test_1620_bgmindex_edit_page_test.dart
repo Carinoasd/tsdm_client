@@ -8,7 +8,10 @@
 /// - Paging by the answer's total and page size.
 /// - A row: the title, #tid, the forum when there are several, the parsed names with the seasons and the film, the
 ///   reasons of a doubt, the best candidate with its score.
+/// - An answer that comes after a newer one (a slow search, then another tab) is dropped.
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,6 +124,31 @@ void main() {
     await tester.tap(find.byTooltip(tr.clearSearch));
     await tester.pumpAndSettle();
     expect(forum.bodiesOf('list').last.containsKey('kw'), isFalse);
+  });
+
+  testWidgets("an older tab's answer is dropped", (tester) async {
+    // A search on the unmatched tab is slow; meanwhile the excluded tab is opened and answers at once. The search's
+    // answer comes last: it must not put the unmatched rows under the excluded tab.
+    final slow = Completer<void>();
+    final forum = BgmEditForum()
+      ..answer = (op, body) => op == 'list'
+          ? (status: 200, data: bgmList([if (body['tab'] == 'excluded') bgmRow(2001) else bgmRow(1001)]))
+          : BgmEditForum.defaultAnswer(op, body);
+    await pumpBgmEdit(tester, forum);
+    // Only the search's read is held: the excluded tab's read answers at once.
+    forum.hold = (op) => op == 'list' && forum.bodiesOf('list').last['tab'] == 'unmatched' ? slow.future : null;
+    await tester.enterText(find.byKey(const ValueKey('bgm-edit-search')), '示例');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('bgm-edit-tab-excluded')));
+    await tester.pumpAndSettle();
+    expect(find.text('[示例字幕组] 示例作品 2001'), findsOneWidget);
+
+    slow.complete();
+    await tester.pumpAndSettle();
+    expect(forum.bodiesOf('list').map((e) => e['tab']), ['unmatched', 'unmatched', 'excluded']);
+    expect(find.text('[示例字幕组] 示例作品 2001'), findsOneWidget);
+    expect(find.text('[示例字幕组] 示例作品 1001'), findsNothing);
   });
 
   testWidgets("the route's forum is preselected; one forum is the only choice", (tester) async {
