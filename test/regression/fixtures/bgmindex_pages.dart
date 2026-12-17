@@ -16,6 +16,7 @@ import 'package:tsdm_client/features/authentication/repository/models/models.dar
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_wall_page.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_work_page.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
@@ -142,7 +143,7 @@ final class BgmTestApp {
   /// Show [home] (built with what makes the forum's repository of the account logged in, and no picture loaded), forum
   /// text in the script [chineseDisplay] (its dictionary set by the test with `ChineseDisplay.instance.useConverters`).
   /// The pages the router builds take the account of their wall choices from [currentUid] (the app's otherwise). The
-  /// editor is [editor] when given (the real page), a stand-in otherwise.
+  /// editor is [editor] when given (the real page), a stand-in otherwise. With [shortcuts], under the app's keys.
   Future<void> pump(
     WidgetTester tester,
     Widget Function(BgmIndexRepository Function() repo) home, {
@@ -150,6 +151,7 @@ final class BgmTestApp {
     ChineseDisplayMode chineseDisplay = ChineseDisplayMode.off,
     int Function()? currentUid,
     Widget Function(GoRouterState state)? editor,
+    bool shortcuts = false,
   }) async {
     LocaleSettings.setLocaleSync(locale);
     tester.view.physicalSize = const Size(800, 2400);
@@ -203,7 +205,14 @@ final class BgmTestApp {
         child: TranslationProvider(
           child: ChineseDisplayHost(
             mode: chineseDisplay,
-            child: MaterialApp.router(scaffoldMessengerKey: snackbarKey, routerConfig: router),
+            child: MaterialApp.router(
+              scaffoldMessengerKey: snackbarKey,
+              routerConfig: router,
+              // The app's keys (F5, …), as the app puts them around every page.
+              builder: shortcuts
+                  ? (context, child) => KeyboardShortcutsHost(onSearch: () {}, onSettings: () {}, child: child!)
+                  : null,
+            ),
           ),
         ),
       ),

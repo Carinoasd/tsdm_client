@@ -11,6 +11,7 @@ import 'package:tsdm_client/features/bgmindex/widgets/wall_controller.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_filter_sheet.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_labels.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_poster.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
@@ -301,7 +302,8 @@ class _BgmIndexWallState extends State<_BgmIndexWall> {
               ),
           ],
         ),
-        body: _body(context, labels, active),
+        // The app's page keys: F5 and Ctrl+R read the wall again, as its refresh button does.
+        body: KeyboardPageActions(onRefresh: _refresh, child: _body(context, labels, active)),
       );
     },
   );

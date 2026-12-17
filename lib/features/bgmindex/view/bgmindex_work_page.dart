@@ -14,6 +14,7 @@ import 'package:tsdm_client/features/bgmindex/widgets/wall_cover.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_labels.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/work_sections.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/work_summary.dart';
+import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart';
 import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
@@ -394,7 +395,13 @@ class _BgmIndexWorkState extends State<_BgmIndexWork> {
             ),
         ],
       ),
-      body: _body(context, labels, index, subject),
+      // The app's page keys: F5 and Ctrl+R read the wall again, as a pull does. Without a forum there is nothing to
+      // read: no refresh action at all then (`active` only keeps the page from taking the focus when it is built, the
+      // action would still mark a reload that the failure view later takes for a failed one).
+      body: KeyboardPageActions(
+        onRefresh: page.fid == null ? null : () => unawaited(_load()),
+        child: _body(context, labels, index, subject),
+      ),
     );
   }
 
