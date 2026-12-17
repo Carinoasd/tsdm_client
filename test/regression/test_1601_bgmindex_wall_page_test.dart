@@ -114,6 +114,17 @@ void main() {
     expect(find.text(tr.bgmIndex.wall.count(n: 3)), findsOneWidget);
   });
 
+  testWidgets('a member with the manage mode remembered (from a wall of a forum edited) sees no edit controls', (
+    tester,
+  ) async {
+    BgmIndexWallMemory.manage = true;
+    await show(tester, bgmMemberWall);
+    expect(_poster(5001), findsOneWidget);
+    expect(find.byKey(const ValueKey('bgmindex-wall-manage')), findsNothing);
+    expect(find.byKey(const ValueKey('bgmindex-wall-editor')), findsNothing);
+    expect(find.byTooltip(tr.bgmIndex.wall.fixSubject), findsNothing);
+  });
+
   testWidgets('the filter sheet narrows the grid; the filters in effect are chips to remove', (tester) async {
     await show(tester, bgmEditorWall);
     await tester.tap(find.byKey(const ValueKey('bgmindex-wall-filters')));

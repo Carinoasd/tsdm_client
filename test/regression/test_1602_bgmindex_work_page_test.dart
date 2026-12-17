@@ -297,6 +297,34 @@ void main() {
     await show(tester, initialData: _data(bgmMemberWall()), sid: 5002);
     expect(find.byKey(const ValueKey('bgmindex-work-manage')), findsNothing);
     expect(find.byKey(const ValueKey('bgmindex-thread-edit-1002')), findsNothing);
+    // The manage mode remembered from a wall the member edits does not reach a work the member may not edit.
+    expect(find.byKey(const ValueKey('bgmindex-work-fix-subject')), findsNothing);
+  });
+
+  testWidgets('the manage mode: no edit button for a thread of a forum the editor may not edit', (tester) async {
+    Map<String, dynamic> wall() {
+      final w = _wall();
+      // Forum 14 is on the wall (a section above several forums) but not among the forums edited (11, 12, 13): the
+      // plugin would refuse a change to its thread, so no button offers one.
+      (w['forums'] as Map)['14'] = '其他区';
+      (w['threads'] as List).add({
+        'id': 1008,
+        'f': 14,
+        't': 1,
+        's': '示例作品 其他区的帖子',
+        'a': 'Bob',
+        'd': 1700000600,
+        'lp': 1700000600,
+        'sids': [5001],
+      });
+      return w;
+    }
+
+    BgmIndexWallMemory.manage = true;
+    await show(tester, initialData: _data(wall()));
+    expect(find.textContaining('其他区的帖子', findRichText: true), findsOneWidget);
+    expect(find.byKey(const ValueKey('bgmindex-thread-edit-1001')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bgmindex-thread-edit-1008')), findsNothing);
   });
 
   testWidgets('a season tile pressed with the keyboard keeps the focus', (tester) async {
