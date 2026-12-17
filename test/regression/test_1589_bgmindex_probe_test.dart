@@ -208,6 +208,23 @@ void main() {
       expect(forum.gets, hasLength(2));
     });
 
+    // The plugin went away (or was turned off) after forum 10 was probed: once the hour is over, forum 10 must be
+    // asked again rather than answered from what it said before the plugin was found missing.
+    test("no plugin forgets the account's earlier answers", () async {
+      var clock = DateTime(2026, 12, 17, 10);
+      BgmIndexRepository.now = () => clock;
+      final forum = _Forum(
+        (url) => url.contains('fid=11') ? _ok(_sample('plugin_missing.html')) : _ok(_sample('probe_member.json')),
+      );
+      final repo = forum.repo();
+      expect(await repo.probe(10), isA<BgmIndexAvailable>());
+      expect(await repo.probe(11), isA<BgmIndexPluginAbsent>());
+      expect(forum.gets, hasLength(2));
+      clock = clock.add(BgmIndexRepository.absentFor);
+      expect(await repo.probe(10), isA<BgmIndexAvailable>());
+      expect(forum.gets, hasLength(3), reason: 'forum 10 asked again, not answered from before the plugin went away');
+    });
+
     test('no plugin: no other forum is asked, for this account only', () async {
       final forum = _Forum((_) => _ok(_sample('plugin_missing.html')));
       final repo = forum.repo();
@@ -276,6 +293,28 @@ void main() {
       expect(wall.threads, hasLength(1000));
       expect(wall.threads.last.tid, 2999);
       expect(wall.subjects[5001]!.cn, '示例作品');
+      expect(BgmIndexRepository.wallsDecodedInIsolate, 1);
+    });
+
+    // The decoding in another isolate is awaited: the account may change meanwhile, and the wall is then dropped
+    // rather than shown (and kept as the forum's probe answer) for the new account.
+    test('above 64 KB, the account changed while it was out: dropped', () async {
+      final json = jsonDecode(_sample('list_editor.json')) as Map<String, dynamic>;
+      final thread = (json['threads'] as List).first as Map<String, dynamic>;
+      json['threads'] = [
+        for (var i = 0; i < 1000; i++) {...thread, 'id': 2000 + i, 's': '示例帖子 $i'},
+      ];
+      final text = jsonEncode(json);
+      // The account is read when the repository is made, before the GET and after it; it has changed by the next
+      // read, so only the check after the decoding can see it.
+      var reads = 0;
+      final repo = BgmIndexRepository(
+        currentUid: () => ++reads <= 3 ? 1000 : 1001,
+        get: (_) async => _ok(text),
+        post: (url, body) async => fail('no POST expected: $url'),
+      );
+      await expectLater(repo.wall(10), throwsA(isA<IdentityChangedException>()));
+      expect(reads, 4);
       expect(BgmIndexRepository.wallsDecodedInIsolate, 1);
     });
 

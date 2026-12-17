@@ -393,6 +393,33 @@ void main() {
       expect(editor.posts, hasLength(1));
     });
 
+    // The plugin carried the write out, but for the account logged in when it was sent: its batch is not this
+    // account's to show or undo. Answered 200, so only the check after the post can catch it (a `bad_request` would
+    // be caught by the page asked again).
+    test('changed while a write was out, answered 200: dropped', () async {
+      late _Editor editor;
+      editor = _Editor(
+        answer: (_, _) {
+          editor.uid = 1001;
+          return (status: 200, data: '{"n":1,"batch":5}');
+        },
+      );
+      await expectLater(editor.repo().exclude([1]), throwsA(isA<IdentityChangedException>()));
+      expect(editor.posts, hasLength(1));
+    });
+
+    test('changed while a read was out, answered 200: dropped', () async {
+      late _Editor editor;
+      editor = _Editor(
+        answer: (_, _) {
+          editor.uid = 1001;
+          return (status: 200, data: '{"total":0,"perpage":30,"rows":[],"counts":{}}');
+        },
+      );
+      await expectLater(editor.repo().list(BgmIndexTab.unmatched), throwsA(isA<IdentityChangedException>()));
+      expect(editor.posts, hasLength(1));
+    });
+
     test('changed while the page was asked', () async {
       late BgmIndexRepository repo;
       var uid = 1000;
