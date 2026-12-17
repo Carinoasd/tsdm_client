@@ -16,13 +16,14 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## Latest update: 1.67.0 (2026-12-11)
+## Latest update: 1.68.0 (2026-12-17)
 
-- Sign up and post with forum forms inside the app.
-- Thread lists show the state of bounties; a pure black background for the dark theme.
-- Android build number 188 installs over earlier releases and test builds.
+- Attach pictures from your device to replies; long floors reopen where you stopped reading.
+- Errors say what went wrong and offer a retry; better keyboard and screen reader support; Taiwan wording in the Traditional Chinese interface.
+- Fixes for pinned bounty threads, notifications, drafts, downloads and more.
+- Android build number 189 installs over earlier releases and test builds.
 
-[Download 1.67.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.67.0) · [Full changelog](./CHANGELOG.md)
+[Download 1.68.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.68.0) · [Full changelog](./CHANGELOG.md)
 
 ## What it is
 
@@ -67,6 +68,7 @@ The package name is `com.tsdm.tsdm_client`, signed with the forum's official key
 ### Posting and interaction
 - BBCode editor, local drafts and the forum's draft box, quick reply and rating templates
 - Reply, quote several floors, comment, rate, vote, purchase, report; typing `@` lists friends and the official @ list
+- Attach pictures from your device to replies (when the forum's plugin allows uploads)
 - "My images" and custom emoji packs in the emoji panel
 - Red packets, rewards, activities, debates and other special threads as native cards with their actions
 - Attachments download in the app, with a download manager to retry, open and share
