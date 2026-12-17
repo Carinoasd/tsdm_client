@@ -119,7 +119,7 @@ void main() {
     final t = assignTr.bgmIndex;
     await tester.tap(find.byKey(const ValueKey('bgm-assign-save')));
     await tester.pumpAndSettle();
-    expect(assignSnackText(tester), t.assign.writeFailed);
+    expect(assignSnackText(tester), t.edit.writeFailed);
     expect(assignSnackText(tester), isNot(t.errors.failed));
     expect(forum.bodiesOf('assign'), hasLength(1));
   });

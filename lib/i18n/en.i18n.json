@@ -5357,7 +5357,7 @@
       "logMore": "… ${n} items in all",
       "openWall": "Open the poster wall of this board",
       "back": "Back",
-      "writeFailed": "Could not do it",
+      "writeFailed": "The change failed",
       "writeNoPermission": "No permission"
     },
     "actions": {
@@ -5419,7 +5419,6 @@
       "rematchedNone": "Matched again: no work found",
       "undone": "Undid ${n} item(s)",
       "undoneSkipped": "Undid ${n} item(s); ${skipped} were changed again since, or are not yours, and were left as they are",
-      "writeFailed": "The change failed",
       "reloadFailed": "Could not read the thread again, so what shows may be out of date"
     },
     "workEdit": {

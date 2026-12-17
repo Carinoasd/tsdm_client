@@ -5419,7 +5419,6 @@
       "rematchedNone": "重新匹配：没有找到条目",
       "undone": "已撤销 ${n} 项",
       "undoneSkipped": "已撤销 ${n} 项，${skipped} 项之后又被改过或没有权限，未撤销",
-      "writeFailed": "操作失败",
       "reloadFailed": "无法重新读取帖子，显示的内容可能不是最新的"
     },
     "workEdit": {

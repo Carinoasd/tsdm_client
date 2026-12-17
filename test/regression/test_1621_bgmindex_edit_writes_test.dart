@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
-import 'package:tsdm_client/features/bgmindex/view/bgmindex_edit_page.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 

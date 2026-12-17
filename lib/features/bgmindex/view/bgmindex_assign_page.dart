@@ -9,6 +9,7 @@ import 'package:tsdm_client/features/bgmindex/widgets/assign_item_tile.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_preview.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_scope.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_shared.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
@@ -103,8 +104,8 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
   /// A write failed with [e]: tell why; when it may have been carried out all the same, read the thread again (never
   /// send it again) and let the page close with a result.
   void _writeFailed(Translations t, BgmIndexException e) {
-    assignTell(assignFailureText(t, e, write: true));
-    if (assignOutcomeUnknown(e)) {
+    assignTell(bgmIndexFailureText(t, e, write: true));
+    if (bgmIndexOutcomeUnknown(e)) {
       _scope.changed = true;
       if (mounted) unawaited(_load());
     }
@@ -239,7 +240,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
       return;
     } on BgmIndexException catch (e) {
       // The page closes anyway; the page under it reads its list again and shows what happened.
-      assignTell(assignFailureText(t, e, write: true), queue: true);
+      assignTell(bgmIndexFailureText(t, e, write: true), queue: true);
     }
   }
 
@@ -609,7 +610,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     if (scope.itemsError case final error?) {
       return [
         ...head,
-        line(error is BgmIndexException ? assignFailureText(t, error) : t.bgmIndex.errors.failed, 'bgm-assign-error'),
+        line(error is BgmIndexException ? bgmIndexFailureText(t, error) : t.bgmIndex.errors.failed, 'bgm-assign-error'),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: OutlinedButton(

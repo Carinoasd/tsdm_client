@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_assign_page.dart';
-import 'package:tsdm_client/features/bgmindex/widgets/assign_shared.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 
@@ -93,7 +93,7 @@ void main() {
 
     // The save's toast with its undo, then the same threads' one.
     expect(assignSnackText(tester), saved);
-    expect(tester.widget<SnackBar>(find.byType(SnackBar)).duration, assignUndoShown);
+    expect(tester.widget<SnackBar>(find.byType(SnackBar)).duration, bgmIndexUndoShown);
     await tester.tap(find.text(t.bgmIndex.actions.undo));
     await tester.pumpAndSettle();
     expect(forum.bodiesOf('undo').single['batch'], '21');

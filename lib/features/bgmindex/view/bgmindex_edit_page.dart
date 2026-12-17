@@ -7,6 +7,7 @@ import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/edit_log.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/edit_row.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/edit_scope.dart';
@@ -23,33 +24,8 @@ import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/failure_view.dart';
 
-/// How long the message of a write stays with its undo button (the web page's toast: 9 seconds).
-const Duration bgmIndexUndoShown = Duration(seconds: 9);
-
 /// The writes of the editor's list.
 enum _Write { best, exclude, requeue, confirm }
-
-/// The words of [e] for the member, in [t] (taken before the request was sent: the page may be gone by the answer).
-/// [write] whether it failed a write: an answer that could not be read leaves its outcome unknown then.
-String bgmIndexFailureText(Translations t, BgmIndexException e, {bool write = false}) {
-  final tr = t.bgmIndex.errors;
-  final text = switch (e.kind) {
-    BgmIndexFailure.busy => tr.busy,
-    // The errors' words are those of reading (「no permission to view」, 「failed to load」); a refused write has its
-    // own, as the web page's fail() says them.
-    BgmIndexFailure.noPermission when write => t.bgmIndex.edit.writeNoPermission,
-    BgmIndexFailure.noPermission => tr.noPermission,
-    BgmIndexFailure.noThread => tr.noThread,
-    BgmIndexFailure.noSubject => tr.noSubject,
-    BgmIndexFailure.badSubject => tr.badSubject,
-    BgmIndexFailure.notEditor => tr.notEditor,
-    BgmIndexFailure.outcomeUnknown => tr.unknownOutcome,
-    BgmIndexFailure.unreadable when write => tr.unknownOutcome,
-    _ when write => t.bgmIndex.edit.writeFailed,
-    _ => tr.failed,
-  };
-  return e.limited ? t.general.withNote(text: text, note: tr.limited) : text;
-}
 
 /// Fixing the index of the forum plugin 番剧索引 (`bgmindex`): the threads by state (unmatched, to confirm, queued,
 /// matched, excluded) and the log of changes, with batch actions and undo; the web page's editor (`mod.js`) made for

@@ -5,6 +5,7 @@ import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
@@ -12,17 +13,11 @@ import 'package:tsdm_client/utils/load_failure.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/failure_view.dart';
 
-/// How long the message of a write stays with its undo button (the web page's toast with an undo: 9 seconds).
-const Duration assignUndoShown = Duration(seconds: 9);
-
 /// The search limits the web page offers, its default first in [assignDefaultLimit].
 const List<int> assignLimits = [10, 25, 50, 100];
 
 /// The web page's default search limit (`mod.js`: 25 selected).
 const int assignDefaultLimit = 25;
-
-/// The page of subject [sid] on Bangumi. Bangumi's own site, not the forum's: the same for every forum.
-String assignSubjectUrl(int sid) => 'https://bgm.tv/subject/$sid';
 
 /// The name the editor shows for [item] (`mod.js` `title()`): the Chinese name, the original one without it.
 String assignTitleOf(BgmIndexItem item) => item.cn.isNotEmpty ? item.cn : item.name;
@@ -39,33 +34,6 @@ String assignImageUrl(String image) {
   return '$baseUrl/${url.startsWith('/') ? url.substring(1) : url}';
 }
 
-/// The words of [e] for the member, in [t] (taken before the request went out: the page may be gone by the answer).
-/// [write] whether a write failed: an answer that could not be read leaves its outcome unknown then. `busy` asks to
-/// try again later; a limited Bangumi is added as a note.
-String assignFailureText(Translations t, BgmIndexException e, {bool write = false}) {
-  final tr = t.bgmIndex.errors;
-  final text = switch (e.kind) {
-    BgmIndexFailure.busy => tr.busy,
-    BgmIndexFailure.noPermission => tr.noPermission,
-    BgmIndexFailure.noThread => tr.noThread,
-    BgmIndexFailure.noSubject => tr.noSubject,
-    BgmIndexFailure.badSubject => tr.badSubject,
-    BgmIndexFailure.notEditor => tr.notEditor,
-    BgmIndexFailure.outcomeUnknown => tr.unknownOutcome,
-    BgmIndexFailure.unreadable when write => tr.unknownOutcome,
-    // Any other failure of a write (an older plugin's `bad_op`, a second `bad_request`, another error or status):
-    // nothing was loaded, a change failed (the web page says 操作失败).
-    _ when write => t.bgmIndex.assign.writeFailed,
-    _ => tr.failed,
-  };
-  return e.limited ? t.general.withNote(text: text, note: tr.limited) : text;
-}
-
-/// Whether a write that failed with [e] may have been carried out all the same: what the page shows is read again
-/// then, and nothing is sent again.
-bool assignOutcomeUnknown(BgmIndexException e) =>
-    e.kind == BgmIndexFailure.outcomeUnknown || e.kind == BgmIndexFailure.unreadable;
-
 /// The view of a load that failed with [error], with a retry ([onRetry]).
 Widget assignFailureView(BuildContext context, Object error, VoidCallback onRetry) => switch (error) {
   // No answer at all: the network's own failure tells best (no network, a timeout).
@@ -75,7 +43,7 @@ Widget assignFailureView(BuildContext context, Object error, VoidCallback onRetr
   ),
   final BgmIndexException e => FailureView(
     failure: LoadFailure(LoadFailureKind.unknown),
-    message: Text(assignFailureText(context.t, e)),
+    message: Text(bgmIndexFailureText(context.t, e)),
     onRetry: onRetry,
   ),
   final AppException e => FailureView(failure: LoadFailure.of(e), onRetry: onRetry),
@@ -90,7 +58,7 @@ Widget assignFailureView(BuildContext context, Object error, VoidCallback onRetr
 Widget assignReloadFailed(BuildContext context, Object error, String text, VoidCallback onRetry, {bool busy = false}) {
   final t = context.t;
   final theme = Theme.of(context);
-  final why = error is BgmIndexException ? assignFailureText(t, error) : t.bgmIndex.errors.failed;
+  final why = error is BgmIndexException ? bgmIndexFailureText(t, error) : t.bgmIndex.errors.failed;
   return Card(
     key: const ValueKey('bgm-reload-failed'),
     color: theme.colorScheme.errorContainer,
@@ -137,11 +105,11 @@ void assignTell(String message, {SnackBarAction? action, bool queue = false}) {
     message: message,
     action: action,
     clearPrevious: !queue,
-    duration: action == null ? null : assignUndoShown,
+    duration: action == null ? null : bgmIndexUndoShown,
   );
 }
 
-/// Tell [message] of a write with an undo of its [batch] (none for batch 0) for [assignUndoShown], as the web page's
+/// Tell [message] of a write with an undo of its [batch] (none for batch 0) for [bgmIndexUndoShown], as the web page's
 /// toast does. The undo goes through [repository] and tells what it came to even after the page closed; [onUndone]
 /// runs once it was sent, whatever it came to (the page reads again what it shows), unless the account changed.
 ///
@@ -168,7 +136,7 @@ void assignTellWrite({
       // Another account now: what this one did is none of its business.
       return;
     } on BgmIndexException catch (e) {
-      assignTell(assignFailureText(t, e, write: true));
+      assignTell(bgmIndexFailureText(t, e, write: true));
     }
     onUndone?.call();
   }

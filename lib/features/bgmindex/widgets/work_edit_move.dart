@@ -7,6 +7,7 @@ import 'package:tsdm_client/features/bgmindex/widgets/assign_item_tile.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_preview.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_scope.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_shared.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
@@ -158,7 +159,7 @@ class _WorkEditMovePageState extends State<WorkEditMovePage> {
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(
-                        error is BgmIndexException ? assignFailureText(t, error) : t.bgmIndex.errors.failed,
+                        error is BgmIndexException ? bgmIndexFailureText(t, error) : t.bgmIndex.errors.failed,
                         key: const ValueKey('bgm-move-error'),
                       ),
                     )

@@ -407,4 +407,49 @@ void main() {
       await expectLater(repo.thread(1001), throwsA(isA<IdentityChangedException>()));
     });
   });
+
+  group('E. the change counter', () {
+    test('a write the plugin carried out, or whose outcome is unknown, moves it; reads and refusals do not', () async {
+      final answers = <BgmIndexHttp?>[
+        (status: 200, data: '{"total":0,"perpage":30,"rows":[],"counts":{}}'),
+        (status: 200, data: '{"n":1,"batch":7}'),
+        (status: 200, data: '{"error":"busy"}'),
+        (status: 403, data: '{"error":"no_permission"}'),
+        null,
+        (status: 502, data: '<html>bad gateway</html>'),
+        (status: 200, data: '{"n":1,"skip":0}'),
+      ];
+      var i = 0;
+      final repo = _Editor(answer: (_, _) => answers[i++]).repo();
+      final changes = BgmIndexRepository.changes;
+      final start = changes.value;
+
+      await repo.list(BgmIndexTab.unmatched);
+      expect(changes.value, start, reason: 'a read changes nothing');
+      await repo.exclude([1001]);
+      expect(changes.value, start + 1, reason: 'carried out');
+      await expectLater(repo.exclude([1001]), _fails(BgmIndexFailure.busy));
+      expect(changes.value, start + 1, reason: 'busy: the plugin refused, nothing changed');
+      await expectLater(repo.exclude([1001]), _fails(BgmIndexFailure.noPermission));
+      expect(changes.value, start + 1, reason: 'refused');
+      await expectLater(repo.exclude([1001]), _fails(BgmIndexFailure.outcomeUnknown));
+      expect(changes.value, start + 2, reason: 'no answer: it may have been carried out');
+      await expectLater(repo.exclude([1001]), _fails(BgmIndexFailure.unreadable));
+      expect(changes.value, start + 3, reason: 'an answer that is no JSON: it may have been carried out');
+      await repo.undo(7);
+      expect(changes.value, start + 4, reason: 'an undo carried out');
+    });
+
+    test('a refused form hash is no change; the write sent again with a fresh one is', () async {
+      var n = 0;
+      final repo = _Editor(
+        pages: [_pageWith('AAAAAAAA'), _pageWith('BBBBBBBB')],
+        answer: (_, _) =>
+            n++ == 0 ? (status: 400, data: '{"error":"bad_request"}') : (status: 200, data: '{"batch":2}'),
+      ).repo();
+      final start = BgmIndexRepository.changes.value;
+      await repo.exclude([1001]);
+      expect(BgmIndexRepository.changes.value, start + 1);
+    });
+  });
 }

@@ -5,10 +5,6 @@ import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/widgets/cached_image/cached_image.dart';
 
-/// The page of subject [sid] on Bangumi, which a subject chip opens (as the web page's `chip()` links it). Bangumi's
-/// own site, not the forum's: the same for every forum the app is built for.
-String bgmIndexSubjectUrl(int sid) => 'https://bgm.tv/subject/$sid';
-
 /// The name of [kind] in the user's language; [platform], Bangumi's own word, for a kind the app does not name.
 String bgmIndexEditKindText(BuildContext context, BgmIndexKind kind, String platform) {
   final tr = context.t.bgmIndex.kinds;

@@ -7,6 +7,7 @@ import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_item_tile.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_shared.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/work_edit_move.dart';
 import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -155,8 +156,8 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
     } on IdentityChangedException {
       return;
     } on BgmIndexException catch (e) {
-      assignTell(assignFailureText(t, e, write: true));
-      if (assignOutcomeUnknown(e)) {
+      assignTell(bgmIndexFailureText(t, e, write: true));
+      if (bgmIndexOutcomeUnknown(e)) {
         _changed = true;
         if (mounted) unawaited(_load());
       }
@@ -305,7 +306,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
               key: const ValueKey('bgm-work-bangumi'),
               tooltip: tr.openBangumi,
               icon: const Icon(Icons.open_in_new),
-              onPressed: () => unawaited(context.dispatchAsUrl(assignSubjectUrl(widget.sid), external: true)),
+              onPressed: () => unawaited(context.dispatchAsUrl(bgmIndexSubjectUrl(widget.sid), external: true)),
             ),
           ],
         ),

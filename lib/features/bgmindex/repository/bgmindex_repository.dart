@@ -259,6 +259,13 @@ final class BgmIndexRepository with LoggerMixin {
   /// `FormPostRepository.absentFor`.
   static const absentFor = Duration(hours: 1);
 
+  /// Bumped whenever the index may have changed through this app: after a write or an undo the plugin carried out,
+  /// and after one whose outcome is unknown (no answer, or an answer that is not the plugin's JSON), which may have
+  /// been carried out. A refusal changed nothing and leaves it. Pages that show the index read it again when it
+  /// moved since they last read, instead of after every page that closes; an undo pressed after its page closed
+  /// reaches them the same way.
+  static final ValueNotifier<int> changes = ValueNotifier(0);
+
   /// The clock of [absentFor].
   @visibleForTesting
   static DateTime Function() now = DateTime.now;
@@ -304,6 +311,16 @@ final class BgmIndexRepository with LoggerMixin {
     } on FormatException {
       return null;
     }
+  }
+
+  /// Whether a write answered [answer] may have changed the index: carried out (a 200 with the plugin's JSON and no
+  /// error), or with an unknown outcome (no answer, or one that is not the plugin's JSON). The plugin's refusal (its
+  /// JSON with an error, `bad_request` included) changed nothing.
+  static bool _mayHaveChanged(BgmIndexHttp? answer) {
+    if (answer == null) return true;
+    final json = _json(answer.data);
+    if (json == null) return true;
+    return answer.status == 200 && formPostText(json['error']).isEmpty;
   }
 
   /// What an answer that is no wall says of the forum.
@@ -519,6 +536,9 @@ final class BgmIndexRepository with LoggerMixin {
       }
       _checkIdentity();
       final answer = await _post('$modUrl&op=$op', {...body, 'formhash': hash});
+      if (write && _mayHaveChanged(answer)) {
+        changes.value++;
+      }
       _checkIdentity();
       if (answer == null) {
         warning('op $op: no answer${write ? ', outcome unknown' : ''}');
