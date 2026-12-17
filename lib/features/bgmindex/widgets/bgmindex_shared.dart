@@ -57,6 +57,17 @@ final class BgmIndexFromWall {
   final int fid;
 }
 
+/// What the editor's page of a work closes with after the work was moved as a whole (整部搬移) to work [sid] (the
+/// first target when there were several): the work page that opened it shows that work instead of going back to the
+/// wall because the work it showed is gone.
+final class BgmIndexMoved {
+  /// Constructor.
+  const BgmIndexMoved(this.sid);
+
+  /// The work the threads went to.
+  final int sid;
+}
+
 /// The name the editor shows for [item] (`mod.js` `title()`): the Chinese name in the member's script, else the
 /// original name as it is (Japanese: the Chinese script setting must not touch its kanji).
 String bgmIndexItemTitle(BuildContext context, BgmIndexItem item) =>

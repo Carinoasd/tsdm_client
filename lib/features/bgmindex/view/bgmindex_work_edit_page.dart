@@ -37,8 +37,8 @@ const List<String> workEditOverrideKeys = [
 /// empty). Saving and moving come with an undo; a refresh is no batch and has none. Each write is sent once: a write
 /// without an answer is not sent again, the work is read again instead.
 ///
-/// The page closes with `true` after something was written; the pages that show the index read it again when it
-/// changed ([BgmIndexRepository.changes]). Built afresh for another account ([AccountReloadScope]); a write cut short
+/// The page closes with `true` after something was written, with [BgmIndexMoved] after a move (at once when no text
+/// is left unsaved); the pages that show the index read it again when it changed ([BgmIndexRepository.changes]). Built afresh for another account ([AccountReloadScope]); a write cut short
 /// by the change says so.
 class BgmIndexWorkEditPage extends StatefulWidget {
   /// Constructor.
@@ -90,6 +90,9 @@ class _BgmIndexWorkEditBodyState extends State<_BgmIndexWorkEditBody> {
   int _loadSeq = 0;
   bool _writing = false;
   bool _changed = false;
+
+  /// The work the threads were moved to as a whole (the first target), null before a move: what the page closes with.
+  int? _movedTo;
   bool _disposed = false;
 
   @override
@@ -266,9 +269,12 @@ class _BgmIndexWorkEditBodyState extends State<_BgmIndexWorkEditBody> {
       ),
     );
     if (!mounted || yes != true) return;
+    var moved = false;
     await _write((t) async {
       final result = await _repository.move(widget.page.sid, [for (final e in to) e.sid]);
       _changed = true;
+      _movedTo = to.first.sid;
+      moved = true;
       bgmIndexTellWrite(
         t: t,
         message: t.bgmIndex.workEdit.moved(n: result.count),
@@ -278,6 +284,9 @@ class _BgmIndexWorkEditBodyState extends State<_BgmIndexWorkEditBody> {
       );
       if (mounted) unawaited(_load());
     });
+    // The work has no thread left: the page closes, and the work page under it shows the work they went to. With
+    // unsaved text the page stays, so it is not lost; leaving later still names the target.
+    if (moved && mounted && !_dirty) Navigator.of(context).pop(BgmIndexMoved(_movedTo!));
   }
 
   /// Leave: with unsaved text, ask first; after a write, close with a result. While a write is on its way the page
@@ -300,7 +309,12 @@ class _BgmIndexWorkEditBodyState extends State<_BgmIndexWorkEditBody> {
       );
       if (discard != true) return;
     }
-    if (mounted) Navigator.of(context).pop(_changed ? true : null);
+    if (mounted) {
+      Navigator.of(context).pop(switch (_movedTo) {
+        final sid? => BgmIndexMoved(sid),
+        null => _changed ? true : null,
+      });
+    }
   }
 
   @override

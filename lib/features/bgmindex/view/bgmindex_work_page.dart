@@ -9,6 +9,7 @@ import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_wall_page.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_controller.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_cover.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_labels.dart';
@@ -324,7 +325,28 @@ class _BgmIndexWorkState extends State<_BgmIndexWork> {
               key: const ValueKey('bgmindex-work-fix-subject'),
               tooltip: tr.wall.fixSubject,
               icon: const Icon(Icons.edit_outlined),
-              onPressed: () async => _edit(ScreenPaths.bgmIndexWorkEdit, pathParameters: {'sid': '${subject.id}'}),
+              onPressed: () async {
+                final result = await context.pushNamed<Object?>(
+                  ScreenPaths.bgmIndexWorkEdit,
+                  pathParameters: {'sid': '${subject.id}'},
+                  queryParameters: _editQuery(),
+                );
+                // Moved as a whole (整部搬移): show the work the threads went to, as a tap on a season does, rather than
+                // going back to the wall because this one is gone. Runs before the page notices the change (the
+                // closed route's result comes before the frame that shows this page again), so the wall is read here
+                // with the target shown; a load already out is left to tell what it finds.
+                if (!mounted || result is! BgmIndexMoved || _loading) return;
+                // On top again already, though not told yet: a work gone found by this load goes back to the wall.
+                _onTop = ModalRoute.isCurrentOf(this.context) ?? true;
+                final target = result.sid;
+                final known = _index?.wall.subjects[target] != null;
+                _showSeason(target);
+                await _load();
+                if (!mounted || _index?.wall.subjects[target] != null) return;
+                // Not on this wall (another forum's work): back to the wall, as for any work gone. A target the wall
+                // held before was checked by the load itself.
+                if (!known) _gone();
+              },
             ),
           // The unsorted threads each have their edit button here; the editor's unmatched tab is one step away.
           if (_manage && index != null && _sid == 0)

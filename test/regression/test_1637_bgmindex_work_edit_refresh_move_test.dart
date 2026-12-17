@@ -6,7 +6,7 @@
 /// - Nothing fetched because Bangumi limited the plugin says so too (try later).
 /// - A move searches a target starting with the work's own name; the work itself is listed but cannot be chosen.
 ///   Before anything is sent, a dialog tells how many threads move where; `op=move` then goes with `sid` and the
-///   targets, told with an undo. Cancelled, nothing is sent.
+///   targets, told with an undo, and the page closes naming the first target. Cancelled, nothing is sent.
 library;
 
 import 'package:flutter/material.dart';
@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_work_edit_page.dart';
+import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 
@@ -66,7 +67,8 @@ void main() {
         _ => null,
       },
     );
-    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository));
+    final results = <Object?>[];
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository), results: results);
     final t = assignTr.bgmIndex;
     final tr = t.workEdit;
 
@@ -105,6 +107,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(forum.bodiesOf('move').single, allOf(containsPair('sid', '5001'), containsPair('sids', '5002')));
     expect(assignSnackText(tester), tr.moved(n: 1));
+    // The work has no thread left: the page closes, naming the work they went to for the work page under it.
+    expect(results, [isA<BgmIndexMoved>().having((e) => e.sid, 'sid', 5002)]);
+    expect(find.byKey(const ValueKey('bgm-work-move')), findsNothing);
 
     await tester.tap(find.text(t.actions.undo));
     await tester.pumpAndSettle();
