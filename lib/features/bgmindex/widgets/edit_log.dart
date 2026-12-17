@@ -77,7 +77,7 @@ class BgmIndexEditLogEntry extends StatelessWidget {
                 children: [
                   Text(
                     bgmIndexActionText(context, entry.action),
-                    style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                    style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   if (entry.user.isNotEmpty) Text(entry.user, style: muted),
                   if (entry.time.isNotEmpty) Text(entry.time, style: muted),

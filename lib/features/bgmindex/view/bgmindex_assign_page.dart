@@ -17,6 +17,7 @@ import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.da
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
+import 'package:tsdm_client/themes/app_themes.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
 /// Assigning thread [tid] to works, the web page's assignment dialog (`mod.js` `D`) made for touch: the first floor
@@ -749,6 +750,7 @@ class _BgmIndexAssignBodyState extends State<_BgmIndexAssignBody> {
           Semantics(
             label: tr.limit,
             child: DropdownButton<int>(
+              style: AppTheme.dropdownStyle(context),
               key: const ValueKey('bgm-assign-limit'),
               value: scope.limit,
               underline: const SizedBox.shrink(),

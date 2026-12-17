@@ -20,6 +20,7 @@ import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart
 import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/themes/app_themes.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 
@@ -549,6 +550,7 @@ class _BgmIndexEditBodyState extends State<_BgmIndexEditBody> with SingleTickerP
             Semantics(
               label: tr.forum,
               child: DropdownButton<int>(
+                style: AppTheme.dropdownStyle(context),
                 key: const ValueKey('bgm-edit-forum'),
                 value: scope.fid,
                 onChanged: (value) => unawaited(scope.setForum(value ?? 0)),

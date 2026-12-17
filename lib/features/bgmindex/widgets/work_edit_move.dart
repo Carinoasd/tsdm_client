@@ -8,6 +8,7 @@ import 'package:tsdm_client/features/bgmindex/widgets/assign_preview.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/assign_scope.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/bgmindex_shared.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/themes/app_themes.dart';
 
 /// Choosing where every thread of work [item] moves (the web page's dialog in its move mode, `D.open({move})`): a
 /// search of Bangumi, started with the work's own name, and the series of a work; the work itself is listed but
@@ -116,6 +117,7 @@ class _WorkEditMovePageState extends State<WorkEditMovePage> {
                         Semantics(
                           label: atr.limit,
                           child: DropdownButton<int>(
+                            style: AppTheme.dropdownStyle(context),
                             value: scope.limit,
                             underline: const SizedBox.shrink(),
                             items: [

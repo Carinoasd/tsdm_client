@@ -71,7 +71,7 @@ class BgmIndexEditSubjectChip extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       if (caption.isNotEmpty) Text(caption, style: textTheme.bodySmall),
                       if (ghost && score != null)

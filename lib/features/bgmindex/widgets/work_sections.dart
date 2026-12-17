@@ -151,7 +151,7 @@ class WorkStripTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.bodySmall?.copyWith(
-                    fontWeight: current ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: current ? FontWeight.w700 : FontWeight.w400,
                     color: current ? colorScheme.primary : null,
                   ),
                 ),

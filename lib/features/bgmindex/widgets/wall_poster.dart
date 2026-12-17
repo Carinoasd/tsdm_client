@@ -109,7 +109,7 @@ class WallPoster extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 14, height: 1.45),
+          style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: 14, height: 1.45),
         ),
         const SizedBox(height: 2),
         Text(
