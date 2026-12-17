@@ -3,6 +3,8 @@
 /// - The edit page closes with the work the threads went to ([BgmIndexMoved]); the work page shows that work once the
 ///   wall read again has it, instead of going back to the wall because the work it showed is gone.
 /// - A target the wall does not hold (another forum's work): back to the wall with the message of a work gone.
+/// - The move undone while its target shows (a target with no threads before leaves the index): back to the work
+///   moved, unless another season was picked since.
 library;
 
 import 'package:flutter/material.dart';
@@ -31,6 +33,24 @@ Map<String, dynamic> _movedWall(int to, {required bool known}) {
   if (!known) subjects.remove('$to');
   for (final t in (w['threads'] as List).cast<Map<String, dynamic>>()) {
     if ((t['sids'] as List).contains(5001)) t['sids'] = [to];
+  }
+  return w;
+}
+
+/// The editor's wall with the threads of work 5001 moved to 5999, a work with no threads before (not on the wall).
+Map<String, dynamic> _movedToNewWork() {
+  final w = bgmEditorWall();
+  final subjects = w['subjects'] as Map;
+  final from = subjects.remove('5001') as Map;
+  subjects['5999'] = {...from, 'id': 5999, 'cn': '新作品', 'tw': '新作品', 'ja': '新作品'};
+  for (final t in (w['threads'] as List).cast<Map<String, dynamic>>()) {
+    if ((t['sids'] as List).contains(5001)) t['sids'] = [5999];
+  }
+  // In the series of 5001 in its place, beside 5002.
+  for (final members in (w['series'] as Map).values.cast<List<dynamic>>()) {
+    for (var i = 0; i < members.length; i++) {
+      if (members[i] == 5001) members[i] = 5999;
+    }
   }
   return w;
 }
@@ -93,6 +113,47 @@ void main() {
     expect(find.text(tr.bgmIndex.work.gone), findsOneWidget);
     expect(find.byType(BgmIndexWorkPage), findsNothing);
     expect(app.router.state.uri.toString(), '/');
+  });
+
+  testWidgets('the move undone while its target shows: back to the work moved, not to the wall', (tester) async {
+    final forum = BgmFakeForum(wall: bgmEditorWall);
+    final app = await openEdit(tester, forum);
+    forum.wall = _movedToNewWork;
+    BgmIndexRepository.changes.value++;
+    app.router.pop(const BgmIndexMoved(5999));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, '新作品'), findsOneWidget);
+
+    // The undo of the move's snack bar: 5999 had no threads of its own and leaves the index, 5001 is back.
+    forum.wall = bgmEditorWall;
+    BgmIndexRepository.changes.value++;
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BgmIndexWorkPage), findsOneWidget);
+    expect(find.text(tr.bgmIndex.work.gone), findsNothing);
+    expect(find.byType(FailureView), findsNothing);
+    expect(find.widgetWithText(AppBar, '示例作品'), findsOneWidget);
+  });
+
+  testWidgets('another season picked after the move: an undo then goes back to the wall', (tester) async {
+    final forum = BgmFakeForum(wall: bgmEditorWall);
+    final app = await openEdit(tester, forum);
+    forum.wall = _movedToNewWork;
+    BgmIndexRepository.changes.value++;
+    app.router.pop(const BgmIndexMoved(5999));
+    await tester.pumpAndSettle();
+    // Away to another season and back: the page no longer shows the work the move landed on.
+    await tester.tap(find.byKey(const ValueKey('bgmindex-season-5002')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bgmindex-season-5999')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, '新作品'), findsOneWidget);
+
+    forum.wall = bgmEditorWall;
+    BgmIndexRepository.changes.value++;
+    await tester.pumpAndSettle();
+    expect(find.text(tr.bgmIndex.work.gone), findsOneWidget);
+    expect(find.byType(BgmIndexWorkPage), findsNothing);
   });
 
   testWidgets('closed without a move: the page stays on its work', (tester) async {

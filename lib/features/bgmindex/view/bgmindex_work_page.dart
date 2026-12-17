@@ -163,6 +163,11 @@ class _BgmIndexWorkState extends State<_BgmIndexWork> {
   /// Whether the route of the page is the one on top.
   bool _onTop = true;
 
+  /// The work shown before it was moved as a whole to the work shown now, until another season is picked: when the
+  /// move is undone (its snack bar's undo), the work shown now may leave the index (it had no threads of its own) and
+  /// the page goes back to this one, whose threads are back, rather than to the wall as for a work gone.
+  int? _movedFrom;
+
   @override
   void initState() {
     super.initState();
@@ -240,7 +245,14 @@ class _BgmIndexWorkState extends State<_BgmIndexWork> {
           if (!mounted) return;
           _index = index;
           _unavailable = null;
-          if (shown && !_again && index.wall.subjects[_sid] == null) _gone();
+          if (shown && !_again && index.wall.subjects[_sid] == null) {
+            if (_movedFrom case final from? when index.wall.subjects[from] != null) {
+              _movedFrom = null;
+              _showSeason(from);
+            } else {
+              _gone();
+            }
+          }
         case BgmIndexWallUnavailable(:final access):
           if (_index == null || access is! BgmIndexUnanswered) {
             _index = null;
@@ -354,6 +366,7 @@ class _BgmIndexWorkState extends State<_BgmIndexWork> {
                 _onTop = ModalRoute.isCurrentOf(this.context) ?? true;
                 final target = result.sid;
                 final known = _index?.wall.subjects[target] != null;
+                _movedFrom = subject.id;
                 _showSeason(target);
                 await _load();
                 if (!mounted || _index?.wall.subjects[target] != null) return;
@@ -551,7 +564,13 @@ class _BgmIndexWorkState extends State<_BgmIndexWork> {
                       },
                 // The season shown stays a live button doing nothing: a focused tile that turned disabled when
                 // pressed would drop the keyboard focus to the page.
-                onTap: m.id == s.id ? () {} : () => _showSeason(m.id),
+                onTap: m.id == s.id
+                    ? () {}
+                    : () {
+                        // Another work chosen: an undo of the move no longer brings the page back.
+                        _movedFrom = null;
+                        _showSeason(m.id);
+                      },
               ),
         ],
       ),
