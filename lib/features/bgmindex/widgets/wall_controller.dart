@@ -4,33 +4,92 @@ import 'package:flutter/foundation.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
+import 'package:tsdm_client/features/bgmindex/utils/wall_choices_store.dart';
 import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
-/// What the member chose on the walls in this run: the order, whether R18 covers show, and the manage mode of an
-/// editor.
+/// What the member chose on the walls: the order, whether R18 covers show, and the manage mode of an editor.
 ///
-/// Kept for the run only, all three set back at the next start. The plugin's page keeps them in the browser
-/// (`localStorage`) across visits; the app does not keep them across runs yet (that needs settings of their own).
-/// R18 covers starting blurred at every run is the app's choice either way (the spec: blurred by default, a switch to
-/// show them).
+/// The order and the manage mode are the account's: kept on this device across runs ([store], as the plugin's page
+/// keeps them in the browser), brought back when a wall opens for the account ([restore]), and set back to the
+/// defaults when a wall opens for another account. R18 covers start blurred at every run, whatever the account (the
+/// spec: blurred by default, a switch to show them).
 abstract final class BgmIndexWallMemory {
+  /// Where the choices of each account are kept; replaced by the tests.
+  static BgmIndexWallChoicesStore store = BgmIndexWallChoicesStore();
+
+  static BgmIndexSort _sort = BgmIndexSort.recent;
+  static bool _manage = false;
+
+  /// The account the order and the manage mode are of, null before a wall opened (a choice made then is adopted by
+  /// the first account a wall opens for; the tests set them so).
+  static int? _owner;
+
+  /// Counts the choices made, so that a file read after the member chose does not undo the choice.
+  static int _changes = 0;
+
   /// The order of the walls.
-  static BgmIndexSort sort = BgmIndexSort.recent;
+  static BgmIndexSort get sort => _sort;
+
+  static set sort(BgmIndexSort value) {
+    _sort = value;
+    _changed();
+  }
 
   /// Whether the covers of works for adults show unblurred (app.js `r18`): off at the start of every run.
   static bool showNsfw = false;
 
   /// Whether an editor's manage mode is on (app.js `editing`).
-  static bool manage = false;
+  static bool get manage => _manage;
 
-  /// Forget the choices, for the tests.
+  static set manage(bool value) {
+    _manage = value;
+    _changed();
+  }
+
+  static void _changed() {
+    _changes++;
+    if (_owner case final uid? when uid > 0) {
+      unawaited(store.save(uid, BgmIndexWallChoices(sort: _sort, manage: _manage)));
+    }
+  }
+
+  /// A wall opens for account [uid] (0 for a guest, who keeps the choices for the run only): the choices of another
+  /// account are set back to the defaults, then those kept for [uid] are read, unless the choices are [uid]'s already.
+  /// True when the choices changed after the read, for the wall to show them.
+  static Future<bool> restore(int uid) async {
+    if (_owner == uid) {
+      return false;
+    }
+    final before = _owner;
+    _owner = uid;
+    if (before != null) {
+      _sort = BgmIndexSort.recent;
+      _manage = false;
+    }
+    final changes = _changes;
+    final kept = await store.load(uid);
+    // Another account since, or a choice made meanwhile: newer than what was kept.
+    if (kept == null || _owner != uid || _changes != changes) {
+      return false;
+    }
+    if (kept.sort == _sort && kept.manage == _manage) {
+      return false;
+    }
+    _sort = kept.sort;
+    _manage = kept.manage;
+    return true;
+  }
+
+  /// Forget the choices of the run (not those kept in [store]), for the tests.
   @visibleForTesting
   static void reset() {
-    sort = BgmIndexSort.recent;
+    _sort = BgmIndexSort.recent;
+    _manage = false;
     showNsfw = false;
-    manage = false;
+    _owner = null;
+    _changes = 0;
   }
 }
 
@@ -194,7 +253,7 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
     _changed();
   }
 
-  /// Set the order to [sort], kept for the run.
+  /// Set the order to [sort], kept for the account ([BgmIndexWallMemory]).
   set sort(BgmIndexSort sort) {
     BgmIndexWallMemory.sort = sort;
     _changed();
@@ -206,7 +265,7 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
     _changed();
   }
 
-  /// Turn the manage mode on or off, kept for the run.
+  /// Turn the manage mode on or off, kept for the account ([BgmIndexWallMemory]).
   set manage(bool value) {
     BgmIndexWallMemory.manage = value;
     _changed();
@@ -243,6 +302,9 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
     _compute(key, titleOf, nameKey);
     return _facets;
   }
+
+  /// The order and the manage mode were brought back for the account ([BgmIndexWallMemory.restore]): show them.
+  void choicesRestored() => _changed();
 
   /// Start [load] without waiting for it.
   void reload() => unawaited(load());

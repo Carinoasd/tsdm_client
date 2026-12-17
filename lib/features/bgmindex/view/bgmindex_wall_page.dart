@@ -41,6 +41,7 @@ class BgmIndexWallPage extends StatefulWidget {
     this.repository,
     this.dataSaver,
     this.now,
+    this.currentUid,
     super.key,
   });
 
@@ -63,6 +64,10 @@ class BgmIndexWallPage extends StatefulWidget {
 
   /// Injected for tests: the clock of the years shown ("present").
   final DateTime Function()? now;
+
+  /// Injected for tests: the account whose order and manage mode are brought back ([BgmIndexWallMemory.restore]);
+  /// the account logged in otherwise.
+  final int Function()? currentUid;
 
   @override
   State<BgmIndexWallPage> createState() => _BgmIndexWallPageState();
@@ -158,6 +163,13 @@ class _BgmIndexWallState extends State<_BgmIndexWall> {
       ..filter = _startFilter
       ..addListener(_keepFilter)
       ..reload();
+    // The order and the manage mode of another account are set back at once (before the first frame); those kept for
+    // this one come from a file.
+    unawaited(
+      BgmIndexWallMemory.restore(page.currentUid?.call() ?? currentLoginUid()).then((changed) {
+        if (changed && mounted) _controller.choicesRestored();
+      }),
+    );
     BgmIndexRepository.changes.addListener(_onIndexChanged);
   }
 
