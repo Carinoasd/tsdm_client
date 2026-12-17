@@ -331,7 +331,9 @@ class StorageProvider with LoggerMixin {
     LocalDraftStore.app?.forget(uid);
     FormPostLastValuesStore.app?.forget(uid);
     // The poster walls' order and manage mode it chose (番剧索引).
-    unawaited(BgmIndexWallChoicesStore.app.forget(uid));
+    if (BgmIndexWallChoicesStore.app case final wallChoices?) {
+      unawaited(wallChoices.forget(uid));
+    }
     // The floor bookmarks (and the sync's records of the removed ones) and the list of its attachment downloads (the
     // files stay where they were saved): the stores forget them at once, their rows go with [_deleteAccountRows].
     FloorBookmarkStore.app?.forget(uid);

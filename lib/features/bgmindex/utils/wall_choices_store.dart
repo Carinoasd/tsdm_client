@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
+import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/utils/logger.dart';
 
 /// What an account chose on the poster walls and keeps across runs: the order and an editor's manage mode, as the
@@ -38,9 +39,17 @@ final class BgmIndexWallChoicesStore with LoggerMixin {
   @visibleForTesting
   BgmIndexWallChoicesStore.memory({Future<void> Function()? beforeRead}) : _files = _MemoryFiles(beforeRead);
 
-  /// The store of the app, whose files the poster walls read and write and which forgets an account removed from this
-  /// device (`StorageProvider`); replaced by the tests with a [BgmIndexWallChoicesStore.memory].
-  static BgmIndexWallChoicesStore app = BgmIndexWallChoicesStore();
+  /// The store of the app: the one registered at start (`initProviders`), whose files the poster walls read and write
+  /// and which forgets an account removed from this device (`StorageProvider`). Null when none is registered (tests of
+  /// other features, which never set up files or the log): nothing is kept or forgotten then, as for
+  /// `FormPostLastValuesStore.app`. The walls' tests set one, usually a [BgmIndexWallChoicesStore.memory].
+  static BgmIndexWallChoicesStore? get app =>
+      _app ?? (getIt.isRegistered<BgmIndexWallChoicesStore>() ? getIt.get<BgmIndexWallChoicesStore>() : null);
+
+  /// Set by the walls' tests (through `BgmIndexWallMemory.store`); null goes back to the registered one.
+  static set app(BgmIndexWallChoicesStore? value) => _app = value;
+
+  static BgmIndexWallChoicesStore? _app;
 
   static Future<Directory> _dir() async =>
       Directory('${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}bgmindex_wall');

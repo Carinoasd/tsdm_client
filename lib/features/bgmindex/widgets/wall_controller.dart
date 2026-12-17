@@ -16,11 +16,12 @@ import 'package:tsdm_client/utils/logger.dart';
 /// defaults when a wall opens for another account. R18 covers start blurred at every run, whatever the account (the
 /// spec: blurred by default, a switch to show them).
 abstract final class BgmIndexWallMemory {
-  /// Where the choices of each account are kept: [BgmIndexWallChoicesStore.app], replaced by the tests.
-  static BgmIndexWallChoicesStore get store => BgmIndexWallChoicesStore.app;
+  /// Where the choices of each account are kept: [BgmIndexWallChoicesStore.app], set by the tests. Null when no store
+  /// is registered: the choices then last for the run only.
+  static BgmIndexWallChoicesStore? get store => BgmIndexWallChoicesStore.app;
 
   @visibleForTesting
-  static set store(BgmIndexWallChoicesStore value) => BgmIndexWallChoicesStore.app = value;
+  static set store(BgmIndexWallChoicesStore? value) => BgmIndexWallChoicesStore.app = value;
 
   static BgmIndexSort _sort = BgmIndexSort.recent;
   static bool _manage = false;
@@ -53,8 +54,8 @@ abstract final class BgmIndexWallMemory {
 
   static void _changed() {
     _changes++;
-    if (_owner case final uid? when uid > 0) {
-      unawaited(store.save(uid, BgmIndexWallChoices(sort: _sort, manage: _manage)));
+    if ((_owner, store) case (final uid?, final kept?) when uid > 0) {
+      unawaited(kept.save(uid, BgmIndexWallChoices(sort: _sort, manage: _manage)));
     }
   }
 
@@ -72,7 +73,7 @@ abstract final class BgmIndexWallMemory {
       _manage = false;
     }
     final changes = _changes;
-    final kept = await store.load(uid);
+    final kept = await store?.load(uid);
     // Another account since, or a choice made meanwhile: newer than what was kept.
     if (kept == null || _owner != uid || _changes != changes) {
       return false;

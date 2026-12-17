@@ -51,7 +51,7 @@ void main() {
     resetWorkSummaries();
     store = BgmIndexWallMemory.store = BgmIndexWallChoicesStore.memory();
   });
-  tearDown(() => BgmIndexWallMemory.store = BgmIndexWallChoicesStore());
+  tearDown(() => BgmIndexWallMemory.store = null);
 
   /// The wall of an editor, for account [uid].
   Future<BgmTestApp> show(WidgetTester tester, int uid) async {
