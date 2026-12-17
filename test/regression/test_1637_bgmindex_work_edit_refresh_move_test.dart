@@ -3,6 +3,7 @@
 ///
 /// - A refresh answered `ok: 0` fetched nothing, and says so; `limited` tells that some data comes later. A refresh
 ///   is no batch: no undo. The work is read again after it.
+/// - Nothing fetched because Bangumi limited the plugin says so too (try later).
 /// - A move searches a target starting with the work's own name; the work itself is listed but cannot be chosen.
 ///   Before anything is sent, a dialog tells how many threads move where; `op=move` then goes with `sid` and the
 ///   targets, told with an undo. Cancelled, nothing is sent.
@@ -108,5 +109,19 @@ void main() {
     await tester.tap(find.text(t.actions.undo));
     await tester.pumpAndSettle();
     expect(forum.bodiesOf('undo').single['batch'], '9');
+  });
+
+  testWidgets('a refresh that fetched nothing because Bangumi limited it says to try later', (tester) async {
+    final forum = AssignForum(
+      answer: (op, body) => op == 'refresh' ? (status: 200, data: {'ok': 0, 'limited': true}) : null,
+    );
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()));
+    final t = assignTr;
+    await tester.tap(find.byKey(const ValueKey('bgm-work-refresh')));
+    await tester.pumpAndSettle();
+    expect(
+      assignSnackText(tester),
+      t.general.withNote(text: t.bgmIndex.workEdit.refreshNothing, note: t.bgmIndex.errors.limited),
+    );
   });
 }

@@ -6,7 +6,10 @@
 ///   ticked ones are linked to the works the answer kept (`sids`), with an undo of their own; skipping sends nothing.
 /// - The page closes with `true`, so the page that opened it reads its list again; an undo pressed later still goes
 ///   out and is told.
+/// - Back while the save is on its way keeps the page until the answer, so it closes with `true` (not null).
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -162,6 +165,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(forum.bodiesOf('assign'), hasLength(1));
     expect(results, [true]);
+    expect(assignSnackText(tester), assignTr.bgmIndex.assign.assigned(n: 1));
+  });
+
+  testWidgets('Back while the save is on its way: the page stays, then closes with true', (tester) async {
+    final answer = Completer<void>();
+    final forum = AssignForum(hold: (op) => op == 'assign' ? answer.future : null);
+    final results = <Object?>[];
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()), results: results);
+
+    await tester.tap(find.byKey(const ValueKey('bgm-assign-save')));
+    await tester.pump();
+    await tester.pageBack();
+    // The spinner of the write turns meanwhile: no settling.
+    await tester.pump(const Duration(milliseconds: 500));
+    // Not closed with null before the answer: the page under it would not read its list again.
+    expect(results, isEmpty);
+    expect(find.byKey(const ValueKey('bgm-assign-save')), findsOneWidget);
+
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(results, [true]);
+    expect(forum.bodiesOf('assign'), hasLength(1));
     expect(assignSnackText(tester), assignTr.bgmIndex.assign.assigned(n: 1));
   });
 }

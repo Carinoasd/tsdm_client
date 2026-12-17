@@ -62,7 +62,11 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
   final Map<String, FocusNode> _focus = {for (final key in workEditOverrideKeys) key: FocusNode()};
 
   BgmIndexModSubject? _info;
+
+  /// Why reading the work failed. With the work shown, it stays while the work is read again ([_loading]), so the
+  /// note with its retry keeps its place (and the focus) until the answer.
   Object? _loadError;
+  bool _loading = false;
   int _loadSeq = 0;
   bool _writing = false;
   bool _changed = false;
@@ -103,12 +107,17 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
   /// the others show what is set now.
   Future<void> _load() async {
     final seq = ++_loadSeq;
-    setState(() => _loadError = null);
+    setState(() {
+      if (_info == null) _loadError = null;
+      _loading = true;
+    });
     try {
       final info = await _repository.subjectInfo(widget.sid);
       if (!mounted || seq != _loadSeq) return;
       final before = _info;
       setState(() {
+        _loadError = null;
+        _loading = false;
         for (final key in workEditOverrideKeys) {
           final field = _fields[key]!;
           if (before == null || field.text.trim() == _setOf(before, key)) field.text = _setOf(info, key);
@@ -119,7 +128,10 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
       return;
     } on Exception catch (e) {
       if (!mounted || seq != _loadSeq) return;
-      setState(() => _loadError = e);
+      setState(() {
+        _loadError = e;
+        _loading = false;
+      });
     }
   }
 
@@ -193,8 +205,11 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
     final tr = t.bgmIndex.workEdit;
     final result = await _repository.refresh(widget.sid);
     _changed = true;
+    // Nothing fetched is mostly Bangumi limiting the plugin: then the editor is told to try later as well.
     final text = result.ok == false
-        ? tr.refreshNothing
+        ? (result.limited
+              ? t.general.withNote(text: tr.refreshNothing, note: t.bgmIndex.errors.limited)
+              : tr.refreshNothing)
         : result.limited
         ? tr.refreshLimited
         : tr.refreshed;
@@ -251,8 +266,10 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
     });
   }
 
-  /// Leave: with unsaved text, ask first; after a write, close with a result.
+  /// Leave: with unsaved text, ask first; after a write, close with a result. While a write is on its way the page
+  /// stays (its outcome decides whether the page under it reads the index again); Back works once it ended.
   Future<void> _leave() async {
+    if (_writing) return;
     if (_dirty) {
       final tr = context.t.bgmIndex.workEdit;
       final discard = await showDialog<bool>(
@@ -276,7 +293,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
   Widget build(BuildContext context) {
     final tr = context.t.bgmIndex.workEdit;
     return PopScope<Object?>(
-      canPop: !_dirty && !_changed,
+      canPop: !_dirty && !_changed && !_writing,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_leave());
       },
@@ -328,6 +345,7 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
     final tr = t.bgmIndex.workEdit;
     final theme = Theme.of(context);
     final item = info.item;
+    final loadError = _loadError;
     final labels = {
       'name_cn': tr.fields.nameCn,
       'name_tw': tr.fields.nameTw,
@@ -345,6 +363,16 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
           key: const ValueKey('bgm-work-list'),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
+            // Reading the work again failed (after a write without an answer, most likely the same network
+            // trouble): what shows is the work as it was, so say so and offer to read it again.
+            if (loadError != null)
+              assignReloadFailed(
+                context,
+                loadError,
+                tr.reloadFailed,
+                () => _loading ? null : unawaited(_load()),
+                busy: _loading,
+              ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -411,11 +439,11 @@ class _BgmIndexWorkEditPageState extends State<BgmIndexWorkEditPage> {
     final tr = context.t.bgmIndex.workEdit;
     final controller = _fields[key]!;
     final long = key.startsWith('summary');
-    // The web page shows at most 300 characters of the fetched text as the hint.
+    // The web page shows at most 300 characters of the fetched text as the hint. It is shown as stored, not in the
+    // member's 简繁 display: each field is of one script (name_cn Simplified, name_tw Traditional), and the editor
+    // judges by what the index holds before setting another text.
     final fetched = (info.auto[key] ?? '').trim();
-    final hint = fetched.isEmpty
-        ? tr.nothingFetched
-        : context.displayText(fetched.length > 300 ? fetched.substring(0, 300) : fetched);
+    final hint = fetched.isEmpty ? tr.nothingFetched : (fetched.length > 300 ? fetched.substring(0, 300) : fetched);
     final set = _setOf(info, key).isNotEmpty;
     return Padding(
       padding: const EdgeInsets.only(top: 12),

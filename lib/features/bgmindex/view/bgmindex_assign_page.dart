@@ -83,6 +83,8 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     },
   );
 
+  void _retryLoad() => unawaited(_load());
+
   /// The undo of a write ran: the thread is read again while the page is open; once it closed, the pages showing the
   /// index are told.
   void _undone() {
@@ -308,9 +310,12 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     return ListenableBuilder(
       listenable: _scope,
       builder: (context, _) => PopScope<Object?>(
-        canPop: !_scope.changed,
+        // While a write is on its way the page stays: its outcome decides whether the page under it must read its
+        // list again, and a page closed with null before the answer would leave that list stale. The spinner of the
+        // save bar shows meanwhile; once the write ends, Back closes with its result.
+        canPop: !_scope.changed && !_scope.writing,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _close();
+          if (!didPop && !_scope.writing) _close();
         },
         child: Scaffold(
           appBar: AppBar(
@@ -382,7 +387,7 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
     final scope = _scope;
     final thread = scope.thread;
     if (thread == null) {
-      if (scope.loadError case final error?) return assignFailureView(context, error, () => unawaited(_load()));
+      if (scope.loadError case final error?) return assignFailureView(context, error, _retryLoad);
       return const Center(child: CircularProgressIndicator());
     }
     final t = context.t;
@@ -401,6 +406,16 @@ class _BgmIndexAssignPageState extends State<BgmIndexAssignPage> {
           key: const ValueKey('bgm-assign-list'),
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
           children: [
+            // Reading the thread again failed (after a write without an answer, most likely the same network
+            // trouble): what shows is the thread as it was, so say so and offer to read it again.
+            if (scope.loadError case final error?)
+              assignReloadFailed(
+                context,
+                error,
+                tr.reloadFailed,
+                () => scope.loading ? null : _retryLoad(),
+                busy: scope.loading,
+              ),
             if (thread.limited) _note(context, t.bgmIndex.errors.limited, key: 'bgm-assign-limited'),
             AssignThreadCard(preview: thread.preview),
             label(tr.current),

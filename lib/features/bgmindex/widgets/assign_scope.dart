@@ -37,8 +37,12 @@ final class AssignScope extends ChangeNotifier {
   /// The thread as the editor matches it; null until loaded.
   BgmIndexModThread? thread;
 
-  /// Why loading [thread] failed; null when it did not.
+  /// Why loading [thread] failed; null when it did not. With a [thread] shown, it stays while the thread is read
+  /// again ([loading]), so the note with its retry keeps its place (and the focus) until the answer.
   Object? loadError;
+
+  /// The thread is being read.
+  bool loading = false;
 
   /// The works chosen, in the order chosen.
   final List<BgmIndexItem> chosen = [];
@@ -101,12 +105,14 @@ final class AssignScope extends ChangeNotifier {
   /// parsed name for the search, and the list shows its candidates, or a search of that name when it has none.
   Future<void> load({required void Function(String query) onQuery}) async {
     final seq = ++_threadSeq;
-    loadError = null;
+    if (thread == null) loadError = null;
+    loading = true;
     _notify();
     try {
       final value = await repository.thread(tid);
       if (_disposed || seq != _threadSeq) return;
       thread = value;
+      loadError = null;
       chosen
         ..clear()
         ..addAll(value.links);
@@ -128,6 +134,7 @@ final class AssignScope extends ChangeNotifier {
       if (_disposed || seq != _threadSeq) return;
       loadError = e;
     }
+    loading = false;
     _notify();
   }
 

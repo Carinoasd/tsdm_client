@@ -53,6 +53,9 @@ String assignFailureText(Translations t, BgmIndexException e, {bool write = fals
     BgmIndexFailure.notEditor => tr.notEditor,
     BgmIndexFailure.outcomeUnknown => tr.unknownOutcome,
     BgmIndexFailure.unreadable when write => tr.unknownOutcome,
+    // Any other failure of a write (an older plugin's `bad_op`, a second `bad_request`, another error or status):
+    // nothing was loaded, a change failed (the web page says 操作失败).
+    _ when write => t.bgmIndex.assign.writeFailed,
     _ => tr.failed,
   };
   return e.limited ? t.general.withNote(text: text, note: tr.limited) : text;
@@ -78,6 +81,51 @@ Widget assignFailureView(BuildContext context, Object error, VoidCallback onRetr
   final AppException e => FailureView(failure: LoadFailure.of(e), onRetry: onRetry),
   _ => FailureView(failure: LoadFailure(LoadFailureKind.unknown), onRetry: onRetry),
 };
+
+/// The note above a page whose data is shown but could not be read again ([error]): [text] says it may be out of
+/// date, with why, and a retry ([onRetry]). The page keeps what it showed: the member still sees the last state.
+///
+/// The note stays while the retry is on its way ([busy]: a spinner instead of the icon), so the focus on its button
+/// is not lost; it goes when the data was read.
+Widget assignReloadFailed(BuildContext context, Object error, String text, VoidCallback onRetry, {bool busy = false}) {
+  final t = context.t;
+  final theme = Theme.of(context);
+  final why = error is BgmIndexException ? assignFailureText(t, error) : t.bgmIndex.errors.failed;
+  return Card(
+    key: const ValueKey('bgm-reload-failed'),
+    color: theme.colorScheme.errorContainer,
+    margin: const EdgeInsets.only(bottom: 8),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      child: Row(
+        children: [
+          if (busy)
+            SizedBox.square(
+              dimension: 24,
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: CircularProgressIndicator(strokeWidth: 2, color: theme.colorScheme.onErrorContainer),
+              ),
+            )
+          else
+            Icon(Icons.sync_problem_outlined, color: theme.colorScheme.onErrorContainer),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              t.general.withNote(text: text, note: why),
+              style: TextStyle(color: theme.colorScheme.onErrorContainer),
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('bgm-reload-retry'),
+            onPressed: onRetry,
+            child: Text(t.general.retry),
+          ),
+        ],
+      ),
+    ),
+  );
+}
 
 /// Show [message] on the app's messenger, which outlives the page: a write's message may come after the page
 /// closed. [queue] keeps the bars shown before (a second write's message waits for the first one's undo).

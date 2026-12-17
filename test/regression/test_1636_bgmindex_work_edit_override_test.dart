@@ -6,7 +6,11 @@
 ///   was set (the plugin unsets a key sent empty), so the fetched text shows again. Told with an undo; the work is
 ///   read again.
 /// - Saving an unchanged form sends nothing; leaving with unsaved text asks first. The form fits a narrow phone.
+/// - The hints are the fetched text as stored, not in the member's 简繁 display. Back while a save is on its way
+///   keeps the page until the answer.
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +19,8 @@ import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dar
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_work_edit_page.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
 
 import 'bgmindex_assign_fakes.dart';
 
@@ -130,5 +136,51 @@ void main() {
     );
     expect(find.byKey(const ValueKey('bgm-work-save')), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Back while the save is on its way: the page stays, then closes with true', (tester) async {
+    final answer = Completer<void>();
+    final forum = AssignForum(hold: (op) => op == 'override' ? answer.future : null);
+    final results = <Object?>[];
+    await pumpAssignPage(tester, BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()), results: results);
+
+    await tester.enterText(field('name_en'), 'Edited');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bgm-work-save')));
+    await tester.pump();
+    await tester.pageBack();
+    // The spinner of the write turns meanwhile: no settling.
+    await tester.pump(const Duration(milliseconds: 500));
+    // Neither closed nor asked to drop the text that is being saved.
+    expect(results, isEmpty);
+    expect(find.byKey(const ValueKey('bgm-work-discard')), findsNothing);
+
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(forum.bodiesOf('override'), hasLength(1));
+    expect(assignSnackText(tester), assignTr.bgmIndex.workEdit.saved);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(results, [true]);
+    expect(forum.bodiesOf('override'), hasLength(1));
+  });
+
+  testWidgets('the hints are the fetched text as stored, whatever the 简繁 display', (tester) async {
+    // A display in Traditional that would turn 简 into 簡 (and 台 stays): the hint of a Simplified field must not.
+    ChineseDisplay.instance.useConverters(
+      s2t: ChineseConverter.parse('简\t簡\n'),
+      t2s: ChineseConverter.parse('簡\t简\n'),
+    );
+    addTearDown(ChineseDisplay.instance.useConverters);
+    final forum = AssignForum();
+    await pumpAssignPage(
+      tester,
+      ChineseDisplayHost(
+        mode: ChineseDisplayMode.traditional,
+        child: BgmIndexWorkEditPage(sid: 5001, repository: forum.repository()),
+      ),
+    );
+    expect(hintOf(tester, 'summary_cn'), '一段示例简介…');
+    expect(hintOf(tester, 'summary_tw'), '一段示例簡介…');
   });
 }

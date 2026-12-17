@@ -63,8 +63,12 @@ typedef AssignAnswer = BgmIndexHttp? Function(String op, Map<String, String> bod
 
 /// The fake forum.
 final class AssignForum {
-  /// [answer] answers each `op` before [defaultAnswer]; returning null hands it on.
-  AssignForum({this.answer});
+  /// [answer] answers each `op` before [defaultAnswer]; returning null hands it on. [hold] keeps the answer of an
+  /// `op` back until the future it returns completes (null: answered at once).
+  AssignForum({this.answer, this.hold});
+
+  /// Holds the answer of an `op` back until its future completes; null answers at once.
+  Future<void>? Function(String op)? hold;
 
   /// The answer of an `op`, [none] when none comes, null to leave it to [defaultAnswer].
   AssignAnswer? answer;
@@ -97,6 +101,8 @@ final class AssignForum {
     post: (url, body) async {
       final op = url.substring('${BgmIndexRepository.modUrl}&op='.length);
       posts.add((op, body));
+      final held = hold?.call(op);
+      if (held != null) await held;
       final reply = answer?.call(op, body) ?? defaultAnswer(op, body);
       if (reply.status == none.status) return null;
       // As the forum sends it: a text, decoded by the repository.

@@ -1,7 +1,7 @@
 /// `busy` (HTTP 200 `{"error":"busy"}`: another editor is changing the index, nothing was changed) on the assignment
 /// page and the work's page: told as "try again later", sent once, nothing read again, and the page stays as it was
 /// (the works chosen, the text written), so the member can press again later. Other refusals are told in their
-/// words: `bad_subject` with Bangumi's limit noted.
+/// words: `bad_subject` with Bangumi's limit noted; any other refusal of a write as a failed change (操作失败).
 library;
 
 import 'package:flutter/material.dart';
@@ -109,5 +109,18 @@ void main() {
       t.general.withNote(text: t.bgmIndex.errors.badSubject, note: t.bgmIndex.errors.limited),
     );
     expect(forum.bodiesOf('move'), hasLength(1));
+  });
+
+  testWidgets('a write refused for another reason is a failed change, not a failed load', (tester) async {
+    final forum = AssignForum(
+      answer: (op, body) => op == 'assign' ? (status: 200, data: {'error': 'something_else'}) : null,
+    );
+    await pumpAssignPage(tester, BgmIndexAssignPage(tid: 1001, repository: forum.repository()));
+    final t = assignTr.bgmIndex;
+    await tester.tap(find.byKey(const ValueKey('bgm-assign-save')));
+    await tester.pumpAndSettle();
+    expect(assignSnackText(tester), t.assign.writeFailed);
+    expect(assignSnackText(tester), isNot(t.errors.failed));
+    expect(forum.bodiesOf('assign'), hasLength(1));
   });
 }

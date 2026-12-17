@@ -5418,7 +5418,9 @@
       "rematched": "重新匹配：${n} 个条目，匹配度 ${score}",
       "rematchedNone": "重新匹配：没有找到条目",
       "undone": "已撤销 ${n} 项",
-      "undoneSkipped": "已撤销 ${n} 项，${skipped} 项之后又被改过或没有权限，未撤销"
+      "undoneSkipped": "已撤销 ${n} 项，${skipped} 项之后又被改过或没有权限，未撤销",
+      "writeFailed": "操作失败",
+      "reloadFailed": "无法重新读取帖子，显示的内容可能不是最新的"
     },
     "workEdit": {
       "title": "编辑作品",
@@ -5437,7 +5439,7 @@
       },
       "nothingFetched": "没有获取到内容",
       "clear": "清空${field}",
-      "set": "编辑设定",
+      "set": "已由编辑设定",
       "save": "保存",
       "saved": "已保存",
       "unchanged": "没有修改",
@@ -5459,7 +5461,8 @@
       "moveConfirm": "搬移",
       "moved": "已搬移 ${n} 帖",
       "undone": "已撤销 ${n} 项",
-      "undoneSkipped": "已撤销 ${n} 项，${skipped} 项之后又被改过或没有权限，未撤销"
+      "undoneSkipped": "已撤销 ${n} 项，${skipped} 项之后又被改过或没有权限，未撤销",
+      "reloadFailed": "无法重新读取作品，显示的内容可能不是最新的"
     }
   }
 }
