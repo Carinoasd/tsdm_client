@@ -165,7 +165,7 @@ class ScreenPaths {
   static const String bank = '/bank';
 
   /// Fixing the index of the forum plugin 番剧索引 (`bgmindex`). Query parameters `fid` (one forum; none for every
-  /// forum the member may edit) and `tab` (unmatched, doubt, queued, matched, excluded or log).
+  /// forum the member may edit) and `tab` (unmatched, doubt, pending, matched, excluded or log).
   static const String bgmIndexEdit = '/bgmIndexEdit';
 
   /// Assigning thread `tid` to works in the 番剧索引 index. Query parameter `fid`: the forum of the thread.

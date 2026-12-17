@@ -161,8 +161,9 @@ final class BgmIndexForumInfo {
   /// The indexed forums the answer covers, names by id (the subforums of a parent).
   final Map<int, String> forums;
 
-  /// Whether the member may edit every indexed forum (an administrator, a super moderator, a member the plugin's
-  /// settings name).
+  /// Whether the member may edit at least one of the forums of this answer (api.inc.php: `$editFids ? 1 : 0`), so a
+  /// forum's own moderator has it too; the same as [canEdit]. Not the administrator flag: that is
+  /// [BgmIndexEditorConf.admin].
   final bool admin;
 
   /// What the member may edit, null when nothing.

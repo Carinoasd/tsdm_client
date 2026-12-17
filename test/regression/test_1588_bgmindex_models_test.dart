@@ -137,6 +137,23 @@ void main() {
       expect(BgmIndexWall.fromJson(_json('probe_member'))!.threads, isEmpty);
     });
 
+    // `admin` of `do=list` is set whenever the member may edit any forum of the answer (api.inc.php `$editFids ? 1 :
+    // 0`): a forum's own moderator has it too. It is not the administrator flag of the editor's configuration.
+    test("the answer's admin: a moderator of one subforum has it, as canEdit", () {
+      final moderator = BgmIndexForumInfo.fromJson({
+        'forum': {'fid': 10, 'name': '动画'},
+        'forums': {'11': '高清区', '12': '求助区'},
+        'admin': 1,
+        'edit': {
+          'url': 'plugin.php?id=bgmindex:mod',
+          'fids': [12],
+        },
+      })!;
+      expect(moderator.edit!.fids, [12]);
+      expect(moderator.canEdit, isTrue);
+      expect(moderator.admin, moderator.canEdit);
+    });
+
     test('music: an empty object, a list, odd albums', () {
       final wall = BgmIndexWall.fromJson({
         'forum': {'fid': 10},
