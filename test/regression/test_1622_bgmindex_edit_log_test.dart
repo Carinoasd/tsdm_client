@@ -142,7 +142,7 @@ void main() {
     await pumpBgmEdit(tester, editor, tab: 'log');
     await tester.tap(find.byKey(const ValueKey('bgm-edit-log-undo-30')));
     await tester.pumpAndSettle();
-    expect(bgmSnackText(tester), bgmTr.bgmIndex.errors.noPermission);
+    expect(bgmSnackText(tester), bgmTr.bgmIndex.edit.writeNoPermission);
     expect(editor.ops, ['log', 'undo']);
   });
 

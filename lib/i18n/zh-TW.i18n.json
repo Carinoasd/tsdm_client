@@ -5356,7 +5356,9 @@
       "logUndone": "已復原",
       "logMore": "… 共 ${n} 項",
       "openWall": "開啟本版塊的海報牆",
-      "back": "返回"
+      "back": "返回",
+      "writeFailed": "操作失敗",
+      "writeNoPermission": "沒有權限"
     },
     "actions": {
       "assign": "指定條目",

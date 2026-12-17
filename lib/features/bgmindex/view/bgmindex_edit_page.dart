@@ -35,6 +35,9 @@ String bgmIndexFailureText(Translations t, BgmIndexException e, {bool write = fa
   final tr = t.bgmIndex.errors;
   final text = switch (e.kind) {
     BgmIndexFailure.busy => tr.busy,
+    // The errors' words are those of reading (「no permission to view」, 「failed to load」); a refused write has its
+    // own, as the web page's fail() says them.
+    BgmIndexFailure.noPermission when write => t.bgmIndex.edit.writeNoPermission,
     BgmIndexFailure.noPermission => tr.noPermission,
     BgmIndexFailure.noThread => tr.noThread,
     BgmIndexFailure.noSubject => tr.noSubject,
@@ -42,6 +45,7 @@ String bgmIndexFailureText(Translations t, BgmIndexException e, {bool write = fa
     BgmIndexFailure.notEditor => tr.notEditor,
     BgmIndexFailure.outcomeUnknown => tr.unknownOutcome,
     BgmIndexFailure.unreadable when write => tr.unknownOutcome,
+    _ when write => t.bgmIndex.edit.writeFailed,
     _ => tr.failed,
   };
   return e.limited ? t.general.withNote(text: text, note: tr.limited) : text;
@@ -137,7 +141,7 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
   Future<void> _reload() async {
     if (_scope.disposed) return;
     forgetEarlierFocus();
-    await _scope.load();
+    await _scope.load(changed: true);
   }
 
   /// Send [write] for threads [tids] once, tell what it came to with its undo, and read the tab again.
@@ -200,6 +204,13 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
       _undoing.remove(batch);
     }
     if (reload) await _reload();
+  }
+
+  /// End selecting from the bar: the bar goes with the button that has the focus, so the page takes it first (else
+  /// it falls back to the app bar, where the next Enter would press whatever is there).
+  void _endSelection() {
+    _keys.requestFocus();
+    _scope.cancelSelection();
   }
 
   Future<void> _assign(BgmIndexModRow row) async {
@@ -646,14 +657,18 @@ class _BgmIndexEditPageState extends State<BgmIndexEditPage> with SingleTickerPr
                 key: const ValueKey('bgm-edit-cancel-selection'),
                 tooltip: tr.cancelSelection,
                 icon: const Icon(Icons.close),
-                onPressed: scope.cancelSelection,
+                onPressed: _endSelection,
               ),
               Text(tr.selected(n: tids.length), key: const ValueKey('bgm-edit-selected')),
               IconButton(
                 key: const ValueKey('bgm-edit-select-all'),
                 tooltip: tr.selectAll,
                 icon: const Icon(Icons.select_all),
-                onPressed: scope.toggleAll,
+                onPressed: () {
+                  // Every row already selected: this takes them all off and the bar goes, this button with it.
+                  if (scope.rows.every((r) => scope.selected.contains(r.tid))) _keys.requestFocus();
+                  scope.toggleAll();
+                },
               ),
               if ((tab == BgmIndexEditTab.unmatched || tab == BgmIndexEditTab.pending) && bestTids.isNotEmpty)
                 FilledButton.tonal(

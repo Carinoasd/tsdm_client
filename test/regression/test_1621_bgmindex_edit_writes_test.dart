@@ -191,4 +191,42 @@ void main() {
     expect(bgmSnackText(tester), bgmTr.general.withNote(text: e.badSubject, note: e.limited));
     expect(forum.ops, ['list', 'best']);
   });
+
+  testWidgets('a reload that drops every selected row ends selecting', (tester) async {
+    var gone = false;
+    final forum = BgmEditForum()
+      ..answer = (op, body) =>
+          op == 'list' && gone ? (status: 200, data: bgmList([bgmRow(1009)])) : BgmEditForum.defaultAnswer(op, body);
+    await pumpBgmEdit(tester, forum);
+    await tester.longPress(find.text('[示例字幕组] 示例作品 1001'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bgm-edit-selection-bar')), findsOneWidget);
+
+    gone = true;
+    await tester.tap(find.byKey(const ValueKey('bgm-edit-refresh')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bgm-edit-selection-bar')), findsNothing);
+    expect(find.byKey(const ValueKey('bgm-edit-check-1009')), findsNothing);
+    expect(find.byKey(const ValueKey('bgm-edit-exclude-1009')), findsOneWidget);
+  });
+
+  testWidgets("a refused write says the write failed, in the web page's words, not that loading did", (tester) async {
+    final t = bgmTr.bgmIndex;
+    for (final (answer, text) in [
+      ((status: 500, data: <String, Object?>{'error': 'x'}), t.edit.writeFailed),
+      ((status: 200, data: <String, Object?>{'error': 'bad_op'}), t.edit.writeFailed),
+      ((status: 403, data: <String, Object?>{'error': 'no_permission'}), t.edit.writeNoPermission),
+    ]) {
+      final forum = BgmEditForum()
+        ..answer = (op, body) => op == 'exclude' ? answer : BgmEditForum.defaultAnswer(op, body);
+      await pumpBgmEdit(tester, forum);
+      await tester.tap(find.byKey(const ValueKey('bgm-edit-exclude-1001')));
+      await tester.pumpAndSettle();
+      expect(bgmSnackText(tester), text, reason: '$answer');
+      expect(bgmSnackText(tester), isNot(t.errors.failed));
+      expect(bgmSnackText(tester), isNot(t.errors.noPermission));
+      snackbarKey.currentState?.clearSnackBars();
+      await tester.pumpAndSettle();
+    }
+  });
 }

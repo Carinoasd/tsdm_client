@@ -73,4 +73,42 @@ void main() {
     await key(tester, LogicalKeyboardKey.keyX);
     expect(forum.ops, ['list']);
   });
+
+  testWidgets('ending the selection from the bar by keyboard leaves the focus on the page', (tester) async {
+    bool onPage() => FocusManager.instance.primaryFocus?.debugLabel == 'BgmIndexEditPage.keys';
+    void focus(Finder button) =>
+        Focus.of(tester.element(find.descendant(of: button, matching: find.byType(Icon)).first)).requestFocus();
+    final forum = BgmEditForum();
+    await pumpBgmEdit(tester, forum, fid: 11);
+    final wall = find.byKey(const ValueKey('bgm-edit-wall'));
+
+    // Cancel: the focus had been on the wall's button before; it must not fall back there.
+    await tester.longPress(find.text('[示例字幕组] 示例作品 1001'));
+    await tester.pumpAndSettle();
+    focus(wall);
+    await tester.pump();
+    focus(find.byKey(const ValueKey('bgm-edit-cancel-selection')));
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(find.byKey(const ValueKey('bgm-edit-selection-bar')), findsNothing);
+    expect(onPage(), isTrue, reason: '${FocusManager.instance.primaryFocus}');
+    // The page's Enter: no row under the cursor, so nothing is pressed (the wall's button would push a route).
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(tester.takeException(), isNull);
+    expect(forum.ops, ['list']);
+
+    // Select all with every row selected takes them off: the bar goes too.
+    await tester.longPress(find.text('[示例字幕组] 示例作品 1001'));
+    await tester.pumpAndSettle();
+    final selectAll = find.byKey(const ValueKey('bgm-edit-select-all'));
+    await tester.tap(selectAll);
+    await tester.pumpAndSettle();
+    focus(wall);
+    await tester.pump();
+    focus(selectAll);
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(find.byKey(const ValueKey('bgm-edit-selection-bar')), findsNothing);
+    expect(onPage(), isTrue, reason: '${FocusManager.instance.primaryFocus}');
+  });
 }

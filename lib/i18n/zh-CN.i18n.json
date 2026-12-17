@@ -5356,7 +5356,9 @@
       "logUndone": "已撤销",
       "logMore": "… 共 ${n} 项",
       "openWall": "打开本版块的海报墙",
-      "back": "返回"
+      "back": "返回",
+      "writeFailed": "操作失败",
+      "writeNoPermission": "没有权限"
     },
     "actions": {
       "assign": "指定条目",

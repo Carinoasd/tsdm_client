@@ -202,4 +202,67 @@ void main() {
     expect(find.text('已连作品'), findsOneWidget);
     expect(find.text('TV · 2024'), findsNWidgets(2));
   });
+
+  testWidgets('the doubt count is kept only for the forum, the search and no write since', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final forum = BgmEditForum()
+      ..answer = (op, body) => switch ((op, body['tab'], body['fid'], body['kw'])) {
+        ('list', 'doubt', null, null) => (
+          status: 200,
+          data: bgmList([
+            bgmRow(1005, doubts: ['x']),
+          ], total: 5),
+        ),
+        ('list', 'doubt', '11', null) => (
+          status: 200,
+          data: bgmList([
+            bgmRow(1006, doubts: ['x']),
+          ], total: 2),
+        ),
+        _ => BgmEditForum.defaultAnswer(op, body),
+      };
+    final tabs = bgmTr.bgmIndex.edit.tabs;
+    final tr = bgmTr.bgmIndex.edit;
+    Finder doubtCount() => find.bySemanticsLabel(RegExp('^${RegExp.escape(tabs.doubt)}，'));
+    Future<void> tab(String name) async {
+      await tester.tap(find.byKey(ValueKey('bgm-edit-tab-$name')));
+      await tester.pumpAndSettle();
+    }
+
+    // Another forum: the count of all forums is not this forum's.
+    await pumpBgmEdit(tester, forum, tab: 'doubt');
+    expect(_tabLabel(tr.tabCount(tab: tabs.doubt, n: 5)), findsOneWidget);
+    await tab('unmatched');
+    expect(_tabLabel(tr.tabCount(tab: tabs.doubt, n: 5)), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('bgm-edit-forum')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('求助区').last);
+    await tester.pumpAndSettle();
+    expect(forum.bodiesOf('list').last, containsPair('fid', '11'));
+    expect(doubtCount(), findsNothing);
+    // Read again for this forum: its own figure.
+    await tab('doubt');
+    expect(_tabLabel(tr.tabCount(tab: tabs.doubt, n: 2)), findsOneWidget);
+
+    // A search counts other threads.
+    await tab('unmatched');
+    expect(_tabLabel(tr.tabCount(tab: tabs.doubt, n: 2)), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('bgm-edit-search')), '示例');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(doubtCount(), findsNothing);
+    await tester.tap(find.byTooltip(tr.clearSearch));
+    await tester.pumpAndSettle();
+    expect(doubtCount(), findsNothing);
+
+    // A write may move threads into or out of the doubt tab.
+    await tab('doubt');
+    await tab('unmatched');
+    expect(_tabLabel(tr.tabCount(tab: tabs.doubt, n: 2)), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('bgm-edit-exclude-1001')));
+    await tester.pumpAndSettle();
+    expect(forum.ops.last, 'list');
+    expect(doubtCount(), findsNothing);
+    semantics.dispose();
+  });
 }

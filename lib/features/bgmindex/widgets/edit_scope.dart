@@ -89,6 +89,9 @@ final class BgmIndexEditScope extends ChangeNotifier {
   /// web page does: the plugin does not count it with the others.
   Map<String, int> counts = const {};
 
+  /// The forum and the search words the doubt count in [counts] was read for; null when there is none.
+  (int, String)? _doubtOf;
+
   /// The threads selected (on this tab and page).
   final Set<int> selected = {};
 
@@ -175,8 +178,9 @@ final class BgmIndexEditScope extends ChangeNotifier {
     await load();
   }
 
-  /// Read the shown tab's page again, keeping what is shown until the answer comes.
-  Future<void> load() async {
+  /// Read the shown tab's page again, keeping what is shown until the answer comes. [changed] after a write: a doubt
+  /// count read before it is dropped then.
+  Future<void> load({bool changed = false}) async {
     if (conf == null) {
       return start();
     }
@@ -196,12 +200,21 @@ final class BgmIndexEditScope extends ChangeNotifier {
         list = read;
         log = null;
         // The plugin does not count the doubtful matches; the doubt tab's total is their number. Elsewhere the last
-        // one known is kept (the web page drops it).
-        final doubt = tab == BgmIndexEditTab.doubt ? read.total : counts['doubt'];
+        // one known is kept while it still counts the same threads: read for this forum and these search words, and
+        // no write since (the web page drops it on every other tab).
+        final int? doubt;
+        if (tab == BgmIndexEditTab.doubt) {
+          doubt = read.total;
+          _doubtOf = (fid, keyword);
+        } else {
+          doubt = !changed && _doubtOf == (fid, keyword) ? counts['doubt'] : null;
+          if (doubt == null) _doubtOf = null;
+        }
         counts = {...read.counts, 'doubt': ?doubt};
-        // A selection holds only rows still shown.
+        // A selection holds only rows still shown, and ends with none left (as the last one taken off ends it).
         final tids = read.rows.map((e) => e.tid).toSet();
         selected.removeWhere((e) => !tids.contains(e));
+        if (selected.isEmpty) selecting = false;
         cursor = cursor >= read.rows.length ? read.rows.length - 1 : cursor;
       } else {
         final read = await repository.log(page: page);
