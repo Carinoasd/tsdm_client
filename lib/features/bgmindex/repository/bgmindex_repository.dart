@@ -224,13 +224,27 @@ final class BgmIndexRepository with LoggerMixin {
       ),
       post: (url, body) async => answer(
         await client
-            .postForm(url, data: body, tsdmAppJson: false, singleAttempt: true, acceptStatus: _errorStatuses)
+            .postForm(
+              url,
+              data: body,
+              tsdmAppJson: false,
+              singleAttempt: true,
+              acceptStatus: _errorStatuses,
+              receiveTimeout: modTimeout,
+            )
             .run(),
       ),
     );
   }
 
   static final Set<int> _errorStatuses = {for (var s = 400; s < 600; s++) s};
+
+  /// How long an `op` of the editor is waited for. The plugin fetches what it lacks from Bangumi before it answers (up
+  /// to 15 s a call, one or more for every thread of a batch `best`; `search` of 100 is 5 calls), all within the
+  /// 120 s it gives itself (`set_time_limit(120)` of mod.inc.php); its own page waits without a limit. After the
+  /// client's 60 s a write the plugin then carries out would be told as of unknown outcome, and a read as unanswered.
+  /// The Android client gives the same urls this time on its own (`HttpClient.kt`).
+  static const modTimeout = Duration(seconds: 125);
 
   /// The read endpoint.
   static const apiUrl = '$baseUrl/plugin.php?id=bgmindex:api';
