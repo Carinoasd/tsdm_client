@@ -11,7 +11,10 @@
 /// - The order, the refresh and the editor in one menu on a phone, so that the title keeps its room.
 /// - A blurred cover's R18 mark in the poster's label for a screen reader; the thread types in ascending order.
 /// - A tag tapped on a work page comes back as a filter of the wall.
-/// - The keyboard focus on a chip of the filters in effect does not fall to the page when the chip goes away.
+/// - The keyboard focus on a chip of the filters in effect does not fall to the page when the chip goes away; clearing
+///   the search with the keyboard leaves it in the field.
+/// - The answer of an older load arriving after a newer one is dropped.
+/// - The manage mode remembered from another wall gives a member no edit control.
 /// - A wall asked for one thread type has no type filter to remove: the plugin sent that type only.
 /// - A wall the plugin refuses says why: not enabled, a guest asked to log in, no answer with a retry.
 library;
@@ -332,6 +335,55 @@ void main() {
     ];
     expect(xs[0] < xs[1] && xs[1] < xs[2], isTrue);
     expect(BgmIndexWallMemory.sort.name, 'score');
+  });
+
+  testWidgets('a slow reload does not replace a newer wall', (tester) async {
+    final app = await show(tester, bgmEditorWall);
+    final slow = Completer<Object?>();
+    final fast = Completer<Object?>();
+    app.forum.wall = () => slow.future;
+    await tester.tap(find.byKey(const ValueKey('bgmindex-wall-refresh')));
+    await tester.pump();
+    // The index changed through the app while the refresh is out: read again, answered first.
+    app.forum.wall = () => fast.future;
+    BgmIndexRepository.changes.value++;
+    await tester.pump();
+    expect(app.forum.walls, 3);
+    fast.complete(bgmMemberWall());
+    await tester.pumpAndSettle();
+    expect(_poster('unsorted'), findsNothing);
+    // The answer of the older load comes last: dropped, the newer wall stays.
+    slow.complete(bgmEditorWall());
+    await tester.pumpAndSettle();
+    // Built again (another order), so that a wall taken in silently would show too.
+    await tester.tap(find.byKey(const ValueKey('bgmindex-wall-sort')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bgmindex-sort-score')));
+    await tester.pumpAndSettle();
+    expect(_poster(5001), findsOneWidget);
+    expect(_poster('unsorted'), findsNothing);
+    expect(find.byKey(const ValueKey('bgmindex-wall-manage')), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing, reason: 'no load left out');
+  });
+
+  testWidgets('clearing the search with the keyboard keeps the focus in the field', (tester) async {
+    await show(tester, bgmEditorWall);
+    final search = find.byKey(const ValueKey('bgmindex-wall-search'));
+    await tester.enterText(search, 'another');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    // Reached with Tab through other controls: the field is not the control focused just before the clear button.
+    Focus.of(tester.element(find.byIcon(Icons.filter_list_outlined))).requestFocus();
+    await tester.pump();
+    final clear = find.byTooltip(tr.bgmIndex.wall.clearSearch);
+    Focus.of(tester.element(find.descendant(of: clear, matching: find.byIcon(Icons.clear)))).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(clear, findsNothing);
+    expect(_poster(5001), findsOneWidget);
+    final field = tester.widget<EditableText>(find.descendant(of: search, matching: find.byType(EditableText)));
+    expect(FocusManager.instance.primaryFocus, same(field.focusNode));
   });
 
   testWidgets('every icon button of the app bar has a tooltip', (tester) async {
