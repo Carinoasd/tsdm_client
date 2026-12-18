@@ -26,7 +26,8 @@ import 'package:tsdm_client/widgets/failure_view.dart';
 /// A port of the plugin's own page (`static/app.js`): the same posters, titles, filters with their counts and orders,
 /// with the filters in a bottom sheet and the active ones as chips to remove. An editor may turn the manage mode on,
 /// which opens the app's editor pages from the wall; the wall loads again once it shows after the index changed
-/// through the app ([BgmIndexRepository.changes]; an editor's answer is never cached).
+/// through the app ([BgmIndexRepository.changes]; an editor's answer is never cached), unless a work page opened from
+/// it read the wall since, or is reading it ([BgmIndexWallController.offer]).
 ///
 /// Starts over for another account (a login, a switch): the wall, the rights and the requests of the account before
 /// are dropped, the filters stay.
@@ -233,7 +234,15 @@ class _BgmIndexWallState extends State<_BgmIndexWall> {
       ScreenPaths.bgmIndexWork,
       pathParameters: {'sid': '$sid'},
       queryParameters: {'fid': '${page.fid}'},
-      extra: BgmIndexWorkData(index: index, type: c.filter.type, readAt: c.readAt, wallRoute: ModalRoute.of(context)),
+      // What the work page reads after an edit made from it comes here (offer), even while still being read: going
+      // back waits for it rather than downloading the whole wall again.
+      extra: BgmIndexWorkData(
+        index: index,
+        type: c.filter.type,
+        readAt: c.readAt,
+        wallRoute: ModalRoute.of(context),
+        onRead: c.offer,
+      ),
     );
     if (!mounted) return;
     if (result is BgmIndexTagPick) {

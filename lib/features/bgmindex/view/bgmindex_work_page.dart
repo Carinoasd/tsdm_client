@@ -30,7 +30,8 @@ import 'package:tsdm_client/widgets/failure_view.dart';
 /// Shown from the wall that opened it ([initialData], a [BgmIndexWorkData] or a [BgmIndexWall]); opened from a link,
 /// it loads the wall of forum [fid] first. Another season is shown in place, as the plugin's dialog does. A tag tapped
 /// goes back to the wall with the tag added to its filters. The wall is read again once the page shows after the
-/// index changed through the app ([BgmIndexRepository.changes]).
+/// index changed through the app ([BgmIndexRepository.changes]), and given to the wall that opened the page
+/// ([BgmIndexWorkData.onRead]), which then need not read it again.
 ///
 /// Starts over for another account (a login, a switch): what the wall of the account before showed (its unsorted
 /// threads, its edit buttons) is dropped and the wall is read for the new one.
@@ -232,17 +233,31 @@ class _BgmIndexWorkState extends State<_BgmIndexWork> {
       return;
     }
     _loading = true;
-    _askedAt = BgmIndexRepository.changes.value;
+    final asked = _askedAt = BgmIndexRepository.changes.value;
     if (mounted) setState(() {});
-    final typeId = _index?.wall.typeId ?? 0;
+    final type = _index?.wall.typeId ?? 0;
+    final typeId = type > 0 ? type : null;
     // The work was there: when it is gone after an edit (moved away as a whole), the page goes back to the wall.
     final shown = _sid != 0 && _index?.wall.subjects[_sid] != null;
+    // The wall this page was opened from shows this read once back, waiting for it if it is still out, rather than
+    // downloading the whole wall again. It takes only its own question's answer: a page started over for another
+    // account reads that one's.
+    final read = Completer<BgmIndexWallIndex?>();
+    final onRead = switch (page.initialData) {
+      BgmIndexWorkData(:final onRead) => onRead,
+      _ => null,
+    };
+    onRead?.call(
+      BgmIndexWallRead(uid: _repository.ownerUid, fid: fid, typeId: typeId, askedAt: asked, index: read.future),
+    );
     try {
-      final result = await _repository.wall(fid, typeId: typeId > 0 ? typeId : null);
-      if (!mounted) return;
+      final result = await _repository.wall(fid, typeId: typeId);
+      // Indexed even when the page closed meanwhile, if the wall may be waiting for it.
+      if (!mounted && onRead == null) return;
       switch (result) {
         case BgmIndexWallLoaded(:final wall):
           final index = await bgmIndexIndexOf(wall);
+          read.complete(index);
           if (!mounted) return;
           _index = index;
           _unavailable = null;
@@ -255,6 +270,7 @@ class _BgmIndexWorkState extends State<_BgmIndexWork> {
             }
           }
         case BgmIndexWallUnavailable(:final access):
+          if (!mounted) return;
           if (_index == null || access is! BgmIndexUnanswered) {
             _index = null;
             _unavailable = access;
@@ -264,6 +280,8 @@ class _BgmIndexWorkState extends State<_BgmIndexWork> {
       // Another account now: nothing of the one before is shown, the page starts over for the new one.
       if (mounted) widget.onAccountChanged();
     } finally {
+      // No wall came (or the account changed): the wall waiting for it reads its own.
+      if (!read.isCompleted) read.complete(null);
       _loading = false;
       if (mounted) {
         setState(() {});

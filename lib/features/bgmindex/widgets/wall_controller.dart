@@ -98,10 +98,10 @@ abstract final class BgmIndexWallMemory {
 }
 
 /// What a work page needs from the wall it was opened from (the route's extra): the wall, its index, the thread type
-/// chosen there and when the wall was read; and the wall's route.
+/// chosen there and when the wall was read; the wall's route, and where to give back the walls it reads itself.
 final class BgmIndexWorkData {
   /// Constructor.
-  const BgmIndexWorkData({required this.index, this.type = 0, this.readAt, this.wallRoute});
+  const BgmIndexWorkData({required this.index, this.type = 0, this.readAt, this.wallRoute, this.onRead});
 
   /// The wall, indexed.
   final BgmIndexWallIndex index;
@@ -115,6 +115,41 @@ final class BgmIndexWorkData {
 
   /// The route of the wall: an editor opened from the work page goes back down to it (`BgmIndexFromWall.route`).
   final Route<dynamic>? wallRoute;
+
+  /// Told every wall the work page starts to read, whatever started it (an edit made from it, a change made elsewhere,
+  /// a refresh, a start over for another account): the wall it was opened from keeps only the answer to its own
+  /// question, and shows it once back rather than downloading the whole wall a second time
+  /// ([BgmIndexWallController.offer]).
+  final ValueChanged<BgmIndexWallRead>? onRead;
+}
+
+/// A wall a work page reads, as it gives it to the wall it was opened from ([BgmIndexWorkData.onRead]) when it starts
+/// to read it: the question (account, forum, thread type), when it was asked, and the answer indexed once it came.
+final class BgmIndexWallRead {
+  /// Constructor.
+  const BgmIndexWallRead({
+    required this.uid,
+    required this.fid,
+    required this.typeId,
+    required this.askedAt,
+    required this.index,
+  });
+
+  /// The account it was read for ([BgmIndexRepository.ownerUid]).
+  final int uid;
+
+  /// The forum asked.
+  final int fid;
+
+  /// The thread type asked, null for all.
+  final int? typeId;
+
+  /// [BgmIndexRepository.changes] when it was asked for.
+  final int askedAt;
+
+  /// The wall indexed, once read: null when no wall came (an answer that is no wall, no answer, another account).
+  /// Never fails.
+  final Future<BgmIndexWallIndex?> index;
 }
 
 /// What a work page gives back to the wall when it is closed with a tag (its tag chips): the wall adds the tag to
@@ -179,6 +214,10 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
   int? get readAt => _readAt;
   int? _readAt;
 
+  /// A wall a work page opened from here is reading, or read, since the latest load ([offer]), until this wall shows
+  /// again.
+  BgmIndexWallRead? _offered;
+
   /// The filters. [typeId] is not one of them: the plugin sends the threads of that type only, so a type filter set
   /// from it could not be removed to show more (the plugin's page instead asks for every type and starts its filter
   /// on this one).
@@ -204,6 +243,7 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
   @override
   void dispose() {
     _disposed = true;
+    _offered = null;
     super.dispose();
   }
 
@@ -219,6 +259,7 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
   Future<void> load() async {
     final load = ++_loads;
     final asked = _askedAt = BgmIndexRepository.changes.value;
+    _offered = null;
     _loading = true;
     if (!_disposed) notifyListeners();
     try {
@@ -317,8 +358,65 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
   void reload() => unawaited(load());
 
   /// Load again when the index changed through this app ([BgmIndexRepository.changes]) since the latest load started:
-  /// a write or an undo from a page opened here, or from a message left by a page closed since.
+  /// a write or an undo from a page opened here, or from a message left by a page closed since. A wall a work page
+  /// opened from here asked for after the last change ([offer]) is shown instead, waited for while the work page still
+  /// reads it: the same answer, without downloading the whole wall a second time.
   void reloadIfChanged() {
-    if (_askedAt != null && _askedAt != BgmIndexRepository.changes.value) reload();
+    final now = BgmIndexRepository.changes.value;
+    if (_askedAt == null || _askedAt == now) {
+      return;
+    }
+    final offered = _offered;
+    _offered = null;
+    if (offered != null && offered.askedAt == now) {
+      unawaited(_take(offered));
+    } else {
+      reload();
+    }
+  }
+
+  /// Keep [read], a wall a work page opened from here starts to read (after an edit made from it, mostly: it offers
+  /// every read), for [reloadIfChanged] once this wall shows again.
+  ///
+  /// Only the answer to this wall's own question is kept: the same account (a work page starts over for another
+  /// account at once, the wall under it only once shown again, so the new account's wall may come here meanwhile),
+  /// forum and thread type. And only one asked for since the last change, which this wall's latest load was asked for
+  /// before: any other could never be taken, and is not held.
+  void offer(BgmIndexWallRead read) {
+    final now = BgmIndexRepository.changes.value;
+    if (_disposed ||
+        read.uid != repository.ownerUid ||
+        read.fid != fid ||
+        read.typeId != typeId ||
+        read.askedAt != now ||
+        read.askedAt == _askedAt) {
+      return;
+    }
+    _offered = read;
+  }
+
+  /// Show the wall of [read] as the answer of a load asked for when it was, waited for while the work page still
+  /// reads it. A load still out was asked for before it: its answer is dropped. When [read] brings no wall, a load of
+  /// its own follows.
+  Future<void> _take(BgmIndexWallRead read) async {
+    final load = ++_loads;
+    _askedAt = read.askedAt;
+    _loading = true;
+    if (!_disposed) notifyListeners();
+    final index = await read.index;
+    if (_disposed || load != _loads) {
+      return;
+    }
+    // Not when another account is logged in by now without the account stream telling (a cookie changed): the load
+    // finds it out and starts the page over for that account, rather than showing the wall of the account before.
+    if (index == null || !repository.isCurrent) {
+      reload();
+      return;
+    }
+    _index = index;
+    _readAt = read.askedAt;
+    _unavailable = null;
+    _loading = false;
+    _changed();
   }
 }
