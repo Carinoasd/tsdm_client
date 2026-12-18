@@ -4,8 +4,8 @@
 ///   gone, also when the account changed under a request (no spinner for good) or without the account stream telling
 ///   (the refresh, the retry of a guest asked to log in).
 /// - The index changed through the app ([BgmIndexRepository.changes], a write or an undo pressed after its page
-///   closed): the page on top reads it again at once, a page under it once shown again; nothing is read again for a
-///   page closed without a change.
+///   closed): the page on top reads it again at once, a page under it once shown again (a wall under a work page
+///   takes what the work page read); nothing is read again for a page closed without a change.
 /// - A load asked for while one is out runs after it; the work shown gone after an edit goes back to the wall; a
 ///   summary changed on the work's edit page shows.
 library;
@@ -157,12 +157,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(forum.walls, 3, reason: 'the work page on top, not the wall under it');
       await app.back(tester);
-      expect(forum.walls, 4);
+      expect(forum.walls, 3, reason: 'the wall shows what the work page read');
       // Back without a change: nothing again.
       await tester.tap(_poster(5001));
       await tester.pumpAndSettle();
       await app.back(tester);
-      expect(forum.walls, 4);
+      expect(forum.walls, 3);
     });
 
     testWidgets('a change while the work page is loading: read again once that load ends', (tester) async {

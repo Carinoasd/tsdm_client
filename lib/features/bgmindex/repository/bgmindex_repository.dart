@@ -303,10 +303,15 @@ final class BgmIndexRepository with LoggerMixin {
   final Future<BgmIndexHttp?> Function(String url) _get;
   final Future<BgmIndexHttp?> Function(String url, Map<String, String> body) _post;
 
-  bool get _isCurrent => (_currentUid() ?? 0) == _ownerUid;
+  /// The account the repository is bound to, 0 for a guest: what it reads is that account's.
+  int get ownerUid => _ownerUid;
+
+  /// Whether the account the repository is bound to is still the one logged in: every request checks it
+  /// ([IdentityChangedException]), and a page showing what another page read for it checks it first.
+  bool get isCurrent => (_currentUid() ?? 0) == _ownerUid;
 
   void _checkIdentity() {
-    if (!_isCurrent) {
+    if (!isCurrent) {
       throw IdentityChangedException();
     }
   }

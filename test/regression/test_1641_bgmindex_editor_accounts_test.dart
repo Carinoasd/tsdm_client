@@ -97,7 +97,7 @@ void main() {
         onPressed: () async => context.pushNamed(
           ScreenPaths.bgmIndexEdit,
           queryParameters: {'fid': '10'},
-          extra: BgmIndexFromWall(fid),
+          extra: BgmIndexFromWall(fid, route: ModalRoute.of(context)),
         ),
         child: const Text('the wall below'),
       ),
