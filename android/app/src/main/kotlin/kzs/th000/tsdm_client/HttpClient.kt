@@ -108,10 +108,28 @@ object HttpClient {
     // Whether [url] is the product read of the forms plugin.
     internal fun isFormPostRead(url: String): Boolean = url.toHttpUrlOrNull()?.queryParameter("id") == "formpost:fetch"
 
-    // The client of a form post to [url]: the product read of the forms plugin waits longer, and like a single attempt
-    // is never sent twice; a single attempt is never replayed.
+    // The editor of the Bangumi index plugin (`plugin.php?id=bgmindex:mod&op=...`) fetches what it lacks from Bangumi
+    // before it answers: up to 15 s a call, one or more per thread of a batch, within the 120 s the plugin gives itself
+    // (`set_time_limit(120)`); its own page waits without a limit. After 60 s a write it then carries out would be told
+    // as of unknown outcome. Sent once, as every op of the plugin is.
+    private val bgmIndexModClient by lazy {
+        noReplay(
+            client.newBuilder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(125, TimeUnit.SECONDS)
+                .writeTimeout(60, TimeUnit.SECONDS)
+                .build(),
+        )
+    }
+
+    // Whether [url] is an op of the editor of the Bangumi index plugin.
+    internal fun isBgmIndexMod(url: String): Boolean = url.toHttpUrlOrNull()?.queryParameter("id") == "bgmindex:mod"
+
+    // The client of a form post to [url]: the product read of the forms plugin and the editor of the Bangumi index
+    // plugin wait longer, and like a single attempt are never sent twice; a single attempt is never replayed.
     internal fun postFormClient(url: String, singleAttempt: Boolean): OkHttpClient = when {
         isFormPostRead(url) -> formPostReadClient
+        isBgmIndexMod(url) -> bgmIndexModClient
         singleAttempt -> singleAttemptClient
         else -> client
     }

@@ -16,6 +16,11 @@ import 'package:tsdm_client/features/authentication/view/register_page.dart';
 import 'package:tsdm_client/features/background_grant/view/background_grant_page.dart';
 import 'package:tsdm_client/features/background_shop/view/background_shop_page.dart';
 import 'package:tsdm_client/features/bank/view/bank_page.dart';
+import 'package:tsdm_client/features/bgmindex/view/bgmindex_assign_page.dart';
+import 'package:tsdm_client/features/bgmindex/view/bgmindex_edit_page.dart';
+import 'package:tsdm_client/features/bgmindex/view/bgmindex_wall_page.dart';
+import 'package:tsdm_client/features/bgmindex/view/bgmindex_work_edit_page.dart';
+import 'package:tsdm_client/features/bgmindex/view/bgmindex_work_page.dart';
 import 'package:tsdm_client/features/blocking/view/user_block_page.dart';
 import 'package:tsdm_client/features/blocking/view/website_blocklist_page.dart';
 import 'package:tsdm_client/features/chat/view/chat_history_page.dart';
@@ -478,7 +483,40 @@ final List<RouteBase> _appRoutes = [
     builder: (state) => BackgroundGrantPage(initialMembers: state.uri.queryParameters['uid']),
   ),
   AppRoute(path: ScreenPaths.backgroundShop, builder: (_) => const BackgroundShopPage()),
+  AppRoute(
+    path: ScreenPaths.bgmIndexWall,
+    builder: (state) => BgmIndexWallPage(
+      fid: int.tryParse(state.pathParameters['fid'] ?? '') ?? 0,
+      typeId: int.tryParse(state.uri.queryParameters['typeid'] ?? ''),
+      initialFilter: state.extra,
+    ),
+  ),
+  AppRoute(
+    path: ScreenPaths.bgmIndexWork,
+    builder: (state) => BgmIndexWorkPage(
+      sid: int.tryParse(state.pathParameters['sid'] ?? '') ?? 0,
+      fid: int.tryParse(state.uri.queryParameters['fid'] ?? ''),
+      initialData: state.extra,
+    ),
+  ),
   AppRoute(path: ScreenPaths.bank, builder: (_) => const BankPage()),
+  AppRoute(
+    path: ScreenPaths.bgmIndexEdit,
+    // fid, tab, and the extra of a poster wall that opened it.
+    builder: BgmIndexEditPage.fromRoute,
+  ),
+  AppRoute(
+    path: ScreenPaths.bgmIndexAssign,
+    // The route's contract (tid, fid, tids, q, next) is read in one place, shared with the editor that opens it.
+    builder: BgmIndexAssignPage.fromRoute,
+  ),
+  AppRoute(
+    path: ScreenPaths.bgmIndexWorkEdit,
+    builder: (state) => BgmIndexWorkEditPage(
+      sid: int.tryParse(state.pathParameters['sid'] ?? '') ?? 0,
+      fid: int.tryParse(state.uri.queryParameters['fid'] ?? ''),
+    ),
+  ),
   AppRoute(path: ScreenPaths.taskCenter, builder: (_) => const TaskCenterPage()),
   AppRoute(
     path: ScreenPaths.taskDetail,

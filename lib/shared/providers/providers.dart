@@ -1,5 +1,6 @@
 import 'package:system_network_proxy/system_network_proxy.dart';
 import 'package:tsdm_client/features/attachment_download/repository/attachment_download_manager.dart';
+import 'package:tsdm_client/features/bgmindex/utils/wall_choices_store.dart';
 import 'package:tsdm_client/features/custom_emoji/repository/custom_emoji_store.dart';
 import 'package:tsdm_client/features/editor/repository/recent_emoji_store.dart';
 import 'package:tsdm_client/features/floor_bookmark/repository/floor_bookmark_store.dart';
@@ -78,6 +79,7 @@ Future<void> initProviders() async {
     ..registerSingleton(LocalDraftStore())
     // What each account sent last in each forum with the form of the forms plugin, a file per account.
     ..registerSingleton(FormPostLastValuesStore())
+    ..registerSingleton(BgmIndexWallChoicesStore())
     // The attachment downloads of every account.
     ..registerSingleton(AttachmentDownloadManager())
     // The floor bookmarks of every account.

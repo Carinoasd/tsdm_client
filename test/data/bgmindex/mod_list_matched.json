@@ -1,0 +1,53 @@
+{
+ "total": 4,
+ "perpage": 30,
+ "rows": [
+  {
+   "tid": 1001,
+   "fid": 12,
+   "forum": "求助区",
+   "subject": "求 示例作品 BD 1080p 资源",
+   "author": "Alice",
+   "date": "2026-12-17",
+   "status": 1,
+   "score": 0.88,
+   "names": [
+    "求 示例作品 1080p 资源",
+    "示例作品",
+    "1080p",
+    "资源"
+   ],
+   "se": null,
+   "mv": false,
+   "doubts": [],
+   "links": [
+    {
+     "sid": 5001,
+     "name": "サンプル作品",
+     "cn": "示例作品",
+     "date": "2022-10-08",
+     "pf": "TV",
+     "eps": 12,
+     "img": "https://example.com/cover/5001.jpg"
+    }
+   ],
+   "best": {
+    "sid": 5001,
+    "name": "サンプル作品",
+    "cn": "示例作品",
+    "date": "2022-10-08",
+    "pf": "TV",
+    "eps": 0,
+    "img": "",
+    "score": 0.88
+   },
+   "ncand": 5
+  }
+ ],
+ "counts": {
+  "unmatched": 0,
+  "pending": 0,
+  "matched": 4,
+  "excluded": 2
+ }
+}

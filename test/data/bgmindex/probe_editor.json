@@ -1,0 +1,31 @@
+{
+ "v": 1,
+ "gen": 1700000000,
+ "music": null,
+ "musicUrl": "plugin.php?id=bgmmusic",
+ "forum": {
+  "fid": 10,
+  "name": "动画"
+ },
+ "forums": {
+  "11": "高清区",
+  "12": "求助区",
+  "13": "蓝光区"
+ },
+ "typeid": -1,
+ "types": {},
+ "pending": 0,
+ "admin": 1,
+ "edit": {
+  "url": "plugin.php?id=bgmindex:mod",
+  "fids": [
+   11,
+   12,
+   13
+  ]
+ },
+ "threads": [],
+ "subjects": [],
+ "series": [],
+ "ver": 249
+}

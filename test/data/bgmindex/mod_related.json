@@ -1,0 +1,16 @@
+{
+ "items": [
+  {
+   "sid": 5002,
+   "name": "もう一つの作品",
+   "cn": "另一部作品",
+   "date": "2022-10-08",
+   "pf": "TV",
+   "eps": 12,
+   "img": "https://example.com/cover/5002.jpg",
+   "rel": "续集",
+   "sum": "另一段简介…"
+  }
+ ],
+ "limited": false
+}

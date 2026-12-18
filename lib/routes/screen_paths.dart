@@ -153,8 +153,35 @@ class ScreenPaths {
   /// The member's background shop (app API `bgmine`, `bgstore`, `bgslot`, `bgexchange`, plugin 4.1.0).
   static const String backgroundShop = '/backgroundShop';
 
+  /// The poster wall of the forum plugin 番剧索引 (`bgmindex`) for forum `fid`. Query parameter `typeid`: a thread type of
+  /// the forum.
+  static const String bgmIndexWall = '/bgmIndexWall/:fid';
+
+  /// One work (a Bangumi subject `sid`) of a poster wall. Query parameter `fid`: the forum of the wall; the route's
+  /// extra: what the wall already loaded.
+  static const String bgmIndexWork = '/bgmIndexWork/:sid';
+
   /// Community bank balances, records and current-account transactions.
   static const String bank = '/bank';
+
+  /// Fixing the index of the forum plugin 番剧索引 (`bgmindex`). Query parameters `fid` (one forum; none for every
+  /// forum the member may edit) and `tab` (unmatched, doubt, pending, matched, excluded or log). The route extra
+  /// `BgmIndexFromWall` of a poster wall that opens it (or of a work page opened from one): its link back to the wall
+  /// pops back to that wall.
+  static const String bgmIndexEdit = '/bgmIndexEdit';
+
+  /// Assigning thread `tid` to works in the 番剧索引 index. Query parameters (built and read by
+  /// `BgmIndexAssignPage.routeQuery` and `BgmIndexAssignPage.fromRoute`):
+  ///
+  /// - `fid`: the forum of the thread.
+  /// - `tids`: several threads assigned together, comma separated (`tid` the first of them): no thread is read, and
+  ///   one assignment is sent for all of them. `q`: the search to start with then.
+  /// - `next`: the threads of the editor's list after `tid`, comma separated: the page goes on with them after a
+  ///   save, an exclude or a skip, and closes after the last one.
+  static const String bgmIndexAssign = '/bgmIndexAssign/:tid';
+
+  /// An editor's page of one work `sid` of the 番剧索引 index. Query parameter `fid`: the forum it was opened from.
+  static const String bgmIndexWorkEdit = '/bgmIndexWorkEdit/:sid';
 
   /// The forum's task center: tasks to apply for, in progress and completed.
   static const String taskCenter = '/taskCenter';

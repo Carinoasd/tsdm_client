@@ -1,0 +1,26 @@
+{
+ "series": {
+  "5001": [
+   {
+    "sid": 5001,
+    "name": "サンプル作品",
+    "cn": "示例作品",
+    "date": "2022-10-08",
+    "pf": "TV",
+    "eps": 12,
+    "img": "https://example.com/cover/5001.jpg",
+    "n": 1
+   },
+   {
+    "sid": 5002,
+    "name": "もう一つの作品",
+    "cn": "另一部作品",
+    "date": "2022-10-08",
+    "pf": "剧场版",
+    "eps": 1,
+    "img": "https://example.com/cover/5002.jpg",
+    "n": 0
+   }
+  ]
+ }
+}

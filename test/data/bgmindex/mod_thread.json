@@ -1,0 +1,52 @@
+{
+ "preview": {
+  "tid": 1001,
+  "subject": "求 示例作品 BD 1080p 资源",
+  "author": "Alice",
+  "date": "2026-12-17",
+  "replies": 0,
+  "views": 1,
+  "img": "",
+  "text": "求 示例作品 BD 1080p，有字幕最好。"
+ },
+ "links": [
+  {
+   "sid": 5001,
+   "name": "サンプル作品",
+   "cn": "示例作品",
+   "date": "2022-10-08",
+   "pf": "TV",
+   "eps": 12,
+   "img": "https://example.com/cover/5001.jpg"
+  }
+ ],
+ "cands": [
+  {
+   "sid": 5001,
+   "name": "サンプル作品",
+   "cn": "示例作品",
+   "date": "2022-10-08",
+   "pf": "TV",
+   "eps": 12,
+   "img": "https://example.com/cover/5001.jpg",
+   "sum": "一段示例简介…",
+   "score": 0.88
+  },
+  {
+   "sid": 5002,
+   "name": "もう一つの作品",
+   "cn": "另一部作品",
+   "date": "",
+   "pf": "TV",
+   "eps": 12,
+   "img": "https://example.com/cover/5002.jpg",
+   "sum": "另一段简介…",
+   "score": 0.75
+  }
+ ],
+ "names": [
+  "求 示例作品 1080p 资源",
+  "示例作品"
+ ],
+ "limited": false
+}

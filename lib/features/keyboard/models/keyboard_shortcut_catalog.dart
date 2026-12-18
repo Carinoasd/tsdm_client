@@ -73,6 +73,21 @@ enum KeyboardCommand {
 
   /// The tab of a number.
   selectTab,
+
+  /// Select the thread under the cursor of the index editor, or take it off the selection.
+  bgmIndexSelect,
+
+  /// Assign works to the thread under the cursor of the index editor.
+  bgmIndexAssign,
+
+  /// Take the best candidate for the thread under the cursor of the index editor (one with no work yet).
+  bgmIndexTakeBest,
+
+  /// Exclude the thread under the cursor of the index editor, or restore it on the excluded tab.
+  bgmIndexExclude,
+
+  /// Save the works chosen on the index editor's assignment page.
+  bgmIndexSave,
 }
 
 /// Where a shortcut is in use.
@@ -91,6 +106,9 @@ enum KeyboardShortcutGroup {
 
   /// The tabs of the thread beside a list (wide windows).
   tabs,
+
+  /// The editor of the Bangumi index (番剧索引) and its assignment page: the web page's own keys (`mod.js`).
+  bgmIndexEditor,
 }
 
 /// The primary modifier of the platform, shown as Ctrl or Cmd.
@@ -191,5 +209,39 @@ const List<KeyboardShortcutEntry> keyboardShortcutCatalog = [
   ]),
   KeyboardShortcutEntry(KeyboardShortcutGroup.tabs, KeyboardCommand.selectTab, [
     [primaryModifierToken, '1–9'],
+  ]),
+  // The index editor's keys work while no text field has the focus; Space, Enter and the arrows while no button has it
+  // either (they are the button's own keys then). F5 and Ctrl+R are the global refresh.
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmIndexEditor, KeyboardCommand.nextItem, [
+    ['J'],
+    ['↓'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmIndexEditor, KeyboardCommand.previousItem, [
+    ['K'],
+    ['↑'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmIndexEditor, KeyboardCommand.bgmIndexSelect, [
+    ['Space'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmIndexEditor, KeyboardCommand.bgmIndexAssign, [
+    ['E'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmIndexEditor, KeyboardCommand.bgmIndexTakeBest, [
+    ['Enter'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmIndexEditor, KeyboardCommand.bgmIndexExclude, [
+    ['X'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmIndexEditor, KeyboardCommand.nextPage, [
+    ['N'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmIndexEditor, KeyboardCommand.previousPage, [
+    ['P'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmIndexEditor, KeyboardCommand.bgmIndexSave, [
+    ['Enter'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmIndexEditor, KeyboardCommand.back, [
+    ['Esc'],
   ]),
 ];
