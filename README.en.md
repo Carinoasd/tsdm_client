@@ -16,14 +16,14 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## Latest update: 1.68.0 (2026-12-17)
+## Latest update: 1.69.0 (2026-12-19)
 
-- Attach pictures from your device to replies; long floors reopen where you stopped reading.
-- Errors say what went wrong and offer a retry; better keyboard and screen reader support; Taiwan wording in the Traditional Chinese interface.
-- Fixes for pinned bounty threads, notifications, drafts, downloads and more.
-- Android build number 189 installs over earlier releases and test builds.
+- Bangumi Index poster wall: browse resource threads by work in forums that have the index enabled, with filters, search and sorting.
+- Work pages list every thread of the work, its seasons and related music.
+- Editors can fix the index inside the app, and undo their changes.
+- Android build number 190 installs over earlier releases and test builds.
 
-[Download 1.68.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.68.0) · [Full changelog](./CHANGELOG.md)
+[Download 1.69.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.69.0) · [Full changelog](./CHANGELOG.md)
 
 ## What it is
 
