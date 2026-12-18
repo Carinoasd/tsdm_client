@@ -64,13 +64,14 @@ bool bgmIndexOutcomeUnknown(BgmIndexException e) =>
 /// another wall, which would download the whole wall again.
 final class BgmIndexFromWall {
   /// Constructor.
-  const BgmIndexFromWall(this.fid, {this.pops = 1});
+  const BgmIndexFromWall(this.fid, {this.route});
 
   /// The forum of the wall the editor was opened from.
   final int fid;
 
-  /// The routes from the editor down to the wall: 1 when the wall opened it, 2 from a work page over the wall.
-  final int pops;
+  /// The route of that wall, which the editor goes back to by itself rather than by a count of pages or a route name:
+  /// whatever is between them, and however the wall was opened. Null when unknown: a wall is opened instead.
+  final Route<dynamic>? route;
 }
 
 /// What the editor's page of a work closes with after the work was moved as a whole (整部搬移) to work [sid] (the

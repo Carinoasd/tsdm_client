@@ -390,7 +390,10 @@ class _BgmIndexWorkState extends State<_BgmIndexWork> {
               onPressed: () async => _edit(
                 ScreenPaths.bgmIndexEdit,
                 query: {..._editQuery(), 'tab': BgmIndexTab.unmatched.name},
-                extra: _fromWall && page.fid != null ? BgmIndexFromWall(page.fid!, pops: 2) : null,
+                extra: switch ((page.fid, page.initialData)) {
+                  (final fid?, BgmIndexWorkData(:final wallRoute?)) => BgmIndexFromWall(fid, route: wallRoute),
+                  _ => null,
+                },
               ),
             ),
         ],

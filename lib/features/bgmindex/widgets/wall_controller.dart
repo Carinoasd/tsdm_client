@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:tsdm_client/exceptions/exceptions.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
@@ -98,10 +98,10 @@ abstract final class BgmIndexWallMemory {
 }
 
 /// What a work page needs from the wall it was opened from (the route's extra): the wall, its index, the thread type
-/// chosen there and when the wall was read.
+/// chosen there and when the wall was read; and the wall's route.
 final class BgmIndexWorkData {
   /// Constructor.
-  const BgmIndexWorkData({required this.index, this.type = 0, this.readAt});
+  const BgmIndexWorkData({required this.index, this.type = 0, this.readAt, this.wallRoute});
 
   /// The wall, indexed.
   final BgmIndexWallIndex index;
@@ -112,6 +112,9 @@ final class BgmIndexWorkData {
   /// [BgmIndexRepository.changes] when the wall was asked for, null for its value now: the work page reads the wall
   /// again once the index changed after that.
   final int? readAt;
+
+  /// The route of the wall: an editor opened from the work page goes back down to it (`BgmIndexFromWall.route`).
+  final Route<dynamic>? wallRoute;
 }
 
 /// What a work page gives back to the wall when it is closed with a tag (its tag chips): the wall adds the tag to

@@ -39,7 +39,7 @@ enum _Write { best, exclude, requeue, confirm }
 /// pressed later) make it read its tab again once it shows ([BgmIndexRepository.changes]).
 class BgmIndexEditPage extends StatefulWidget {
   /// Constructor.
-  const BgmIndexEditPage({this.fid, this.tab, this.fromWall, this.fromWallPops = 1, this.repository, super.key});
+  const BgmIndexEditPage({this.fid, this.tab, this.fromWall, this.repository, super.key});
 
   /// The page of the route [ScreenPaths.bgmIndexEdit] [state] names: the query parameters `fid` and `tab`, and the
   /// route extra [BgmIndexFromWall] of a wall that opened it; [repository] injected for tests.
@@ -48,12 +48,8 @@ class BgmIndexEditPage extends StatefulWidget {
         fid: int.tryParse(state.uri.queryParameters['fid'] ?? ''),
         tab: state.uri.queryParameters['tab'],
         fromWall: switch (state.extra) {
-          BgmIndexFromWall(:final fid) => fid,
+          final BgmIndexFromWall from => from,
           _ => null,
-        },
-        fromWallPops: switch (state.extra) {
-          BgmIndexFromWall(:final pops) when pops > 0 => pops,
-          _ => 1,
         },
         repository: repository,
       );
@@ -64,11 +60,8 @@ class BgmIndexEditPage extends StatefulWidget {
   /// The tab to open: unmatched, doubt, pending (or queued), matched, excluded or log; null for the first.
   final String? tab;
 
-  /// The forum of the poster wall the page was opened from; null when not opened from a wall.
-  final int? fromWall;
-
-  /// The routes from this page down to the wall of [fromWall] (a work page may be between them).
-  final int fromWallPops;
+  /// The poster wall the page was opened from, directly or from a work page over it; null when not opened from a wall.
+  final BgmIndexFromWall? fromWall;
 
   /// Injected for tests (called again for another account); the account's network client otherwise.
   final BgmIndexRepository Function()? repository;
@@ -427,12 +420,7 @@ class _BgmIndexEditBodyState extends State<_BgmIndexEditBody> with SingleTickerP
                 onPressed: () async {
                   // Opened from this forum's wall: back to it (it reads itself again when the index changed), not
                   // another wall over this page, which would download the whole wall again.
-                  if (widget.page.fromWall == scope.fid && context.canPop()) {
-                    // Down to the wall, past a work page it was opened from (by count: the routes have no names).
-                    var n = widget.page.fromWallPops;
-                    Navigator.of(context).popUntil((_) => n-- <= 0);
-                    return;
-                  }
+                  if (_backToWall(context, widget.page.fromWall, scope.fid)) return;
                   await context.pushNamed(ScreenPaths.bgmIndexWall, pathParameters: {'fid': '${scope.fid}'});
                 },
               ),
@@ -840,4 +828,31 @@ class _BgmIndexEditBodyState extends State<_BgmIndexEditBody> with SingleTickerP
       ),
     );
   }
+}
+
+/// Close this editor and the work pages between it and the poster wall [from] below it, when that is the wall of
+/// forum [fid]: true when the wall is on top afterwards.
+///
+/// The wall is found by its route ([BgmIndexFromWall.route]), not by a count of pages or a route name: opened from the
+/// wall or from a work page over it, the editor goes down to the same wall, however the wall was opened. Nothing is
+/// closed when the wall is no longer below, or when a page between is no work page (one the member may be filling in,
+/// not to be closed behind their back): false then, and a wall is opened over the editor instead. `returnToPage` of
+/// the app's page stack does not fit: it closes only the pages the app may close on its own, which an editor is not.
+bool _backToWall(BuildContext context, BgmIndexFromWall? from, int fid) {
+  final wall = from?.route;
+  if (from?.fid != fid || wall == null) {
+    return false;
+  }
+  final navigator = Navigator.of(context);
+  final pages = navigator.widget.pages;
+  // A wall gone (popped or replaced) is no longer among the pages.
+  final below = pages.indexWhere((page) => identical(page, wall.settings));
+  final at = pages.indexWhere((page) => identical(page, ModalRoute.settingsOf(context)));
+  if (below < 0 ||
+      at <= below ||
+      !pages.sublist(below + 1, at).every((page) => page.name == ScreenPaths.bgmIndexWork)) {
+    return false;
+  }
+  navigator.popUntil((route) => route == wall || route.isFirst);
+  return true;
 }

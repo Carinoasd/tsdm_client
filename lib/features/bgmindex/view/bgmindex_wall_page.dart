@@ -219,8 +219,11 @@ class _BgmIndexWallState extends State<_BgmIndexWall> {
   Map<String, String> _editQuery() => bgmIndexEditQuery(_controller.index?.wall.info, wallFid: page.fid);
 
   /// The editor; its link back to the wall comes back here ([BgmIndexFromWall]) rather than opening another wall.
-  Future<void> _openEditor() =>
-      context.pushNamed(ScreenPaths.bgmIndexEdit, queryParameters: _editQuery(), extra: BgmIndexFromWall(page.fid));
+  Future<void> _openEditor() => context.pushNamed(
+    ScreenPaths.bgmIndexEdit,
+    queryParameters: _editQuery(),
+    extra: BgmIndexFromWall(page.fid, route: ModalRoute.of(context)),
+  );
 
   Future<void> _openWork(int sid) async {
     final c = _controller;
@@ -230,7 +233,7 @@ class _BgmIndexWallState extends State<_BgmIndexWall> {
       ScreenPaths.bgmIndexWork,
       pathParameters: {'sid': '$sid'},
       queryParameters: {'fid': '${page.fid}'},
-      extra: BgmIndexWorkData(index: index, type: c.filter.type, readAt: c.readAt),
+      extra: BgmIndexWorkData(index: index, type: c.filter.type, readAt: c.readAt, wallRoute: ModalRoute.of(context)),
     );
     if (!mounted) return;
     if (result is BgmIndexTagPick) {
