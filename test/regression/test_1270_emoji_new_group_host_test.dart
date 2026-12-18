@@ -94,6 +94,10 @@ final class _Forum implements HttpClientAdapter {
 
   /// The list answers once this completes.
   Completer<void>? listGate;
+
+  /// When set, the images asked after the first answer once this completes: a group's download is held open.
+  Completer<void>? imageGate;
+  int _images = 0;
   int _running = 0;
   int maxRunning = 0;
 
@@ -114,6 +118,9 @@ final class _Forum implements HttpClientAdapter {
     maxRunning = _running > maxRunning ? _running : maxRunning;
     try {
       await Future<void>.delayed(url.endsWith('.js') ? const Duration(milliseconds: 5) : imageDelay);
+      if (imageGate case final gate? when !url.endsWith('.js') && _images++ > 0) {
+        await gate.future;
+      }
       if (offline) {
         throw DioException.connectionError(requestOptions: options, reason: 'offline');
       }
@@ -405,20 +412,26 @@ void main() {
         emoji: [for (var i = 1; i <= 6; i++) ('${860 + i}', '$i.jpg')],
       );
       await saveOldList({'12': six});
-      forum
-        ..list = _list({'20': _fish, '12': six})
-        ..imageDelay = const Duration(milliseconds: 40);
+      forum.list = _list({'20': _fish, '12': six});
       final gate = forum.listGate = Completer<void>();
+      addTearDown(() => gate.isCompleted ? null : gate.complete());
+      // The images after the first wait for the forum's list, so the group is still downloading when it comes,
+      // however fast the machine: on a loaded CI runner the list once came after the last image, and the end of the
+      // download was emitted before the test listened for it.
+      final images = forum.imageGate = Completer<void>();
       final bloc = EmojiBloc(editRepository: newRepo())..add(EmojiFetchFromCacheEvent());
       addTearDown(bloc.close);
+      addTearDown(() => images.isCompleted ? null : images.complete());
       await bloc.stream.firstWhere((e) => e.status == EmojiStatus.success);
       bloc.add(EmojiFetchGroupEvent('12'));
       await bloc.stream.firstWhere((e) => (e.groupProgress['12']?.done ?? 0) > 0);
       gate.complete();
-      await bloc.stream.firstWhere((e) => e.emojiGroupList!.length == 2);
-      final done = await bloc.stream
-          .firstWhere((e) => e.groupProgress['12']?.status != EmojiStatus.loading)
-          .timeout(const Duration(seconds: 5));
+      final listed = await bloc.stream.firstWhere((e) => e.emojiGroupList!.length == 2);
+      expect(listed.groupProgress['12']?.status, EmojiStatus.loading, reason: 'still downloading when the list came');
+      // Listened for before the images go on: its end cannot pass unseen.
+      final ended = bloc.stream.firstWhere((e) => e.groupProgress['12']?.status != EmojiStatus.loading);
+      images.complete();
+      final done = await ended.timeout(const Duration(seconds: 5));
       expect(done.groupProgress['12']!.status, EmojiStatus.success);
       expect(done.groupProgress['12']!.done, 6);
       for (var i = 1; i <= 6; i++) {
@@ -477,11 +490,15 @@ void main() {
 
     test('the editor and the panel share one request', () async {
       await saveOldList({'12': _tsdm});
-      final results = await Future.wait([
-        EmojiListInBackground.refresh(cache),
-        openPanel().then((b) => b.stream.firstWhere((e) => e.emojiGroupList!.length == 2)),
-      ]);
-      expect(results.first, isNotNull);
+      // The forum's list answers once the panel listens for it: shown earlier, it could pass unseen.
+      final gate = forum.listGate = Completer<void>();
+      addTearDown(() => gate.isCompleted ? null : gate.complete());
+      final editor = EmojiListInBackground.refresh(cache);
+      final bloc = await openPanel();
+      final listed = bloc.stream.firstWhere((e) => e.emojiGroupList!.length == 2);
+      gate.complete();
+      expect(await editor, isNotNull);
+      await listed;
       expect(forum.listRequests, 1);
     });
 
