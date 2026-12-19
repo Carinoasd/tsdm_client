@@ -212,11 +212,14 @@ class _BgmIndexAssignBodyState extends State<_BgmIndexAssignBody> {
 
   void _retryLoad() => unawaited(_load());
 
-  /// An undo of a write changed the index: the thread is read again while the page is open (several threads show no
-  /// thread). Once the page closed, the pages showing the index hear of it themselves ([BgmIndexRepository.changes]).
-  void _undone() {
-    if (mounted && !_batch) unawaited(_load());
-  }
+  /// An undo of a write made for [scope] changed the index: the thread is read again while the page is open and still
+  /// shows it (several threads show no thread). Once the page went on to the next thread of the list, the undo
+  /// concerns a thread no longer shown: reading the one shown would throw away what the member picked for it and
+  /// bring back the candidates tab. Once the page closed, the pages showing the index hear of it themselves
+  /// ([BgmIndexRepository.changes]).
+  VoidCallback _undoneOf(AssignScope scope) => () {
+    if (mounted && !_batch && identical(scope, _scope)) unawaited(_load());
+  };
 
   /// A write failed with [e]: tell why; when it may have been carried out all the same, read the thread again (never
   /// send it again) and let the page close with a result.
@@ -301,7 +304,7 @@ class _BgmIndexAssignBodyState extends State<_BgmIndexAssignBody> {
         message: message,
         batch: result.batch,
         repository: _repository,
-        onUndone: _undone,
+        onUndone: _undoneOf(scope),
       );
       if (sameTids != null && sameTids.isNotEmpty) {
         await _assignSame(t, sameTids, result.sids.isEmpty ? sids : result.sids);
@@ -370,6 +373,7 @@ class _BgmIndexAssignBodyState extends State<_BgmIndexAssignBody> {
 
   /// Link threads [tids] to [sids] as well, with an undo of its own told after the first one's.
   Future<void> _assignSame(Translations t, List<int> tids, List<int> sids) async {
+    final scope = _scope;
     final tr = t.bgmIndex.assign;
     final changesBefore = BgmIndexRepository.changes.value;
     try {
@@ -385,7 +389,7 @@ class _BgmIndexAssignBodyState extends State<_BgmIndexAssignBody> {
         message: message,
         batch: result.batch,
         repository: _repository,
-        onUndone: _undone,
+        onUndone: _undoneOf(scope),
         queue: true,
       );
     } on IdentityChangedException {
@@ -412,7 +416,7 @@ class _BgmIndexAssignBodyState extends State<_BgmIndexAssignBody> {
         message: t.bgmIndex.assign.excluded(n: result.count),
         batch: result.batch,
         repository: _repository,
-        onUndone: _undone,
+        onUndone: _undoneOf(scope),
       );
       _advance();
     } on IdentityChangedException {
@@ -444,7 +448,7 @@ class _BgmIndexAssignBodyState extends State<_BgmIndexAssignBody> {
         message: result.limited ? t.general.withNote(text: text, note: t.bgmIndex.errors.limited) : text,
         batch: result.batch,
         repository: _repository,
-        onUndone: _undone,
+        onUndone: _undoneOf(scope),
       );
       if (mounted) unawaited(_load());
     } on IdentityChangedException {
@@ -741,9 +745,15 @@ class _BgmIndexAssignBodyState extends State<_BgmIndexAssignBody> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(hintText: tr.searchHint, isDense: true, border: const OutlineInputBorder()),
               onSubmitted: (_) => _search(),
-              // The box keeps the focus after a search, as the web page's does: the next Enter searches again
-              // rather than falling to the page, where it would save.
-              onEditingComplete: () {},
+              // With a hardware keyboard the box keeps the focus after a search, as the web page's does: the next
+              // Enter searches again rather than falling to the page, where it would save. An on-screen keyboard is
+              // put away instead: it covers the results and the save bar, and the member had to find the system's
+              // own way to close it before they could save.
+              onEditingComplete: () {
+                if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                }
+              },
             ),
           ),
           const SizedBox(width: 8),

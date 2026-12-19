@@ -32,6 +32,7 @@ import 'package:tsdm_client/features/tsdmapp/tsdmapp_api.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/routes/search_focus_observer.dart';
 import 'package:tsdm_client/shared/models/notification_type.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/shared/providers/storage_provider/storage_provider.dart';
@@ -216,13 +217,17 @@ class _NotificationPageState extends State<NotificationPage> with SingleTickerPr
   }
 
   /// The search box in the app bar, filtering the three tabs by the text of the synced notifications.
-  Widget _buildSearchField(BuildContext context) => TextField(
-    key: const ValueKey('notice-search-field'),
-    controller: _searchController,
-    autofocus: true,
-    textInputAction: TextInputAction.search,
-    decoration: InputDecoration(hintText: context.t.noticePage.search.hint, border: InputBorder.none),
-    onChanged: (v) => setState(() => _query = v),
+  // A notice opens its thread or conversation from inside its card: the field gives its focus up when a page opens
+  // (SearchFocusObserver), else the way back hands it the focus again and the keyboard comes up over the notices.
+  Widget _buildSearchField(BuildContext context) => PageSearchField(
+    child: TextField(
+      key: const ValueKey('notice-search-field'),
+      controller: _searchController,
+      autofocus: true,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(hintText: context.t.noticePage.search.hint, border: InputBorder.none),
+      onChanged: (v) => setState(() => _query = v),
+    ),
   );
 
   void _toggleSearch() => setState(() {

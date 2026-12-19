@@ -175,7 +175,8 @@ void main() {
 
   test('downloads from the mirror, verified against GitHub metadata', () async {
     final result = await download(UpdateTarget.android);
-    expect(adapter.fetched, ['mirror v1.63.0/tsdm_client-universal.apk']);
+    // The mirror's listing is asked at the same time as GitHub (taken only when GitHub stays silent, test_1705).
+    expect(adapter.fetched, unorderedEquals(['mirror version.json', 'mirror v1.63.0/tsdm_client-universal.apk']));
     expect(await File(result.path).readAsBytes(), _bytes);
   });
 
@@ -240,7 +241,8 @@ void main() {
       ..githubStatus = 404
       ..mirrorInfo = listing();
     await expectLater(download(UpdateTarget.android), fails(UpdateDownloadFailure.releaseUnavailable));
-    expect(adapter.fetched, isEmpty);
+    // Nothing downloaded; the listing asked at the same time as GitHub may or may not have been read by then.
+    expect(adapter.fetched.where((asked) => asked != 'mirror version.json'), isEmpty);
   });
 
   group('channel', () {

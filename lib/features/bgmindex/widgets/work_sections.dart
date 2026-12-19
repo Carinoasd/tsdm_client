@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/features/bgmindex/utils/wall_logic.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_cover.dart';
+import 'package:tsdm_client/features/reading_progress/cubit/reading_progress_cubit.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
+import 'package:tsdm_client/widgets/card/thread_card/thread_card.dart' show visitedTitleStyle;
 
 /// The title of a section of a work page, a heading for screen readers.
 class WorkSectionTitle extends StatelessWidget {
@@ -378,6 +380,9 @@ class WorkThreadRow extends StatelessWidget {
         ),
     ];
     final subject = context.displayText(t.subject);
+    // A thread opened before is dimmed, as in the app's thread lists: a work may have dozens of threads, and which
+    // ones were looked at already could not be told.
+    final visited = visitMarkOf(context, '${t.tid}') != null;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -414,7 +419,13 @@ class WorkThreadRow extends StatelessWidget {
                         TextSpan(text: subject),
                       ],
                     ),
-                    style: textTheme.bodyMedium,
+                    // The rows lie on the page itself, not on a card.
+                    style: visitedTitleStyle(
+                      context,
+                      textTheme.bodyMedium,
+                      visited: visited,
+                      background: theme.scaffoldBackgroundColor,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: meta),

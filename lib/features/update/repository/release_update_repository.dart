@@ -238,22 +238,29 @@ class ReleaseUpdateRepository {
   /// Optional dependencies support offline release/download/installer tests.
   ///
   /// A test that hands in its own [dio] gets no mirror unless it passes one, so it never reaches the network.
-  ReleaseUpdateRepository({Dio? dio, UpdateInstaller? installer, CloudreveMirror? mirror})
-    : _dio =
-          dio ??
-          Dio(
-            BaseOptions(
-              connectTimeout: const Duration(seconds: 20),
-              receiveTimeout: const Duration(seconds: 60),
-            ),
-          ),
-      _mirror = mirror ?? (dio == null ? CloudreveMirror() : null),
-      _ownsMirror = mirror == null && dio == null,
-      installer = installer ?? (Platform.isWindows ? WindowsUpdateInstaller() : AndroidUpdateInstaller());
+  /// [githubGrace] is how long GitHub is still waited for once the mirror listed the release (short in tests).
+  ReleaseUpdateRepository({
+    Dio? dio,
+    UpdateInstaller? installer,
+    CloudreveMirror? mirror,
+    Duration githubGrace = githubGraceAfterMirror,
+  }) : _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               connectTimeout: const Duration(seconds: 20),
+               receiveTimeout: const Duration(seconds: 60),
+             ),
+           ),
+       _mirror = mirror ?? (dio == null ? CloudreveMirror() : null),
+       _ownsMirror = mirror == null && dio == null,
+       _githubGrace = githubGrace,
+       installer = installer ?? (Platform.isWindows ? WindowsUpdateInstaller() : AndroidUpdateInstaller());
 
   final Dio _dio;
   final CloudreveMirror? _mirror;
   final bool _ownsMirror;
+  final Duration _githubGrace;
 
   /// Platform bridge for private cache access and explicit installation actions.
   final UpdateInstaller installer;
@@ -278,19 +285,39 @@ class ReleaseUpdateRepository {
     // The mirror only, on Android: GitHub is not asked at all (the point of the choice is not to wait for it), the
     // size and digest are the mirror's and the system installer's signature check is what vouches for the APK, as
     // when GitHub cannot be reached. Windows has no such check and still takes them from GitHub below.
+    // The mirror's listing taken as it is: its size and digest, its file.
+    _ReleaseAsset mirrored(({UpdateAsset asset, MirroredAsset file}) listed) => _ReleaseAsset(
+      asset: listed.asset,
+      sources: [fromMirror(listed.asset)],
+      size: listed.file.size,
+      digest: listed.file.sha256,
+    );
     if (channel == UpdateChannel.mirror && mirror != null && _target == UpdateTarget.android) {
       final listed = await _resolveMirror(mirror, info, cancelToken);
       if (listed == null) throw const UpdateDownloadException(UpdateDownloadFailure.releaseUnavailable);
-      return _ReleaseAsset(
-        asset: listed.asset,
-        sources: [fromMirror(listed.asset)],
-        size: listed.file.size,
-        digest: listed.file.sha256,
+      return mirrored(listed);
+    }
+    final asking = _resolveGithub(info, cancelToken);
+    // Android on the automatic channel asks the mirror's listing at the same time: where GitHub hangs (rather than
+    // refuses), the listing of this exact release is taken once GitHub stays silent for [_githubGrace] after it, as
+    // the fallback below takes it when GitHub fails. Whatever GitHub answers before that (a 404 included) decides as
+    // ever. The request to GitHub left behind ends with the download's cancel token, its error unheard.
+    Future<({UpdateAsset asset, MirroredAsset file})?>? listing;
+    if (channel == UpdateChannel.auto && mirror != null && _target == UpdateTarget.android) {
+      // Its failure (a cancel included) is heard by [githubAnswersInTime] whether or not it is awaited below.
+      final early = listing = _resolveMirror(mirror, info, cancelToken);
+      final waitForGithub = await githubAnswersInTime(
+        github: asking,
+        mirror: early.then((listed) => listed != null),
+        grace: _githubGrace,
       );
+      if (!waitForGithub) {
+        if (await early case final listed?) return mirrored(listed);
+      }
     }
     final ({UpdateAsset asset, int size, String digest, Uri url}) github;
     try {
-      github = await _resolveGithub(info, cancelToken);
+      github = await asking;
     } on DioException catch (error) {
       // A release GitHub does not have (404) is not one to take from the mirror either.
       if (CancelToken.isCancel(error) ||
@@ -299,14 +326,9 @@ class ReleaseUpdateRepository {
           _target != UpdateTarget.android) {
         rethrow;
       }
-      final listed = await _resolveMirror(mirror, info, cancelToken);
+      final listed = await (listing ?? _resolveMirror(mirror, info, cancelToken));
       if (listed == null) rethrow;
-      return _ReleaseAsset(
-        asset: listed.asset,
-        sources: [fromMirror(listed.asset)],
-        size: listed.file.size,
-        digest: listed.file.sha256,
-      );
+      return mirrored(listed);
     }
     if (_target == UpdateTarget.windows) await _confirmVersionCode(info, cancelToken);
     return _ReleaseAsset(

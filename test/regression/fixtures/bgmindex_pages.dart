@@ -20,6 +20,7 @@ import 'package:tsdm_client/features/keyboard/widgets/keyboard_shortcuts_host.da
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/routes/search_focus_observer.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
@@ -159,6 +160,8 @@ final class BgmTestApp {
     addTearDown(tester.view.reset);
     final repo = forum.repo;
     router = GoRouter(
+      // As the app's router: the wall's search field gives its focus up when a page or a sheet opens over it.
+      observers: [SearchFocusObserver()],
       routes: [
         GoRoute(path: '/', name: '/', builder: (_, _) => home(repo)),
         GoRoute(

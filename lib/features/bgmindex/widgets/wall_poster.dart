@@ -8,6 +8,27 @@ const double wallPosterCoverRatio = 1.4;
 /// The room under a poster's cover for its two lines of title and one of years, at the text scale [scaler].
 double wallPosterTextHeight(TextScaler scaler) => 8 + scaler.scale(14) * 1.45 * 2 + 2 + scaler.scale(12) * 1.45 + 4;
 
+/// The narrowest poster of a phone's wall: three of them fit the narrowest phones in use (360 wide), as the plugin's
+/// page does on a narrow screen.
+const double wallPosterNarrowWidth = 104;
+
+/// The narrowest poster of a wider window.
+const double wallPosterWidth = 150;
+
+/// The columns of a wall [width] wide (the grid's own width, its padding taken off) with [spacing] between posters.
+///
+/// On a phone ([narrow]: the window is under 600 wide) three posters a row, so that a screen shows six works and
+/// not two; two when the text is large ([textScale] from 1.3: a title would be cut after three or four characters) or
+/// the phone too narrow for three posters of [wallPosterNarrowWidth]. On a wider window as many posters of at least
+/// [wallPosterWidth] as fit.
+int wallColumns(double width, {required double spacing, required bool narrow, required double textScale}) {
+  if (!narrow) {
+    return ((width + spacing) / (wallPosterWidth + spacing)).floor().clamp(2, 12);
+  }
+  final three = (width - spacing * 2) / 3;
+  return textScale >= 1.3 || three < wallPosterNarrowWidth - 0.01 ? 2 : 3;
+}
+
 /// A poster of the wall (app.js `card`): the cover with the kind on it (not for TV) and the number of threads, the
 /// title and the years under it. A tap opens it; in the manage mode, [onEdit] adds an edit button on its corner.
 ///
@@ -83,7 +104,10 @@ class WallPoster extends StatelessWidget {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
+        // The cover keeps its shape: were it to take the room a short title leaves, the covers of one row would end
+        // at different heights (a title of one line beside one of two).
+        AspectRatio(
+          aspectRatio: 1 / wallPosterCoverRatio,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: Stack(

@@ -146,6 +146,7 @@ import 'package:tsdm_client/features/update/view/update_page.dart';
 import 'package:tsdm_client/features/update/view/whats_new_page.dart';
 import 'package:tsdm_client/routes/popup_route_observer.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/routes/search_focus_observer.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 
 /// Tracks root dialogs so external navigation respects their modal barriers.
@@ -156,9 +157,13 @@ final popupRouteObserver = PopupRouteObserver();
 final routeObserver = RouteObserver<PageRoute<dynamic>>();
 
 /// App router instance wrapped with global singleton widgets.
+///
+/// go_router hands the root observers to the navigator of each tab of the shell as well (`notifyRootObserver`, true
+/// by default): a sheet or a menu a tab page opens on its tab's navigator is seen by them too, so the
+/// [SearchFocusObserver] here serves every navigator of the app.
 final router = GoRouter(
   initialLocation: ScreenPaths.homepage,
-  observers: [popupRouteObserver, routeObserver],
+  observers: [popupRouteObserver, routeObserver, SearchFocusObserver()],
   routes: _appRoutes,
 );
 

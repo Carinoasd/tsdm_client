@@ -11,6 +11,11 @@ import 'package:tsdm_client/utils/show_bottom_sheet.dart';
 /// How many genres show before "more" (app.js shows 12).
 const int wallGenresShown = 12;
 
+/// How many years show before "more": the latest ones. The plugin's page lists the years in a drop-down of one line;
+/// as chips, the forty-odd years of a big board fill a whole screen and push the sources, audiences and genres out
+/// of sight under it.
+const int wallYearsShown = 12;
+
 /// The kinds in the order of the plugin's format chips.
 const List<BgmIndexKind> wallKindOrder = [
   BgmIndexKind.tv,
@@ -47,6 +52,7 @@ class WallFilterSheet extends StatefulWidget {
 
 class _WallFilterSheetState extends State<WallFilterSheet> {
   bool _allGenres = false;
+  bool _allYears = false;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -120,6 +126,11 @@ class _WallFilterSheetState extends State<WallFilterSheet> {
       // page does; the answer carries them forum by forum in each forum's own order.
       final types = index.wall.types.entries.sorted((a, b) => a.key.compareTo(b.key));
       final years = keep(facets.years.keys, f.year, (k) => k.isNotEmpty && k == f.year)..sort((a, b) => b.compareTo(a));
+      // The latest years, and the year chosen wherever it is, so that it can be seen and taken off.
+      final shownYears = [
+        for (final (i, y) in years.indexed)
+          if (_allYears || i < wallYearsShown || y == f.year) y,
+      ];
       List<String> byCount(Map<String, int> counts, String chosen) =>
           keep(counts.keys, chosen, (k) => k.isNotEmpty && k == chosen)
             ..sort((a, b) => (counts[b] ?? 0).compareTo(counts[a] ?? 0));
@@ -209,13 +220,19 @@ class _WallFilterSheetState extends State<WallFilterSheet> {
                 selected: f.year.isEmpty,
                 onTap: () => c.filter = f.copyWith(year: ''),
               ),
-              for (final y in years)
+              for (final y in shownYears)
                 chip(
                   id: 'year-$y',
                   label: y,
                   count: facets.years[y] ?? 0,
                   selected: f.year == y,
                   onTap: () => c.filter = f.copyWith(year: y),
+                ),
+              if (years.length > wallYearsShown)
+                ActionChip(
+                  key: const ValueKey('bgmindex-filter-year-more'),
+                  label: Text(_allYears ? tr.lessGenres : tr.moreGenres(n: years.length - shownYears.length)),
+                  onPressed: () => setState(() => _allYears = !_allYears),
                 ),
             ]),
           for (final (id, title, counts, chosen, set) in [

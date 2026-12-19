@@ -51,8 +51,50 @@ Map<String, String> bgmIndexTextMap(Object? value) => value is Map
       }
     : const {};
 
+final _entity = RegExp('&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|amp|quot|lt|gt|apos|nbsp);');
+
+/// [text] with the HTML entities of a title decoded. The forum keeps thread subjects, forum names and thread type
+/// names escaped (`&amp;`, `&quot;`, `&lt;`, `&gt;`, `&#039;`) and the plugin sends them as stored (its own page
+/// writes them into the page as text, so a title reads `A&amp;B` there): shown as they come, `Rock & Roll` read
+/// `Rock &amp; Roll` in the app too. Only what the forum writes is decoded (and numeric entities); any other `&…;`
+/// stays. Decoded once: `&amp;lt;` becomes `&lt;`, as the member typed it.
+String bgmIndexUnescape(String text) {
+  if (!text.contains('&')) {
+    return text;
+  }
+  return text.replaceAllMapped(_entity, (m) {
+    final name = m[1]!;
+    switch (name) {
+      case 'amp':
+        return '&';
+      case 'quot':
+        return '"';
+      case 'lt':
+        return '<';
+      case 'gt':
+        return '>';
+      case 'apos':
+        return "'";
+      case 'nbsp':
+        return ' ';
+    }
+    final hex = name.startsWith('#x') || name.startsWith('#X');
+    final code = int.tryParse(name.substring(hex ? 2 : 1), radix: hex ? 16 : 10);
+    // Surrogates and what is beyond Unicode are no characters: left as written.
+    if (code == null || code <= 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+      return m[0]!;
+    }
+    return String.fromCharCode(code);
+  });
+}
+
+/// [names] (the forum's own: forum names, thread type names) with their HTML entities decoded ([bgmIndexUnescape]).
+Map<int, String> _unescapedNames(Map<int, String> names) => {
+  for (final MapEntry(:key, :value) in names.entries) key: bgmIndexUnescape(value),
+};
+
 /// The names by id of an answer [value]: an object `{fid: name}`, or a list of `{fid, name}` objects (the editor's
-/// configuration lists its forums so).
+/// configuration lists its forums so). As they came: a name the forum stores is escaped ([bgmIndexUnescape]).
 Map<int, String> bgmIndexNames(Object? value) {
   if (value is List && value.every((e) => e is Map)) {
     return {
@@ -148,8 +190,8 @@ final class BgmIndexForumInfo {
       return null;
     }
     return BgmIndexForumInfo(
-      forum: forum,
-      forums: bgmIndexNames(map['forums']),
+      forum: BgmIndexForum(fid: forum.fid, name: bgmIndexUnescape(forum.name)),
+      forums: _unescapedNames(bgmIndexNames(map['forums'])),
       admin: formPostFlag(map['admin']),
       edit: BgmIndexEdit.fromJson(map['edit']),
     );
@@ -207,7 +249,7 @@ final class BgmIndexThread {
       tid: tid,
       fid: formPostInt(map['f']),
       typeId: formPostInt(map['t']),
-      subject: formPostText(map['s']),
+      subject: bgmIndexUnescape(formPostText(map['s'])),
       author: formPostText(map['a']),
       dateline: formPostInt(map['d']),
       lastPost: formPostInt(map['lp']),
@@ -216,7 +258,8 @@ final class BgmIndexThread {
       price: formPostInt(map['p']),
       readPerm: formPostInt(map['rp']),
       digest: formPostInt(map['dg']),
-      group: formPostText(map['g']),
+      // Read from the title by the plugin, escaped as the title is.
+      group: bgmIndexUnescape(formPostText(map['g'])),
       size: formPostText(map['sz']),
       scope: formPostText(map['sc']),
       resolution: formPostText(map['res']),
@@ -457,7 +500,7 @@ final class BgmIndexWall {
       version: formPostInt(map['v']),
       generated: formPostInt(map['gen']),
       typeId: formPostInt(map['typeid']),
-      types: bgmIndexNames(map['types']),
+      types: _unescapedNames(bgmIndexNames(map['types'])),
       pending: formPostInt(map['pending']),
       threads: [
         for (final e in map['threads'] is List ? map['threads'] as List : const <Object?>[])
@@ -606,7 +649,9 @@ final class BgmIndexEditorConf {
     return BgmIndexEditorConf(
       formHash: hash,
       forums: [
-        for (final e in json['forums'] is List ? json['forums'] as List : const <Object?>[]) ?BgmIndexForum.fromJson(e),
+        for (final e in json['forums'] is List ? json['forums'] as List : const <Object?>[])
+          if (BgmIndexForum.fromJson(e) case final forum?)
+            BgmIndexForum(fid: forum.fid, name: bgmIndexUnescape(forum.name)),
       ],
       fid: formPostInt(json['fid']),
       tid: formPostInt(json['tid']),
@@ -758,8 +803,8 @@ final class BgmIndexModRow {
     return BgmIndexModRow(
       tid: tid,
       fid: formPostInt(map['fid']),
-      forum: formPostText(map['forum']),
-      subject: formPostText(map['subject']),
+      forum: bgmIndexUnescape(formPostText(map['forum'])),
+      subject: bgmIndexUnescape(formPostText(map['subject'])),
       author: formPostText(map['author']),
       date: formPostText(map['date']),
       status: formPostInt(map['status']),
@@ -877,7 +922,7 @@ final class BgmIndexLogItem {
     }
     return BgmIndexLogItem(
       tid: formPostInt(json['tid']),
-      subject: formPostText(json['subject']),
+      subject: bgmIndexUnescape(formPostText(json['subject'])),
       sid: formPostInt(json['sid']),
       subjectName: formPostText(json['sname']),
       from: formPostText(json['from']),
@@ -997,7 +1042,7 @@ final class BgmIndexThreadPreview {
     final map = tsdmAppMap(json);
     return BgmIndexThreadPreview(
       tid: formPostInt(map['tid']),
-      subject: formPostText(map['subject']),
+      subject: bgmIndexUnescape(formPostText(map['subject'])),
       author: formPostText(map['author']),
       date: formPostText(map['date']),
       replies: formPostInt(map['replies']),
@@ -1136,7 +1181,7 @@ final class BgmIndexSameThread {
   static BgmIndexSameThread? fromJson(Object? json) {
     if (json is Map<String, dynamic>) {
       final tid = formPostInt(json['tid']);
-      return tid == 0 ? null : BgmIndexSameThread(tid: tid, subject: formPostText(json['subject']));
+      return tid == 0 ? null : BgmIndexSameThread(tid: tid, subject: bgmIndexUnescape(formPostText(json['subject'])));
     }
     final tid = formPostInt(json);
     return tid == 0 ? null : BgmIndexSameThread(tid: tid);

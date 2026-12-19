@@ -354,6 +354,12 @@ final class BgmIndexWallController extends ChangeNotifier with LoggerMixin {
   /// The order and the manage mode were brought back for the account ([BgmIndexWallMemory.restore]): show them.
   void choicesRestored() => _changed();
 
+  /// The dictionary the search folds Simplified and Traditional with was read: what the search typed meanwhile
+  /// shows is computed again, with it.
+  void searchFoldingReady() {
+    if (_filter.query.trim().isNotEmpty) _changed();
+  }
+
   /// Start [load] without waiting for it.
   void reload() => unawaited(load());
 
