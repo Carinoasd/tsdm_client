@@ -2102,7 +2102,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     final infoTextStyle = Theme.of(context).textTheme.labelLarge?.copyWith(color: colorScheme.onSurfaceVariant);
     final infoTextHighlightStyle = Theme.of(context).textTheme.labelLarge?.copyWith(color: colorScheme.primary);
 
-    Widget pill(String label, {IconData? icon, Color? color, VoidCallback? onTap}) {
+    Widget pill(String label, {IconData? icon, IconData? trailing, Color? color, VoidCallback? onTap, Key? key}) {
       final foreground = color ?? colorScheme.onSurfaceVariant;
       final content = Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -2111,10 +2111,12 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
           children: [
             if (icon != null) ...[Icon(icon, size: 14, color: foreground), sizedBoxW4H4],
             Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: foreground)),
+            if (trailing != null) ...[sizedBoxW4H4, Icon(trailing, size: 14, color: foreground)],
           ],
         ),
       );
       return Padding(
+        key: key,
         padding: const EdgeInsets.only(left: 6),
         child: Material(
           color: AppSurfaces.of(context).control,
@@ -2205,6 +2207,22 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
               // The current account replied in this thread (local mark, issue #21).
               if (replied)
                 pill(context.t.threadPage.repliedMark, icon: Symbols.reply_rounded, color: colorScheme.tertiary),
+              // Only one author's floors are listed: said where the eye lands first (the row starts scrolled to its
+              // end), and one tap lists every author's floors again, without finding a floor to long-press.
+              if (state.onlyVisibleUid case final uid?)
+                Tooltip(
+                  message: context.t.postCard.viewAllAuthors,
+                  child: pill(
+                    uid == '${_threadAuthorOf(state)}'
+                        ? context.t.threadPage.onlyStarter
+                        : context.t.postCard.onlyViewAuthor,
+                    key: const ValueKey('thread-author-filter-pill'),
+                    icon: Symbols.person_rounded,
+                    trailing: Symbols.close_rounded,
+                    color: colorScheme.primary,
+                    onTap: () => _threadBloc?.add(ThreadViewAllAuthorsRequested()),
+                  ),
+                ),
             ].reversed.toList(),
           ),
         ),
@@ -2259,6 +2277,9 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
     final searchHits = {for (final post in hits) floorKeyOf(post)};
     // The app's, not the floors' own ([_threadContentScaler]): for what floats over the floors.
     final globalTextScaler = MediaQuery.textScalerOf(context);
+    // Who started the thread, for the 楼主 tag of their floors: known from the first floor, the plugin's answer or a
+    // list seen before; unknown (a web page opened on a later page), no floor is tagged.
+    final starter = _threadAuthorOf(state);
     if (_scrollToPidOnReload != null) {
       // Consumed by the PostList created in this build.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2363,6 +2384,7 @@ class _ThreadPageState extends State<ThreadPage> with TickerProviderStateMixin, 
                                             : null,
                                         moderateActions: management.actions,
                                         canRemoveRate: management.removeRate,
+                                        threadStarter: starter != null && post.author.uid == '$starter',
                                         // Not the account's own floors: the forum never lets staff ban themselves.
                                         // Where the page tells the account's permissions, only with the one to ban.
                                         onBanAuthor:

@@ -47,6 +47,22 @@ extension _ThreadPageMenu on _ThreadPageState {
             description: t.floorBookmark.title,
             onSelected: () async => _showBookmarks(context, bookmarks),
           ),
+      // One tap to the starter's floors, without finding the first floor to long-press; the same place lists every
+      // author's floors again while one author's are listed (whoever's: a floor's menu may have picked another).
+      if (tid != null && state.onlyVisibleUid != null)
+        MenuCustomItem(
+          id: 'author-filter',
+          icon: Icons.group_outlined,
+          description: t.postCard.viewAllAuthors,
+          onSelected: () => bloc.add(ThreadViewAllAuthorsRequested()),
+        )
+      else if (tid == null ? null : _threadAuthorOf(state) case final starter?)
+        MenuCustomItem(
+          id: 'author-filter',
+          icon: Icons.person_outline,
+          description: t.threadPage.onlyStarter,
+          onSelected: () => bloc.add(ThreadOnlyViewAuthorRequested('$starter')),
+        ),
       MenuCustomItem(
         id: 'reverse-order',
         icon: state.shownNewestFirst ? Icons.align_vertical_bottom_outlined : Icons.align_vertical_top_outlined,

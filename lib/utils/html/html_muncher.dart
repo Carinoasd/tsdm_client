@@ -1214,8 +1214,9 @@ final class _Muncher with LoggerMixin {
           // TODO: Support text-shadow.
           List<InlineSpan> spans;
           final style = _buildTextStyle();
-          if (recognizer == null && options.renderUrl && text.contains('://')) {
-            // Bare urls in plain text (the forum does not link them in notices, e.g. the reason of a rating).
+          if (recognizer == null && options.renderUrl && (text.contains('://') || text.contains('magnet:'))) {
+            // Bare urls and magnet links in plain text (the forum does not link them in notices, e.g. the reason of
+            // a rating, nor a magnet link pasted as text in a post).
             spans = _linkifySpans(text, style, convert: state.inPre ? null : _display);
           } else {
             spans = [TextSpan(text: state.inPre ? text : _display(text), recognizer: recognizer, style: style)];
@@ -2062,7 +2063,10 @@ final class _Muncher with LoggerMixin {
   /// [text] in the script the user chose to see, see [ChineseDisplayMode].
   String _display(String text) => ChineseDisplay.instance.convert(_displayMode, text);
 
-  /// Split [text] into plain spans and tappable spans for every bare `http(s)://` url in it (GitHub #24).
+  /// Split [text] into plain spans and tappable spans for every bare `http(s)://` url in it (GitHub #24), and every
+  /// bare `magnet:?xt=urn:` link: a resource post often pastes one as text, and the forum leaves it unlinked. A tap
+  /// hands it to the download app as a `[url]` magnet link is ([_openUrl]: copied and said so when no app takes it),
+  /// a long press shows what it is with its copy.
   ///
   /// The urls are found in [text] as it is and open as they are; [convert] (if any) is applied to the text around
   /// them only.
@@ -2078,7 +2082,8 @@ final class _Muncher with LoggerMixin {
       while (url.isNotEmpty && _urlTrailingPunctuation.contains(url[url.length - 1])) {
         url = url.substring(0, url.length - 1);
       }
-      if (url.length <= 'https://'.length) {
+      // Nothing left after the scheme (or after the magnet link's `urn:`): no link.
+      if (url.length <= (url.startsWith('magnet:') ? 'magnet:?xt=urn:'.length : 'https://'.length)) {
         continue;
       }
       final start = match.start;
@@ -2108,7 +2113,12 @@ final class _Muncher with LoggerMixin {
     return spans;
   }
 
-  static final _bareUrlRe = RegExp(r'https?://[^\s<>"\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]+');
+  /// A bare url or magnet link. A magnet link ends where the url would: a raw (not percent-encoded) Chinese name in
+  /// its `dn=` stays plain text, its hash (`xt=urn:…`) is what a download app needs. `ed2k://` links are left alone:
+  /// the forum links them itself.
+  static final _bareUrlRe = RegExp(
+    r'(?:https?://|magnet:\?xt=urn:)[^\s<>"\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]+',
+  );
   static const _urlTrailingPunctuation = '.,;:!?)]}\'"';
 
   /// The chips under the online storage link [url] of a post (a line of their own), empty for any other link.

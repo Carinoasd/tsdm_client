@@ -1351,7 +1351,8 @@
       "add": "Follow",
       "remove": "Unfollow",
       "added": "Following"
-    }
+    },
+    "onlyStarter": "Only the thread author"
   },
   "topicsPage": {
     "moderators": "Moderators"
@@ -2275,7 +2276,8 @@
     "avatarBlocked": "Avatar hidden",
     "hotReply": "Recommended",
     "jumpToHotFloor": "Go to the floor",
-    "shareAndCopy": "Share and copy"
+    "shareAndCopy": "Share and copy",
+    "threadStarter": "OP"
   },
   "netdisk": {
     "extractCode": "Extract code",

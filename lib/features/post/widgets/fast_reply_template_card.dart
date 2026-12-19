@@ -131,22 +131,10 @@ class _FastReplyTemplateCardState extends State<FastReplyTemplateCard> {
   late FastReplyTemplateModel replyTemplate;
 
   Future<void> openMenu(Offset globalPosition) async {
-    // Get the position where the tap occurred.
-    RelativeRect? position;
-    position = RelativeRect.fromRect(
-      globalPosition & Size.zero, // Rect from the tap position
-      Offset.zero & MediaQuery.of(context).size, // Bounding box for the menu
-    );
-
     final tr = context.t.fastReplyTemplate;
-    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
-    if (overlay == null) {
-      return;
-    }
-
     final action = await showMenu<_MenuAction>(
       context: context,
-      position: position,
+      position: contextMenuPosition(context, globalPosition),
       items: [
         PopupMenuItem(value: _MenuAction.edit, child: Text(tr.edit)),
         PopupMenuItem(

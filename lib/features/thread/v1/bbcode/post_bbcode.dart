@@ -460,8 +460,14 @@ final _urlInTextRe = RegExp(
   caseSensitive: false,
 );
 
-/// A bare url in text (the html renderer links the same).
-final _bareUrlRe = RegExp(r'https?://[^\s<>"\u3000-\u303f\uff00-\uffef]+');
+/// A bare url or `magnet:?xt=urn:` link in text (the html renderer links the same).
+///
+/// A url here runs on into Chinese script that follows it directly, as it always has. A magnet link stops there, as
+/// in the html renderer: text taken into it would end up after the hash (or in a raw `dn=`), and the download app
+/// would get a link it cannot use.
+final _bareUrlRe = RegExp(
+  r'https?://[^\s<>"\u3000-\u303f\uff00-\uffef]+|magnet:\?xt=urn:[^\s<>"\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]+',
+);
 const _urlTrailingPunctuation = '.,;:!?)]}\'"';
 
 /// What the forum prints for a tab.
@@ -1211,13 +1217,13 @@ List<BbNode> _applySmilies(List<BbNode> nodes, SmiliesTable table, int limit) {
   });
 }
 
-/// Link the bare `http(s)://` urls of the text of [nodes] that is not in a link already.
+/// Link the bare `http(s)://` urls and `magnet:` links of the text of [nodes] that is not in a link already.
 ///
 /// Whatever the floor's `parseurloff` says: the forum itself does not link bare urls when it shows a post (it is its
 /// editor that wraps them in `[url]` when posting), but the html renderer links every bare url it meets, so readers
 /// are used to tapping them; switching renderers must not take that away.
 List<BbNode> _linkBareUrls(List<BbNode> nodes) => _mapTexts(nodes, (t, {required inLink}) {
-  if (inLink || !t.text.contains('://')) {
+  if (inLink || !(t.text.contains('://') || t.text.contains('magnet:'))) {
     return [t];
   }
   final out = <BbNode>[];
@@ -1227,7 +1233,7 @@ List<BbNode> _linkBareUrls(List<BbNode> nodes) => _mapTexts(nodes, (t, {required
     while (url.isNotEmpty && _urlTrailingPunctuation.contains(url[url.length - 1])) {
       url = url.substring(0, url.length - 1);
     }
-    if (url.length <= 'https://'.length) {
+    if (url.length <= (url.startsWith('magnet:') ? 'magnet:?xt=urn:'.length : 'https://'.length)) {
       continue;
     }
     if (match.start > last) {

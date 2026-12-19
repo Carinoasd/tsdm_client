@@ -1351,7 +1351,8 @@
       "add": "追踪",
       "remove": "取消追踪",
       "added": "已追踪"
-    }
+    },
+    "onlyStarter": "只看楼主"
   },
   "topicsPage": {
     "moderators": "分区版主"
@@ -2275,7 +2276,8 @@
     "avatarBlocked": "头像被屏蔽",
     "hotReply": "推荐",
     "jumpToHotFloor": "跳到该楼",
-    "shareAndCopy": "分享与复制"
+    "shareAndCopy": "分享与复制",
+    "threadStarter": "楼主"
   },
   "netdisk": {
     "extractCode": "提取码",

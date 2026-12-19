@@ -99,6 +99,7 @@ class PostCard extends StatefulWidget {
     this.canRemoveRate = true,
     this.onBanAuthor,
     this.multiQuote,
+    this.threadStarter = false,
     super.key,
   });
 
@@ -136,6 +137,11 @@ class PostCard extends StatefulWidget {
 
   /// The floors picked to be quoted in one reply; null where floors can not be picked (outside a thread, no reply).
   final MultiQuoteSelection? multiQuote;
+
+  /// Whether the floor's author started the thread: a 楼主 tag beside the name, so the starter's floors are told apart
+  /// among the replies (as the web page prints it). The thread page decides, from the uid it knows the starter by; false
+  /// outside a thread and for an anonymous floor (no uid to compare).
+  final bool threadStarter;
 
   @override
   State<PostCard> createState() => _PostCardState();
@@ -280,6 +286,12 @@ class _PostCardState extends State<PostCard> with LoggerMixin {
                         ),
                       ),
                     ),
+                    if (widget.threadStarter)
+                      _GroupTag(
+                        context.t.postCard.threadStarter,
+                        key: ValueKey('thread-starter-${widget.post.postID}'),
+                        emphasized: true,
+                      ),
                     if (nickname != null)
                       Text(
                         nickname,
@@ -459,15 +471,9 @@ class _PostCardState extends State<PostCard> with LoggerMixin {
         mouseCursor: MouseCursor.uncontrolled,
         behavior: HitTestBehavior.opaque,
         onAdaptiveContextTap: (tapPosition) async {
-          // Get the position where the tap occurred.
-          RelativeRect? position;
-          position = RelativeRect.fromRect(
-            tapPosition.globalPosition & Size.zero, // Rect from the tap position
-            Offset.zero & MediaQuery.of(context).size, // Bounding box for the menu
-          );
           final choice = await showMenu<_PostCardActions>(
             context: context,
-            position: position,
+            position: contextMenuPosition(context, tapPosition.globalPosition),
             items: _buildContextMenuEntries(context),
           );
 
@@ -937,9 +943,12 @@ class _PostCardState extends State<PostCard> with LoggerMixin {
 
 /// The user group of a floor's author beside the name: a neutral tag, a step above the floor's card.
 class _GroupTag extends StatelessWidget {
-  const _GroupTag(this.group);
+  const _GroupTag(this.group, {this.emphasized = false, super.key});
 
   final String group;
+
+  /// In the primary color: the thread starter's tag, which is the app's own mark, not a group the forum names.
+  final bool emphasized;
 
   @override
   Widget build(BuildContext context) {
@@ -958,7 +967,9 @@ class _GroupTag extends StatelessWidget {
               ).textTheme.labelSmall?.copyWith(
                 fontSize: 12,
                 height: 1.4,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                color: emphasized
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
         ),
       ),
