@@ -308,9 +308,12 @@ void main() {
           activator.trigger.keyLabel,
     };
     final listed = {
-      // The editors bind their own keys, as does the Bangumi index editor (its web page's keys).
+      // The editors bind their own keys, as do the Bangumi and the music index editors (their web pages' keys).
       for (final entry in keyboardShortcutCatalog.where(
-        (e) => e.group != KeyboardShortcutGroup.editor && e.group != KeyboardShortcutGroup.bgmIndexEditor,
+        (e) =>
+            e.group != KeyboardShortcutGroup.editor &&
+            e.group != KeyboardShortcutGroup.bgmIndexEditor &&
+            e.group != KeyboardShortcutGroup.bgmMusicEditor,
       ))
         for (final keys in entry.alternatives)
           for (final key in keys)

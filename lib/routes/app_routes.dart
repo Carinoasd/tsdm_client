@@ -21,6 +21,14 @@ import 'package:tsdm_client/features/bgmindex/view/bgmindex_edit_page.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_wall_page.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_work_edit_page.dart';
 import 'package:tsdm_client/features/bgmindex/view/bgmindex_work_page.dart';
+import 'package:tsdm_client/features/bgmmusic/view/bgmmusic_artist_page.dart';
+import 'package:tsdm_client/features/bgmmusic/view/bgmmusic_assign_page.dart';
+import 'package:tsdm_client/features/bgmmusic/view/bgmmusic_edit_page.dart';
+import 'package:tsdm_client/features/bgmmusic/view/bgmmusic_release_edit_page.dart';
+import 'package:tsdm_client/features/bgmmusic/view/bgmmusic_release_page.dart';
+import 'package:tsdm_client/features/bgmmusic/view/bgmmusic_unsorted_page.dart';
+import 'package:tsdm_client/features/bgmmusic/view/bgmmusic_wall_page.dart';
+import 'package:tsdm_client/features/bgmmusic/view/bgmmusic_work_page.dart';
 import 'package:tsdm_client/features/blocking/view/user_block_page.dart';
 import 'package:tsdm_client/features/blocking/view/website_blocklist_page.dart';
 import 'package:tsdm_client/features/chat/view/chat_history_page.dart';
@@ -522,6 +530,48 @@ final List<RouteBase> _appRoutes = [
       fid: int.tryParse(state.uri.queryParameters['fid'] ?? ''),
     ),
   ),
+  AppRoute(
+    path: ScreenPaths.bgmMusicWall,
+    builder: (state) => BgmMusicWallPage(
+      fid: int.tryParse(state.uri.queryParameters['fid'] ?? ''),
+      typeId: int.tryParse(state.uri.queryParameters['typeid'] ?? ''),
+      initialData: state.extra,
+    ),
+  ),
+  AppRoute(
+    path: ScreenPaths.bgmMusicRelease,
+    builder: (state) => BgmMusicReleasePage(
+      sid: int.tryParse(state.pathParameters['sid'] ?? '') ?? 0,
+      fid: int.tryParse(state.uri.queryParameters['fid'] ?? ''),
+      initialData: state.extra,
+    ),
+  ),
+  AppRoute(
+    path: ScreenPaths.bgmMusicArtist,
+    builder: (state) => BgmMusicArtistPage(
+      aid: int.tryParse(state.pathParameters['aid'] ?? '') ?? 0,
+      fid: int.tryParse(state.uri.queryParameters['fid'] ?? ''),
+      initialData: state.extra,
+    ),
+  ),
+  AppRoute(
+    path: ScreenPaths.bgmMusicWork,
+    builder: (state) => BgmMusicWorkPage(
+      sid: int.tryParse(state.pathParameters['sid'] ?? '') ?? 0,
+      fid: int.tryParse(state.uri.queryParameters['fid'] ?? ''),
+      initialData: state.extra,
+    ),
+  ),
+  AppRoute(
+    path: ScreenPaths.bgmMusicUnsorted,
+    builder: (state) => BgmMusicUnsortedPage(
+      fid: int.tryParse(state.uri.queryParameters['fid'] ?? ''),
+      initialData: state.extra,
+    ),
+  ),
+  AppRoute(path: ScreenPaths.bgmMusicEdit, builder: BgmMusicEditPage.fromRoute),
+  AppRoute(path: ScreenPaths.bgmMusicAssign, builder: BgmMusicAssignPage.fromRoute),
+  AppRoute(path: ScreenPaths.bgmMusicReleaseEdit, builder: BgmMusicReleaseEditPage.fromRoute),
   AppRoute(path: ScreenPaths.taskCenter, builder: (_) => const TaskCenterPage()),
   AppRoute(
     path: ScreenPaths.taskDetail,

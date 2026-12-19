@@ -38,6 +38,10 @@ extension ParseUrl on String {
   /// Anchor is not supported in dart url parsing.
   static final _anchorRe = RegExp(r'#pid(?<anchor>\d+)');
 
+  /// The fragment of the music index's page that opens one of its pop-ups (music.js `fromHash`): `r=<release>`,
+  /// `a=<artist>` or `w=<work>`. Only the start is read, as the page does.
+  static final _musicLayerRe = RegExp(r'^(?<layer>[raw])=(?<id>\d+)');
+
   /// The query of the exchange message pages the app shows itself ([ScreenPaths.exchangeMessages],
   /// [ScreenPaths.exchangeMessageDetail]); any other parameter is one of the web page's tools.
   static const _exchangeMessageKeys = {'mod', 'do', 'filter', 'hhid', 'hhunread', 'page'};
@@ -95,6 +99,28 @@ extension ParseUrl on String {
     final anchor = _anchorRe.firstMatch(this)?.namedGroup('anchor');
 
     final mod = queryParameters['mod'];
+
+    // The page of the music index plugin: plugin.php?id=bgmmusic[&fid=F][&typeid=T] is the music wall (of every music
+    // board without `fid`), and with the fragment `#r=<release>`, `#a=<artist>` or `#w=<work>` one of its pop-ups,
+    // which the app has as pages (the Bangumi index links its albums so). Its editor (`bgmmusic:mod`), its API
+    // (`bgmmusic:api`) and the bare page an embed frames (`embed=1`) are no pages of the app. A `fid` or `typeid`
+    // that is no positive number is left out, as the plugin's `intval` reads it as none.
+    if (uri.isForumScript('plugin.php') && queryParameters['id'] == 'bgmmusic' && queryParameters['embed'] != '1') {
+      final fid = forumIntval(queryParameters['fid']);
+      final type = forumIntval(queryParameters['typeid']);
+      final board = {if (fid > 0) 'fid': '$fid'};
+      final layer = _musicLayerRe.firstMatch(uri.fragment);
+      // An id of zero (or one no id can be) opens nothing on the page either: the wall alone.
+      final id = int.tryParse(layer?.namedGroup('id') ?? '') ?? 0;
+      if (layer == null || id <= 0) {
+        return RecognizedRoute(ScreenPaths.bgmMusicWall, queryParameters: {...board, if (type > 0) 'typeid': '$type'});
+      }
+      return switch (layer.namedGroup('layer')) {
+        'a' => RecognizedRoute(ScreenPaths.bgmMusicArtist, pathParameters: {'aid': '$id'}, queryParameters: board),
+        'w' => RecognizedRoute(ScreenPaths.bgmMusicWork, pathParameters: {'sid': '$id'}, queryParameters: board),
+        _ => RecognizedRoute(ScreenPaths.bgmMusicRelease, pathParameters: {'sid': '$id'}, queryParameters: board),
+      };
+    }
 
     if (mod == 'forumdisplay' && queryParameters.containsKey('fid')) {
       // Apply supported filter, if any.

@@ -16,6 +16,7 @@ import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/attachment_download/repository/attachment_download_manager.dart';
 import 'package:tsdm_client/features/attachment_download/repository/attachment_download_store.dart';
 import 'package:tsdm_client/features/bgmindex/utils/wall_choices_store.dart';
+import 'package:tsdm_client/features/bgmmusic/utils/music_choices_store.dart';
 import 'package:tsdm_client/features/floor_bookmark/repository/floor_bookmark_store.dart';
 import 'package:tsdm_client/features/form_post/repository/form_post_last_values_store.dart';
 import 'package:tsdm_client/features/local_draft/repository/local_draft_store.dart';
@@ -333,6 +334,10 @@ class StorageProvider with LoggerMixin {
     // The poster walls' order and manage mode it chose (番剧索引).
     if (BgmIndexWallChoicesStore.app case final wallChoices?) {
       unawaited(wallChoices.forget(uid));
+    }
+    // The music walls' view, order and manage mode it chose (音乐索引).
+    if (BgmMusicChoicesStore.app case final musicChoices?) {
+      unawaited(musicChoices.forget(uid));
     }
     // The floor bookmarks (and the sync's records of the removed ones) and the list of its attachment downloads (the
     // files stay where they were saved): the stores forget them at once, their rows go with [_deleteAccountRows].
