@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "gen": 1700000100,
+  "admin": 1,
+  "pending": 2,
+  "edit": {"url": "plugin.php?id=bgmmusic:mod", "fids": [21]},
+  "forum": {"fid": 21, "name": "音乐分享"},
+  "forums": {},
+  "types": {"1": "无损", "2": "MP3 &amp; AAC"},
+  "threads": [
+    {"id": 1010, "f": 21, "t": 1, "s": "[示例歌手] 还没有对上的帖子 [FLAC]", "a": "Carol", "d": 1700000050, "lp": 1700095000, "r": 0, "v": 2, "p": 0, "rp": 0, "m": "audio", "hr": 0, "fm": ["FLAC"], "sids": [], "rd": "", "mb": 0},
+    {"id": 1001, "f": 21, "t": 1, "s": "[示例歌手] サンプルシングル / 示例单曲 [FLAC 24bit/96kHz][138MB]", "a": "Alice", "d": 1700000000, "lp": 1700090000, "r": 12, "v": 340, "p": 0, "rp": 0, "m": "audio", "hr": 1, "fm": ["FLAC", "24bit/96kHz"], "sids": [7001], "rd": "2023-12-20", "mb": 138},
+    {"id": 1011, "f": 21, "t": 0, "s": "[求助] 找一首歌", "a": "Bob", "d": 1699900000, "lp": 1700010000, "r": 4, "v": 30, "p": 0, "rp": 0, "m": "audio", "hr": 0, "fm": [], "sids": [], "rd": "", "mb": 0}
+  ],
+  "releases": {
+    "7001": {"id": 7001, "tp": 3, "ja": "サンプルシングル", "cn": "示例单曲", "pf": "", "d": "2024-01-10", "img": "https://example.com/cover/7001.jpg", "src": "bgm", "url": "", "tg": ["OP", "Single"], "ar": [9001], "w": [[5001, "片头曲"]], "k": "single", "eds": [{"k": "dl", "d": "2023-12-20", "tn": 1, "q": "24bit/96kHz", "src": ["ototoy", "mora"]}, {"k": "cd", "d": "2024-01-10", "tn": 4, "q": "CD", "src": ["bgm", "mb"]}], "in": []}
+  },
+  "artists": {
+    "9001": {"id": 9001, "name": "サンプル歌手", "cn": "示例歌手", "img": "https://example.com/person/9001.jpg"}
+  },
+  "works": {
+    "5001": {"id": 5001, "tp": 2, "ja": "サンプル作品", "cn": "示例作品", "tw": "示例作品（台）", "hk": "", "en": "Sample Work", "ro": "Sanpuru Sakuhin", "pf": "TV", "d": "2024-01-06", "img": "https://example.com/cover/5001.jpg"}
+  },
+  "ver": "38.249"
+}

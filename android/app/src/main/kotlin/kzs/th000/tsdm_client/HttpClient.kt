@@ -122,11 +122,15 @@ object HttpClient {
         )
     }
 
-    // Whether [url] is an op of the editor of the Bangumi index plugin.
-    internal fun isBgmIndexMod(url: String): Boolean = url.toHttpUrlOrNull()?.queryParameter("id") == "bgmindex:mod"
+    // Whether [url] is an op of the editor of the Bangumi index plugin, or of its sibling the music index plugin
+    // (`plugin.php?id=bgmmusic:mod&op=...`), which fetches from Bangumi, MusicBrainz and the stores before it answers
+    // under the same 120 s (`set_time_limit(120)` of its mod.inc.php).
+    internal fun isBgmIndexMod(url: String): Boolean =
+        url.toHttpUrlOrNull()?.queryParameter("id").let { it == "bgmindex:mod" || it == "bgmmusic:mod" }
 
-    // The client of a form post to [url]: the product read of the forms plugin and the editor of the Bangumi index
-    // plugin wait longer, and like a single attempt are never sent twice; a single attempt is never replayed.
+    // The client of a form post to [url]: the product read of the forms plugin and the editors of the Bangumi index
+    // and music index plugins wait longer, and like a single attempt are never sent twice; a single attempt is never
+    // replayed.
     internal fun postFormClient(url: String, singleAttempt: Boolean): OkHttpClient = when {
         isFormPostRead(url) -> formPostReadClient
         isBgmIndexMod(url) -> bgmIndexModClient

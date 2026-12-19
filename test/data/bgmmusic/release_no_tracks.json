@@ -1,0 +1,15 @@
+{
+  "id": 7001,
+  "summary": "示例歌手的出道单曲。",
+  "info": {"艺术家": ["サンプル歌手"], "发售日期": ["2024-01-10"]},
+  "credits": {
+    "艺术家": [{"id": 9001, "name": "サンプル歌手", "cn": "示例歌手"}]
+  },
+  "tracks": [],
+  "stores": {
+    "ototoy": {"url": "https://example.com/ototoy/_/default/p/100011", "title": "サンプルシングル", "date": "2023-12-20", "q": "24bit/96kHz", "codecs": ["FLAC", "AAC"], "tracks": 1, "list": ["サンプルシングル"], "img": "", "hires": true},
+    "mora": {"date": "2023-12-20", "tracks": 1, "title": "サンプルシングル", "img": "https://example.com/mora/100012.jpg", "editions": [{"q": "AAC", "price": 261, "url": "https://example.com/mora/package/100012/"}, {"q": "Hi-Res 24bit/96kHz", "price": 550, "url": "https://example.com/mora/package/100012_F/"}], "url": "https://example.com/mora/package/100012_F/", "hires": true},
+    "mb": {"url": "https://example.com/mb/release/00000000-0000-4000-8000-000000000001", "id": "00000000-0000-4000-8000-000000000001", "barcode": "4500000000015", "label": "Sample Records", "catno": "EXAM-0002", "country": "JP", "media": "CD", "tracks": 4, "date": "2024-01-10"}
+  },
+  "aliases": []
+}

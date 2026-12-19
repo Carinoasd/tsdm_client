@@ -100,12 +100,15 @@ class HttpClientTest {
         assertEquals(10_000, HttpClient.postFormClient("https://www.forum.test/forum.php", singleAttempt = false).readTimeoutMillis)
     }
 
-    // The editor of the Bangumi index plugin fetches from Bangumi before it answers, within the 120 s it gives itself:
-    // an op gets that time and is still sent once; the plugin's other urls keep the time of any other form.
+    // The editor of the Bangumi index plugin fetches from Bangumi before it answers, within the 120 s it gives itself,
+    // and so does the editor of the music index plugin (from Bangumi, MusicBrainz and the stores): an op gets that
+    // time and is still sent once; the plugins' other urls keep the time of any other form.
     @Test fun theOpsOfTheBangumiIndexEditorWaitAsLongAsThePluginMayTake() {
         for (url in listOf(
             "https://www.forum.test/plugin.php?id=bgmindex:mod&op=best",
             "https://www.forum.test/plugin.php?id=bgmindex%3Amod&op=search",
+            "https://www.forum.test/plugin.php?id=bgmmusic:mod&op=rematch",
+            "https://www.forum.test/plugin.php?id=bgmmusic%3Amod&op=search",
         )) {
             assertTrue(url, HttpClient.isBgmIndexMod(url))
             val op = HttpClient.postFormClient(url, singleAttempt = true)
@@ -116,6 +119,9 @@ class HttpClientTest {
         for (url in listOf(
             "https://www.forum.test/plugin.php?id=bgmindex:api&do=list&fid=7",
             "https://www.forum.test/forum.php?mod=post&action=newthread&fid=7&url=id%3Dbgmindex%3Amod",
+            "https://www.forum.test/plugin.php?id=bgmmusic:api&do=list&fid=7",
+            "https://www.forum.test/plugin.php?id=bgmmusic&fid=7",
+            "https://www.forum.test/forum.php?mod=post&action=newthread&fid=7&url=id%3Dbgmmusic%3Amod",
         )) {
             assertFalse(url, HttpClient.isBgmIndexMod(url))
             assertEquals(url, 60_000, HttpClient.postFormClient(url, singleAttempt = true).readTimeoutMillis)

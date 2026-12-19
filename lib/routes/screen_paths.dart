@@ -183,6 +183,38 @@ class ScreenPaths {
   /// An editor's page of one work `sid` of the 番剧索引 index. Query parameter `fid`: the forum it was opened from.
   static const String bgmIndexWorkEdit = '/bgmIndexWorkEdit/:sid';
 
+  /// The music wall of the forum plugin 音乐索引 (`bgmmusic`). Query parameters `fid` (a music board, or a category or
+  /// parent of music boards; none for every music board) and `typeid` (the thread type its filter starts on).
+  static const String bgmMusicWall = '/bgmMusicWall';
+
+  /// One release `sid` of the music wall. Query parameter `fid`: the board of the wall; the route's extra: what the
+  /// wall already loaded.
+  static const String bgmMusicRelease = '/bgmMusicRelease/:sid';
+
+  /// One artist `aid` of the music wall. Query parameter `fid` and the route's extra as [bgmMusicRelease].
+  static const String bgmMusicArtist = '/bgmMusicArtist/:aid';
+
+  /// One work `sid` of the music wall (an anime, a game, a drama, a film). Query parameter `fid` and the route's extra
+  /// as [bgmMusicRelease].
+  static const String bgmMusicWork = '/bgmMusicWork/:sid';
+
+  /// The threads of the music boards linked to no release yet (editors). Query parameter `fid` and the route's extra
+  /// as [bgmMusicRelease].
+  static const String bgmMusicUnsorted = '/bgmMusicUnsorted';
+
+  /// Fixing the index of the forum plugin 音乐索引. Query parameters `fid` (one board; none for every board the member
+  /// may edit) and `tab` (unmatched, doubt, pending, matched, excluded or log); the route's extra of a music wall that
+  /// opens it.
+  static const String bgmMusicEdit = '/bgmMusicEdit';
+
+  /// Assigning thread `tid` to releases of the music index. Query parameters as [bgmIndexAssign] (`fid`, `tids`, `q`,
+  /// `next`), built and read by `BgmMusicAssignPage.routeQuery` and `BgmMusicAssignPage.fromRoute`.
+  static const String bgmMusicAssign = '/bgmMusicAssign/:tid';
+
+  /// An editor's page of one release `sid` of the music index. Query parameter `fid`: the board it was opened for.
+  /// It closes with a `BgmMusicMoved` when every thread of the release was moved to another one.
+  static const String bgmMusicReleaseEdit = '/bgmMusicReleaseEdit/:sid';
+
   /// The forum's task center: tasks to apply for, in progress and completed.
   static const String taskCenter = '/taskCenter';
 

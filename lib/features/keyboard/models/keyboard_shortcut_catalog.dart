@@ -88,6 +88,19 @@ enum KeyboardCommand {
 
   /// Save the works chosen on the index editor's assignment page.
   bgmIndexSave,
+
+  /// Assign releases to the thread under the cursor of the music index editor.
+  bgmMusicAssign,
+
+  /// Take the best candidate for the thread under the cursor of the music index editor (one with no release yet).
+  bgmMusicTakeBest,
+
+  /// Exclude the thread under the cursor of the music index editor, or restore it on the excluded tab (not a thread
+  /// the plugin skipped by itself: its own button matches it again instead).
+  bgmMusicExclude,
+
+  /// Save the releases picked on the music index editor's assignment page.
+  bgmMusicSave,
 }
 
 /// Where a shortcut is in use.
@@ -109,6 +122,10 @@ enum KeyboardShortcutGroup {
 
   /// The editor of the Bangumi index (番剧索引) and its assignment page: the web page's own keys (`mod.js`).
   bgmIndexEditor,
+
+  /// The editor of the music index (音乐索引) and its assignment page: its web page's own keys (`mod.js`), the same
+  /// as the Bangumi index's. Its page of one release has none of its own.
+  bgmMusicEditor,
 }
 
 /// The primary modifier of the platform, shown as Ctrl or Cmd.
@@ -242,6 +259,40 @@ const List<KeyboardShortcutEntry> keyboardShortcutCatalog = [
     ['Enter'],
   ]),
   KeyboardShortcutEntry(KeyboardShortcutGroup.bgmIndexEditor, KeyboardCommand.back, [
+    ['Esc'],
+  ]),
+  // The music index editor's keys (`BgmMusicEditPage` and `BgmMusicAssignPage`), under the same conditions as the
+  // index editor's above.
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmMusicEditor, KeyboardCommand.nextItem, [
+    ['J'],
+    ['↓'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmMusicEditor, KeyboardCommand.previousItem, [
+    ['K'],
+    ['↑'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmMusicEditor, KeyboardCommand.bgmIndexSelect, [
+    ['Space'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmMusicEditor, KeyboardCommand.bgmMusicAssign, [
+    ['E'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmMusicEditor, KeyboardCommand.bgmMusicTakeBest, [
+    ['Enter'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmMusicEditor, KeyboardCommand.bgmMusicExclude, [
+    ['X'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmMusicEditor, KeyboardCommand.nextPage, [
+    ['N'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmMusicEditor, KeyboardCommand.previousPage, [
+    ['P'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmMusicEditor, KeyboardCommand.bgmMusicSave, [
+    ['Enter'],
+  ]),
+  KeyboardShortcutEntry(KeyboardShortcutGroup.bgmMusicEditor, KeyboardCommand.back, [
     ['Esc'],
   ]),
 ];

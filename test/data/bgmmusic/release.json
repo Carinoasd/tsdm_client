@@ -1,0 +1,27 @@
+{
+  "id": 7002,
+  "summary": "示例歌手的第一张专辑。\n收录了示例单曲。",
+  "info": {"艺术家": ["サンプル歌手"], "厂牌": ["示例唱片", "Sample Records"], "发售日期": ["2024-03-20"], "价格": ["¥3,300"], "版本特性": ["CD, Album"], "播放时长": ["48:12"], "碟片数量": ["2"], "品番": ["EXAM-0001"], "会场": ["示例会馆"]},
+  "credits": {
+    "艺术家": [{"id": 9001, "name": "サンプル歌手", "cn": "示例歌手"}],
+    "作曲": [{"id": 9002, "name": "Sample Composer", "cn": ""}, {"id": 9004, "name": "サンプル作曲家", "cn": "示例作曲家"}],
+    "作词": [{"id": 9001, "name": "サンプル歌手", "cn": "示例歌手"}],
+    "编曲": [{"id": 9002, "name": "Sample Composer", "cn": ""}]
+  },
+  "tracks": [
+    [1, 1.0, "サンプルシングル", "示例单曲", "4:05"],
+    [1, 2.0, "サンプルソング B", "", "3:58"],
+    [2, 1.0, "サンプルシングル (Instrumental)", "", "4:05"],
+    [2, 2.0, "ボーナストラック", "附赠曲", ""]
+  ],
+  "stores": {
+    "apple": {"url": "https://example.com/apple/album/100002", "art": "https://example.com/apple/100002/600x600bb.jpg", "tracks": 12, "date": "2024-03-20", "name": "サンプルアルバム", "price": "2139 JPY"},
+    "mb": {"url": "https://example.com/mb/release/00000000-0000-4000-8000-000000000002", "id": "00000000-0000-4000-8000-000000000002", "barcode": "4500000000022", "label": "Sample Records", "catno": "EXAM-0001", "country": "JP", "media": "CD", "tracks": 12, "date": "2024-03-20"},
+    "discogs": {"url": "https://example.com/discogs/release/100003", "id": 100003, "title": "サンプルアルバム", "artist": "サンプル歌手", "label": "Sample Records", "catno": "EXAM-0001", "barcode": "4500000000022", "country": "Japan", "media": "CD", "format": "CD, Album", "date": "2024", "img": "https://example.com/discogs/100003.jpg", "tracks": 0, "limited": false},
+    "mora": {"date": "2024-03-20", "tracks": 12, "title": "サンプルアルバム", "img": "https://example.com/mora/100004.jpg", "editions": [{"q": "AAC", "price": 2139, "url": "https://example.com/mora/package/100004/"}, {"q": "Hi-Res 24bit/48kHz", "price": 3300, "url": "https://example.com/mora/package/100004_F/"}], "url": "https://example.com/mora/package/100004_F/", "hires": true},
+    "ototoy": {"url": "https://example.com/ototoy/_/default/p/100005", "title": "サンプルアルバム", "date": "2024-03-20", "q": "24bit/48kHz", "codecs": ["FLAC", "ALAC", "WAV", "AAC"], "tracks": 12, "list": ["サンプルシングル", "サンプルソング B"], "img": "https://example.com/ototoy/100005.jpg", "hires": true},
+    "bandcamp": {"url": "https://example.com/bandcamp/album/sample-album", "title": "Sample Album", "artist": "Sample Singer", "date": "2024-03-21", "img": "https://example.com/bandcamp/100006.jpg", "tracks": 12, "list": ["Sample Single"], "durations": ["4:05"], "price": "1500 JPY"},
+    "sonyselect": {"url": "https://example.com/sonyselect/page/album.html?id=100007", "title": "示例专辑", "artist": "示例歌手", "date": "2024-03-25", "img": "https://example.com/sonyselect/100007.jpg", "label": "示例唱片", "tracks": 12, "list": ["示例单曲"], "durations": ["4:05"], "price": "¥98.00", "q": "Hi-Res 24bit/48kHz", "hires": true}
+  },
+  "aliases": ["Sample Album", "示例专辑"]
+}

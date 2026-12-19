@@ -1,0 +1,16 @@
+{
+  "id": 3000000001,
+  "summary": "",
+  "info": {"艺术家": ["示例乐队"], "版本特性": ["Digital, Single"]},
+  "credits": {
+    "艺术家": [{"id": 3000000002, "name": "示例乐队", "cn": ""}]
+  },
+  "tracks": [
+    [1, 1, "Sample Digital Single", "", ""],
+    [1, 2, "Sample Digital Single (Instrumental)", "", ""]
+  ],
+  "stores": {
+    "ototoy": {"url": "https://example.com/ototoy/_/default/p/100001", "title": "Sample Digital Single", "date": "2024-02-14", "q": "24bit/48kHz", "codecs": ["FLAC", "AAC"], "tracks": 2, "list": ["Sample Digital Single", "Sample Digital Single (Instrumental)"], "img": "https://example.com/ototoy/100001.jpg", "hires": true}
+  },
+  "aliases": []
+}
