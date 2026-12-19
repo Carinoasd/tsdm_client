@@ -663,6 +663,29 @@ class _SearchPageState extends State<SearchPage> with LoggerMixin, ListThreadPic
     );
   }
 
+  /// What the search shown asked for, in short: its keyword, its author and how many forums it was limited to.
+  String _searchedSummary(BuildContext context, SearchState state) {
+    final r = context.t.searchPage.result;
+    final forums = searchForumIdsOf(state.fid).length;
+    final parts = [
+      if (state.keyword case final String keyword when keyword.isNotEmpty) keyword,
+      if (state.authorName.isNotEmpty)
+        r.byAuthor(name: state.authorName)
+      else if (state.uid.isNotEmpty && state.uid != '0')
+        r.byAuthor(name: state.uid),
+      if (forums > 0) r.inForums(count: forums),
+    ];
+    return parts.isEmpty ? r.everything : parts.join(' · ');
+  }
+
+  /// Bring the folded form back, at the top of the page where it is.
+  void _expandForm() {
+    setState(() => expandForm = true);
+    if (scrollController.hasClients) {
+      unawaited(scrollController.animateTo(0, curve: Curves.ease, duration: const Duration(milliseconds: 200)));
+    }
+  }
+
   /// Title and counts of the result with the page switcher; the switcher goes below the counts on narrow windows.
   Widget _buildResultInfoRow(BuildContext context, SearchState state) {
     final searching = state.status.isSearching();
@@ -670,7 +693,9 @@ class _SearchPageState extends State<SearchPage> with LoggerMixin, ListThreadPic
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final result = state.searchResult;
-    final info = Row(
+    // The form folded away: the row says what was searched, and a tap brings the form back to change it.
+    final folded = !expandForm && state.status != SearchStatus.initial;
+    Widget info = Row(
       children: [
         const AppIconTile(Icons.list_alt_outlined, size: 36),
         sizedBoxW12H12,
@@ -679,6 +704,14 @@ class _SearchPageState extends State<SearchPage> with LoggerMixin, ListThreadPic
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(r.title, style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+              if (folded)
+                Text(
+                  r.searched(what: _searchedSummary(context, state)),
+                  key: const ValueKey('search-result-searched'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall,
+                ),
               Text(
                 '${r.totalThreadCount(count: '${result?.count ?? "-"}')} · '
                 '${r.pageInfo(total: result?.totalPages ?? "-")}',
@@ -687,8 +720,21 @@ class _SearchPageState extends State<SearchPage> with LoggerMixin, ListThreadPic
             ],
           ),
         ),
+        if (folded) ExcludeSemantics(child: Icon(Icons.expand_more, color: colorScheme.onSurfaceVariant)),
       ],
     );
+    if (folded) {
+      info = Semantics(
+        button: true,
+        hint: r.editSearch,
+        child: InkWell(
+          key: const ValueKey('search-result-edit'),
+          borderRadius: BorderRadius.circular(8),
+          onTap: _expandForm,
+          child: info,
+        ),
+      );
+    }
     final pager = AppPager(
       current: result?.currentPage,
       total: result?.totalPages,
@@ -855,49 +901,66 @@ class _SearchPageState extends State<SearchPage> with LoggerMixin, ListThreadPic
           }
           watchPickingAccount(context);
           final bloc = context.read<SearchBloc>();
-          return buildPickingPopScope(
-            child: Scaffold(
-              appBar:
-                  buildPickingAppBar(
-                    context,
-                    [for (final thread in state.searchResult?.data ?? const <SearchedThread>[]) _pickable(thread)],
-                    // The search again from its first page, by the search id kept: not a new search.
-                    onDone: () {
-                      if (!bloc.isClosed && state.searchResult != null) {
-                        bloc.add(const SearchJumpPageRequested(1));
-                      }
-                    },
-                  ) ??
-                  AppBar(
-                    title: Text(context.t.searchPage.title),
-                    actions: [
-                      const OpenInAppPageButton(),
-                      // The quick open box where it is looked for: beside the search, on a phone too.
-                      IconButton(
-                        key: const ValueKey('search-quick-open'),
-                        icon: const Icon(Icons.bolt_outlined),
-                        tooltip: context.t.quickOpen.title,
-                        onPressed: () async => showQuickOpenDialog(context),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.sell_outlined),
-                        tooltip: context.t.tagPage.cloudTitle,
-                        onPressed: () async => context.pushNamed(ScreenPaths.tagCloud),
-                      ),
-                      IconButton(
-                        icon: Icon(expandForm ? Icons.expand_less : Icons.expand_more),
-                        tooltip: expandForm
-                            ? MaterialLocalizations.of(context).expandedIconTapHint
-                            : MaterialLocalizations.of(context).collapsedIconTapHint,
-                        onPressed: () {
-                          setState(() {
-                            expandForm = !expandForm;
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-              body: SafeArea(bottom: false, child: _buildBody(context, state)),
+          return BlocListener<SearchBloc, SearchState>(
+            // On a phone the form fills most of the screen and leaves room for one result: once a search (or another
+            // page of it) found threads the form folds away; the result row says what was searched and opens it
+            // again. Not on a wider window, where the results show beside or under it anyway, and not for a failure
+            // or nothing found, where the form is what the member needs next.
+            listenWhen: (prev, curr) =>
+                prev.status != SearchStatus.success &&
+                curr.status == SearchStatus.success &&
+                (curr.searchResult?.data?.isNotEmpty ?? false),
+            listener: (context, state) {
+              // The window's width, read above the TwoPaneLayout of [build]: the listener's own context is in the
+              // list pane, whose MediaQuery is only the pane's 360 to 480 pixels on a wide window.
+              if (expandForm && MediaQuery.sizeOf(this.context).width < 600) {
+                setState(() => expandForm = false);
+              }
+            },
+            child: buildPickingPopScope(
+              child: Scaffold(
+                appBar:
+                    buildPickingAppBar(
+                      context,
+                      [for (final thread in state.searchResult?.data ?? const <SearchedThread>[]) _pickable(thread)],
+                      // The search again from its first page, by the search id kept: not a new search.
+                      onDone: () {
+                        if (!bloc.isClosed && state.searchResult != null) {
+                          bloc.add(const SearchJumpPageRequested(1));
+                        }
+                      },
+                    ) ??
+                    AppBar(
+                      title: Text(context.t.searchPage.title),
+                      actions: [
+                        const OpenInAppPageButton(),
+                        // The quick open box where it is looked for: beside the search, on a phone too.
+                        IconButton(
+                          key: const ValueKey('search-quick-open'),
+                          icon: const Icon(Icons.bolt_outlined),
+                          tooltip: context.t.quickOpen.title,
+                          onPressed: () async => showQuickOpenDialog(context),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.sell_outlined),
+                          tooltip: context.t.tagPage.cloudTitle,
+                          onPressed: () async => context.pushNamed(ScreenPaths.tagCloud),
+                        ),
+                        IconButton(
+                          icon: Icon(expandForm ? Icons.expand_less : Icons.expand_more),
+                          tooltip: expandForm
+                              ? MaterialLocalizations.of(context).expandedIconTapHint
+                              : MaterialLocalizations.of(context).collapsedIconTapHint,
+                          onPressed: () {
+                            setState(() {
+                              expandForm = !expandForm;
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                body: SafeArea(bottom: false, child: _buildBody(context, state)),
+              ),
             ),
           );
         },

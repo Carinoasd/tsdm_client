@@ -296,7 +296,9 @@ void main() {
   group('the mirror', () {
     test('the split APK comes from the mirror first, checked against GitHub', () async {
       final result = await download(Abi.androidArm64, mirror: true);
-      expect(adapter.fetched, ['mirror v1.63.0/$_arm64']);
+      // The mirror's listing is also asked, at the same time as GitHub (taken only when GitHub stays silent,
+      // test_1705): the files are what counts here.
+      expect(adapter.fetched.where((asked) => asked != 'mirror version.json'), ['mirror v1.63.0/$_arm64']);
       expect(await File(result.path).readAsBytes(), _files[_arm64]);
       expect(result.versionCode, 1823);
     });
@@ -304,7 +306,10 @@ void main() {
     test('a mirror without the split APK: the same APK from GitHub, not the universal one', () async {
       adapter.mirrorHas = {_universal};
       final result = await download(Abi.androidArm64, mirror: true);
-      expect(adapter.fetched, ['mirror v1.63.0/$_arm64', 'github $_arm64']);
+      expect(adapter.fetched.where((asked) => asked != 'mirror version.json'), [
+        'mirror v1.63.0/$_arm64',
+        'github $_arm64',
+      ]);
       expect(result.versionCode, 1823);
     });
 

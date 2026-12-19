@@ -49,17 +49,20 @@ final class UpdateCubit extends Cubit<UpdateCubitState> with LoggerMixin, DropEm
   /// Constructor.
   ///
   /// [mirror] and [githubVersionInfo] replace the network sources in tests. [channel] is the one the user chose
-  /// before and [saveChannel] keeps a new choice.
+  /// before and [saveChannel] keeps a new choice. [githubGrace] is how long GitHub is still waited for once the mirror
+  /// answered, on the automatic channel (short in tests).
   UpdateCubit({
     UpdateDownloadCubit? download,
     CloudreveMirror? mirror,
     AsyncEither<Object?> Function()? githubVersionInfo,
     UpdateChannel channel = UpdateChannel.auto,
     Future<void> Function(UpdateChannel channel)? saveChannel,
+    Duration githubGrace = githubGraceAfterMirror,
   }) : download = download ?? UpdateDownloadCubit(),
        _mirror = mirror ?? CloudreveMirror(),
        _githubVersionInfo = githubVersionInfo,
        _saveChannel = saveChannel,
+       _githubGrace = githubGrace,
        super(UpdateCubitState(channel: channel)) {
     this.download.channel = channel;
   }
@@ -67,6 +70,7 @@ final class UpdateCubit extends Cubit<UpdateCubitState> with LoggerMixin, DropEm
   final CloudreveMirror _mirror;
   final AsyncEither<Object?> Function()? _githubVersionInfo;
   final Future<void> Function(UpdateChannel channel)? _saveChannel;
+  final Duration _githubGrace;
 
   /// Download state belongs to the app-scoped update service, so navigation does not interrupt it.
   final UpdateDownloadCubit download;
@@ -90,11 +94,18 @@ final class UpdateCubit extends Cubit<UpdateCubitState> with LoggerMixin, DropEm
     final LatestVersionInfo? latest;
     switch (state.channel) {
       case UpdateChannel.auto:
-        // Both at once: GitHub's copy is the authority whenever it can be read (the mirror may lag behind, or name a
-        // version of its own); the mirror's answers only where GitHub cannot be reached.
-        // Both start at once, but an answer from GitHub never waits for the mirror.
+        // Both at once: GitHub's copy is the authority whenever it can be read in time (the mirror may lag behind,
+        // or name a version of its own); the mirror's answers where GitHub cannot be reached, or stays silent for
+        // [_githubGrace] after the mirror answered (a network where GitHub hangs rather than refuses). An answer from
+        // GitHub never waits for the mirror; one that comes after the mirror's was taken is dropped.
         final mirrored = _fromMirror();
-        latest = await _fromGithub() ?? await mirrored;
+        final github = _fromGithub();
+        final waitForGithub = await githubAnswersInTime(
+          github: github,
+          mirror: mirrored.then((info) => info != null),
+          grace: _githubGrace,
+        );
+        latest = waitForGithub ? await github ?? await mirrored : await mirrored;
       case UpdateChannel.mirror:
         latest = await _fromMirror();
       case UpdateChannel.github:

@@ -15,8 +15,10 @@ import 'package:tsdm_client/features/keyboard/widgets/keyboard_page_actions.dart
 import 'package:tsdm_client/features/tsdmapp/small_form.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/routes/search_focus_observer.dart';
 import 'package:tsdm_client/shared/models/data_saver_mode.dart';
 import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
+import 'package:tsdm_client/utils/local_filter.dart';
 import 'package:tsdm_client/widgets/failure_view.dart';
 
 /// The poster wall of the forum plugin 番剧索引 (`bgmindex`) for forum [fid]: one poster per work (a Bangumi
@@ -161,6 +163,27 @@ class _BgmIndexWallState extends State<_BgmIndexWall> {
       }),
     );
     BgmIndexRepository.changes.addListener(_onIndexChanged);
+    _searchFocus.addListener(_onSearchFocus);
+    // A search kept from before (the wall started over for another account) is folded too.
+    if (_startFilter.query.trim().isNotEmpty) _loadSearchFolding();
+  }
+
+  /// The search folds Simplified and Traditional once its dictionary is read: asked for when the field is first
+  /// used, not when the wall opens (most visits never search).
+  void _onSearchFocus() {
+    if (_searchFocus.hasFocus) _loadSearchFolding();
+  }
+
+  bool _foldingAsked = false;
+
+  void _loadSearchFolding() {
+    if (_foldingAsked) return;
+    _foldingAsked = true;
+    unawaited(
+      ensureSearchFolding().then((_) {
+        if (mounted) _controller.searchFoldingReady();
+      }),
+    );
   }
 
   @override
@@ -176,15 +199,31 @@ class _BgmIndexWallState extends State<_BgmIndexWall> {
     BgmIndexRepository.changes.removeListener(_onIndexChanged);
     _searchTimer?.cancel();
     _search.dispose();
-    _searchFocus.dispose();
+    _searchFocus
+      ..removeListener(_onSearchFocus)
+      ..dispose();
     _filtersFocus.dispose();
     _clearAllFocus.dispose();
     _chipsFocus.dispose();
+    _scroll.dispose();
     _controller.dispose();
     super.dispose();
   }
 
-  void _keepFilter() => widget.onFilter(_controller.filter);
+  final _scroll = ScrollController();
+
+  /// The filters and the order the grid shows now: when either changes the grid lists other works, and goes back to
+  /// its top (kept where it was, the member looked at the middle of another list, or at its end past the last poster).
+  late (BgmIndexFilter, BgmIndexSort) _listed = (_controller.filter, _controller.sort);
+
+  void _keepFilter() {
+    widget.onFilter(_controller.filter);
+    final listed = (_controller.filter, _controller.sort);
+    if (listed != _listed) {
+      _listed = listed;
+      if (_scroll.hasClients && _scroll.offset > 0) _scroll.jumpTo(0);
+    }
+  }
 
   /// The index changed through the app (an undo pressed after its page closed): read again now when on top, else
   /// once shown again ([didChangeDependencies]), so that a change under several pages costs one load.
@@ -220,11 +259,13 @@ class _BgmIndexWallState extends State<_BgmIndexWall> {
   Map<String, String> _editQuery() => bgmIndexEditQuery(_controller.index?.wall.info, wallFid: page.fid);
 
   /// The editor; its link back to the wall comes back here ([BgmIndexFromWall]) rather than opening another wall.
-  Future<void> _openEditor() => context.pushNamed(
-    ScreenPaths.bgmIndexEdit,
-    queryParameters: _editQuery(),
-    extra: BgmIndexFromWall(page.fid, route: ModalRoute.of(context)),
-  );
+  Future<void> _openEditor() {
+    return context.pushNamed(
+      ScreenPaths.bgmIndexEdit,
+      queryParameters: _editQuery(),
+      extra: BgmIndexFromWall(page.fid, route: ModalRoute.of(context)),
+    );
+  }
 
   Future<void> _openWork(int sid) async {
     final c = _controller;
@@ -279,7 +320,8 @@ class _BgmIndexWallState extends State<_BgmIndexWall> {
                 child: const Icon(Icons.filter_list_outlined),
               ),
               onPressed: () async {
-                if (c.index != null) await showWallFilterSheet(context, c, labels);
+                if (c.index == null) return;
+                await showWallFilterSheet(context, c, labels);
               },
             ),
             // A phone leaves the forum's name a glyph or two beside five buttons (and the back button): the order,
@@ -430,26 +472,31 @@ class _BgmIndexWallState extends State<_BgmIndexWall> {
     return RefreshIndicator(
       onRefresh: c.load,
       child: CustomScrollView(
+        controller: _scroll,
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: ListenableBuilder(
                 listenable: _search,
-                builder: (context, _) => TextField(
-                  key: const ValueKey('bgmindex-wall-search'),
-                  controller: _search,
-                  focusNode: _searchFocus,
-                  onChanged: _onSearch,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: tr.search,
-                    prefixIcon: const Icon(Icons.search_outlined),
-                    isDense: true,
-                    border: const OutlineInputBorder(),
-                    suffixIcon: _search.text.isEmpty
-                        ? null
-                        : IconButton(tooltip: tr.clearSearch, icon: const Icon(Icons.clear), onPressed: _clearSearch),
+                // Gives its focus up when a page or a sheet opens over the wall (SearchFocusObserver): kept, it would
+                // be handed back on the way back and bring the on-screen keyboard up over the wall.
+                builder: (context, _) => PageSearchField(
+                  child: TextField(
+                    key: const ValueKey('bgmindex-wall-search'),
+                    controller: _search,
+                    focusNode: _searchFocus,
+                    onChanged: _onSearch,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: tr.search,
+                      prefixIcon: const Icon(Icons.search_outlined),
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                      suffixIcon: _search.text.isEmpty
+                          ? null
+                          : IconButton(tooltip: tr.clearSearch, icon: const Icon(Icons.clear), onPressed: _clearSearch),
+                    ),
                   ),
                 ),
               ),
@@ -532,7 +579,12 @@ class _BgmIndexWallState extends State<_BgmIndexWall> {
                 builder: (context, constraints) {
                   const spacing = 12.0;
                   final width = constraints.crossAxisExtent;
-                  final columns = ((width + spacing) / (150 + spacing)).floor().clamp(2, 12);
+                  final columns = wallColumns(
+                    width,
+                    spacing: spacing,
+                    narrow: MediaQuery.sizeOf(context).width < 600,
+                    textScale: MediaQuery.textScalerOf(context).scale(1),
+                  );
                   final itemWidth = (width - spacing * (columns - 1)) / columns;
                   return SliverGrid(
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -610,11 +662,13 @@ class _BgmIndexWallState extends State<_BgmIndexWall> {
       // Nothing read again when it closes unless the index changed (see didChangeDependencies): a look without a
       // save costs no download of the whole wall.
       onEdit: c.manage
-          ? () async => context.pushNamed(
-              ScreenPaths.bgmIndexWorkEdit,
-              pathParameters: {'sid': '${subject.id}'},
-              queryParameters: _editQuery(),
-            )
+          ? () async {
+              await context.pushNamed(
+                ScreenPaths.bgmIndexWorkEdit,
+                pathParameters: {'sid': '${subject.id}'},
+                queryParameters: _editQuery(),
+              );
+            }
           : null,
     );
   }

@@ -13,6 +13,9 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:tsdm_client/constants/url.dart';
 import 'package:tsdm_client/features/bgmindex/models/bgmindex.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_converter.dart';
+import 'package:tsdm_client/utils/chinese_display/chinese_display.dart';
+import 'package:tsdm_client/utils/local_filter.dart';
 
 /// Bangumi's meta tags that are no filter: the format, the region and the rating (app.js `TAG_SKIP`).
 const Set<String> bgmIndexTagSkip = {
@@ -354,6 +357,22 @@ final class BgmIndexWallIndex {
   final Map<int, String> _titles = {};
   Object? _titlesKey;
 
+  /// What the search compares with Traditional characters as their Simplified ones ([foldRunsForSearch]): the names
+  /// of a subject ([_hay], each name folded by itself), its title shown ([_titles]) and the thread titles ([_keys]).
+  /// Made at the first search that looks at them and not with the index, which may be built on another isolate:
+  /// the dictionary lives on the UI isolate only.
+  final Map<int, String> _foldedHay = {};
+  final Map<int, String> _foldedTitles = {};
+  final Map<int, String> _foldedKeys = {};
+
+  /// Whether the folded texts were made with the dictionary: made without it (the first letters typed before it was
+  /// read), they are made again once it is there, or a name in the other script would stay out of reach.
+  bool _foldedWithDictionary = false;
+
+  /// The search folded last, so that the works of one search fold it once.
+  String? _query;
+  String _foldedQuery = '';
+
   /// The title of [s] as the search compares it. Kept while [titleKey] (what [titleOf] depends on) stays the same; a
   /// null [titleKey] keeps nothing.
   String _normTitle(BgmIndexSubject s, String Function(BgmIndexSubject) titleOf, Object? titleKey) {
@@ -362,9 +381,65 @@ final class BgmIndexWallIndex {
     }
     if (titleKey != _titlesKey) {
       _titles.clear();
+      _foldedTitles.clear();
       _titlesKey = titleKey;
     }
     return _titles[s.id] ??= bgmIndexNorm(titleOf(s));
+  }
+
+  /// The search [q] (as [bgmIndexNorm] makes it) with Traditional characters as their Simplified ones.
+  ///
+  /// The plugin's page compares the texts as they are written, so a work Bangumi names in Simplified Chinese only
+  /// (no Taiwan name) was not found by a member who types Traditional, and the other way round. Both sides are
+  /// folded here as the app's other searches do (the lists kept on the device, the quick open box); the comparison
+  /// as written is still made first, so that whatever the plugin's page finds is found.
+  String _fold(String q) {
+    final ready = ChineseDisplay.instance.isReady(ChineseDisplayMode.simplified);
+    if (ready != _foldedWithDictionary) {
+      _foldedHay.clear();
+      _foldedTitles.clear();
+      _foldedKeys.clear();
+      _query = null;
+      _foldedWithDictionary = ready;
+    }
+    if (q != _query) {
+      _query = q;
+      _foldedQuery = foldRunsForSearch(q);
+    }
+    return _foldedQuery;
+  }
+
+  /// Whether a name of [s] or its title shown holds the search: [q] as written, or [folded].
+  bool _subjectHolds(
+    BgmIndexSubject s,
+    String Function(BgmIndexSubject) titleOf,
+    Object? titleKey,
+    String q,
+    String folded,
+  ) {
+    final hay = _hay[s.id] ??= bgmIndexNorm([s.ja, s.cn, s.tw, s.hk, s.en, s.romaji].join('|'));
+    if (hay.contains(q)) {
+      return true;
+    }
+    final title = _normTitle(s, titleOf, titleKey);
+    if (title.contains(q)) {
+      return true;
+    }
+    // Each name by itself: a Japanese name beside a Chinese one must not keep the Chinese one from being folded.
+    final foldedHay = _foldedHay[s.id] ??= [
+      for (final name in [s.ja, s.cn, s.tw, s.hk, s.en, s.romaji]) foldRunsForSearch(bgmIndexNorm(name)),
+    ].join();
+    if (foldedHay.contains(folded)) {
+      return true;
+    }
+    final foldedTitle = titleKey == null ? foldRunsForSearch(title) : _foldedTitles[s.id] ??= foldRunsForSearch(title);
+    return foldedTitle.contains(folded);
+  }
+
+  /// Whether the title of thread [t] holds the search: [q] as written, or [folded].
+  bool _threadHolds(BgmIndexThread t, String q, String folded) {
+    final key = _keys[t.tid] ?? '';
+    return key.contains(q) || (_foldedKeys[t.tid] ??= foldRunsForSearch(key)).contains(folded);
   }
 
   /// The threads of subject [sid], as the plugin ordered them.
@@ -416,10 +491,8 @@ final class BgmIndexWallIndex {
     }
     final q = query ?? bgmIndexNorm(f.query);
     if (q.isNotEmpty) {
-      final hay = _hay[s.id] ??= bgmIndexNorm([s.ja, s.cn, s.tw, s.hk, s.en, s.romaji].join('|'));
-      if (!hay.contains(q) &&
-          !_normTitle(s, titleOf, titleKey).contains(q) &&
-          !ts.any((t) => (_keys[t.tid] ?? '').contains(q))) {
+      final folded = _fold(q);
+      if (!_subjectHolds(s, titleOf, titleKey, q, folded) && !ts.any((t) => _threadHolds(t, q, folded))) {
         return null;
       }
     }
@@ -433,9 +506,10 @@ final class BgmIndexWallIndex {
       return const [];
     }
     final q = bgmIndexNorm(f.query);
+    final folded = q.isEmpty ? '' : _fold(q);
     return [
       for (final t in unsorted)
-        if (_typeShows(t, f) && (q.isEmpty || (_keys[t.tid] ?? '').contains(q))) t,
+        if (_typeShows(t, f) && (q.isEmpty || _threadHolds(t, q, folded))) t,
     ];
   }
 

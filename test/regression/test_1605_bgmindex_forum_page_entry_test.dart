@@ -1,4 +1,5 @@
-/// The forum page offers the poster wall of the Bangumi index plugin (its only entry), wired as in the app:
+/// The forum page offers the poster wall of the Bangumi index plugin in its menu (the filter row's chip: test_1720),
+/// wired as in the app:
 ///
 /// - Once the forum loaded, the plugin is asked about the forum through the account's network client; the page's menu
 ///   then has the item opening the wall, also when the answer comes after everything else on the page settled (the
@@ -54,6 +55,9 @@ import 'package:tsdm_client/widgets/list_app_bar/menu_item_id.dart';
 const _fid = 11;
 
 String get _menu => LocaleSettings.instance.currentTranslations.bgmIndex.menu;
+
+/// The wall's item in the open menu of the page (the filter row's chip has the same text).
+Finder get _menuItem => find.descendant(of: find.byType(PopupMenuItem<MenuItemId>), matching: find.text(_menu));
 
 /// Answers the index plugin with [probe] (status, body), once [gate] (when set) completes; anything else fails as
 /// offline. Records the plugin's urls.
@@ -285,7 +289,7 @@ void main() {
     expect(plugin.asked, ['${BgmIndexRepository.apiUrl}&do=list&fid=$_fid&typeid=-1&mobile=no']);
     await openMenu(tester);
     // The forum page's items have no key of their own (`customMenuItems`): the item is found by its text.
-    expect(find.text(_menu), findsOneWidget);
+    expect(_menuItem, findsOneWidget);
   });
 
   testWidgets('the answer coming once the page is settled: the menu has the item', (tester) async {
@@ -298,7 +302,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await pumpFrames(tester);
     await openMenu(tester);
-    expect(find.text(_menu), findsOneWidget);
+    expect(_menuItem, findsOneWidget);
   });
 
   testWidgets('a forum whose index is not enabled: no item', (tester) async {
@@ -306,7 +310,7 @@ void main() {
     await pumpPage(tester);
     expect(plugin.asked, hasLength(1));
     await openMenu(tester);
-    expect(find.text(_menu), findsNothing);
+    expect(_menuItem, findsNothing);
     expect(find.text('Thread 100'), findsOneWidget, reason: 'the menu is open over the loaded forum');
   });
 }

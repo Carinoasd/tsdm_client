@@ -176,12 +176,8 @@ class _CardLayout extends StatelessWidget {
           start();
           return;
         }
-        // Get the position where the tap occurred.
-        RelativeRect? position;
-        position = RelativeRect.fromRect(
-          tapPosition.globalPosition & Size.zero, // Rect from the tap position
-          Offset.zero & MediaQuery.of(context).size, // Bounding box for the menu
-        );
+        // Taken now: the menu opens at the pointer, wherever the list is when it does.
+        final position = contextMenuPosition(context, tapPosition.globalPosition);
         // Put aside for the account in use: not offered without one.
         final readLater = context.readOrNull<ReadLaterCubit>();
         final readLaterId = int.tryParse(threadID);

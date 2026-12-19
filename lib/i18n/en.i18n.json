@@ -1251,7 +1251,8 @@
       "off": "Stop new thread alerts",
       "watched": "New thread alerts on",
       "unwatched": "New thread alerts off"
-    }
+    },
+    "searchHere": "Search this forum"
   },
   "threadPage": {
     "title": "Thread",
@@ -1351,7 +1352,8 @@
       "add": "Follow",
       "remove": "Unfollow",
       "added": "Following"
-    }
+    },
+    "onlyStarter": "Only the thread author"
   },
   "topicsPage": {
     "moderators": "Moderators"
@@ -1512,7 +1514,12 @@
       "noData": "No threads found",
       "hint": "Enter a keyword or an author to search",
       "noDataHint": "Try other keywords.",
-      "noDataFiltered": "The author, forum or time filters narrow the search. Try loosening them."
+      "noDataFiltered": "The author, forum or time filters narrow the search. Try loosening them.",
+      "searched": "Searched: $what",
+      "byAuthor": "author $name",
+      "inForums": "forums: $count",
+      "everything": "all threads",
+      "editSearch": "Change the search"
     },
     "filter": {
       "forum": "Forums",
@@ -2275,7 +2282,8 @@
     "avatarBlocked": "Avatar hidden",
     "hotReply": "Recommended",
     "jumpToHotFloor": "Go to the floor",
-    "shareAndCopy": "Share and copy"
+    "shareAndCopy": "Share and copy",
+    "threadStarter": "OP"
   },
   "netdisk": {
     "extractCode": "Extract code",
@@ -5172,7 +5180,7 @@
     }
   },
   "bgmIndex": {
-    "menu": "Poster wall",
+    "menu": "Anime Index",
     "wall": {
       "title": "Anime Index",
       "forumTitle": "$forum · Anime Index",

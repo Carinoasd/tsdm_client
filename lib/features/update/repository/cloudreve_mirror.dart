@@ -1,8 +1,39 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' show Abi;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+
+/// How long GitHub is still waited for once the mirror answered with something usable, on the automatic channel.
+///
+/// GitHub is the authority whenever it answers in time; where it hangs (does not refuse, just never answers) the
+/// member would otherwise wait for its timeouts although the mirror answered at once.
+const githubGraceAfterMirror = Duration(seconds: 3);
+
+/// Whether to go with GitHub ([github]'s outcome, awaited by the caller): true when GitHub settles (an answer or a
+/// failure) before the mirror answers usably ([mirror] completes with true), when the mirror has nothing usable, or
+/// when GitHub settles within [grace] after the mirror's answer; false when GitHub is still silent then.
+///
+/// Neither future left behind surfaces as an unhandled error here: [github] gets a listener that swallows its error
+/// (the caller that goes with GitHub awaits it again and sees it), and an error of [mirror] counts as nothing usable.
+Future<bool> githubAnswersInTime({
+  required Future<Object?> github,
+  required Future<bool> mirror,
+  Duration grace = githubGraceAfterMirror,
+}) async {
+  final githubSettled = github.then((_) => true, onError: (Object _) => true);
+  final mirrorUsable = mirror.then((usable) => usable, onError: (Object _) => false);
+  if (await Future.any([githubSettled, mirrorUsable.then((_) => false)])) return true;
+  if (!await mirrorUsable) return true;
+  final graceOver = Completer<bool>();
+  final timer = Timer(grace, () => graceOver.complete(false));
+  try {
+    return await Future.any([githubSettled, graceOver.future]);
+  } finally {
+    timer.cancel();
+  }
+}
 
 /// Size and SHA-256 of a release asset as the mirror's `version.json` lists it.
 class MirroredAsset {

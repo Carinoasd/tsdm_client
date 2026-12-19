@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/routes/search_focus_observer.dart';
 import 'package:tsdm_client/utils/local_filter.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 
@@ -137,13 +138,17 @@ class ListFilterAppBar extends StatelessWidget implements PreferredSizeWidget {
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: controller.close,
         ),
-        title: TextField(
-          key: const ValueKey('list-filter-field'),
-          controller: controller.text,
-          autofocus: true,
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(hintText: tr.hint, border: InputBorder.none),
-          onChanged: controller.edited,
+        // The rows open their pages from inside their own widgets: the field gives its focus up when one opens
+        // (SearchFocusObserver), else the way back hands it the focus again and the keyboard comes up over the list.
+        title: PageSearchField(
+          child: TextField(
+            key: const ValueKey('list-filter-field'),
+            controller: controller.text,
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(hintText: tr.hint, border: InputBorder.none),
+            onChanged: controller.edited,
+          ),
         ),
         actions: [
           if (controller.text.text.isNotEmpty)

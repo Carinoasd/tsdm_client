@@ -18,6 +18,18 @@ class TapPosition {
   String toString() => 'TapPosition { globalPosition: $globalPosition, localPosition: $localPosition }';
 }
 
+/// Where a menu opened at [globalPosition] (a right click, a long press) is placed by [showMenu] from [context].
+///
+/// The point and the box are those of the overlay of the navigator [showMenu] lays the menu out in, which covers the
+/// whole window. Not `MediaQuery.of(context).size`: a pane of the two-pane layout tells its own width there
+/// (`TwoPaneLayout` narrows the media query of each pane), and the menu then opened far from the pointer, by about the
+/// width the pane lacks. The point is made local to the overlay, for an overlay that does not start at the window's
+/// corner.
+RelativeRect contextMenuPosition(BuildContext context, Offset globalPosition) {
+  final overlay = Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+  return RelativeRect.fromRect(overlay.globalToLocal(globalPosition) & Size.zero, Offset.zero & overlay.size);
+}
+
 /// Like [InkResponse], with adaptive gestures.
 ///
 /// See [onAdaptiveContextTap].

@@ -61,6 +61,7 @@ import 'package:tsdm_client/features/settings/repositories/settings_repository.d
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/routes/search_focus_observer.dart';
 import 'package:tsdm_client/shared/models/models.dart';
 import 'package:tsdm_client/shared/providers/cookie_provider/cookie_provider.dart';
 import 'package:tsdm_client/shared/providers/image_cache_provider/image_cache_provider.dart';
@@ -826,6 +827,8 @@ void main() {
       });
       Widget page(GoRouterState s) => Scaffold(body: Center(child: Text('page ${s.uri}')));
       final router = GoRouter(
+        // As the app's router: the search field gives its focus up when a card opens its page.
+        observers: [SearchFocusObserver()],
         routes: [
           GoRoute(path: '/', builder: (_, _) => home ?? const NotificationPage()),
           for (final path in [
@@ -1042,6 +1045,32 @@ void main() {
       await _settle(tester);
       expect(find.text('没有未读公共消息'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a card opened while the search field had the focus: no keyboard over the notices on the way back', (
+      tester,
+    ) async {
+      final (router, _) = await open(tester);
+      await tester.tap(find.byKey(const ValueKey('notice-search')));
+      await _settle(tester);
+      final field = find.byKey(const ValueKey('notice-search-field'));
+      await tester.enterText(field, 'carol');
+      await _settle(tester);
+      FocusNode node() =>
+          tester.widget<EditableText>(find.descendant(of: field, matching: find.byType(EditableText))).focusNode;
+      expect(node().hasFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      await tester.tap(find.text('回复 · 3 分钟前'));
+      await _settle(tester);
+      expect(router.state.uri.path, ScreenPaths.threadV1);
+      router.pop();
+      await _settle(tester);
+      expect(node().hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(tester.widget<TextField>(field).controller!.text, 'carol', reason: 'the search stays');
+      expect(find.text('Carol'), findsOneWidget);
+      expect(find.text('Dave'), findsNothing);
     });
 
     testWidgets('a tapped system notification opens the floor, or the conversation, and marks it read', (

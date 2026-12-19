@@ -15,6 +15,7 @@ import 'package:tsdm_client/features/authentication/widgets/account_reload_scope
 import 'package:tsdm_client/features/batch_rate/models/batch_rate.dart';
 import 'package:tsdm_client/features/batch_rate/utils/batch_rate_access.dart';
 import 'package:tsdm_client/features/batch_rate/view/batch_rate_confirm_page.dart';
+import 'package:tsdm_client/features/bgmindex/repository/bgmindex_repository.dart';
 import 'package:tsdm_client/features/bgmindex/widgets/wall_forum_entry.dart';
 import 'package:tsdm_client/features/blocking/utils/block_filter.dart';
 import 'package:tsdm_client/features/favorite/utils/forum_favorite_action.dart';
@@ -533,7 +534,12 @@ class _ForumPageState extends State<ForumPage> with SingleTickerProviderStateMix
     return ListAppBar(
       title: widget.title ?? state.title,
       bottom: _buildTabBar(context, state),
-      onSearch: () async => context.pushNamed(ScreenPaths.search, queryParameters: {'fid': widget.fid}),
+      searchHere: MenuCustomItem(
+        id: 'forum-search-here',
+        icon: Icons.manage_search_outlined,
+        description: context.t.forumPage.searchHere,
+        onSelected: () async => context.pushNamed(ScreenPaths.search, queryParameters: {'fid': widget.fid}),
+      ),
       onJumpPage: (pageNumber) async {
         if (!mounted) {
           return;
@@ -605,7 +611,12 @@ class _ForumPageState extends State<ForumPage> with SingleTickerProviderStateMix
           description: context.t.forumPage.copyFid(fid: widget.fid),
           onSelected: () async => copyToClipboard(context, widget.fid),
         ),
-        ?bgmIndexMenuItem(context, fid: int.tryParse(widget.fid) ?? 0, access: _bgmIndex.access),
+        ?bgmIndexMenuItem(
+          context,
+          fid: int.tryParse(widget.fid) ?? 0,
+          access: _bgmIndex.access,
+          typeId: state.filterState.filterType?.typeID,
+        ),
         if (_moderates)
           MenuCustomItem(
             icon: Icons.fact_check_outlined,
@@ -634,6 +645,12 @@ class _ForumPageState extends State<ForumPage> with SingleTickerProviderStateMix
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
+              // The poster wall of an indexed forum, before the filters: it is no filter, and the menu hides it.
+              if (_bgmIndex.access is BgmIndexAvailable)
+                BgmIndexEntryChip(
+                  fid: int.tryParse(widget.fid) ?? 0,
+                  typeId: state.filterState.filterType?.typeID,
+                ),
               // Decorative lead of the bar, every chip carries its own label.
               ExcludeSemantics(child: Icon(Icons.tune_outlined, size: 20, color: colorScheme.primary)),
               if (state.filterTypeList.isNotEmpty) const ThreadTypeChip(),

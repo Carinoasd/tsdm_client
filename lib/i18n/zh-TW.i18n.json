@@ -1251,7 +1251,8 @@
       "off": "關閉新帖提醒",
       "watched": "已開啟新帖提醒",
       "unwatched": "已關閉新帖提醒"
-    }
+    },
+    "searchHere": "搜尋本版"
   },
   "threadPage": {
     "title": "貼文",
@@ -1351,7 +1352,8 @@
       "add": "追蹤",
       "remove": "取消追蹤",
       "added": "已追蹤"
-    }
+    },
+    "onlyStarter": "只看樓主"
   },
   "topicsPage": {
     "moderators": "分區版主"
@@ -1512,7 +1514,12 @@
       "noData": "沒有找到相關貼文",
       "hint": "輸入關鍵字或作者後搜尋",
       "noDataHint": "換個關鍵字試試。",
-      "noDataFiltered": "限定了作者、版塊或時間，試試放寬限制。"
+      "noDataFiltered": "限定了作者、版塊或時間，試試放寬限制。",
+      "searched": "搜尋：$what",
+      "byAuthor": "作者 $name",
+      "inForums": "$count 個版塊",
+      "everything": "全部貼文",
+      "editSearch": "修改搜尋條件"
     },
     "filter": {
       "forum": "版塊",
@@ -2275,7 +2282,8 @@
     "avatarBlocked": "頭像已遮蔽",
     "hotReply": "推薦",
     "jumpToHotFloor": "跳到該樓",
-    "shareAndCopy": "分享與複製"
+    "shareAndCopy": "分享與複製",
+    "threadStarter": "樓主"
   },
   "netdisk": {
     "extractCode": "提取碼",
@@ -5172,7 +5180,7 @@
     }
   },
   "bgmIndex": {
-    "menu": "海報牆",
+    "menu": "番劇索引",
     "wall": {
       "title": "番劇索引",
       "forumTitle": "$forum · 番劇索引",

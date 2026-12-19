@@ -10,17 +10,60 @@ import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/shared/providers/net_client_provider/net_client_provider.dart';
 import 'package:tsdm_client/widgets/list_app_bar/list_app_bar.dart';
 
+/// Open the poster wall of forum [fid], showing only the threads of thread type [typeId] when the forum page is filtered
+/// by one (the plugin's own button on the forum page carries `typeid` the same way).
+Future<void> openBgmIndexWall(BuildContext context, {required int fid, String? typeId}) {
+  final type = int.tryParse(typeId ?? '');
+  return context.pushNamed(
+    ScreenPaths.bgmIndexWall,
+    pathParameters: {'fid': '$fid'},
+    queryParameters: {if (type != null && type > 0) 'typeid': '$type'},
+  );
+}
+
 /// The menu item of a forum page opening its poster wall: [MenuCustomItem] when the plugin answered [access] that the
 /// forum is indexed ([BgmIndexAvailable]), null for any other answer or none yet.
-MenuCustomItem? bgmIndexMenuItem(BuildContext context, {required int fid, required BgmIndexAccess? access}) =>
-    access is BgmIndexAvailable
+MenuCustomItem? bgmIndexMenuItem(
+  BuildContext context, {
+  required int fid,
+  required BgmIndexAccess? access,
+  String? typeId,
+}) => access is BgmIndexAvailable
     ? MenuCustomItem(
         id: 'bgmindex-wall',
         icon: Icons.view_module_outlined,
         description: context.t.bgmIndex.menu,
-        onSelected: () async => context.pushNamed(ScreenPaths.bgmIndexWall, pathParameters: {'fid': '$fid'}),
+        onSelected: () async => openBgmIndexWall(context, fid: fid, typeId: typeId),
       )
     : null;
+
+/// The entry of an indexed forum's poster wall at the start of the forum page's filter row, where it is seen: the
+/// page's menu holds the same entry, but far down a dozen items, where members did not find it.
+class BgmIndexEntryChip extends StatelessWidget {
+  /// Constructor.
+  const BgmIndexEntryChip({required this.fid, this.typeId, super.key});
+
+  /// The forum.
+  final int fid;
+
+  /// The thread type the forum page is filtered by, null for none.
+  final String? typeId;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return ActionChip(
+      key: const ValueKey('bgmindex-entry-chip'),
+      avatar: Icon(Icons.view_module_outlined, color: colorScheme.onSecondaryContainer),
+      label: Text(context.t.bgmIndex.menu),
+      // Told apart from the filters beside it: it leaves the page.
+      backgroundColor: colorScheme.secondaryContainer,
+      labelStyle: TextStyle(color: colorScheme.onSecondaryContainer),
+      side: BorderSide.none,
+      onPressed: () async => openBgmIndexWall(context, fid: fid, typeId: typeId),
+    );
+  }
+}
 
 /// Whether a forum page offers its poster wall: the forum's page cannot tell (the app reads the forum from the app API,
 /// which has no such button), so the plugin is asked once the page is up ([BgmIndexRepository.probe], which keeps the
