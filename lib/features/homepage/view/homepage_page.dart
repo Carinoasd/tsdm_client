@@ -12,6 +12,7 @@ import 'package:tsdm_client/features/authentication/repository/authentication_re
 import 'package:tsdm_client/features/blocking/utils/block_filter.dart';
 import 'package:tsdm_client/features/checkin/bloc/checkin_bloc.dart';
 import 'package:tsdm_client/features/checkin/widgets/checkin_button.dart';
+import 'package:tsdm_client/features/forum/widgets/frequent_forums_bar.dart';
 import 'package:tsdm_client/features/home/cubit/home_cubit.dart';
 import 'package:tsdm_client/features/homepage/bloc/homepage_bloc.dart';
 import 'package:tsdm_client/features/homepage/models/home_block.dart';
@@ -691,9 +692,22 @@ class _HomepagePageState extends State<HomepagePage> {
                     left: false,
                     top: false,
                     bottom: false,
-                    child: NotificationListener<ScrollNotification>(
-                      onNotification: _handleScrollNotification,
-                      child: AnimatedSwitcher(duration: duration200, child: body),
+                    child: Column(
+                      children: [
+                        // The forums the member pinned and visited lately, as on the forums tab: the app opens on this
+                        // page, and a member's homepage has no forum entries. Shown while the page loads or failed too,
+                        // so it does not flash in and out during a refresh. Not for a guest (no uid), whose homepage
+                        // lists the forums, nor on that guest homepage served to an account whose stored session
+                        // expired (its uid is still known): the page would list forums twice. Nothing without a record.
+                        if (frequentForumsUid(context) != null && state.status != HomepageStatus.needLogin)
+                          const FrequentForumsBar(),
+                        Expanded(
+                          child: NotificationListener<ScrollNotification>(
+                            onNotification: _handleScrollNotification,
+                            child: AnimatedSwitcher(duration: duration200, child: body),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   floatingActionButton: _buildFloatingActionButton(context, state),

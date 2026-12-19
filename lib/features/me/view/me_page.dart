@@ -467,7 +467,22 @@ class _MePageState extends State<MePage> {
     final account = _account(context);
     final loggedIn = account != null;
     return Scaffold(
-      appBar: AppBar(title: Text(context.t.mePage.title)),
+      appBar: AppBar(
+        title: Text(context.t.mePage.title),
+        actions: [
+          // The settings at hand: their row in the list below stays, but it is at the end, a screen or two of entries
+          // down, and nothing on the first screen leads there.
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: IconButton(
+              key: const ValueKey('me-settings-action'),
+              icon: const Icon(Symbols.settings_rounded),
+              tooltip: context.t.navigation.settings,
+              onPressed: () => _open(ScreenPaths.settings.path),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         left: false,
         top: false,

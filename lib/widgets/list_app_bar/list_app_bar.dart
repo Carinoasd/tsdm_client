@@ -70,7 +70,7 @@ class ListAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.title,
     this.bottom,
     this.showReverseOrderAction = false,
-    this.onSearch,
+    this.searchHere,
     this.onJumpPage,
     this.onBackToTop,
     this.onReverseOrder,
@@ -95,8 +95,10 @@ class ListAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// page shown in a pane of another page, whose back button would close that page.
   final bool automaticallyImplyLeading;
 
-  /// Callback that should navigate to global search page.
-  final FutureOr<void> Function()? onSearch;
+  /// The search limited to what the page lists (a forum: 搜索本版), at the end of the menu's first group with the
+  /// page's own actions, where it is told apart from the app wide search item, which searches the whole site. Null for
+  /// none.
+  final MenuCustomItem? searchHere;
 
   /// Jump to another page in the list.
   ///
@@ -385,6 +387,18 @@ class ListAppBar extends StatelessWidget implements PreferredSizeWidget {
                     reverseOrder ? Icons.align_vertical_bottom_outlined : Icons.align_vertical_top_outlined,
                     reverseOrder ? context.t.networkList.actionForwardOrder : context.t.networkList.actionReverseOrder,
                   ),
+                if (searchHere case final MenuCustomItem e)
+                  PopupMenuItem(
+                    key: e.id == null ? null : ValueKey('menu-item-${e.id}'),
+                    value: MenuItemId.fixed(MenuActions.searchHere),
+                    child: Row(
+                      children: [
+                        Icon(e.icon),
+                        sizedBoxPopupMenuItemIconSpacing,
+                        Flexible(child: Text(e.description)),
+                      ],
+                    ),
+                  ),
 
                 // Custom items.
                 if (customMenuItems.isNotEmpty) ...[
@@ -420,8 +434,10 @@ class ListAppBar extends StatelessWidget implements PreferredSizeWidget {
                   await onReverseOrder?.call();
                 case MenuActions.openInApp:
                   await context.pushNamed(ScreenPaths.openInApp);
+                case MenuActions.searchHere:
+                  await searchHere?.onSelected.call();
                 case MenuActions.openSearchPage:
-                  onSearch != null ? await onSearch?.call() : context.pushNamed(ScreenPaths.search);
+                  await context.pushNamed(ScreenPaths.search);
                 case MenuActions.profile:
                   await context.pushNamed(ScreenPaths.profile);
                 case MenuActions.openNoticePage:

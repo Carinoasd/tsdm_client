@@ -19,6 +19,9 @@ enum MenuActions {
   /// Only available to thread pages.
   reverseOrder,
 
+  /// Search what the page lists (a forum), see `ListAppBar.searchHere`.
+  searchHere,
+
   /* Global options */
 
   /// View contents in app.

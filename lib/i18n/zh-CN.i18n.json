@@ -1251,7 +1251,8 @@
       "off": "关闭新帖提醒",
       "watched": "已开启新帖提醒",
       "unwatched": "已关闭新帖提醒"
-    }
+    },
+    "searchHere": "搜索本版"
   },
   "threadPage": {
     "title": "帖子",
@@ -1513,7 +1514,12 @@
       "noData": "没有找到相关帖子",
       "hint": "输入关键字或作者后搜索",
       "noDataHint": "换个关键字试试。",
-      "noDataFiltered": "限定了作者、版块或时间，试试放宽限制。"
+      "noDataFiltered": "限定了作者、版块或时间，试试放宽限制。",
+      "searched": "搜索：$what",
+      "byAuthor": "作者 $name",
+      "inForums": "$count 个版块",
+      "everything": "全部帖子",
+      "editSearch": "修改搜索条件"
     },
     "filter": {
       "forum": "版块",
@@ -5174,7 +5180,7 @@
     }
   },
   "bgmIndex": {
-    "menu": "海报墙",
+    "menu": "番剧索引",
     "wall": {
       "title": "番剧索引",
       "forumTitle": "$forum · 番剧索引",
