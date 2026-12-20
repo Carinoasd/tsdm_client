@@ -992,6 +992,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.1.0"
+  gal:
+    dependency: "direct main"
+    description:
+      name: gal
+      sha256: "9351ffa766dc7c53604767f77220452566849c200b3b4bbf2832a4aaffba7294"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.0.2"
   get_it:
     dependency: "direct main"
     description:

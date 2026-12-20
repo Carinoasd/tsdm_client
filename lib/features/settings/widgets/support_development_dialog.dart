@@ -1,8 +1,10 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tsdm_client/constants/layout.dart';
 import 'package:tsdm_client/constants/url.dart';
@@ -10,6 +12,7 @@ import 'package:tsdm_client/extensions/build_context.dart';
 import 'package:tsdm_client/extensions/string.dart';
 import 'package:tsdm_client/features/authentication/repository/authentication_repository.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
+import 'package:tsdm_client/instance.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
 import 'package:tsdm_client/utils/browser_launcher.dart';
 import 'package:tsdm_client/utils/clipboard.dart';
@@ -18,6 +21,19 @@ import 'package:tsdm_client/utils/platform.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/app_surface.dart';
 import 'package:tsdm_client/widgets/cached_image/cached_image.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// The payment app the donation code is for.
+enum _DonationMethod {
+  alipay(SupportDevelopmentDialog.imagePath, 'tsdm-client-alipay.jpg'),
+  wechat(SupportDevelopmentDialog.wechatImagePath, 'tsdm-client-wechat.jpg')
+  ;
+
+  const _DonationMethod(this.imagePath, this.fileName);
+
+  final String imagePath;
+  final String fileName;
+}
 
 final _featureRequestUri = Uri.https('github.com', '/Carinoasd/tsdm_client/issues/new', {
   'template': '02_feedback.yml',
@@ -40,8 +56,45 @@ class SupportDevelopmentDialog extends StatefulWidget {
   /// The title badge given for all of [sponsorMedalUrls].
   static const sponsorTitleUrl = 'https://img.tsdm39.com/img01/title/claude.gif';
 
-  /// Original donation image, bundled so it can also be viewed offline.
+  /// Original Alipay donation image, bundled so it can also be viewed offline.
   static const imagePath = 'assets/images/alipay-donation.jpg';
+
+  /// Original WeChat Pay donation image, bundled like [imagePath].
+  static const wechatImagePath = 'assets/images/wechat-donation.jpg';
+
+  /// What the Alipay code in [imagePath] holds.
+  static const alipayCodeUrl = 'https://qr.alipay.com/fkx108737hye7gnf0p46oa6';
+
+  /// Alipay's own link that opens [alipayCodeUrl] as if scanned, so a phone needs no second device to pay.
+  static final Uri alipayAppUri = Uri.parse(
+    'alipays://platformapi/startapp?saId=10000007&qrcode=${Uri.encodeComponent(alipayCodeUrl)}',
+  );
+
+  /// Opens WeChat. WeChat takes no link to its scanner or to a payment code (`wxp://` is read inside WeChat only),
+  /// so the WeChat code goes to the photo library first and is picked from there in the scanner.
+  static final Uri wechatAppUri = Uri.parse('weixin://');
+
+  /// Hands a link to the app of its scheme; false where none took it.
+  @visibleForTesting
+  static Future<bool> Function(Uri uri) launchApp = _launchApp;
+
+  /// Saves a picture to the photo library.
+  @visibleForTesting
+  static Future<void> Function(Uint8List bytes, String name) saveToGallery = (bytes, name) =>
+      Gal.putImageBytes(bytes, name: name);
+
+  /// Whether the open-in-app buttons are shown (phones only: a desktop shows the code to a phone).
+  @visibleForTesting
+  static bool Function() showAppButtons = () => isMobile;
+
+  static Future<bool> _launchApp(Uri uri) async {
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on Object catch (e) {
+      talker.warning('launching ${uri.scheme} failed: $e');
+      return false;
+    }
+  }
 
   /// The forum announcement 「支援天使，重建经费征集」: donations to this app get its rewards too, on the same terms.
   static const forumRewardUrl = '$baseUrl/forum.php?mod=viewthread&tid=1266879';
@@ -58,6 +111,11 @@ class SupportDevelopmentDialog extends StatefulWidget {
 
 class _SupportDevelopmentDialogState extends State<SupportDevelopmentDialog> with LoggerMixin {
   bool _saving = false;
+  bool _opening = false;
+
+  /// The outcome of the open-in-app button, shown under it: a snack bar would sit under this dialog's barrier.
+  (String, AppNoticeTone)? _appNotice;
+  _DonationMethod _method = _DonationMethod.alipay;
   bool _openingRequest = false;
   bool _requestOpenFailed = false;
 
@@ -89,13 +147,13 @@ class _SupportDevelopmentDialogState extends State<SupportDevelopmentDialog> wit
       return;
     }
     final tr = context.t.aboutPage;
+    final method = _method;
     setState(() => _saving = true);
     try {
-      final asset = await rootBundle.load(SupportDevelopmentDialog.imagePath);
-      final bytes = asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes);
+      final bytes = await _bytesOf(method);
       final path = await FilePicker.platform.saveFile(
         dialogTitle: tr.saveDonationCode,
-        fileName: 'tsdm-client-alipay.jpg',
+        fileName: method.fileName,
         type: FileType.custom,
         allowedExtensions: ['jpg'],
         bytes: isDesktop ? null : bytes,
@@ -120,6 +178,114 @@ class _SupportDevelopmentDialogState extends State<SupportDevelopmentDialog> wit
       }
     }
   }
+
+  Future<Uint8List> _bytesOf(_DonationMethod method) async {
+    final asset = await rootBundle.load(method.imagePath);
+    return asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes);
+  }
+
+  Future<void> _openInAlipay() async {
+    if (_opening) {
+      return;
+    }
+    final tr = context.t.aboutPage;
+    setState(() {
+      _opening = true;
+      _appNotice = null;
+    });
+    final opened = await SupportDevelopmentDialog.launchApp(SupportDevelopmentDialog.alipayAppUri);
+    if (mounted) {
+      setState(() {
+        _opening = false;
+        _appNotice = opened ? null : (tr.alipayNotInstalled, AppNoticeTone.warning);
+      });
+    }
+  }
+
+  /// Save the WeChat code to the photo library, then open WeChat to pick it in the scanner.
+  Future<void> _saveAndOpenWechat() async {
+    if (_opening) {
+      return;
+    }
+    final tr = context.t.aboutPage;
+    setState(() {
+      _opening = true;
+      _appNotice = null;
+    });
+    try {
+      await SupportDevelopmentDialog.saveToGallery(
+        await _bytesOf(_DonationMethod.wechat),
+        'tsdm-client-wechat',
+      );
+    } on Object catch (e, st) {
+      if (e is GalException && e.type == GalExceptionType.permissionDenied) {
+        warning('no photo library permission for the WeChat code');
+      } else {
+        handleRaw(e, st);
+      }
+      if (mounted) {
+        setState(() {
+          _opening = false;
+          _appNotice = (
+            e is GalException && e.type == GalExceptionType.permissionDenied
+                ? tr.galleryPermissionDenied
+                : tr.donationCodeSaveFailed,
+            AppNoticeTone.error,
+          );
+        });
+      }
+      return;
+    }
+    final opened = await SupportDevelopmentDialog.launchApp(SupportDevelopmentDialog.wechatAppUri);
+    if (mounted) {
+      setState(() {
+        _opening = false;
+        _appNotice = opened ? (tr.wechatCodeSaved, AppNoticeTone.info) : (tr.wechatNotInstalled, AppNoticeTone.warning);
+      });
+    }
+  }
+
+  Future<void> _enlarge() async {
+    final tr = context.t.aboutPage;
+    final method = _method;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => Dialog.fullscreen(
+        backgroundColor: Colors.white,
+        child: GestureDetector(
+          key: const ValueKey('donation-code-enlarged'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.of(context).pop(),
+          child: SafeArea(
+            child: Stack(
+              children: [
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Image.asset(method.imagePath, semanticLabel: _labelOf(tr, method)),
+                  ),
+                ),
+                PositionedDirectional(
+                  top: 4,
+                  end: 4,
+                  child: IconButton(
+                    icon: const Icon(Icons.close, color: Colors.black87),
+                    tooltip: context.t.general.close,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _labelOf(TranslationsAboutPageEn tr, _DonationMethod method) => switch (method) {
+    _DonationMethod.alipay => tr.donationCodeLabel,
+    _DonationMethod.wechat => tr.wechatDonationCodeLabel,
+  };
 
   /// Open the reward announcement in the app's thread page, in place of this dialog: a dialog left under the thread
   /// would keep its modal barrier (holding back notification taps) while the thread is read.
@@ -366,6 +532,22 @@ class _SupportDevelopmentDialogState extends State<SupportDevelopmentDialog> wit
             _buildForumReward(context),
             const SizedBox(height: 16),
             AppSectionHeader(tr.donationTitle, icon: Icons.qr_code_2_outlined),
+            SegmentedButton<_DonationMethod>(
+              key: const ValueKey('donation-method'),
+              segments: [
+                ButtonSegment(value: _DonationMethod.alipay, label: Text(tr.donationMethodAlipay)),
+                ButtonSegment(value: _DonationMethod.wechat, label: Text(tr.donationMethodWechat)),
+              ],
+              selected: {_method},
+              showSelectedIcon: false,
+              onSelectionChanged: _saving
+                  ? null
+                  : (v) => setState(() {
+                      _method = v.single;
+                      _appNotice = null;
+                    }),
+            ),
+            const SizedBox(height: 12),
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 280),
@@ -377,16 +559,54 @@ class _SupportDevelopmentDialogState extends State<SupportDevelopmentDialog> wit
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(8),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.asset(SupportDevelopmentDialog.imagePath, semanticLabel: tr.donationCodeLabel),
+                    child: Tooltip(
+                      message: tr.enlargeDonationCode,
+                      child: InkWell(
+                        onTap: _enlarge,
+                        borderRadius: BorderRadius.circular(8),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.asset(
+                            _method.imagePath,
+                            key: ValueKey('donation-code-${_method.name}'),
+                            semanticLabel: _labelOf(tr, _method),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
+            if (SupportDevelopmentDialog.showAppButtons()) ...[
+              const SizedBox(height: 12),
+              FilledButton.tonalIcon(
+                key: ValueKey('donation-open-${_method.name}'),
+                onPressed: _opening
+                    ? null
+                    : switch (_method) {
+                        _DonationMethod.alipay => _openInAlipay,
+                        _DonationMethod.wechat => _saveAndOpenWechat,
+                      },
+                icon: const Icon(Icons.open_in_new),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(switch (_method) {
+                    _DonationMethod.alipay => tr.openInAlipay,
+                    _DonationMethod.wechat => tr.saveAndOpenWechat,
+                  }, maxLines: 1),
+                ),
+              ),
+              if (_appNotice case (final message, final tone)) ...[
+                const SizedBox(height: 8),
+                AppNoticeBanner(key: const ValueKey('donation-open-notice'), message: message, tone: tone),
+              ],
+            ],
             const SizedBox(height: 12),
-            Text(tr.donationInstructions, style: mutedStyle),
+            Text(switch (_method) {
+              _DonationMethod.alipay => tr.donationInstructions,
+              _DonationMethod.wechat => tr.wechatDonationInstructions,
+            }, style: mutedStyle),
           ],
         ),
       ),

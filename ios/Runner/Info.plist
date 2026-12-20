@@ -37,6 +37,8 @@
 	</array>
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save the donation QR code to your photo library.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo to attach to a post.</string>
 	<key>LSRequiresIPhoneOS</key>
