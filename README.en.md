@@ -16,14 +16,14 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## Latest update: 1.69.0 (2026-12-19)
+## Latest update: 1.70.0 (2026-12-21)
 
-- Bangumi Index poster wall: browse resource threads by work in forums that have the index enabled, with filters, search and sorting.
-- Work pages list every thread of the work, its seasons and related music.
-- Editors can fix the index inside the app, and undo their changes.
-- Android build number 190 installs over earlier releases and test builds.
+- Music Index: browse the music wall and release, artist and work pages in forums that have the index enabled; editors can fix the index inside the app.
+- "Thread author only" on thread pages; the forum filter bar now links to the Bangumi Index and the Music Index.
+- Fixed the keyboard popping up after leaving search results, `&amp;` in titles, and more.
+- Android build number 191 installs over earlier releases and test builds.
 
-[Download 1.69.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.69.0) · [Full changelog](./CHANGELOG.md)
+[Download 1.70.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.70.0) · [Full changelog](./CHANGELOG.md)
 
 ## What it is
 

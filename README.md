@@ -16,14 +16,14 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## 最新更新：1.69.0（2026-12-19）
+## 最新更新：1.70.0（2026-12-21）
 
-- 番剧索引海报墙：在开启番剧索引的版块按作品浏览资源帖，可筛选、搜索、排序。
-- 作品页列出该作品的全部帖子、季度与相关音乐。
-- 有编辑权限时可在 App 内修正索引，改动可撤销。
-- Android 构建编号为 190，可直接覆盖之前的正式版与测试版。
+- 音乐索引：在开启音乐索引的版块浏览音乐墙与发行、艺人、作品详情，有编辑权限时可在 App 内修正。
+- 帖子页可「只看楼主」；版块页帖子筛选列加入番剧索引与音乐索引入口。
+- 修复搜索返回后键盘弹出、标题显示 `&amp;` 等问题。
+- Android 构建编号为 191，可直接覆盖之前的正式版与测试版。
 
-[下载 1.69.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.69.0) · [完整更新日志](./CHANGELOG.md)
+[下载 1.70.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.70.0) · [完整更新日志](./CHANGELOG.md)
 
 ## 这是什么
 
