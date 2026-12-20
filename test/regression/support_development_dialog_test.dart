@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gal/gal.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:tsdm_client/features/settings/widgets/support_development_dialog.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
@@ -53,6 +54,7 @@ void main() {
   late _Picker picker;
   setUpAll(() => talker = TalkerFlutter.init(settings: TalkerSettings(enabled: false)));
   setUp(() {
+    SupportDevelopmentDialog.showAppButtons = () => false;
     getIt
       ..registerFactory<CookieProvider>(CookieProvider.buildEmpty, instanceName: ServiceKeys.empty)
       ..registerSingleton<ImageCacheProvider>(
@@ -210,6 +212,137 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   }, skip: !(Platform.isWindows || Platform.isLinux || Platform.isMacOS));
+
+  testWidgets('WeChat Pay shows its own code and instructions, and saving exports that image', (tester) async {
+    final directory = Directory.systemTemp.createTempSync('tsdm-donation-test-');
+    addTearDown(() => directory.delete(recursive: true));
+    picker.path = '${directory.path}/donation.jpg';
+    await open(tester, locale: AppLocale.zhCn);
+    expect(find.byKey(const ValueKey('donation-code-alipay')), findsOneWidget);
+    final wechat = find.text(t.aboutPage.donationMethodWechat);
+    await tester.ensureVisible(wechat);
+    await tester.tap(wechat);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('donation-code-wechat')), findsOneWidget);
+    expect(find.byKey(const ValueKey('donation-code-alipay')), findsNothing);
+    expect(find.text(t.aboutPage.wechatDonationInstructions), findsOneWidget);
+    expect(find.text(t.aboutPage.donationInstructions), findsNothing);
+    expect(find.byType(Image), findsOneWidget);
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      final save = tester.widget<TextButton>(find.widgetWithText(TextButton, t.aboutPage.saveDonationCode));
+      await tester.runAsync(() => (save.onPressed! as Future<void> Function())());
+      await tester.pumpAndSettle();
+      final original = await rootBundle.load(SupportDevelopmentDialog.wechatImagePath);
+      expect(
+        File(picker.path!).readAsBytesSync(),
+        original.buffer.asUint8List(original.offsetInBytes, original.lengthInBytes),
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  group('open in the payment app', () {
+    final launched = <Uri>[];
+    final saved = <String>[];
+    var launchResult = true;
+    Exception? saveError;
+    setUp(() {
+      launched.clear();
+      saved.clear();
+      launchResult = true;
+      saveError = null;
+      SupportDevelopmentDialog.showAppButtons = () => true;
+      SupportDevelopmentDialog.launchApp = (uri) async {
+        launched.add(uri);
+        return launchResult;
+      };
+      SupportDevelopmentDialog.saveToGallery = (bytes, name) async {
+        if (saveError != null) throw saveError!;
+        saved.add(name);
+      };
+    });
+    tearDown(() {
+      SupportDevelopmentDialog.showAppButtons = () => false;
+    });
+
+    Future<void> pickWechat(WidgetTester tester) async {
+      final wechat = find.text(t.aboutPage.donationMethodWechat);
+      await tester.ensureVisible(wechat);
+      await tester.tap(wechat);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapOpen(WidgetTester tester, String method) async {
+      final button = find.byKey(ValueKey('donation-open-$method'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Alipay opens its own link holding the code', (tester) async {
+      await open(tester, locale: AppLocale.zhTw);
+      await tapOpen(tester, 'alipay');
+      expect(launched.single.scheme, 'alipays');
+      expect(launched.single.queryParameters['qrcode'], SupportDevelopmentDialog.alipayCodeUrl);
+      expect(find.text(t.aboutPage.alipayNotInstalled), findsNothing);
+      launchResult = false;
+      await tapOpen(tester, 'alipay');
+      expect(find.text(t.aboutPage.alipayNotInstalled), findsOneWidget);
+      // Shown in the dialog, not in a snack bar under its barrier.
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byKey(const ValueKey('donation-open-notice')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('WeChat saves the code to the photo library first, then opens WeChat', (tester) async {
+      await open(tester, locale: AppLocale.zhTw);
+      await pickWechat(tester);
+      await tapOpen(tester, 'wechat');
+      expect(saved, ['tsdm-client-wechat']);
+      expect(launched.single.scheme, 'weixin');
+      expect(find.text(t.aboutPage.wechatCodeSaved), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('WeChat missing still keeps the saved code, and a refused library opens nothing', (tester) async {
+      await open(tester, locale: AppLocale.zhTw);
+      await pickWechat(tester);
+      launchResult = false;
+      await tapOpen(tester, 'wechat');
+      expect(find.text(t.aboutPage.wechatNotInstalled), findsOneWidget);
+
+      launched.clear();
+      saveError = GalException(
+        type: GalExceptionType.permissionDenied,
+        platformException: PlatformException(code: 'PERMISSION_DENIED'),
+        stackTrace: StackTrace.empty,
+      );
+      await tapOpen(tester, 'wechat');
+      expect(launched, isEmpty);
+      expect(find.text(t.aboutPage.galleryPermissionDenied), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('desktop shows no open-in-app button', (tester) async {
+    await open(tester);
+    expect(find.byKey(const ValueKey('donation-open-alipay')), findsNothing);
+  });
+
+  testWidgets('tapping the code shows it full screen on white, and a tap closes it', (tester) async {
+    await open(tester);
+    final code = find.byKey(const ValueKey('donation-code-alipay'));
+    await tester.ensureVisible(code);
+    await tester.tap(code);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('donation-code-enlarged')), findsOneWidget);
+    expect(tester.widget<Dialog>(find.byType(Dialog).last).backgroundColor, Colors.white);
+    await tester.tap(find.byKey(const ValueKey('donation-code-enlarged')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('donation-code-enlarged')), findsNothing);
+    expect(find.byType(SupportDevelopmentDialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('cancel and save error leave the dialog usable for a retry', (tester) async {
     await open(tester);
