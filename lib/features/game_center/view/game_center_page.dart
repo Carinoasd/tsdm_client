@@ -175,6 +175,7 @@ class _GameCenterPageState extends State<GameCenterPage> {
                   suffixIcon: state.searchQuery.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Symbols.close_rounded),
+                          tooltip: MaterialLocalizations.of(context).cancelButtonLabel,
                           onPressed: () {
                             _searchController.clear();
                             _cubit.setSearchQuery('');
