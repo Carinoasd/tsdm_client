@@ -16,14 +16,14 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## 最新更新：1.70.0（2026-12-21）
+## 最新更新：1.71.0（2026-12-29）
 
-- 音樂索引：在開啟音樂索引的版塊瀏覽音樂牆與發行、藝人、作品詳情，有編輯權限時可在 App 內修正。
-- 帖子頁可「只看樓主」；版塊頁帖子篩選列加入番劇索引與音樂索引入口。
-- 修正搜尋返回後鍵盤跳出、標題顯示 `&amp;` 等問題。
-- Android 建置編號為 191，可直接覆蓋之前的正式版與測試版。
+- 遊戲中心：在 App 內瀏覽、搜尋、收藏論壇的小遊戲，並直接開始玩。
+- 遊戲排行榜：查看日榜、週榜、總榜與往期排名，也可以挑戰上榜紀錄。
+- 首頁輪播圖與其他卡片對齊，圖片完整顯示。
+- Android 建置編號為 192，可直接覆蓋之前的正式版與測試版。
 
-[下載 1.70.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.70.0) · [完整更新日誌](./CHANGELOG.md)
+[下載 1.71.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.71.0) · [完整更新日誌](./CHANGELOG.md)
 
 ## 這是什麼
 

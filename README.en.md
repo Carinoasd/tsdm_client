@@ -16,14 +16,14 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## Latest update: 1.70.0 (2026-12-21)
+## Latest update: 1.71.0 (2026-12-29)
 
-- Music Index: browse the music wall and release, artist and work pages in forums that have the index enabled; editors can fix the index inside the app.
-- "Thread author only" on thread pages; the forum filter bar now links to the Bangumi Index and the Music Index.
-- Fixed the keyboard popping up after leaving search results, `&amp;` in titles, and more.
-- Android build number 191 installs over earlier releases and test builds.
+- Game Center: browse, search, favorite and play the forum's mini games inside the app.
+- Leaderboards: daily, weekly, all-time and past rankings, with ghost challenges against ranked runs.
+- The home banner lines up with the other cards and shows whole images.
+- Android build number 192 installs over earlier releases and test builds.
 
-[Download 1.70.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.70.0) · [Full changelog](./CHANGELOG.md)
+[Download 1.71.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.71.0) · [Full changelog](./CHANGELOG.md)
 
 ## What it is
 
