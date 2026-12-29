@@ -58,6 +58,9 @@ import 'package:tsdm_client/features/forum/view/forum_group_page.dart';
 import 'package:tsdm_client/features/forum/view/forum_page.dart';
 import 'package:tsdm_client/features/forum_watch/view/forum_watch_page.dart';
 import 'package:tsdm_client/features/friend/view/friend_page.dart';
+import 'package:tsdm_client/features/game_center/view/game_center_page.dart';
+import 'package:tsdm_client/features/game_center/view/game_play_page.dart';
+import 'package:tsdm_client/features/game_center/view/game_rank_page.dart';
 import 'package:tsdm_client/features/home/view/home_page.dart';
 import 'package:tsdm_client/features/home/widgets/widgets.dart';
 import 'package:tsdm_client/features/homepage/view/homepage_page.dart';
@@ -594,6 +597,29 @@ final List<RouteBase> _appRoutes = [
   AppRoute(
     path: ScreenPaths.pokemonEquipment,
     builder: (state) => PokemonEquipmentPage(pokemon: state.extra! as Pokemon),
+  ),
+  AppRoute(
+    path: ScreenPaths.gameCenter,
+    builder: (state) => GameCenterPage(initialCat: state.uri.queryParameters['cat'] ?? ''),
+  ),
+  AppRoute(
+    path: ScreenPaths.gameCenterRank,
+    builder: (state) => GameRankPage(
+      gameKey: state.uri.queryParameters['game'] ?? '',
+      gameTitle: state.uri.queryParameters['title'],
+      initialPeriod: state.uri.queryParameters['period'],
+      initialPkey: state.uri.queryParameters['pkey'],
+    ),
+  ),
+  AppRoute(
+    path: ScreenPaths.gameCenterPlay,
+    builder: (state) => GamePlayPage(
+      gameKey: state.uri.queryParameters['game'] ?? '',
+      gameTitle: state.uri.queryParameters['title'],
+      mode: state.uri.queryParameters['mode'],
+      ghostId: state.uri.queryParameters['ghost'],
+      roomCode: state.uri.queryParameters['room'],
+    ),
   ),
   AppRoute(path: ScreenPaths.editUserProfile, builder: (_) => const EditUserProfilePage()),
   AppRoute(path: ScreenPaths.editSignature, builder: (_) => const EditSignaturePage()),
