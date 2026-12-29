@@ -176,14 +176,15 @@ class _GamePlayPageState extends State<GamePlayPage> {
       }
       if (mod == 'rank') {
         final game = uri.queryParameters['game'];
+        String? nonEmpty(String? v) => (v != null && v.isNotEmpty) ? v : null;
         if (game != null && isValidGameKey(game) && mounted) {
           unawaited(
             context.pushNamed(
               ScreenPaths.gameCenterRank,
               queryParameters: {
                 'game': game,
-                if (uri.queryParameters['period'] case final period? when period.isNotEmpty) 'period': period,
-                if (uri.queryParameters['pkey'] case final pkey? when pkey.isNotEmpty) 'pkey': pkey,
+                'period': ?nonEmpty(uri.queryParameters['period']),
+                'pkey': ?nonEmpty(uri.queryParameters['pkey']),
               },
             ),
           );

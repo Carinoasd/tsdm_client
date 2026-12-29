@@ -125,6 +125,7 @@ extension ParseUrl on String {
     // The game center plugin: `plugin.php?id=gamecenter` opens the native lobby, `&mod=rank&game=…` opens the native
     // leaderboard, and `&mod=play&game=…` opens the clean embedded player (keeping mode, ghost, and room parameters).
     if (uri.isForumScript('plugin.php') && queryParameters['id'] == 'gamecenter' && queryParameters['op'] == null) {
+      String? nonEmpty(String? v) => (v != null && v.isNotEmpty) ? v : null;
       final game = queryParameters['game'];
       final validGame = game != null && RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(game);
       if (mod == 'rank' && validGame) {
@@ -132,8 +133,8 @@ extension ParseUrl on String {
           ScreenPaths.gameCenterRank,
           queryParameters: {
             'game': game,
-            if (queryParameters['period'] case final period? when period.isNotEmpty) 'period': period,
-            if (queryParameters['pkey'] case final pkey? when pkey.isNotEmpty) 'pkey': pkey,
+            'period': ?nonEmpty(queryParameters['period']),
+            'pkey': ?nonEmpty(queryParameters['pkey']),
           },
         );
       }
@@ -142,9 +143,9 @@ extension ParseUrl on String {
           ScreenPaths.gameCenterPlay,
           queryParameters: {
             'game': game,
-            if (queryParameters['mode'] case final mode? when mode.isNotEmpty) 'mode': mode,
-            if (queryParameters['ghost'] case final ghost? when ghost.isNotEmpty) 'ghost': ghost,
-            if (queryParameters['room'] case final room? when room.isNotEmpty) 'room': room,
+            'mode': ?nonEmpty(queryParameters['mode']),
+            'ghost': ?nonEmpty(queryParameters['ghost']),
+            'room': ?nonEmpty(queryParameters['room']),
           },
         );
       }
