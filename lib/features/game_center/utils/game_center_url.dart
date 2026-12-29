@@ -1,4 +1,6 @@
 import 'package:tsdm_client/constants/url.dart';
+import 'package:tsdm_client/extensions/uri.dart';
+import 'package:tsdm_client/features/in_app_browser/utils/link_routing.dart';
 
 /// Base URL of the forum's game center plugin (`plugin.php?id=gamecenter`).
 const gameCenterBaseUrl = '$baseUrl/plugin.php?id=gamecenter';
@@ -79,6 +81,36 @@ bool isGameCenterUri(Uri uri) {
     return false;
   }
   return uri.queryParameters['id'] == 'gamecenter';
+}
+
+/// What the embedded player does with a main-frame navigation that is not one of the game center's own pages.
+enum GamePlayNavigation {
+  /// Load it in the player.
+  stay,
+
+  /// A forum page the app has a screen for: open that screen.
+  openInApp,
+
+  /// A web page of another site: the external browser, the player has no address bar to tell the site.
+  openExternal,
+
+  /// A link of another app (`intent:`, `weixin:`...): not opened from a game.
+  block,
+}
+
+/// What the player does with [uri], followed in its main frame. [initial] is the navigation of the game page itself,
+/// before it has loaded (its redirects too): a forum page is then loaded even when the app has a screen for it.
+GamePlayNavigation gamePlayNavigationOf(Uri uri, {bool initial = false}) {
+  switch (browserNavigationOf(uri, mainFrame: true, initial: initial)) {
+    case BrowserNavigationExternal():
+      return GamePlayNavigation.block;
+    case BrowserNavigationOpenInApp():
+      return GamePlayNavigation.openInApp;
+    case BrowserNavigationAllow():
+      return isInAppBrowserUrl(uri) && !uri.isForumOrRelative
+          ? GamePlayNavigation.openExternal
+          : GamePlayNavigation.stay;
+  }
 }
 
 /// CSS injected into the embedded game player to hide Discuz forum chrome and keep the game stage clean and responsive.

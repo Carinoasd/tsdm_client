@@ -79,9 +79,9 @@ const _sampleRankHtml = '''
     <ol class="gc-rank">
       <li>
         <span class="gc-no gc-no1">1</span>
-        <a href="home.php?mod=space&amp;uid=2196738" class="gc-who">
-          <img src="./data/avatar/002/19/67/38_avatar_small.jpg" alt="">
-          <span>安居井中之人</span>
+        <a href="home.php?mod=space&amp;uid=1445" class="gc-who">
+          <img src="./data/avatar/000/00/14/45_avatar_small.jpg" alt="">
+          <span>Nym109</span>
         </a>
         <span class="gc-time">2026-10-26 22:28</span>
         <b class="gc-sc">6020</b>
@@ -93,6 +93,19 @@ const _sampleRankHtml = '''
 ''';
 
 void main() {
+  test('the player keeps forum pages, and lets no other site or app take its place', () {
+    GamePlayNavigation of(String url, {bool initial = false}) => gamePlayNavigationOf(Uri.parse(url), initial: initial);
+
+    expect(of('$baseUrl/plugin.php?id=gamecenter&op=score'), GamePlayNavigation.stay);
+    expect(of('$baseUrl/forum.php?mod=viewthread&tid=1'), GamePlayNavigation.openInApp);
+    expect(of('$baseUrl/forum.php?mod=viewthread&tid=1', initial: true), GamePlayNavigation.stay);
+    expect(of('https://example.com/'), GamePlayNavigation.openExternal);
+    expect(of('https://example.com/', initial: true), GamePlayNavigation.openExternal);
+    expect(of('http://example.com/plugin.php?id=gamecenter'), GamePlayNavigation.openExternal);
+    expect(of('intent://x#Intent;end'), GamePlayNavigation.block);
+    expect(of('weixin://dl/scan'), GamePlayNavigation.block);
+  });
+
   group('Game center HTML parsers', () {
     test('parseGameCenterLobby parses categories, games, facts, and guest state', () {
       final data = parseGameCenterLobby(parseHtmlDocument(_sampleLobbyHtml));
@@ -132,9 +145,9 @@ void main() {
 
       final entry = data.entries.first;
       expect(entry.rank, 1);
-      expect(entry.uid, '2196738');
-      expect(entry.username, '安居井中之人');
-      expect(entry.avatarUrl, '$baseUrl/data/avatar/002/19/67/38_avatar_small.jpg');
+      expect(entry.uid, '1445');
+      expect(entry.username, 'Nym109');
+      expect(entry.avatarUrl, '$baseUrl/data/avatar/000/00/14/45_avatar_small.jpg');
       expect(entry.score, '6020');
       expect(entry.ghostId, '10');
     });

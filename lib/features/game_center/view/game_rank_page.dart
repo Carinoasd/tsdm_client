@@ -12,6 +12,7 @@ import 'package:tsdm_client/features/game_center/utils/game_center_url.dart';
 import 'package:tsdm_client/features/game_center/widgets/game_icon.dart';
 import 'package:tsdm_client/i18n/strings.g.dart';
 import 'package:tsdm_client/routes/screen_paths.dart';
+import 'package:tsdm_client/themes/app_themes.dart';
 import 'package:tsdm_client/utils/browser_launcher.dart';
 import 'package:tsdm_client/utils/show_toast.dart';
 import 'package:tsdm_client/widgets/network_indicator_image.dart';
@@ -181,7 +182,7 @@ class _GameRankPageState extends State<GameRankPage> {
                   Expanded(
                     child: Text(
                       data.title.isNotEmpty ? data.title : widget.gameKey,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ),
                   FilledButton.tonalIcon(
@@ -219,6 +220,7 @@ class _GameRankPageState extends State<GameRankPage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: DropdownButtonFormField<String>(
+                style: AppTheme.dropdownStyle(context),
                 initialValue: data.selectedPkey ?? data.pkeyOptions.first.value,
                 isExpanded: true,
                 decoration: InputDecoration(

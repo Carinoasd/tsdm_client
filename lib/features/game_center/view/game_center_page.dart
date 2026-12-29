@@ -423,7 +423,7 @@ class _GameCard extends StatelessWidget {
                           game.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         if (game.meta.isNotEmpty) ...[
                           const SizedBox(height: 2),

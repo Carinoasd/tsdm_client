@@ -72,6 +72,9 @@ class _GamePlayPageState extends State<GamePlayPage> {
   bool? _webViewAvailable;
   bool _confirmingExit = false;
 
+  /// The game page has not loaded yet: its redirects stay in the player.
+  bool _initialPending = true;
+
   late final String _cleanScript = buildGameCenterCleanScript();
 
   @override
@@ -198,15 +201,26 @@ class _GamePlayPageState extends State<GamePlayPage> {
       return NavigationActionPolicy.CANCEL;
     }
 
-    // Route user profile or other recognized forum links natively.
-    if (uri.path.endsWith('home.php') && uri.queryParameters['mod'] == 'space') {
-      if (mounted) {
-        unawaited(context.dispatchAsUrl('$uri'));
-      }
-      return NavigationActionPolicy.CANCEL;
+    switch (gamePlayNavigationOf(uri, initial: _initialPending)) {
+      case GamePlayNavigation.stay:
+        return NavigationActionPolicy.ALLOW;
+      case GamePlayNavigation.openInApp:
+        if (mounted) {
+          unawaited(context.dispatchAsUrl('$uri'));
+        }
+      case GamePlayNavigation.openExternal:
+        // Only when the user followed the link: a game must not open the browser on its own.
+        final byUser = userStartedNavigation(
+          hasGesture: action.hasGesture,
+          linkActivated: action.navigationType == NavigationType.LINK_ACTIVATED,
+        );
+        if (byUser) {
+          unawaited(_openExternal(uri));
+        }
+      case GamePlayNavigation.block:
+        break;
     }
-
-    return NavigationActionPolicy.ALLOW;
+    return NavigationActionPolicy.CANCEL;
   }
 
   Future<void> _setImmersive(bool value) async {
@@ -230,8 +244,8 @@ class _GamePlayPageState extends State<GamePlayPage> {
     );
   }
 
-  Future<void> _openExternal() async {
-    final launched = await openInExternalBrowser(_currentUrl);
+  Future<void> _openExternal(Uri uri) async {
+    final launched = await openInExternalBrowser(uri);
     if (!launched && mounted) {
       showSnackBar(context: context, message: context.t.openInAppPage.browserLaunchFailed, clearPrevious: true);
     }
@@ -336,7 +350,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
                         ShareParams(text: '$_currentUrl', subject: title),
                       ),
                       _GamePlayMenuAction.copyLink => copyToClipboard(context, '$_currentUrl'),
-                      _GamePlayMenuAction.openExternal => _openExternal(),
+                      _GamePlayMenuAction.openExternal => _openExternal(_currentUrl),
                     },
                   ),
                 ],
@@ -372,7 +386,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
               Text(tr.unsupportedWebView, textAlign: TextAlign.center),
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: () => unawaited(_openExternal()),
+                onPressed: () => unawaited(_openExternal(_currentUrl)),
                 icon: const Icon(Symbols.open_in_browser_rounded),
                 label: Text(tr.openExternal),
               ),
@@ -405,10 +419,16 @@ class _GamePlayPageState extends State<GamePlayPage> {
             }
           },
           onLoadStop: (controller, url) async {
+            _initialPending = false;
             if (url != null && mounted) {
               setState(() => _currentUrl = url.uriValue);
             }
             await controller.evaluateJavascript(source: _cleanScript);
+          },
+          onReceivedError: (_, request, _) {
+            if (request.isForMainFrame ?? false) {
+              _initialPending = false;
+            }
           },
           onEnterFullscreen: (_) => unawaited(_setImmersive(true)),
           onExitFullscreen: (_) => unawaited(_setImmersive(false)),
