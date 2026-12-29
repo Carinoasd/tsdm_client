@@ -5888,5 +5888,38 @@
       "movedSome": "${n} thread(s) are in boards you do not edit and stay with this release",
       "reloadFailed": "Could not read the release again, so what shows may be out of date"
     }
+  },
+  "gameCenter": {
+    "title": "Game center",
+    "refresh": "Refresh",
+    "retry": "Retry",
+    "reload": "Reload",
+    "openExternal": "Open in browser",
+    "copyLink": "Copy link",
+    "shareLink": "Share link",
+    "loadFailed": "Failed to load game center",
+    "searchHint": "Search games…",
+    "favorites": "Favorites",
+    "addFavorite": "Add to favorites",
+    "removeFavorite": "Remove from favorites",
+    "recentPlayed": "Recently played",
+    "emptyGames": "No matching games",
+    "guestHint": "Playing as a guest. Sign in to record scores and join leaderboards.",
+    "loginNow": "Sign in",
+    "play": "Play",
+    "dailyChallenge": "Daily",
+    "leaderboard": "Leaderboard",
+    "historyPeriod": "Period",
+    "emptyRank": "No scores recorded yet",
+    "ghostChallenge": "Challenge this ghost record",
+    "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit fullscreen",
+    "landscapeMode": "Landscape",
+    "portraitMode": "Portrait",
+    "exitConfirmTitle": "Leave game?",
+    "exitConfirmBody": "Unsaved progress in the current round may be lost.",
+    "stay": "Keep playing",
+    "exit": "Leave",
+    "unsupportedWebView": "Embedded game view is not available on this platform. Open the game in your external browser to play."
   }
 }

@@ -361,8 +361,14 @@ class _MePageState extends State<MePage> {
               ? _open(ScreenPaths.backgroundShop)
               : unawaited(_openPluginPage('$baseUrl/plugin.php?id=background:memcp')),
         ),
+      if (!TsdmAppApi.sitePluginOff('gamecenter'))
+        (
+          key: const ValueKey('me-plugin-gamecenter'),
+          icon: Symbols.sports_esports_rounded,
+          label: t.mePage.entries.gameCenter,
+          onTap: () => _open(ScreenPaths.gameCenter),
+        ),
       for (final (id, page, icon, label, needLogin) in [
-        ('gamecenter', 'gamecenter', Symbols.sports_esports_rounded, t.mePage.entries.gameCenter, false),
         ('tsdm_court', 'tsdm_court:court', Symbols.gavel_rounded, t.mePage.entries.court, true),
         ('tsdmcp', 'tsdmcp', Symbols.favorite_rounded, t.mePage.entries.cpSystem, true),
         ('np_cliworkdz', 'np_cliworkdz:work', Symbols.work_rounded, t.mePage.entries.partTimeJob, true),

@@ -5888,5 +5888,38 @@
       "movedSome": "還有 ${n} 帖在你不能編輯的版塊，仍關聯這個發行",
       "reloadFailed": "無法重新讀取發行，顯示的內容可能不是最新的"
     }
+  },
+  "gameCenter": {
+    "title": "遊戲中心",
+    "refresh": "重新整理",
+    "retry": "重試",
+    "reload": "重新載入",
+    "openExternal": "在瀏覽器中開啟",
+    "copyLink": "複製連結",
+    "shareLink": "分享連結",
+    "loadFailed": "載入遊戲中心失敗",
+    "searchHint": "搜尋遊戲…",
+    "favorites": "收藏遊戲",
+    "addFavorite": "收藏",
+    "removeFavorite": "取消收藏",
+    "recentPlayed": "最近玩過",
+    "emptyGames": "沒有找到符合的遊戲",
+    "guestHint": "目前為試玩模式，登入後成績才會記錄並參與排行。",
+    "loginNow": "去登入",
+    "play": "開始遊戲",
+    "dailyChallenge": "每日挑戰",
+    "leaderboard": "排行榜",
+    "historyPeriod": "期數",
+    "emptyRank": "還沒有人上榜",
+    "ghostChallenge": "挑戰這筆幽靈紀錄",
+    "fullscreen": "全螢幕",
+    "exitFullscreen": "退出全螢幕",
+    "landscapeMode": "切換橫屏",
+    "portraitMode": "切換豎屏",
+    "exitConfirmTitle": "離開目前遊戲？",
+    "exitConfirmBody": "目前對局尚未提交的進度可能會遺失。",
+    "stay": "繼續玩",
+    "exit": "離開",
+    "unsupportedWebView": "目前平台不支援內建遊戲視圖，請在外部瀏覽器中開啟遊玩。"
   }
 }

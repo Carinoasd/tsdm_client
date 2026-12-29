@@ -122,6 +122,44 @@ extension ParseUrl on String {
       };
     }
 
+    // The game center plugin: `plugin.php?id=gamecenter` opens the native lobby, `&mod=rank&game=…` opens the native
+    // leaderboard, and `&mod=play&game=…` opens the clean embedded player (keeping mode, ghost, and room parameters).
+    if (uri.isForumScript('plugin.php') && queryParameters['id'] == 'gamecenter' && queryParameters['op'] == null) {
+      String? nonEmpty(String? v) => (v != null && v.isNotEmpty) ? v : null;
+      final game = queryParameters['game'];
+      final validGame = game != null && RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(game);
+      if (mod == 'rank' && validGame) {
+        return RecognizedRoute(
+          ScreenPaths.gameCenterRank,
+          queryParameters: {
+            'game': game,
+            'period': ?nonEmpty(queryParameters['period']),
+            'pkey': ?nonEmpty(queryParameters['pkey']),
+          },
+        );
+      }
+      if (mod == 'play' && validGame) {
+        return RecognizedRoute(
+          ScreenPaths.gameCenterPlay,
+          queryParameters: {
+            'game': game,
+            'mode': ?nonEmpty(queryParameters['mode']),
+            'ghost': ?nonEmpty(queryParameters['ghost']),
+            'room': ?nonEmpty(queryParameters['room']),
+          },
+        );
+      }
+      if (mod == null || mod.isEmpty) {
+        final cat = queryParameters['cat'];
+        return RecognizedRoute(
+          ScreenPaths.gameCenter,
+          queryParameters: {
+            if (cat != null && RegExp(r'^[0-9]+$').hasMatch(cat)) 'cat': cat,
+          },
+        );
+      }
+    }
+
     if (mod == 'forumdisplay' && queryParameters.containsKey('fid')) {
       // Apply supported filter, if any.
       final String? threadTypeID;

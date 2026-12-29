@@ -175,6 +175,7 @@ void main() {
             return _Stub(state);
           },
         ),
+        GoRoute(path: ScreenPaths.gameCenter, name: ScreenPaths.gameCenter, builder: (_, state) => _Stub(state)),
         GoRoute(path: ScreenPaths.login, name: ScreenPaths.login, builder: (_, state) => _Stub(state)),
       ],
     );
@@ -241,13 +242,18 @@ void main() {
         reason: key,
       );
     }
-    for (final (key, _, url, _) in _plugins) {
+    for (final (key, id, url, _) in _plugins) {
       browsed.clear();
       await reveal(tester, find.byKey(ValueKey(key)));
       await tester.tap(find.byKey(ValueKey(key)));
       await _settle(tester, rounds: 4);
-      expect(find.text('at ${ScreenPaths.inAppBrowser}'), findsOneWidget, reason: key);
-      expect(browsed.toSet(), {url}, reason: key);
+      if (id == 'gamecenter') {
+        expect(find.text('at ${ScreenPaths.gameCenter}'), findsOneWidget, reason: key);
+        expect(browsed, isEmpty, reason: key);
+      } else {
+        expect(find.text('at ${ScreenPaths.inAppBrowser}'), findsOneWidget, reason: key);
+        expect(browsed.toSet(), {url}, reason: key);
+      }
       router.pop();
       await _settle(tester, rounds: 4);
     }
@@ -259,13 +265,18 @@ void main() {
   testWidgets('as a guest: the game center opens, the other three ask for a login', (tester) async {
     await pump(tester, guest: true);
     await expectPluginEntries(tester, [for (final (key, _, _, _) in _plugins) key]);
-    for (final (key, _, url, needLogin) in _plugins) {
+    for (final (key, id, url, needLogin) in _plugins) {
       browsed.clear();
       await reveal(tester, find.byKey(ValueKey(key)));
       await tester.tap(find.byKey(ValueKey(key)));
       await _settle(tester, rounds: 4);
-      expect(find.text('at ${needLogin ? ScreenPaths.login : ScreenPaths.inAppBrowser}'), findsOneWidget, reason: key);
-      expect(browsed.toSet(), needLogin ? isEmpty : {url}, reason: key);
+      final expectedPath = needLogin
+          ? ScreenPaths.login
+          : id == 'gamecenter'
+          ? ScreenPaths.gameCenter
+          : ScreenPaths.inAppBrowser;
+      expect(find.text('at $expectedPath'), findsOneWidget, reason: key);
+      expect(browsed.toSet(), (needLogin || id == 'gamecenter') ? isEmpty : {url}, reason: key);
       router.pop();
       await _settle(tester, rounds: 4);
     }

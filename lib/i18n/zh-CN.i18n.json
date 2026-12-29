@@ -5888,5 +5888,38 @@
       "movedSome": "还有 ${n} 帖在你不能编辑的版块，仍关联这个发行",
       "reloadFailed": "无法重新读取发行，显示的内容可能不是最新的"
     }
+  },
+  "gameCenter": {
+    "title": "游戏中心",
+    "refresh": "刷新",
+    "retry": "重试",
+    "reload": "重新加载",
+    "openExternal": "在浏览器中打开",
+    "copyLink": "复制链接",
+    "shareLink": "分享链接",
+    "loadFailed": "加载游戏中心失败",
+    "searchHint": "搜索游戏…",
+    "favorites": "收藏游戏",
+    "addFavorite": "收藏",
+    "removeFavorite": "取消收藏",
+    "recentPlayed": "最近玩过",
+    "emptyGames": "没有找到匹配的游戏",
+    "guestHint": "当前为试玩模式，登录后成绩才会记录并参与排行。",
+    "loginNow": "去登录",
+    "play": "开始游戏",
+    "dailyChallenge": "每日挑战",
+    "leaderboard": "排行榜",
+    "historyPeriod": "期数",
+    "emptyRank": "还没有人上榜",
+    "ghostChallenge": "挑战这笔幽灵纪录",
+    "fullscreen": "全屏",
+    "exitFullscreen": "退出全屏",
+    "landscapeMode": "切换横屏",
+    "portraitMode": "切换竖屏",
+    "exitConfirmTitle": "退出当前游戏？",
+    "exitConfirmBody": "当前对局尚未提交的进度可能会丢失。",
+    "stay": "继续玩",
+    "exit": "退出",
+    "unsupportedWebView": "当前平台不支持内置游戏视图，请在外部浏览器中打开游玩。"
   }
 }

@@ -239,6 +239,15 @@ class ScreenPaths {
   /// The equipment page of one pokemon; receives the `Pokemon` via `extra`.
   static const String pokemonEquipment = '/pokemon/equipment';
 
+  /// The native game center lobby (`plugin.php?id=gamecenter`).
+  static const String gameCenter = '/gameCenter';
+
+  /// Leaderboard page for a single game center game (`plugin.php?id=gamecenter&mod=rank`).
+  static const String gameCenterRank = '/gameCenter/rank';
+
+  /// Clean embedded WebView player for a single game center game (`plugin.php?id=gamecenter&mod=play`).
+  static const String gameCenterPlay = '/gameCenter/play';
+
   /// Page to edit current user's profile.
   static const String editUserProfile = '/editUserProfile';
 
