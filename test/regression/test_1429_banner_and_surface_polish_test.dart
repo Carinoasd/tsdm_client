@@ -1,7 +1,7 @@
 /// Three looks reported from screenshots.
 ///
 /// * The swiper of the homepage takes the height of its pictures' shape: 16:9 before one is known, the shape of the
-///   first picture between 4:3 and 4:1, never lower than 96 nor higher than 220.
+///   first picture between 4:3 and 4:1, never higher than 320 (its pages: test_1725).
 /// * The content surfaces have a faint line around them in a light theme ([appSurfaceShape]), the same one the floors
 ///   of a thread had; none in a dark theme, none on a surface inside another, none on the cards of the theme
 ///   (dialogs, menus).
@@ -45,20 +45,18 @@ void main() {
 
   group('the swiper of the homepage', () {
     test('16:9 before a picture told its shape', () {
-      expect(homeBannerHeight(), closeTo(168.75, 0.01));
+      expect(homeBannerHeight(width: 360), closeTo(202.5, 0.01));
       expect(homeBannerDefaultRatio, closeTo(16 / 9, 1e-9));
     });
 
-    test('the shape of the picture gives the height, between 96 and 220', () {
-      // The banners of the screenshots: about 1.5:1 to 1.7:1.
-      expect(homeBannerHeight(ratio: 1.5), closeTo(200, 0.01));
-      expect(homeBannerHeight(ratio: 1.7), closeTo(176.47, 0.01));
-      expect(homeBannerHeight(ratio: 16 / 9), closeTo(168.75, 0.01));
-      expect(homeBannerHeight(ratio: 3), closeTo(100, 0.01));
-      // 4:3 would be 225: held at the most.
-      expect(homeBannerHeight(ratio: 4 / 3), 220);
-      // 4:1 would be 75: held at the least.
-      expect(homeBannerHeight(ratio: 4), 96);
+    test('the shape of the picture gives the height at any width, at most 320', () {
+      // The pictures of the forum are 327x218.
+      expect(homeBannerHeight(width: 360, ratio: 1.5), closeTo(240, 0.01));
+      expect(homeBannerHeight(width: 300, ratio: 1.5), closeTo(200, 0.01));
+      expect(homeBannerHeight(width: 360, ratio: 4 / 3), closeTo(270, 0.01));
+      // No least height: a flat banner would get bands above and under it.
+      expect(homeBannerHeight(width: 320, ratio: 4), closeTo(80, 0.01));
+      expect(homeBannerHeight(width: 900, ratio: 1.5), 320);
     });
 
     test('from 4:3 to 4:1 a picture shapes the swiper; outside of it the default stays', () {
@@ -70,8 +68,8 @@ void main() {
       expect(homeBannerRatioAccepted(const Size(300, 600)), isFalse, reason: 'a poster');
       expect(homeBannerRatioAccepted(const Size(2000, 400)), isFalse, reason: 'a strip');
       expect(homeBannerRatioAccepted(Size.zero), isFalse);
-      expect(homeBannerHeight(ratio: 0.5), closeTo(168.75, 0.01));
-      expect(homeBannerHeight(ratio: 5), closeTo(168.75, 0.01));
+      expect(homeBannerHeight(width: 360, ratio: 0.5), closeTo(202.5, 0.01));
+      expect(homeBannerHeight(width: 360, ratio: 5), closeTo(202.5, 0.01));
     });
   });
 

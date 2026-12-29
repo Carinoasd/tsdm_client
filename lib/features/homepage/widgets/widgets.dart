@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -25,6 +26,7 @@ import 'package:tsdm_client/widgets/cached_image/cached_image.dart';
 import 'package:tsdm_client/widgets/heroes.dart';
 import 'package:tsdm_client/widgets/list_skeleton.dart';
 import 'package:tsdm_client/widgets/loading_shimmer.dart';
+import 'package:tsdm_client/widgets/scroll_behavior.dart';
 import 'package:tsdm_client/widgets/single_line_text.dart';
 
 part 'homepage_placeholder.dart';
