@@ -30,7 +30,7 @@ jobs:
       - run: |
           git submodule update --init --recursive --force
           flutter pub get
-          dart ./Makefile.dart build
+          dart ./Makefile.dart
       - if: matrix.code == 'before'
         run: |
           sed -i 's/get response => _controller.stream;/get response => _controller.asBroadcastStream();/' lib/shared/providers/image_cache_provider/image_cache_provider.dart
