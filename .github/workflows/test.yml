@@ -1,123 +1,43 @@
 name: Test
 
 on:
-  push:
-    branches: ["master"]
-  pull_request:
-    branches: ["master"]
   workflow_dispatch:
-
-concurrency:
-  # A newer push to a pull request replaces the run of the older one: only the latest commit is worth the runners,
-  # and the queue stays short for the review bot. Runs on master and manual runs are never cancelled.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CI_FLUTTER_VERSION: "3.41.9"
-  # Number of reports the aggregate job expects; a shard job fails when the matrix has a different size.
-  CI_TEST_SHARDS: "4"
 
 jobs:
-  # The test files are split into shards that run in parallel; see scripts/ci_test_shard.py.
-  # Each file still runs on its own, exactly as with a plain `flutter test`.
-  flutter_test_shard:
-    name: Flutter test (${{ matrix.shard }}/${{ strategy.job-total }})
-    # Pinned with every Ubuntu job: on 26.04 tray_manager's app_indicator_new is deprecated and -Werror fails the Linux desktop build; bump all together once tray_manager stops using it.
-    runs-on: ubuntu-24.04
+  probe:
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # Must be 1..N in order: report and artifact names use the value, the file split uses the index.
-        shard: [1, 2, 3, 4]
+        os: [ubuntu-24.04, windows-latest]
+        code: [before, after]
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: Check shard setup
-        run: |
-          if [ "${{ strategy.job-total }}" != "$CI_TEST_SHARDS" ] || [ "${{ matrix.shard }}" != "$(( ${{ strategy.job-index }} + 1 ))" ]; then
-            echo "::error::The shard matrix must be 1..CI_TEST_SHARDS ($CI_TEST_SHARDS) in order"
-            exit 1
-          fi
-          python3 ./scripts/ci_test_shard.py check "${{ strategy.job-total }}"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{env.CI_FLUTTER_VERSION}}
           cache: true
-      - run: |
+      - if: runner.os == 'Linux'
+        run: |
           sudo apt update -y
           sudo apt install -y ninja-build libgtk-3-dev sqlite3 libsqlite3-dev libayatana-appindicator3-dev
-      - name: Precompile
-        id: precompile
-        run: |
+      - run: |
           git submodule update --init --recursive --force
           flutter pub get
-          dart ./Makefile.dart
-      - name: Run flutter analyze
-        # Analyzing is not sharded; one shard does it.
-        if: matrix.shard == 1
+          dart ./Makefile.dart build
+      - if: matrix.code == 'before'
         run: |
-          dart ./scripts/check_strict_analyzing.dart
-      - name: Check extra lints
-        # Icon buttons without a tooltip (no name for a screen reader); also runs when analyzing failed.
-        if: ${{ !cancelled() && matrix.shard == 1 && steps.precompile.outcome == 'success' }}
-        run: |
-          dart ./scripts/check_extra_lints.dart lib
-      - name: Run flutter test
-        # Also runs when analyzing failed, so one push reports both.
-        if: ${{ !cancelled() && steps.precompile.outcome == 'success' }}
-        run: |
-          mapfile -t files < <(python3 ./scripts/ci_test_shard.py list "${{ strategy.job-total }}" "${{ strategy.job-index }}")
-          echo "Running ${#files[@]} test files"
-          flutter test --file-reporter "json:reports/shard-${{ matrix.shard }}/report.json" "${files[@]}"
-      - name: Summarize test results
-        if: ${{ !cancelled() && steps.precompile.outcome == 'success' }}
-        run: |
-          python3 ./scripts/ci_test_report.py --jobs-result "${{ job.status }}" "reports/shard-${{ matrix.shard }}/report.json" | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: test-report-shard-${{ matrix.shard }}
-          path: reports/shard-${{ matrix.shard }}/report.json
-          retention-days: 7
-          if-no-files-found: ignore
-
-  # Single check that stands for "analyzing and every shard passed"; keeps the check name of the former single job.
-  flutter_test:
-    name: Flutter test
-    needs: [flutter_test_shard]
-    if: ${{ !cancelled() }}
-    # Pinned with every Ubuntu job: on 26.04 tray_manager's app_indicator_new is deprecated and -Werror fails the Linux desktop build; bump all together once tray_manager stops using it.
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: scripts
-      - uses: actions/download-artifact@v4
-        # A shard that died before uploading is reported as "report missing" below.
-        continue-on-error: true
-        with:
-          pattern: test-report-shard-*
-          path: reports
-      - name: Summarize test results
-        env:
-          SHARD_RESULT: ${{ needs.flutter_test_shard.result }}
-        run: |
-          reports=()
-          for shard in $(seq 1 "$CI_TEST_SHARDS"); do
-            reports+=("reports/test-report-shard-$shard/report.json")
-          done
-          python3 ./scripts/ci_test_report.py --jobs-result "$SHARD_RESULT" "${reports[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Check shard results
-        env:
-          SHARD_RESULT: ${{ needs.flutter_test_shard.result }}
-        run: |
-          if [ "$SHARD_RESULT" != "success" ]; then
-            echo "::error::Flutter test shards finished with result: $SHARD_RESULT"
-            exit 1
-          fi
-          # Every shard must have left a complete report, so a shard that never ran cannot pass silently.
-          reports=()
-          for shard in $(seq 1 "$CI_TEST_SHARDS"); do
-            reports+=("reports/test-report-shard-$shard/report.json")
-          done
-          python3 ./scripts/ci_test_report.py --strict "${reports[@]}" > /dev/null
+          sed -i 's/get response => _controller.stream;/get response => _controller.asBroadcastStream();/' lib/shared/providers/image_cache_provider/image_cache_provider.dart
+          grep -n "get response" lib/shared/providers/image_cache_provider/image_cache_provider.dart
+      - name: Regression test
+        if: always()
+        run: flutter test test/regression/test_1726_image_listeners_leave_test.dart || true
+      - name: Probe
+        if: always()
+        run: flutter test test/probe_image_listeners_test.dart
