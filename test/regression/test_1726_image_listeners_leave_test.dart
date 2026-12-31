@@ -106,13 +106,13 @@ void main() {
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
-    images = ImageCacheProvider(NetClientProvider.buildNoCookie(dio: Dio()..httpClientAdapter = _Images()));
     getIt
       ..registerSingleton<StorageProvider>(StorageProvider(db, {}, {}))
       ..registerSingleton<NetErrorSaver>(NetErrorSaver())
       ..registerSingleton<CookieProvider>(CookieProvider.buildEmpty())
-      ..registerFactory<CookieProvider>(CookieProvider.buildEmpty, instanceName: ServiceKeys.empty)
-      ..registerSingleton<ImageCacheProvider>(images);
+      ..registerFactory<CookieProvider>(CookieProvider.buildEmpty, instanceName: ServiceKeys.empty);
+    images = ImageCacheProvider(NetClientProvider.buildNoCookie(dio: Dio()..httpClientAdapter = _Images()));
+    getIt.registerSingleton<ImageCacheProvider>(images);
   });
 
   tearDown(() async {
