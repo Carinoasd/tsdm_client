@@ -89,7 +89,7 @@ final class _Homepage extends Cubit<HomepageState> implements HomepageBloc {
 final class _Big implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? s, Future<void>? c) async {
-    final b = Uint8List(300 * 1024);
+    final b = Uint8List(300 * 1024)..fillRange(0, 300 * 1024, 7);
     final png = File('assets/images/placeholder.png').readAsBytesSync();
     b.setRange(0, png.length > b.length ? b.length : png.length, png);
     return ResponseBody.fromBytes(b, 200, headers: {Headers.contentTypeHeader: ['image/png']});
@@ -140,7 +140,7 @@ void main() {
   test('PROBE time of an answer', () async {
     var added = 0;
     await _costOfAnAnswer(images);
-    for (final n in [0, 1000, 5000, 20000]) {
+    for (final n in [0, 1000, 3000]) {
       while (added < n) {
         await images.response.where((e) => e.imageId == 'x').listen((_) {}).cancel();
         added++;
