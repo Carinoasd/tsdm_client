@@ -16,14 +16,12 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## Latest update: 1.71.0 (2026-12-29)
+## Latest update: 1.71.1 (2027-01-01)
 
-- Game Center: browse, search, favorite and play the forum's mini games inside the app.
-- Leaderboards: daily, weekly, all-time and past rankings, with ghost challenges against ranked runs.
-- The home banner lines up with the other cards and shows whole images.
-- Android build number 192 installs over earlier releases and test builds.
+- Fixed the app getting slower and using more and more memory the longer it stays open: images and avatars you have already seen no longer pile up.
+- Android build number 193 installs over earlier releases and test builds.
 
-[Download 1.71.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.71.0) · [Full changelog](./CHANGELOG.md)
+[Download 1.71.1](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.71.1) · [Full changelog](./CHANGELOG.md)
 
 ## What it is
 

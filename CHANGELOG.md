@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.71.1] - 2027-01-01
+
+### Fixed
+
+- App 开久了会越来越卡、内存越用越多：看过的图片和头像离开画面后不再一直累积，停在首页不动时也一样。
+
 ## [1.71.0] - 2026-12-29
 
 ### Added
