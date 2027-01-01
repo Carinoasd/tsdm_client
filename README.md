@@ -16,14 +16,12 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Carinoasd/tsdm_client" alt="license"/></a>
 </p>
 
-## 最新更新：1.71.0（2026-12-29）
+## 最新更新：1.71.1（2027-01-01）
 
-- 游戏中心：在 App 内浏览、搜索、收藏论坛的小游戏，并直接开始玩。
-- 游戏排行榜：查看日榜、周榜、总榜与往期排名，也可以挑战上榜记录。
-- 首页轮播图与其他卡片对齐，图片完整显示。
-- Android 构建编号为 192，可直接覆盖之前的正式版与测试版。
+- 修复 App 开久了会越来越卡、内存越用越多的问题：看过的图片和头像不再一直累积。
+- Android 构建编号为 193，可直接覆盖之前的正式版与测试版。
 
-[下载 1.71.0](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.71.0) · [完整更新日志](./CHANGELOG.md)
+[下载 1.71.1](https://github.com/Carinoasd/tsdm_client/releases/tag/v1.71.1) · [完整更新日志](./CHANGELOG.md)
 
 ## 这是什么
 
