@@ -178,8 +178,11 @@ class AuthenticationRepository with LoggerMixin {
   static bool _isGuestPage(uh.Document document) =>
       document.querySelector('form#lsform') != null && document.querySelector('div#um') == null;
 
-  /// Authentication status stream.
-  Stream<AuthStatus> get status => _controller.asBroadcastStream();
+  /// Authentication status stream, the latest status first.
+  ///
+  /// Not `asBroadcastStream()`, which stays subscribed after its last listener left: pages and reply bars listen here
+  /// and would pile up while the app is open.
+  Stream<AuthStatus> get status => _controller.stream;
 
   /// The latest status of [status], the one it replays to a new listener; null before the first.
   ///

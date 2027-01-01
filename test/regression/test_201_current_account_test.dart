@@ -329,8 +329,8 @@ void main() {
       await accounts.close();
     });
 
-    test('works on the replaying auth stream of the repository (BehaviorSubject.asBroadcastStream)', () async {
-      // `AuthenticationRepository.status` is `BehaviorSubject.asBroadcastStream()`: a new subscriber gets the last
+    test('works on the replaying auth stream of the repository (BehaviorSubject.stream)', () async {
+      // `AuthenticationRepository.status` is `BehaviorSubject.stream`: a new subscriber gets the last
       // event again. That replay only re-reads the user, it changes nothing.
       final subject = BehaviorSubject<AuthStatus>.seeded(const AuthStatusAuthed(_alice));
       addTearDown(subject.close);
@@ -339,7 +339,7 @@ void main() {
       UserLoginInfo? current = _alice;
       final cubit = CurrentAccountCubit(
         currentUser: () => current,
-        authStatus: subject.asBroadcastStream(),
+        authStatus: subject.stream,
         accounts: accounts.stream,
       );
       final seen = <CurrentAccountState>[];

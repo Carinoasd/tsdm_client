@@ -276,7 +276,11 @@ final class ImageCacheProvider with LoggerMixin {
   /// Contains a series of responses to image caching requests.
   ///
   /// Latest image cache state also is here.
-  Stream<ImageCacheResponse> get response => _controller.asBroadcastStream();
+  ///
+  /// The stream of the subject itself, never `asBroadcastStream()`: that one keeps its subscription on the subject
+  /// after its last listener left. Every image and avatar ever built stayed on it until the app was closed: each
+  /// answer went to all of them, and each held the bytes of the answer replayed to it.
+  Stream<ImageCacheResponse> get response => _controller.stream;
 
   /// Record all currently loading images.
   ///
